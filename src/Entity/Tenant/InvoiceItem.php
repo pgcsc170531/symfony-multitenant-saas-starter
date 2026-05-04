@@ -20,7 +20,7 @@ class InvoiceItem
     #[ORM\Column(type: 'integer')]
     private ?int $quantity = 1;
 
-    // ✅ ADDED: Snapshot field for the item name
+    // Snapshot field for the item name at the exact time of sale
     #[ORM\Column(length: 255, nullable: true)]
     private ?string $description = null;
 
@@ -29,10 +29,6 @@ class InvoiceItem
     #[ORM\ManyToOne(inversedBy: 'items')]
     #[ORM\JoinColumn(name: 'invoice_id', nullable: false, onDelete: 'CASCADE')]
     private ?Invoice $invoice = null;
-
-    #[ORM\ManyToOne]
-    #[ORM\JoinColumn(name: 'fee_item_id', nullable: true)]
-    private ?FeeItem $feeItem = null;
 
     #[ORM\ManyToOne]
     #[ORM\JoinColumn(name: 'product_id', nullable: true)]
@@ -50,28 +46,24 @@ class InvoiceItem
     public function getInvoice(): ?Invoice { return $this->invoice; }
     public function setInvoice(?Invoice $invoice): static { $this->invoice = $invoice; return $this; }
 
-    public function getFeeItem(): ?FeeItem { return $this->feeItem; }
-    public function setFeeItem(?FeeItem $feeItem): static { $this->feeItem = $feeItem; return $this; }
-
     public function getProduct(): ?Product { return $this->product; }
     public function setProduct(?Product $product): static { $this->product = $product; return $this; }
 
-    // ✅ UPDATED: Getter now prefers the saved snapshot, falls back to dynamic name
     public function getDescription(): string
     {
-        // 1. Return the saved snapshot if it exists (Fastest & Most Accurate)
+        // 1. Return the saved snapshot if it exists (Fastest & Most Accurate for historical receipts)
         if ($this->description) {
             return $this->description;
         }
 
-        // 2. Fallback logic for old items
+        // 2. Fallback logic
         if ($this->product) {
             return $this->product->getName() . ' (x' . $this->quantity . ')';
         }
-        return $this->feeItem ? $this->feeItem->getName() : 'Unknown Item';
+        
+        return 'Unknown Item';
     }
 
-    // ✅ ADDED: Setter for the Controller to use
     public function setDescription(?string $description): static
     {
         $this->description = $description;

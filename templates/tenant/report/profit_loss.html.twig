@@ -37,7 +37,7 @@
                 
                 {# End Date #}
                 <div class="relative group w-full md:w-auto">
-                     <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
+                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
                         <span class="text-xs font-bold uppercase">To</span>
                     </div>
                     {{ form_widget(form.endDate, {'attr': {'class': 'w-full md:w-40 pl-8 border-0 bg-gray-50 rounded-xl text-sm font-bold text-gray-900 focus:ring-2 focus:ring-gray-900 hover:bg-gray-100 transition-colors py-3 md:py-2.5'}}) }}
@@ -90,7 +90,7 @@
                     <p class="text-sm text-gray-400">
                         Operational costs including salaries, maintenance, and purchases.
                     </p>
-                    <a href="{{ path('app_tenant_expense_index') }}" class="inline-block mt-3 text-xs font-bold text-rose-600 hover:text-rose-800">
+                    <a href="#" class="inline-block mt-3 text-xs font-bold text-rose-600 hover:text-rose-800">
                         View Expense Breakdown &rarr;
                     </a>
                 </div>
@@ -110,7 +110,7 @@
                 </div>
 
                 <div class="mt-6 p-4 rounded-xl bg-white/5 border border-white/10 backdrop-blur-sm">
-                     {% if netProfit > 0 %}
+                    {% if netProfit > 0 %}
                         <div class="flex items-center gap-3 text-emerald-300">
                             <span class="text-2xl">🚀</span>
                             <span class="font-bold text-sm">Great job! The school is profitable this period.</span>
@@ -121,7 +121,7 @@
                             <span class="font-bold text-sm">Attention: Expenses are exceeding income.</span>
                         </div>
                     {% else %}
-                         <div class="flex items-center gap-3 text-gray-300">
+                        <div class="flex items-center gap-3 text-gray-300">
                             <span class="text-2xl">⚖️</span>
                             <span class="font-bold text-sm">Break-even point reached.</span>
                         </div>

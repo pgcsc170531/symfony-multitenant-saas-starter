@@ -2,16 +2,11 @@
 
 namespace App\Controller\Tenant;
 
-use App\Entity\Tenant\Classroom;
 use App\Entity\Tenant\Invoice;
 use App\Entity\Tenant\Payment;
 use App\Entity\Tenant\Product;
-use App\Entity\Tenant\School;
-use App\Entity\Tenant\Student;
-use App\Entity\Tenant\Session;
-use App\Entity\Tenant\Term;
-// 🟢 1. IMPORT LANDLORD SCHOOL & REGISTRY
-use App\Entity\Landlord\School as LandlordSchool; 
+use App\Entity\Tenant\StoreSetting;
+use App\Entity\Landlord\Tenant as LandlordTenant; 
 use Doctrine\Persistence\ManagerRegistry;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -23,72 +18,40 @@ class DashboardController extends AbstractController
 {
     #[Route('/', name: 'app_tenant_dashboard', methods: ['GET'])]
     #[IsGranted('IS_AUTHENTICATED_FULLY')]
-    public function index(EntityManagerInterface $em, ManagerRegistry $doctrine): Response // 🟢 2. INJECT DOCTRINE
+    public function index(EntityManagerInterface $em, ManagerRegistry $doctrine): Response 
     {
-        // 🔒 SECURITY GATE: Redirect Parents Immediately
-        if ($this->isGranted('ROLE_PARENT') && !$this->isGranted('ROLE_STAFF')) {
-            return $this->redirectToRoute('app_parent_dashboard');
-        }
-
-        // ========================================================
-        // 🟢 3. FETCH LANDLORD SCHOOL (FOR WALLET BALANCE)
-        // ========================================================
         /** @var \App\Entity\Tenant\User $user */
         $user = $this->getUser();
         $subdomain = null;
 
-        // Try 1: Get from User's linked School Entity
-        if ($user && method_exists($user, 'getSchool') && $user->getSchool()) {
-            $subdomain = $user->getSchool()->getSubdomain();
-        }
+        // 1. Get the Subdomain to identify the store
+        $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
+        $parts = explode('.', $host);
+        $subdomain = $parts[0]; 
 
-        // Try 2: URL Fallback (If DB column is empty due to old provisioning)
-        if (!$subdomain) {
-            $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
-            $parts = explode('.', $host);
-            // If host is "ubmck.edus.ng", parts[0] is "ubmck"
-            $subdomain = $parts[0]; 
-        }
-
-        // Fetch the Landlord Entity
-        $landlordSchool = $doctrine->getManager('landlord')
-            ->getRepository(LandlordSchool::class)
+        // 2. Fetch the Landlord Entity (for Subscription status & Wallet)
+        $landlordTenant = $doctrine->getManager('landlord')
+            ->getRepository(LandlordTenant::class)
             ->findOneBy(['subdomain' => $subdomain]);
 
-        // ========================================================
-        // 🚀 ONBOARDING CHECK (Logic for the Welcome Modal)
-        // ========================================================
-        
-        // 1. Check if Classes exist. If 0, the school is "Fresh".
-        $classCount = $em->getRepository(Classroom::class)->count([]);
-
-        // 2. Get School Name & User Name for the Welcome Message
-        $schoolName = 'Your School'; 
+        // 3. Get Store Name & User Name
+        $storeName = 'My Store'; 
         $userName = $user ? $user->getFullName() : 'User';
 
-        if ($user) {
-            // Check Tenant/School relationship
-            if (method_exists($user, 'getTenant') && $user->getTenant()) {
-                $schoolName = $user->getTenant()->getName();
-            } 
-            elseif (method_exists($user, 'getSchool') && $user->getSchool()) {
-                $schoolName = $user->getSchool()->getName();
-            }
-            // Fallback: Check the School table just in case
-            elseif ($em->getRepository(School::class)->count([]) > 0) {
-                $school = $em->getRepository(School::class)->find(1);
-                if ($school) $schoolName = $school->getName();
-            }
+        $settings = $em->getRepository(StoreSetting::class)->findAll();
+        if (count($settings) > 0) {
+            // 🚀 FIXED: Changed from getStoreName() to getName()
+            $storeName = $settings[0]->getName() ?? 'My Store';
         }
 
         // ========================================================
-        // 📊 SCHOOL OPERATIONS LOGIC (Only for Staff/Admins)
+        // 📊 POS METRICS (For Dashboard View)
         // ========================================================
 
-        // 3. Total Students
-        $studentCount = $em->getRepository(Student::class)->count([]);
+        // A. Total Products in Inventory
+        $productCount = $em->getRepository(Product::class)->count([]);
 
-        // 4. Total Outstanding Debt
+        // B. Total Outstanding Debt (Unpaid Invoices)
         $qbTotal = $em->createQueryBuilder();
         $totalInvoiced = $qbTotal->select('SUM(i.totalAmount)')
             ->from(Invoice::class, 'i')
@@ -101,7 +64,7 @@ class DashboardController extends AbstractController
 
         $totalDebt = $totalInvoiced - $totalPaid;
 
-        // 5. Today's Collection (Cash In Today)
+        // C. Today's Revenue (Cash In Today)
         $today = new \DateTime('today 00:00:00');
         $qbToday = $em->createQueryBuilder();
         $cashInToday = $qbToday->select('SUM(p.amount)')
@@ -110,37 +73,29 @@ class DashboardController extends AbstractController
             ->setParameter('today', $today)
             ->getQuery()->getSingleScalarResult() ?? 0;
 
-        // 6. Low Stock Alerts
+        // D. Low Stock Alerts
         $lowStock = $em->getRepository(Product::class)->createQueryBuilder('p')
             ->where('p.stockQuantity < 5')
             ->orderBy('p.stockQuantity', 'ASC')
             ->getQuery()->getResult();
             
-        // 7. Total Unpaid Invoices
+        // E. Recent Unpaid Invoices
         $debtors = $em->getRepository(Invoice::class)->findBy(
             ['status' => 'UNPAID'],
-            ['totalAmount' => 'DESC'],
+            ['createdAt' => 'DESC'],
             5 
         );
 
-        $currentSession = $em->getRepository(Session::class)->findOneBy(['isActive' => true]);
-        $currentTerm = $em->getRepository(Term::class)->findOneBy(['isActive' => true]);
-
         return $this->render('tenant/dashboard/index.html.twig', [
-            // 🟢 4. PASS LANDLORD SCHOOL TO VIEW
-            'landlordSchool' => $landlordSchool, 
-            
-            'studentCount' => $studentCount,
-            'totalDebt' => $totalDebt,
-            'cashInToday' => $cashInToday,
-            'lowStock' => $lowStock,
-            'debtors' => $debtors,
-            
-            'school_name' => $schoolName,
-            'user_name'   => $userName,
-            'show_onboarding_modal' => ($studentCount === 0),
-            'currentSession' => $currentSession,
-            'currentTerm' => $currentTerm,
+            'landlordTenant' => $landlordTenant, 
+            'productCount'   => $productCount,
+            'totalDebt'      => $totalDebt,
+            'cashInToday'    => $cashInToday,
+            'lowStock'       => $lowStock,
+            'debtors'        => $debtors,
+            'store_name'     => $storeName,
+            'user_name'      => $userName,
+            'show_onboarding_modal' => ($productCount === 0), // Show onboarding if inventory is empty
         ]);
     }
 }

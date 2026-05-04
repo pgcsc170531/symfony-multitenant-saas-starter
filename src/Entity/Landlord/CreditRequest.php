@@ -16,7 +16,7 @@ class CreditRequest
 
     #[ORM\ManyToOne(inversedBy: 'creditRequests')]
     #[ORM\JoinColumn(nullable: false)]
-    private ?School $school = null;
+    private ?Tenant $tenant = null;
 
     #[ORM\Column(type: 'decimal', precision: 12, scale: 2)]
     private ?string $amount = null;
@@ -56,8 +56,8 @@ class CreditRequest
     // --- GETTERS & SETTERS ---
     public function getId(): ?int { return $this->id; }
 
-    public function getSchool(): ?School { return $this->school; }
-    public function setSchool(?School $school): static { $this->school = $school; return $this; }
+    public function getTenant(): ?Tenant { return $this->Tenant; }
+    public function setTenant(?Tenant $tenant): static { $this->Tenant = $tenant; return $this; }
 
     public function getAmount(): ?string { return $this->amount; }
     public function setAmount(string $amount): static { $this->amount = $amount; return $this; }

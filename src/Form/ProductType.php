@@ -2,9 +2,7 @@
 
 namespace App\Form;
 
-use App\Entity\Tenant\Classroom;
 use App\Entity\Tenant\Product;
-use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
 use Symfony\Component\Form\Extension\Core\Type\IntegerType;
@@ -21,9 +19,10 @@ class ProductType extends AbstractType
             ->add('name', TextType::class, ['label' => 'Item Name'])
             ->add('category', ChoiceType::class, [
                 'choices' => [
-                    'Stationery (Pens, Erasers)' => 'STATIONERY',
-                    'Textbook' => 'BOOK',
-                    'Uniform / Wears' => 'UNIFORM',
+                    'General Items' => 'GENERAL',
+                    'Groceries & Food' => 'GROCERIES',
+                    'Electronics' => 'ELECTRONICS',
+                    'Clothing & Accessories' => 'CLOTHING',
                     'Other' => 'OTHER'
                 ]
             ])
@@ -33,14 +32,7 @@ class ProductType extends AbstractType
             ])
             ->add('unitPrice', MoneyType::class, [
                 'currency' => '',
-                'label' => 'Selling Price'
-            ])
-            ->add('classroom', EntityType::class, [
-                'class' => Classroom::class,
-                'choice_label' => 'name',
-                'required' => false,
-                'placeholder' => 'General Item (For Everyone)',
-                'label' => 'Specific Class? (Optional)'
+                'label' => 'Selling Price (₦)'
             ]);
     }
 

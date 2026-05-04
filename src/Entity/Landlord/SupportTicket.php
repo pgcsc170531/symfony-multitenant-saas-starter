@@ -2,7 +2,7 @@
 
 namespace App\Entity\Landlord;
 
-use App\Entity\Landlord\School;
+use App\Entity\Landlord\Tenant;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 
@@ -18,7 +18,7 @@ class SupportTicket
 
     #[ORM\ManyToOne]
     #[ORM\JoinColumn(nullable: false)]
-    private ?School $school = null;
+    private ?Tenant $tenant = null;
 
     #[ORM\Column(length: 255)]
     private ?string $subject = null;
@@ -40,8 +40,8 @@ class SupportTicket
     // ... (Keep your Getters and Setters) ...
     public function getId(): ?int { return $this->id; }
 
-    public function getSchool(): ?School { return $this->school; }
-    public function setSchool(?School $school): static { $this->school = $school; return $this; }
+    public function getTenant(): ?Tenant { return $this->Tenant; }
+    public function setTenant(?Tenant $tenant): static { $this->Tenant = $tenant; return $this; }
 
     public function getSubject(): ?string { return $this->subject; }
     public function setSubject(string $subject): static { $this->subject = $subject; return $this; }

@@ -2,8 +2,8 @@
 
 namespace App\Controller\Tenant;
 
-use App\Entity\Landlord\School as LandlordSchool;
-use App\Entity\Landlord\CreditRequest; // 🟢 Make sure you created this Entity!
+use App\Entity\Landlord\Tenant as LandlordTenant; 
+use App\Entity\Landlord\CreditRequest; 
 use Doctrine\Persistence\ManagerRegistry;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
@@ -18,96 +18,70 @@ class WalletController extends AbstractController
     #[Route('/', name: 'tenant_wallet_index', methods: ['GET'])]
     public function index(ManagerRegistry $doctrine): Response
     {
-        $school = $this->getLandlordSchool($doctrine);
+        $tenant = $this->getLandlordTenant($doctrine);
 
-        // Fetch Transactions (Sorted Newest First)
-        $transactions = $school->getWalletTransactions();
+        $transactions = $tenant->getWalletTransactions();
 
-        // 🟢 Fetch Pending Requests too (so they can see "Pending")
         $pendingRequests = $doctrine->getManager('landlord')
             ->getRepository(CreditRequest::class)
-            ->findBy(['school' => $school, 'status' => 'PENDING']);
+            ->findBy(['tenant' => $tenant, 'status' => 'PENDING']); 
 
         return $this->render('tenant/wallet/index.html.twig', [
-            'school' => $school,
+            'tenant' => $tenant, 
             'transactions' => $transactions,
             'pendingRequests' => $pendingRequests
         ]);
     }
 
-    // =========================================================
-    // 🟢 NEW: STEP 1 - INITIATE TOP UP
-    // =========================================================
-    #[Route('/top-up', name: 'tenant_wallet_top_up', methods: ['POST'])]
-    public function topUp(Request $request, ManagerRegistry $doctrine): Response
+    #[Route('/top-up', name: 'tenant_wallet_topup', methods: ['POST'])]
+    public function initiateTopUp(Request $request, ManagerRegistry $doctrine): Response
     {
         $amount = (float) $request->request->get('amount');
 
         if ($amount < 1000) {
-            $this->addFlash('error', 'Minimum top-up amount is ₦1,000');
+            $this->addFlash('error', 'Minimum top-up is ₦1,000');
             return $this->redirectToRoute('tenant_wallet_index');
         }
 
-        $school = $this->getLandlordSchool($doctrine);
-        $landlordEm = $doctrine->getManager('landlord');
+        $tenant = $this->getLandlordTenant($doctrine);
 
-        // Create the Request
         $creditRequest = new CreditRequest();
-        $creditRequest->setSchool($school);
-        $creditRequest->setAmount((string)$amount);
-        $creditRequest->setStatus('PENDING');
-        
-        $landlordEm->persist($creditRequest);
-        $landlordEm->flush();
+        $creditRequest->setTenant($tenant); 
+        $creditRequest->setAmount((string) $amount);
 
-        // Redirect to Step 2 (Upload Proof)
-        return $this->redirectToRoute('tenant_wallet_payment', ['id' => $creditRequest->getId()]);
+        $em = $doctrine->getManager('landlord');
+        $em->persist($creditRequest);
+        $em->flush();
+
+        return $this->redirectToRoute('tenant_wallet_pay', ['id' => $creditRequest->getId()]);
     }
 
-    // =========================================================
-    // 🟢 NEW: STEP 2 - UPLOAD PROOF
-    // =========================================================
-    #[Route('/payment/{id}', name: 'tenant_wallet_payment', methods: ['GET', 'POST'])]
-    public function payment(
-        int $id, 
-        Request $request, 
-        ManagerRegistry $doctrine,
-        SluggerInterface $slugger
-    ): Response
+    #[Route('/pay/{id}', name: 'tenant_wallet_pay', methods: ['GET', 'POST'])]
+    public function payTopUp(int $id, Request $request, ManagerRegistry $doctrine, SluggerInterface $slugger): Response
     {
-        $landlordEm = $doctrine->getManager('landlord');
-        $creditRequest = $landlordEm->getRepository(CreditRequest::class)->find($id);
+        $em = $doctrine->getManager('landlord');
+        $creditRequest = $em->getRepository(CreditRequest::class)->find($id);
 
-        // Security: Ensure request exists and belongs to THIS school
-        $currentSchool = $this->getLandlordSchool($doctrine);
-        
-        if (!$creditRequest || $creditRequest->getSchool() !== $currentSchool) {
-            throw $this->createAccessDeniedException('This request does not belong to you.');
-        }
-
-        if ($creditRequest->getStatus() !== 'PENDING') {
-            $this->addFlash('warning', 'This request has already been processed.');
+        if (!$creditRequest || $creditRequest->getStatus() !== 'PENDING') {
+            $this->addFlash('error', 'Invalid or expired top-up request.');
             return $this->redirectToRoute('tenant_wallet_index');
         }
 
-        // HANDLE FILE UPLOAD
         if ($request->isMethod('POST')) {
-            $file = $request->files->get('proof');
-            
-            if ($file) {
-                $originalFilename = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME);
-                $safeFilename = $slugger->slug($originalFilename);
-                $newFilename = $safeFilename.'-'.uniqid().'.'.$file->guessExtension();
+            $proofFile = $request->files->get('proofOfPayment');
+
+            if ($proofFile) {
+                $originalFilename = pathinfo($proofFile->getClientOriginalName(), PATHINFO_FILENAME);
+                $newFilename = $slugger->slug($originalFilename).'-'.uniqid().'.'.$proofFile->guessExtension();
 
                 try {
-                    // 🟢 CHANGE THIS LINE TO USE THE NEW DIRECTORY
-                    $file->move(
-                        $this->getParameter('wallet_proofs_directory'), // 👈 UPDATED HERE
+                    $proofFile->move(
+                        $this->getParameter('wallet_receipts_directory'),
                         $newFilename
                     );
                     
                     $creditRequest->setProofFilename($newFilename);
-                    $landlordEm->flush();
+                    $em->flush();
 
                     $this->addFlash('success', 'Payment proof uploaded! Admin will review shortly.');
                     return $this->redirectToRoute('tenant_wallet_index');
@@ -123,16 +97,15 @@ class WalletController extends AbstractController
             'creditRequest' => $creditRequest
         ]);
     }
-    // =========================================================
-    // 🟢 HELPER: CENTRALIZED SCHOOL FETCHING
-    // =========================================================
-    private function getLandlordSchool(ManagerRegistry $doctrine): LandlordSchool
+
+    private function getLandlordTenant(ManagerRegistry $doctrine): LandlordTenant
     {
         $landlordEm = $doctrine->getManager('landlord');
         $user = $this->getUser();
         
-        $tenantSchool = $user->getSchool();
-        $subdomain = method_exists($tenantSchool, 'getSubdomain') ? $tenantSchool->getSubdomain() : null;
+        $tenantSetting = method_exists($user, 'getTenant') ? $user->getTenant() : clone $user->getSchool(); 
+        
+        $subdomain = method_exists($tenantSetting, 'getSubdomain') ? $tenantSetting->getSubdomain() : null;
 
         if (!$subdomain) {
              $host = $_SERVER['HTTP_HOST'];
@@ -140,12 +113,12 @@ class WalletController extends AbstractController
              $subdomain = $parts[0];
         }
 
-        $school = $landlordEm->getRepository(LandlordSchool::class)->findOneBy(['subdomain' => $subdomain]);
+        $tenant = $landlordEm->getRepository(LandlordTenant::class)->findOneBy(['subdomain' => $subdomain]);
 
-        if (!$school) {
+        if (!$tenant) {
             throw $this->createNotFoundException('Wallet account not found.');
         }
 
-        return $school;
+        return $tenant;
     }
 }

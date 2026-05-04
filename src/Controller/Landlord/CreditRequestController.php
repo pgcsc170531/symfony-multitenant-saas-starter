@@ -43,7 +43,7 @@ class CreditRequestController extends AbstractController
 
         // 1. FUND THE WALLET
         $walletService->addCredit(
-            $creditRequest->getSchool(),
+            $creditRequest->getTenant(),
             (float) $creditRequest->getAmount(),
             "Top-up: " . $creditRequest->getReference(),
             $creditRequest->getReference()

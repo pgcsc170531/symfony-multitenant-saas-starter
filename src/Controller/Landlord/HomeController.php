@@ -17,7 +17,7 @@ class HomeController extends AbstractController
     public function index(): Response
     {
         return $this->render('landlord/home/index.html.twig', [
-            'app_name' => 'Edus',
+            'app_name' => 'SalePoint',
         ]);
     }
 

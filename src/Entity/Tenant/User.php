@@ -5,11 +5,9 @@ namespace App\Entity\Tenant;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface;
 use Symfony\Component\Security\Core\User\UserInterface;
-use App\Entity\Tenant\Student;
-use App\Entity\Tenant\School;
 
 #[ORM\Entity]
-#[ORM\Table(name: 'user')]
+#[ORM\Table(name: 'tenant_user')]
 class User implements UserInterface, PasswordAuthenticatedUserInterface
 {
     #[ORM\Id]
@@ -26,17 +24,8 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\Column]
     private ?string $password = null;
 
-    #[ORM\ManyToOne]
-    #[ORM\JoinColumn(nullable: true)]
-    private ?School $school = null;
-
-    // --- THIS IS THE COLUMN THAT WAS MISSING ---
     #[ORM\Column(name: 'full_name', length: 100, nullable: true)]
     private ?string $fullName = null;
-
-    #[ORM\ManyToOne]
-    #[ORM\JoinColumn(nullable: true)]
-    private ?Student $student = null;
 
     public function getId(): ?int { return $this->id; }
 
@@ -60,25 +49,4 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
 
     public function getFullName(): ?string { return $this->fullName; }
     public function setFullName(string $fullName): static { $this->fullName = $fullName; return $this; }
-
-    public function getStudent(): ?Student { return $this->student; }
-    public function setStudent(?Student $student): static { $this->student = $student; return $this; }
-
-   // 💡 2. ADD GETTER AND SETTER FOR SCHOOL
-    public function getSchool(): ?School
-    {
-        return $this->school;
-    }
-
-    public function setSchool(?School $school): static
-    {
-        $this->school = $school;
-        return $this;
-    }
-
-    // 💡 3. CRITICAL: Add this alias method so 'app.user.tenant' works in Twig
-    public function getTenant(): ?School
-    {
-        return $this->school;
-    }
 }

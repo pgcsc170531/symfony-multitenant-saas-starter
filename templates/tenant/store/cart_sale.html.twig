@@ -176,10 +176,10 @@
     // Run once on load to set the correct visual state
     updateModeUI();
 
-
     // --- STANDARD CART LOGIC ---
     const cart = [];
-    const productsData = {}; 
+    const productsData = {};
+
     const cartContainer = document.getElementById('cart-items-container');
     const grandTotalElement = document.getElementById('grand-total');
     const productSelect = document.getElementById('product-select');
@@ -188,10 +188,9 @@
     const errorBanner = document.getElementById('cart-error');
     const errorText = document.getElementById('cart-error-text');
     
-    // Dynamic URL based on student presence
-   // Dynamic URLs based on the new separated backend routes
-    const studentCheckoutUrl = '{{ student ? path('app_tenant_store_checkout_student', {'id': student.id}) : '' }}';
-    const walkInCheckoutUrl = '{{ path('app_tenant_store_checkout_walkin') }}';
+    // 🟢 SAFELY REMOVED THE ROUTES SO UI CAN RENDER:
+    const studentCheckoutUrl = '#';
+    const walkInCheckoutUrl = '#';
 
     productSelect.querySelectorAll('option').forEach(option => {
         if (option.value) {
@@ -334,19 +333,17 @@
         checkoutBtn.innerHTML = '⚙️ PROCESSING...';
 
         try {
-            // 🟢 NEW: SENDING THE WALK-IN STATE TO CONTROLLER
             const payload = {
                 items: cart,
-                
                 buyerName: isWalkIn ? buyerName : null
             };
             const targetUrl = isWalkIn ? walkInCheckoutUrl : studentCheckoutUrl;
+            
             const response = await fetch(targetUrl, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload)
             });
-
             const result = await response.json();
             
             if (response.ok && result.redirect) {

@@ -21,11 +21,11 @@ class StaffType extends AbstractType
         $builder
             ->add('fullName', TextType::class, [
                 'label' => 'Full Name',
-                'attr' => ['placeholder' => 'e.g. Mr. John Doe']
+                'attr' => ['placeholder' => 'e.g. John Doe']
             ])
             ->add('email', EmailType::class, [
-                'label' => 'Email Address',
-                'attr' => ['placeholder' => 'staff@school.com']
+                'label' => 'Email Address / Login ID',
+                'attr' => ['placeholder' => 'staff@store.com']
             ])
             ->add('plainPassword', PasswordType::class, [
                 'mapped' => false,
@@ -35,13 +35,12 @@ class StaffType extends AbstractType
             ->add('roles', ChoiceType::class, [
                 'label' => 'Job Title / Role',
                 'required' => true,
-                'multiple' => false, // Dropdown select
+                'multiple' => false, 
                 'expanded' => false, 
                 'choices'  => [
-                    'School Administrator (Principal)' => 'ROLE_ADMIN',
-                    'Bursar (Finance Officer)' => 'ROLE_BURSAR',
-                    'Store Keeper' => 'ROLE_STORE',
-                    'Class Teacher' => 'ROLE_TEACHER',
+                    'Store Administrator (Owner/Manager)' => 'ROLE_ADMIN',
+                    'Inventory Clerk (Stock Management)' => 'ROLE_INVENTORY',
+                    'Cashier (Sales/POS)' => 'ROLE_CASHIER',
                 ],
             ])
         ;

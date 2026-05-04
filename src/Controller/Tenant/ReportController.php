@@ -31,34 +31,17 @@ class ReportController extends AbstractController
             $endDate = $data['endDate']->setTime(23, 59, 59);
         }
 
-        // 3. Query Income
-        // FIX: Changed 'p.paidAt' to 'p.createdAt' and added Status Check
+        // 3. Query All Store Income
         $qbIncome = $em->createQueryBuilder();
-        $qbIncome->select('i.type as income_type, SUM(p.amount) as total')
+        $qbIncome->select('SUM(p.amount) as total')
             ->from(Payment::class, 'p')
-            ->join('p.invoice', 'i')
-            ->where('p.createdAt BETWEEN :start AND :end') // 👈 FIXED: Uses Database Column
-            ->andWhere("p.status = 'CONFIRMED'")           // 👈 SAFETY: Only confirmed money
-            ->groupBy('i.type')
+            ->where('p.createdAt BETWEEN :start AND :end')
             ->setParameter('start', $startDate)
             ->setParameter('end', $endDate);
-        
-        $incomeResults = $qbIncome->getQuery()->getResult();
 
-        // Organize Income Data
-        $incomeFees = 0.0;
-        $incomeStore = 0.0;
+        $totalIncome = (float) ($qbIncome->getQuery()->getSingleScalarResult() ?? 0);
 
-        foreach ($incomeResults as $row) {
-            if ($row['income_type'] === 'ACADEMIC') {
-                $incomeFees = (float) $row['total'];
-            } else {
-                $incomeStore += (float) $row['total'];
-            }
-        }
-        $totalIncome = $incomeFees + $incomeStore;
-
-        // 4. Query Expenses
+        // 4. Query All Store Expenses
         $qbExpense = $em->createQueryBuilder();
         $qbExpense->select('SUM(e.amount) as total')
             ->from(Expense::class, 'e')
@@ -72,14 +55,12 @@ class ReportController extends AbstractController
         $netProfit = $totalIncome - $totalExpense;
         
         return $this->render('tenant/report/profit_loss.html.twig', [
-            'form' => $form->createView(), // 👈 FIX: Must call createView()
+            'form' => $form->createView(),
             'startDate' => $startDate,
             'endDate' => $endDate,
-            'incomeFees' => (float)$incomeFees,    // 👈 RECOMMENDATION: Cast to float for safety
-            'incomeStore' => (float)$incomeStore,
-            'totalIncome' => (float)$totalIncome,
-            'totalExpense' => (float)$totalExpense,
-            'netProfit' => (float)$netProfit
+            'totalIncome' => $totalIncome,
+            'totalExpense' => $totalExpense,
+            'netProfit' => $netProfit
         ]);
     }
 }

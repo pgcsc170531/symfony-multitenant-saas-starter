@@ -2,7 +2,7 @@
 
 namespace App\Controller;
 
-use App\Entity\Tenant\School; // 💡 Import your School Entity
+use App\Entity\Tenant\StoreSetting; 
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Response;
@@ -14,33 +14,29 @@ class SecurityController extends AbstractController
     #[Route(path: '/login', name: 'app_login')]
     public function login(AuthenticationUtils $authenticationUtils, EntityManagerInterface $em): Response
     {
-        // 1. Get standard login details
+        // 1. If already logged in, redirect to the POS dashboard
+        if ($this->getUser()) {
+            return $this->redirectToRoute('app_tenant_dashboard');
+        }
+
         $error = $authenticationUtils->getLastAuthenticationError();
         $lastUsername = $authenticationUtils->getLastUsername();
 
-        // 2. 💡 FETCH SCHOOL BRANDING
-        // Since the DB is already swapped based on subdomain, we just fetch the first row.
-        $school = null;
-
+        // 2. Fetch Store Branding for the Login Screen
+        $store = null;
         try {
-            // Check if the School settings table exists and has data.
-            // We use findAll() because there is only 1 school row per tenant database.
-            $settings = $em->getRepository(School::class)->findAll();
-            
+            $settings = $em->getRepository(StoreSetting::class)->findAll();
             if (count($settings) > 0) {
-                $school = $settings[0]; // Get the first (and only) row
+                $store = $settings[0]; 
             }
         } catch (\Exception $e) {
-            // This catches errors if:
-            // - We are on the Landlord domain (table doesn't exist)
-            // - The tenant database is empty or new
-            $school = null;
+            $store = null;
         }
 
         return $this->render('security/login.html.twig', [
             'last_username' => $lastUsername,
             'error' => $error,
-            'school' => $school, // 💡 Pass this to the template
+            'store' => $store, // 🟢 Passed to Twig to show the store logo
         ]);
     }
 

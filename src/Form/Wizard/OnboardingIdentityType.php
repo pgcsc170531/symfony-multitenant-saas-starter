@@ -2,9 +2,9 @@
 
 namespace App\Form\Wizard;
 
-use App\Entity\Tenant\School;
+// 🟢 Make sure this points to your new StoreSetting entity!
+use App\Entity\Tenant\StoreSetting; 
 use Symfony\Component\Form\AbstractType;
-use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
 use Symfony\Component\Form\Extension\Core\Type\ColorType;
 use Symfony\Component\Form\Extension\Core\Type\EmailType;
 use Symfony\Component\Form\Extension\Core\Type\FileType;
@@ -23,32 +23,19 @@ class OnboardingIdentityType extends AbstractType
         $builder
             // 1. Core Identity
             ->add('name', TextType::class, [
-                'label' => 'School / College Name',
-                'attr' => ['placeholder' => 'e.g. Galaxy International College'],
+                'label' => 'Store / Business Name',
+                'attr' => ['placeholder' => 'e.g. Genesis Supermarket'],
                 'constraints' => [new NotBlank()]
-            ])
-            ->add('institutionType', ChoiceType::class, [
-                'label' => 'Institution Type',
-                'choices' => [
-                    'Secondary School (3 Terms)' => 'secondary',
-                    'Primary / Nursery (3 Terms)' => 'primary', // 🟢 Updated Label
-                    'College / Poly (2 Semesters)' => 'tertiary',
-                ],
-                'expanded' => true, // Radio Buttons
-                'multiple' => false,
-                'help' => 'Select <strong>Secondary or Primary</strong> for the standard 3-Term calendar.<br>Select <strong>College</strong> only for the Semester system.',
-                'help_html' => true, // 🟢 Allows HTML in the help message above
             ])
 
             // 2. Branding
-            ->add('motto', TextType::class, ['required' => false])
             ->add('primaryColor', ColorType::class, [
-                'label' => 'Brand Color',
+                'label' => 'Brand Color (For POS & Receipts)',
                 'html5' => true,
                 'attr' => ['class' => 'h-10 w-full cursor-pointer']
             ])
             ->add('logoFile', FileType::class, [
-                'label' => 'School Logo',
+                'label' => 'Store Logo',
                 'mapped' => false,
                 'required' => false,
                 'constraints' => [
@@ -69,7 +56,7 @@ class OnboardingIdentityType extends AbstractType
     public function configureOptions(OptionsResolver $resolver): void
     {
         $resolver->setDefaults([
-            'data_class' => School::class,
+            'data_class' => StoreSetting::class, // 🟢 Updated to match your new entity
         ]);
     }
 }

@@ -5,8 +5,6 @@ namespace App\Entity\Tenant;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 
-
-
 #[ORM\Entity]
 #[ORM\Table(name: 'product')]
 class Product
@@ -17,22 +15,16 @@ class Product
     private ?int $id = null;
 
     #[ORM\Column(name: 'name', length: 255)]
-    private ?string $name = null; // e.g. "Stabilo Pen", "JSS 1 Uniform"
+    private ?string $name = null;
 
-    // UNIFORM, BOOK, STATIONERY, UTILITY
     #[ORM\Column(name: 'category', length: 50)]
-    private ?string $category = 'STATIONERY';
+    private ?string $category = 'GENERAL';
 
     #[ORM\Column(name: 'stock_quantity')]
     private ?int $stockQuantity = 0;
 
     #[ORM\Column(name: 'unit_price', type: Types::DECIMAL, precision: 10, scale: 2)]
     private ?string $unitPrice = null;
-
-    // Optional: Is this product specific to a class? (e.g. JSS 1 Maths)
-    #[ORM\ManyToOne]
-    #[ORM\JoinColumn(name: 'classroom_id', nullable: true)]
-    private ?Classroom $classroom = null;
 
     public function getId(): ?int { return $this->id; }
 
@@ -47,7 +39,4 @@ class Product
 
     public function getUnitPrice(): ?string { return $this->unitPrice; }
     public function setUnitPrice(string $unitPrice): static { $this->unitPrice = $unitPrice; return $this; }
-
-    public function getClassroom(): ?Classroom { return $this->classroom; }
-    public function setClassroom(?Classroom $classroom): static { $this->classroom = $classroom; return $this; }
 }

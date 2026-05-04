@@ -13,25 +13,26 @@ class SubscriptionPayment
     #[ORM\Column]
     private ?int $id = null;
 
-    #[ORM\ManyToOne(targetEntity: School::class, inversedBy: 'subscriptionPayments')]
+    // 🟢 CHANGED: Mapped to Tenant
+    #[ORM\ManyToOne(targetEntity: Tenant::class, inversedBy: 'subscriptionPayments')]
     #[ORM\JoinColumn(nullable: false)]
-    private ?School $school = null;
+    private ?Tenant $tenant = null;
 
     #[ORM\ManyToOne(targetEntity: Plan::class)]
     #[ORM\JoinColumn(nullable: false)]
     private ?Plan $plan = null;
 
     #[ORM\Column(length: 50, unique: true)]
-    private ?string $reference = null; // e.g., SUB-8829
+    private ?string $reference = null;
 
     #[ORM\Column(type: 'decimal', precision: 12, scale: 2)]
     private ?string $amount = null;
 
     #[ORM\Column(length: 20)]
-    private ?string $status = 'PENDING'; // PENDING, APPROVED, DECLINED
+    private ?string $status = 'PENDING';
 
     #[ORM\Column(length: 255, nullable: true)]
-    private ?string $proofOfPayment = null; // Filename of uploaded receipt
+    private ?string $proofOfPayment = null;
 
     #[ORM\Column(type: 'datetime_immutable')]
     private ?\DateTimeImmutable $createdAt = null;
@@ -39,15 +40,14 @@ class SubscriptionPayment
     #[ORM\Column(type: 'datetime', nullable: true)]
     private ?\DateTimeInterface $verifiedAt = null;
 
-    public function __construct()
-    {
+    public function __construct() {
         $this->createdAt = new \DateTimeImmutable();
         $this->reference = 'SUB-' . strtoupper(substr(uniqid(), -6));
     }
 
     public function getId(): ?int { return $this->id; }
-    public function getSchool(): ?School { return $this->school; }
-    public function setSchool(?School $school): static { $this->school = $school; return $this; }
+    public function getTenant(): ?Tenant { return $this->tenant; }
+    public function setTenant(?Tenant $tenant): static { $this->tenant = $tenant; return $this; }
     public function getPlan(): ?Plan { return $this->plan; }
     public function setPlan(?Plan $plan): static { $this->plan = $plan; return $this; }
     public function getReference(): ?string { return $this->reference; }

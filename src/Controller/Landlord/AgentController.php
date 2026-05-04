@@ -126,7 +126,7 @@ class AgentController extends AbstractController
         if ($this->isCsrfTokenValid('delete'.$agent->getId(), $request->request->get('_token'))) {
             
             // Safety Check: Don't delete if they have schools
-            if (!$agent->getSchools()->isEmpty()) {
+            if (!$agent->getTenants()->isEmpty()) {
                 $this->addFlash('error', 'Cannot delete Agent. They still have active schools assigned.');
                 return $this->redirectToRoute('landlord_agent_show', ['id' => $agent->getId()]);
             }

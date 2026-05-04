@@ -2,7 +2,7 @@
 
 namespace App\EventListener;
 
-use App\Entity\Landlord\School;
+use App\Entity\Landlord\Tenant;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
@@ -50,22 +50,22 @@ public function onKernelRequest(RequestEvent $event): void
         }
 
         // 4. DATABASE LOOKUP
-        $school = $this->landlordEm->getRepository(School::class)->findOneBy(['subdomain' => $subdomain]);
+        $tenant = $this->landlordEm->getRepository(Tenant::class)->findOneBy(['subdomain' => $subdomain]);
 
-        if (!$school) {
-            // If you reach here on edus.ng, it means the check in Step 2 FAILED.
-            throw new NotFoundHttpException("School '$subdomain' not found on $host. Expected Base: $baseDomain");
+        if (!$tenant) {
+            // If you reach here, the store subdomain doesn't exist in the database
+            throw new NotFoundHttpException("Store '$subdomain' not found on $host. Expected Base: $baseDomain");
         }
 
-        if (!$school->isActive()) {
-            throw new NotFoundHttpException("This school is currently inactive.");
+        if (!$tenant->isActive()) {
+            throw new NotFoundHttpException("This store is currently inactive.");
         }
 
         // 5. SWITCH CONNECTION
         $this->tenantConnection->close();
         
         $params = $this->tenantConnection->getParams();
-        $params['dbname'] = $school->getDatabaseName(); 
+        $params['dbname'] = $tenant->getDatabaseName(); 
         
         $reflector = new \ReflectionObject($this->tenantConnection);
         $property = $reflector->getProperty('params');

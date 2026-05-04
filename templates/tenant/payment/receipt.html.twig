@@ -7,13 +7,13 @@
     <style>
        @media print {
         body { 
-            background: white; 
+            background: white;
             -webkit-print-color-adjust: exact; /* Chrome/Safari */
             print-color-adjust: exact; /* Firefox */
         }
         .no-print { display: none !important; }
         .receipt-container { 
-            border: none; 
+            border: none;
             box-shadow: none; 
             margin: 0; 
             padding: 0;
@@ -46,7 +46,7 @@
 
     {# TOOLS (Hidden when printing) #}
     <div class="max-w-2xl mx-auto mb-6 flex justify-between items-center no-print">
-        <a href="{{ path('app_tenant_invoice_show', {id: invoice.id}) }}" class="text-gray-600 hover:text-gray-900 font-bold">
+        <a href="#" class="text-gray-600 hover:text-gray-900 font-bold">
             &larr; Back to Invoice
         </a>
         <button onclick="window.print()" class="bg-blue-600 text-white px-6 py-2 rounded shadow hover:bg-blue-700 font-bold">
@@ -64,7 +64,6 @@
             <div class="flex items-center gap-4">
                 {# LOGO #}
                 {% if logo %}
-                
                     <img src="{{ asset('uploads/logos/' ~ logo) }}" 
                     alt="{{ name }}" 
                     class="h-20 w-auto max-w-[120px] bg-white rounded p-1 object-contain">
