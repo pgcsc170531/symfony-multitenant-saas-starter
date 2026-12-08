@@ -650,6 +650,41 @@ and stock restored (96); **one demo set ("Combo Pack", code `ZZCOMBO`) is left i
 feature can be seen — remove it with `DELETE FROM product_sets WHERE code='ZZCOMBO'` (and its
 `product_set_items` rows).
 
+### 2.24 The daily report is compiled by Symfony, and the numbers match CI3 to the cent
+
+The report is not a query — it is a **snapshot** (`daily_reports`), so a late offline sync cannot rewrite
+yesterday's paper. `DailyReportRepository::compile()` is `Dailyreport_model::compile()` ported query by
+query: all eighteen aggregates, the same date window, returns stored negative, the same payment-method
+split (1 cash · 8 transfer · 10 POS · the rest "other"), and outstanding is the ONE balance rule summed
+over every customer rather than a second formula. Additive columns (`pos_total`) are written only when the
+install has them.
+
+**Proved by compiling the same day twice, once per app:**
+
+| field | CI3 | Symfony |
+|---|---|---|
+| total_sales | 7500.00 | 7500.00 |
+| cash_total | 4500.00 | 4500.00 |
+| transfer / other / pos | 0 / 0 / 0 | 0 / 0 / 0 |
+| total_expenses / repayments / debits | 0 / 1500 / 1500 | 0 / 1500 / 1500 |
+| total_returns / total_tax / outstanding | 0 / 0 / 0 | 0 / 0 / 0 |
+
+`php bin/console app:daily-report:compile --tenant=demo 2026-12-08 --outlet=1` prints what it stored, so a
+closing-time cron can compile yesterday without anybody opening a page.
+
+**The summary slip is live at the legacy URL** — `/dailyreport/sales_slip?detail=0&outlet_id=1` — and every
+figure on it matches the CI3 slip for the same day, down to "Items Sold" and "Orders". It carries the
+required `Salepoint.ng | 08066620283` footer (AGENTS.md §7.6).
+
+**Two things on that paper are still CI3-only, and the slip says so by leaving them out:**
+
+- the **opening / sold / closing** ledger block, which needs `_item_ledger()`'s reverse-stock walk
+  (`_stock_at_date_sum()`) — a printed financial block is the last place to guess, so it is not
+  half-ported;
+- the **A4 "with items"** variant, which prints that ledger in full.
+  The till's Print dropdown therefore stays out until both exist — a menu entry that prints the wrong
+  paper is worse than a menu missing an entry.
+
 ---
 
 ## 3. Per-controller coverage (`AGENTS.md` §9)

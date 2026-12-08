@@ -1,0 +1,91 @@
+{% set r = report %}
+<!DOCTYPE html>
+<html lang="{{ locale|slice(0,2) }}" dir="{{ dir }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ t.daily_sales_report }} — {{ date|date('d M Y') }}</title>
+    <link rel="stylesheet" href="/assets/css/app.css?v={{ css_ver|default(1) }}">
+    <style>
+        /* Printing wins over the utility classes, as in the legacy slip. */
+        @media print {
+            .no-print { display: none !important; }
+            body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-900">
+{# The legacy slip is 80 mm wide on the receipt printer and A4 only for the
+   itemised variant, which is not ported yet. Same wrapper, same classes. #}
+<div class="mx-auto my-6 max-w-[80mm] bg-white p-4 shadow-md">
+
+    <div class="no-print mb-4 flex justify-end gap-2">
+        <button type="button" onclick="window.print()" class="rounded-lg bg-gray-900 px-4 py-2 text-sm font-medium text-white">{{ t.print }}</button>
+        <button type="button" onclick="window.close()" class="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700">{{ t.close }}</button>
+    </div>
+
+    <div class="text-center text-xs leading-snug">
+        {% if shop.logo %}
+            <img src="/assets/img/logo/{{ shop.logo }}" class="mx-auto h-12 w-auto object-contain" alt="">
+        {% endif %}
+        <h1 class="mt-1 text-sm font-bold uppercase">{{ shop.name }}</h1>
+        <h2 class="mt-1 text-sm font-bold uppercase">{{ t.daily_sales_report }}</h2>
+        <p class="mt-1">{{ date|date('d M Y') }} · {{ outlet_label }}</p>
+    </div>
+
+    <div class="my-3 border-t-2 border-gray-800"></div>
+
+    <div class="space-y-1.5 text-xs">
+        <div class="flex justify-between border-b border-gray-300 pb-1">
+            <span class="text-gray-600">{{ t.today_sales }}</span>
+            <strong>{{ currency }} {{ r.total_sales|number_format(2) }}</strong>
+        </div>
+        <div class="flex justify-between">
+            <span class="text-gray-600">{{ t.cash }}</span>
+            <span>{{ currency }} {{ r.cash_total|number_format(2) }}</span>
+        </div>
+        <div class="flex justify-between">
+            <span class="text-gray-600">{{ t.transfer_bank }}</span>
+            <span>{{ currency }} {{ r.transfer_total|number_format(2) }}</span>
+        </div>
+        <div class="flex justify-between">
+            <span class="text-gray-600">{{ t.pos }}</span>
+            <span>{{ currency }} {{ pos_total|number_format(2) }}</span>
+        </div>
+        {% if other_rest > 0.005 %}
+        <div class="flex justify-between">
+            <span class="text-gray-600">{{ t.others }}</span>
+            <span>{{ currency }} {{ other_rest|number_format(2) }}</span>
+        </div>
+        {% endif %}
+        {% if r.total_debits != 0 %}
+        <div class="flex justify-between">
+            <span class="text-gray-600">{{ t.credit_sales_today }}</span>
+            <span>{{ currency }} {{ r.total_debits|number_format(2) }}</span>
+        </div>
+        {% endif %}
+        <div class="flex justify-between">
+            <span class="text-gray-600">{{ t.sold_items }}</span>
+            <span>{{ units_sold|number_format(0) }}</span>
+        </div>
+        <div class="flex justify-between">
+            <span class="text-gray-600">{{ t.orders }}</span>
+            <span>{{ order_count|number_format(0) }}</span>
+        </div>
+    </div>
+
+    {# The per-product ledger block the legacy slip prints when `detail = 1`.
+       It needs the reverse-stock walk, which is not ported, so the block stays
+       absent instead of printing zeros that look like real figures. #}
+
+    <div class="my-3 border-t border-gray-300"></div>
+    {# AGENTS.md §7.6: the slip belongs to the subscriber, so the shop's own name
+       closes it and the software's mark appears only in this one footer line. #}
+    <div class="border-t border-gray-300 px-1 py-2 text-center text-[10px] text-gray-500">
+        <img src="/assets/img/logo/favicon.svg" width="12" height="12" alt="{{ brand }}"
+             style="display:inline-block;vertical-align:-1px;margin-right:3px;-webkit-print-color-adjust:exact;print-color-adjust:exact;">
+        {{ brand }}.ng | 08066620283
+    </div>
+</div>
+</body>
+</html>
