@@ -118,6 +118,17 @@
 
                         <div class="min-h-0 flex-1 divide-y divide-gray-100 overflow-y-auto overscroll-contain">
                             <template x-for="(it, i) in items" :key="it.code + '-' + i">
+                            <div>
+                                {# Set group header — only above the FIRST member of the group,
+                                   so the cashier sees that these lines came from a set. #}
+                                <div x-show="setStart(i)" x-cloak class="flex items-center justify-between bg-amber-50 px-2 py-1 text-[11px] font-semibold text-amber-800 sm:px-3">
+                                    <span>
+                                        <span x-text="setNameOf(it.setRef)"></span>
+                                        <span class="font-normal text-amber-700">· <span x-text="setHeader(it.setRef)"></span></span>
+                                    </span>
+                                    <button type="button" @click="removeSet(it.setRef)"
+                                            class="rounded px-1 text-[11px] font-medium text-amber-900 underline hover:text-amber-700">{{ t.remove_set }}</button>
+                                </div>
                                 <div class="pos-cart-row grid grid-cols-12 items-center gap-x-1 gap-y-1.5 px-2 py-2 sm:gap-y-0 sm:px-3">
                                     <div class="col-span-12 min-w-0 sm:col-span-5">
                                         <div class="rounded bg-accent px-2 py-1 text-sm font-medium text-white">
@@ -135,6 +146,7 @@
                                         <button type="button" @click="remove(i)" class="rounded px-1 text-base font-bold text-red-600 hover:text-red-800">✕</button>
                                     </div>
                                 </div>
+                            </div>
                             </template>
                             <div x-show="items.length === 0" class="px-4 py-6 text-center text-sm text-gray-400">{{ t.please_add_product }}</div>
                         </div>
@@ -182,6 +194,45 @@
                                    class="w-full rounded-lg border border-gray-400 px-3 py-2 text-base focus:border-gray-600 focus:outline-none">
                         </div>
                         <div class="min-h-0 flex-1 overflow-y-auto p-4">
+                            {% if collection_sale and sets is not empty %}
+                            {# Collection (Set) Sale — tapping a set drops its members into
+                               the cart. A set that cannot be built stays on the shelf as a
+                               greyed tile that explains itself, because "why can I not sell
+                               this?" is the question the cashier has to answer out loud. #}
+                            <div class="mb-4">
+                                <div class="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">{{ t.collection_sets }}</div>
+                                <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+                                    {% for ps in sets %}
+                                    <button type="button"
+                                            {% if ps.sellable %}@click="addSet('{{ ps.code|e('js') }}')"{% else %}@click="showSetReasonNow('{{ ps.name|e('js') }}', '{{ ps.reason|e('js') }}')"{% endif %}
+                                            x-show="matchesSet('{{ ps.name|lower|e('js') }}', '{{ ps.code|lower|e('js') }}')"
+                                            title="{{ ps.reason }}"
+                                            class="rounded-lg border px-2 py-3 text-center shadow-sm transition {{ ps.sellable ? 'border-amber-300 bg-amber-50 hover:border-amber-500 hover:bg-amber-100' : 'cursor-not-allowed border-gray-200 bg-gray-100 opacity-70' }}">
+                                        <div class="text-[10px] font-bold uppercase tracking-wide {{ ps.sellable ? 'text-amber-700' : 'text-gray-500' }}">{{ t.set }} ×{{ ps.members|length }}</div>
+                                        <div class="mt-1 text-sm font-semibold text-gray-800">{{ ps.name }}</div>
+                                        <div class="mt-1 text-base font-bold {{ ps.sellable ? 'text-amber-800' : 'text-gray-500' }}" x-text="money(setTotal('{{ ps.code|e('js') }}'))"></div>
+                                        {% if ps.sellable %}
+                                        <div class="mt-0.5 text-[11px] font-semibold text-amber-700">{{ ps.sets_available }} {{ t.sets }}</div>
+                                        {% else %}
+                                        <div class="mt-0.5 text-[11px] font-semibold text-red-700">{{ t.not_sellable }}</div>
+                                        {% endif %}
+                                    </button>
+                                    {% endfor %}
+                                </div>
+                            </div>
+
+                            <div x-show="setReasonOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+                                <div class="w-full max-w-md rounded-xl bg-white p-5 shadow-xl" @click.outside="setReasonOpen = false">
+                                    <div class="text-xs font-bold uppercase tracking-wide text-red-700">{{ t.set_out_of_stock }}</div>
+                                    <div class="mt-1 text-base font-semibold text-gray-900" x-text="setReasonTitle"></div>
+                                    <div class="mt-2 text-sm text-gray-700" x-text="setReasonText"></div>
+                                    <div class="mt-4 text-right">
+                                        <button type="button" @click="setReasonOpen = false" class="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-dark">OK</button>
+                                    </div>
+                                </div>
+                            </div>
+                            {% endif %}
+
                             <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
                                 <template x-for="p in products" :key="p.code">
                                     <button type="button" @click="add(p)"

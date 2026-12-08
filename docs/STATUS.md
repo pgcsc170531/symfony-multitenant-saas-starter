@@ -621,6 +621,35 @@ collection sets, and the offline engine. The sales slip is not a styling gap —
 daily report (`Dailyreport_model::get_report()`), so it belongs with the Reports phase rather than being
 half-built here.
 
+### 2.23 Collection sets — and the silent check that was eating them
+
+Sets are the last thing a shop could sell on the CodeIgniter till and not on this one. Ported with the
+legacy rules intact, because they are what a cashier reads out to a customer:
+
+- `SetRepository::forOutlet()` is `Constant_model::sets_for_outlet()` — same availability maths
+  (`sets_available` = smallest `floor(stock / required)` across the members), same three sentences
+  ("No items in this set yet.", "Not available any more: …", "Coke needs 2, 1 in stock").
+- `collection_sale` gates the whole feature; a set that cannot be built still appears as a **greyed tile
+  that explains itself**, because "why can I not sell this?" is a question asked at the counter.
+- Tapping a set drops each member in as its **own cart line** with a shared `setRef`, so the amber group
+  header ("Combo Pack · 48 Sets / Remove set") removes exactly that set and never a line added by hand.
+  The line price is the cashier's price mode (retail or wholesale), as before.
+
+**The bug this exposed is the important part.** `SaleRepository::columnExists()` asked Doctrine's schema
+manager whether `order_items.set_code` existed. It answered **no** — without raising — so every sold line
+lost its set, while the till showed the group perfectly. A raw DBAL connection to the same database
+answered correctly, which is what made it look like the write path was fine. The check now asks
+`information_schema` (cached per request), and order `33` recorded `ZZCOMBO#1` as proof. The same
+`schemaManager` habit was the reason the set grid rendered empty at first — `SetRepository` now probes
+with `SELECT 1 … LIMIT 1`.
+
+Verified end to end: tile `Set ×1 / Combo Pack / 3,000.00 / 48 Sets` → cart line qty 2 with the group
+header → `Remove set` empties the cart → a cash sale writes `order_items.set_code = ZZCOMBO#1`. A held
+bill keeps its `set_code` in `suspend_items` and gives it back on resume. The two test sales were deleted
+and stock restored (96); **one demo set ("Combo Pack", code `ZZCOMBO`) is left in the demo shop** so the
+feature can be seen — remove it with `DELETE FROM product_sets WHERE code='ZZCOMBO'` (and its
+`product_set_items` rows).
+
 ---
 
 ## 3. Per-controller coverage (`AGENTS.md` §9)

@@ -106,7 +106,7 @@ final class HoldRepository
         try {
             $rows = $this->db()->fetchAllAssociative(
                 'SELECT product_code, product_name, product_category, product_cost,
-                        qty, product_price
+                        qty, product_price, set_code
                    FROM suspend_items
                   WHERE suspend_id = ?
                   ORDER BY id ASC',
@@ -123,6 +123,7 @@ final class HoldRepository
             'cost' => (float) $r['product_cost'],
             'qty' => (float) $r['qty'],
             'price' => (float) $r['product_price'],
+            'set' => (string) ($r['set_code'] ?? ''),
         ], $rows);
     }
 
@@ -196,7 +197,7 @@ final class HoldRepository
                     throw new SaleRefused('Product ' . $code . ' no longer exists.', 'lines');
                 }
 
-                $db->insert('suspend_items', [
+                $item = [
                     'suspend_id' => $suspendId,
                     'product_code' => $code,
                     'product_name' => (string) $product['name'],
@@ -204,7 +205,15 @@ final class HoldRepository
                     'product_cost' => (float) $product['purchase_price'],
                     'qty' => $qty,
                     'product_price' => (string) ($line['price'] ?? '0'),
-                ]);
+                ];
+
+                // A held line keeps the set it came from, so resuming restores the
+                // group exactly as it was held.
+                if (isset($line['set']) && (string) $line['set'] !== '') {
+                    $item['set_code'] = (string) $line['set'];
+                }
+
+                $db->insert('suspend_items', $item);
             }
 
             $db->commit();

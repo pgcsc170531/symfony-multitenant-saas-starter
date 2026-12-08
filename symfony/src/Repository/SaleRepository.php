@@ -22,6 +22,9 @@ use Doctrine\DBAL\Connection;
  */
 final class SaleRepository
 {
+    /** @var array<string,bool> column checks, answered once per request */
+    private static array $columnCache = [];
+
     public function __construct(
         private readonly TenantContext $tenant,
         private readonly LedgerRepository $ledger,
@@ -503,18 +506,33 @@ final class SaleRepository
         }
     }
 
+    /**
+     * Does this install's table have that column?
+     *
+     * Asked of INFORMATION_SCHEMA, not of the schema manager: `listTableColumns()`
+     * failed here in a way that answered "no" instead of raising, so `set_code` was
+     * silently dropped from every sold line while the till showed the set. A cheap
+     * question deserves a cheap, honest answer — and the result is cached per
+     * request, because this is called once per item column.
+     */
     private function columnExists(string $table, string $column): bool
     {
-        try {
-            foreach ($this->db()->createSchemaManager()->listTableColumns($table) as $name => $_) {
-                if (strtolower((string) $name) === strtolower($column)) {
-                    return true;
-                }
-            }
-        } catch (\Throwable) {
-            return false;
+        $key = strtolower($table . '.' . $column);
+
+        if (isset(self::$columnCache[$key])) {
+            return self::$columnCache[$key];
         }
 
-        return false;
+        try {
+            $found = (int) $this->db()->fetchOne(
+                'SELECT COUNT(*) FROM information_schema.COLUMNS
+                  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?',
+                [$table, $column]
+            ) > 0;
+        } catch (\Throwable) {
+            $found = false;
+        }
+
+        return self::$columnCache[$key] = $found;
     }
 }

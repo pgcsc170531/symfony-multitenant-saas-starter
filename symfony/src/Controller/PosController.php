@@ -8,6 +8,7 @@ use App\Http\Json;
 use App\Repository\HoldRepository;
 use App\Repository\PosRepository;
 use App\Repository\SaleRepository;
+use App\Repository\SetRepository;
 use App\Repository\SettingRepository;
 use App\Security\Ci3SessionBridge;
 use App\Security\Permissions;
@@ -50,7 +51,8 @@ final class PosController extends AbstractController
         // Held bills (P3c).
         'hold', 'opened_hold', 'hold_ref_number', 'order_bill', 'bill_number',
         'sales_person', 'note', 'resume_bill', 'discard', 'today_sales',
-        'add_new_customer',
+        'add_new_customer', 'collection_sets', 'set', 'sets', 'not_sellable',
+        'remove_set', 'set_out_of_stock',
     ];
 
     public function __construct(
@@ -60,6 +62,7 @@ final class PosController extends AbstractController
         private readonly SettingRepository $setting,
         private readonly SaleRepository $sales,
         private readonly HoldRepository $holds,
+        private readonly SetRepository $sets,
         private readonly Permissions $permissions,
         private readonly Csrf $csrf,
         private readonly LocaleOverride $locale,
@@ -110,6 +113,7 @@ final class PosController extends AbstractController
         }
 
         $token = $this->csrf->token($request);
+        $collectionOn = $this->sets->enabled();
         $data = $this->payload->shell($user, 'pos', 'pos', self::STRINGS);
         $data += [
             'csrf' => $token,
@@ -119,6 +123,10 @@ final class PosController extends AbstractController
             'walk_in_id' => $this->setting->defaultCustomerId(),
             'currency' => $this->setting->currencySymbol(),
             'allow_hold' => $this->permissions->can($user, 'pos.hold'),
+            // Collection sets ride along with the page, like the legacy till's
+            // window.POS.sets: the tiles and the cart both read one list.
+            'collection_sale' => $collectionOn,
+            'sets' => array_values($collectionOn ? $this->sets->forOutlet($outletId) : []),
             'allow_add_customer' => $this->permissions->can($user, 'customers.add'),
             'pageJs' => '/assets/js/pages/pos.js',
         ];

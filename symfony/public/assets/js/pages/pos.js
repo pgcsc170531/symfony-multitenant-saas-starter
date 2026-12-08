@@ -29,6 +29,14 @@
                 currency: A.currency || '',
                 taxPercent: Number(A.tax_percent || 0),
 
+                /* ---- collection sets ---- */
+                sets: A.sets || [],
+                collectionSale: !!A.collection_sale,
+                setRefSeq: 0,
+                setReasonOpen: false,
+                setReasonTitle: '',
+                setReasonText: '',
+
                 /* ---- cart ---- */
                 items: [],
                 barcode: '',
@@ -359,7 +367,7 @@
                             method: 'POST',
                             headers: { 'X-CSRF-Token': A.csrf || '' },
                             body: {
-                                lines: this.items.map((it) => ({ code: it.code, price: it.price, qty: it.qty, set: '' })),
+                                lines: this.items.map((it) => ({ code: it.code, price: it.price, qty: it.qty, set: it.setRef || '' })),
                                 discount: this.discount,
                                 total: total,
                                 tax: Math.round(this.taxAmt() * 100) / 100,
@@ -399,6 +407,104 @@
                     this.customerName = '';
                     this.suspendId = '0';
                     this.payOpen = false;
+                },
+
+                /* ------------------------------------------------- collection sets */
+
+                setDef(code) {
+                    // A cart line carries "CODE#n" (one ref per set added), so the
+                    // definition is looked up by the code in front of the hash.
+                    const key = String(code || '').split('#')[0];
+
+                    return this.sets.find((x) => String(x.code) === key) || null;
+                },
+
+                /* The price printed on a set tile, in the cashier's price mode. */
+                setTotal(code) {
+                    const def = this.setDef(code);
+
+                    if (!def) { return 0; }
+
+                    return this.priceMode === 'wholesale' && def.wholesale_total > 0
+                        ? Number(def.wholesale_total)
+                        : Number(def.retail_total);
+                },
+
+                /* Set tiles filter with the product search, like the legacy grid. */
+                matchesSet(name, code) {
+                    const q = String(this.q || '').trim().toLowerCase();
+
+                    if (q === '') { return true; }
+
+                    return String(name).indexOf(q) >= 0 || String(code).indexOf(q) >= 0;
+                },
+
+                setNameOf(ref) {
+                    const def = this.setDef(ref);
+
+                    return def ? def.name : String(ref || '');
+                },
+
+                /* "2 of 3" — how many sets this line can still build from the shelf. */
+                setHeader(ref) {
+                    const def = this.setDef(ref);
+
+                    return def ? (def.sets_available + ' ' + (A.strings?.sets || 'sets')) : '';
+                },
+
+                /* Only the FIRST cart line of a set gets the amber header. */
+                setStart(i) {
+                    const it = this.items[i];
+
+                    if (!it || !it.setRef) { return false; }
+
+                    for (let k = 0; k < i; k++) {
+                        if (this.items[k].setRef === it.setRef) { return false; }
+                    }
+
+                    return true;
+                },
+
+                removeSet(ref) {
+                    if (!ref) { return; }
+                    this.items = this.items.filter((it) => it.setRef !== ref);
+                },
+
+                showSetReasonNow(name, reason) {
+                    this.setReasonTitle = name || '';
+                    this.setReasonText = reason || '';
+                    this.setReasonOpen = true;
+                },
+
+                /*
+                 * Put a whole set in the cart. Every member gets its OWN line and a
+                 * shared `setRef`, so "remove set" removes exactly the set and never
+                 * a line the cashier added by hand.
+                 */
+                addSet(code) {
+                    const def = this.setDef(code);
+
+                    if (!def) { this.toast(A.strings?.product_not_found || 'Set not found', 'error'); return; }
+
+                    if (!def.sellable) { this.showSetReasonNow(def.name, def.reason); return; }
+
+                    const useWholesale = this.priceMode === 'wholesale';
+                    const ref = code + '#' + (++this.setRefSeq);
+
+                    (def.members || []).forEach((m) => {
+                        const w = parseFloat(m.wholesale_price) || 0;
+                        const price = (useWholesale && w > 0) ? w : (parseFloat(m.price) || 0);
+
+                        this.items.push({
+                            code: m.pcode,
+                            name: m.name,
+                            category: '',
+                            price: Math.max(price, 0),
+                            qty: Number(m.required_qty) || 1,
+                            cost: 0,
+                            setRef: ref,
+                        });
+                    });
                 },
 
                 /*
@@ -475,7 +581,7 @@
                                 tax: Math.round(this.taxAmt() * 100) / 100,
                                 total: Math.round(this.grandTotal() * 100) / 100,
                                 qty: this.qtyTotal(),
-                                lines: this.items.map((it) => ({ code: it.code, price: it.price, qty: it.qty })),
+                                lines: this.items.map((it) => ({ code: it.code, price: it.price, qty: it.qty, set: it.setRef || '' })),
                             }
                         });
 
