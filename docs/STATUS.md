@@ -733,6 +733,40 @@ Two small things the port caught:
 - the parity gate failed as designed when the three routes appeared (`config/parity.yml stale`), so the
   ownership map was regenerated rather than left lying.
 
+### 2.27 The report screen uses tabs, and the rail actually says where you are
+
+The report view laid out flat is ~21 figures and 9 tables — eleven phone screens before "Top customers".
+It is now four tabs that group a question with its evidence, and **no figure moved into a hidden place**:
+Money (8 cards + payment methods + items sold + top customers), Costs (expenses / repayments / outstanding
++ both detail tables), Stock (stock-in + returns + both tables), People (cashier accountability + purchase
+orders).
+
+The strip is **the dashboard's own stock-watch strip** — same card, same `bg-accent-soft` chip with an
+accent ring, same 44 px target, same wrap. Two screens in one app must not have two ideas of what a tab
+looks like.
+
+**The rail selection was broken and is fixed.** Every screen passes the *child* nav key to the shell, and
+the report screens were passing the controller name (`dailyreport`) — so nothing was highlighted and the
+Reports group stayed closed. They now pass `daily_report`: the group opens on arrival and the link takes
+the active background (checked by computed style: `rgba(255,255,255,0.1)` on Daily Report, transparent on
+its siblings).
+
+**Responsive sweep, every Symfony screen at 360 / 390 / 414** (`scrollWidth − innerWidth` and any table
+clipped outside its own scroll box):
+
+| screen | 360 | 390 | 414 |
+|---|---|---|---|
+| `/dashboard` | ok | ok | ok |
+| `/customers/view` | ok | ok | ok |
+| `/pos?outlet=1` | ok | ok | ok |
+| `/dailyreport` | ok | ok | ok |
+| `/dailyreport/view` | ok | ok | ok |
+| slip `detail=0` | ok | ok | ok |
+| slip `detail=1` | ok | ok | ok |
+
+Tab behaviour checked at those widths too: four chips, one panel visible at a time, `aria-selected` moving
+with the click, strip 44 px and wrapping to two lines on a 390 px phone.
+
 ---
 
 ## 3. Per-controller coverage (`AGENTS.md` §9)

@@ -78,7 +78,7 @@ final class DailyReportController extends AbstractController
             ));
         }
 
-        $data = $this->payload->shell($user, $this->translator->t('daily_report', $user->locale), 'dailyreport', self::STRINGS);
+        $data = $this->payload->shell($user, $this->translator->t('daily_report', $user->locale), 'daily_report', self::STRINGS);
         $data += [
             'csrf' => $token,
             'currency' => $this->setting->currencySymbol(),
@@ -171,7 +171,7 @@ final class DailyReportController extends AbstractController
             'supplier', 'top_customers', 'sold_items', 'stock_in_items', 'unit_cost',
         ];
 
-        $data = $this->payload->shell($user, $this->translator->t('daily_report', $user->locale), 'dailyreport', $keys);
+        $data = $this->payload->shell($user, $this->translator->t('daily_report', $user->locale), 'daily_report', $keys);
         $data += [
             'csrf' => $token,
             'currency' => $this->setting->currencySymbol(),
