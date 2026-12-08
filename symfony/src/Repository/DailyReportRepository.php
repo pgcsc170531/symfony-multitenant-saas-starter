@@ -304,6 +304,16 @@ final class DailyReportRepository
             $data['pos_total'] = $pos;
         }
 
+        // 18b) The per-product ledger the slip's opening/sold/closing block prints.
+        // Snapshotted like everything else, so the paper never changes under the
+        // owner's hand. Skipped entirely on installs without the column.
+        if ($this->hasColumn('daily_reports', 'item_ledger')) {
+            $data['item_ledger'] = json_encode(
+                $this->itemLedger($date, $outletId),
+                JSON_UNESCAPED_UNICODE
+            );
+        }
+
         $existing = $this->db()->fetchAssociative(
             'SELECT id FROM daily_reports WHERE report_date = ? AND outlet_id = ? LIMIT 1',
             [$date, $outletId]
@@ -318,6 +328,208 @@ final class DailyReportRepository
         $this->db()->insert('daily_reports', $data);
 
         return (int) $this->db()->lastInsertId();
+    }
+
+    /**
+     * Stock at the END of a day for one product — `_stock_at_date_sum()`.
+     *
+     * `inventory` may legally hold several rows per (product_code, outlet), so the
+     * true stock is the SUM and never the first row. The day's figure is walked
+     * BACKWARDS from today's stock: add back what was sold after that day, take off
+     * what was received after it, and take off what was returned after it.
+     *
+     * Negative results clamp to 0, exactly as the legacy helper does.
+     */
+    public function stockAtDate(string $productCode, int $outletId, string $date): float
+    {
+        $targetEnd = $date . ' 23:59:59';
+        $outletSql = $outletId > 0 ? ' AND outlet_id = ?' : '';
+
+        try {
+            $current = (float) ($this->db()->fetchOne(
+                'SELECT COALESCE(SUM(qty), 0) FROM inventory WHERE product_code = ?' . $outletSql,
+                $outletId > 0 ? [$productCode, $outletId] : [$productCode]
+            ) ?: 0);
+
+            $salesAfter = (float) ($this->db()->fetchOne(
+                'SELECT COALESCE(SUM(oi.qty), 0)
+                   FROM order_items oi JOIN orders o ON o.id = oi.order_id
+                  WHERE oi.product_code = ? AND o.status = 1 AND o.ordered_datetime > ?'
+                    . ($outletId > 0 ? ' AND o.outlet_id = ?' : ''),
+                $outletId > 0 ? [$productCode, $targetEnd, $outletId] : [$productCode, $targetEnd]
+            ) ?: 0);
+
+            $purchasesAfter = (float) ($this->db()->fetchOne(
+                'SELECT COALESCE(SUM(poi.received_qty), 0)
+                   FROM purchase_order_items poi JOIN purchase_order po ON po.id = poi.po_id
+                  WHERE poi.product_code = ? AND po.received_datetime > ?'
+                    . ($outletId > 0 ? ' AND po.outlet_id = ?' : ''),
+                $outletId > 0 ? [$productCode, $targetEnd, $outletId] : [$productCode, $targetEnd]
+            ) ?: 0);
+
+            $returnsAfter = (float) ($this->db()->fetchOne(
+                'SELECT COALESCE(SUM(ri.qty), 0)
+                   FROM return_items ri JOIN orders o ON o.id = ri.order_id
+                  WHERE ri.product_code = ? AND o.status = 2 AND o.updated_datetime > ?'
+                    . ($outletId > 0 ? ' AND o.outlet_id = ?' : ''),
+                $outletId > 0 ? [$productCode, $targetEnd, $outletId] : [$productCode, $targetEnd]
+            ) ?: 0);
+        } catch (\Throwable) {
+            return 0.0;
+        }
+
+        $historic = $current + $salesAfter - $purchasesAfter - $returnsAfter;
+
+        return $historic < 0 ? 0.0 : $historic;
+    }
+
+    /**
+     * The day's per-product ledger: opening, add (received + returned), sold,
+     * closing, days-left (closing ÷ 7-day average), retail values and a variance
+     * when opening + add − sold does not match the reverse-computed closing stock.
+     *
+     * Only products that MOVED today are listed (sold, received or returned), which
+     * is what keeps the sheet short. Straight port of `_item_ledger()`.
+     *
+     * @return array<int,array<string,mixed>>
+     */
+    public function itemLedger(string $date, int $outletId = 0): array
+    {
+        $start = $date . ' 00:00:00';
+        $end = $date . ' 23:59:59';
+        $prevDate = date('Y-m-d', strtotime($date . ' -1 day'));
+        $sevenStart = date('Y-m-d', strtotime($date . ' -6 day')) . ' 00:00:00';
+
+        try {
+            $sold = $this->db()->fetchAllAssociative(
+                'SELECT oi.product_code, COALESCE(oi.product_name, \'\') AS name, SUM(oi.qty) AS qty
+                   FROM order_items oi JOIN orders o ON o.id = oi.order_id
+                  WHERE o.ordered_datetime >= ? AND o.ordered_datetime <= ? AND o.status = 1'
+                    . ($outletId > 0 ? ' AND o.outlet_id = ?' : '')
+                    . ' GROUP BY oi.product_code, oi.product_name',
+                $outletId > 0 ? [$start, $end, $outletId] : [$start, $end]
+            );
+
+            $received = $this->db()->fetchAllAssociative(
+                'SELECT poi.product_code, COALESCE(p.name, poi.product_code) AS name, SUM(poi.received_qty) AS qty
+                   FROM purchase_order_items poi
+                   JOIN purchase_order po ON po.id = poi.po_id
+                   LEFT JOIN products p ON p.code = poi.product_code
+                  WHERE po.received_datetime >= ? AND po.received_datetime <= ? AND poi.received_qty > 0'
+                    . ($outletId > 0 ? ' AND po.outlet_id = ?' : '')
+                    . ' GROUP BY poi.product_code, p.name',
+                $outletId > 0 ? [$start, $end, $outletId] : [$start, $end]
+            );
+
+            $returns = $this->db()->fetchAllAssociative(
+                'SELECT ri.product_code, COALESCE(p.name, ri.product_code) AS name, SUM(ri.qty) AS qty
+                   FROM return_items ri
+                   JOIN orders o ON o.id = ri.order_id
+                   LEFT JOIN products p ON p.code = ri.product_code
+                  WHERE o.ordered_datetime >= ? AND o.ordered_datetime <= ? AND o.status = 2'
+                    . ($outletId > 0 ? ' AND o.outlet_id = ?' : '')
+                    . ' GROUP BY ri.product_code, p.name',
+                $outletId > 0 ? [$start, $end, $outletId] : [$start, $end]
+            );
+
+            $seven = $this->db()->fetchAllAssociative(
+                'SELECT oi.product_code, SUM(oi.qty) AS qty
+                   FROM order_items oi JOIN orders o ON o.id = oi.order_id
+                  WHERE o.ordered_datetime >= ? AND o.ordered_datetime <= ? AND o.status = 1'
+                    . ($outletId > 0 ? ' AND o.outlet_id = ?' : '')
+                    . ' GROUP BY oi.product_code',
+                $outletId > 0 ? [$sevenStart, $end, $outletId] : [$sevenStart, $end]
+            );
+        } catch (\Throwable) {
+            return [];
+        }
+
+        $move = [];
+
+        foreach ([['rows' => $sold, 'key' => 'sold'], ['rows' => $received, 'key' => 'add'], ['rows' => $returns, 'key' => 'add']] as $group) {
+            foreach ($group['rows'] as $row) {
+                $code = (string) $row['product_code'];
+
+                if (!isset($move[$code])) {
+                    $move[$code] = ['name' => (string) $row['name'], 'sold' => 0.0, 'add' => 0.0];
+                }
+
+                $move[$code][$group['key']] += (float) $row['qty'];
+            }
+        }
+
+        if ($move === []) {
+            return [];
+        }
+
+        // Canonical names + retail prices for the moved products.
+        $codes = array_keys($move);
+        $nameMap = [];
+        $priceMap = [];
+
+        try {
+            $placeholders = implode(',', array_fill(0, \count($codes), '?'));
+            foreach ($this->db()->fetchAllAssociative(
+                'SELECT code, name, retail_price FROM products WHERE code IN (' . $placeholders . ')',
+                $codes
+            ) as $row) {
+                $nameMap[(string) $row['code']] = (string) $row['name'];
+                $priceMap[(string) $row['code']] = (float) $row['retail_price'];
+            }
+        } catch (\Throwable) {
+            // names/prices fall back to what the line carried
+        }
+
+        $sevenMap = [];
+        foreach ($seven as $row) {
+            $sevenMap[(string) $row['product_code']] = (float) $row['qty'];
+        }
+
+        $ledger = [];
+
+        foreach ($move as $code => $m) {
+            $name = ($nameMap[$code] ?? '') !== '' ? $nameMap[$code] : $m['name'];
+
+            $opening = $this->stockAtDate($code, $outletId, $prevDate);
+            $closingCross = $this->stockAtDate($code, $outletId, $date);
+
+            $soldQty = $m['sold'];
+            $addQty = $m['add'];
+            $closing = $opening + $addQty - $soldQty;
+
+            $variance = $closingCross - $closing;
+            if (abs($variance) < 0.001) {
+                $variance = null;
+            }
+
+            $avg = isset($sevenMap[$code]) ? ($sevenMap[$code] / 7.0) : 0.0;
+            $daysLeft = null;
+            if ($avg > 0) {
+                $daysLeft = ($closing > 0) ? round($closing / $avg) : 0;
+            }
+
+            $price = $priceMap[$code] ?? 0.0;
+
+            $ledger[] = [
+                'code' => $code,
+                'name' => $name,
+                'opening' => $opening,
+                'add' => $addQty,
+                'sold' => $soldQty,
+                'closing' => $closing,
+                'days_left' => $daysLeft,
+                'price' => $price,
+                'opening_value' => $opening * $price,
+                'sold_value' => $soldQty * $price,
+                'closing_value' => $closing * $price,
+                'value' => $closing * $price,
+                'variance' => $variance,
+            ];
+        }
+
+        usort($ledger, static fn (array $a, array $b): int => strcmp((string) $a['name'], (string) $b['name']));
+
+        return $ledger;
     }
 
     /** Decode the JSON columns so a view never has to. */

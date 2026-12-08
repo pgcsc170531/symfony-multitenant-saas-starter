@@ -685,6 +685,34 @@ required `Salepoint.ng | 08066620283` footer (AGENTS.md §7.6).
   The till's Print dropdown therefore stays out until both exist — a menu entry that prints the wrong
   paper is worse than a menu missing an entry.
 
+### 2.25 Both slips are complete, and the till's last nav entry is on
+
+The opening/sold/closing block is the one place on this paper where a guess would be invisible: every
+figure looks plausible. So it was ported from `_item_ledger()` and `_stock_at_date_sum()` line for line
+rather than approximated:
+
+- **The reverse walk.** Stock at the END of a day = today's stock **plus** what was sold after that day,
+  **minus** what was received after it, **minus** what was returned after it (`inventory` may hold several
+  rows per product, so the figure is always the SUM). Negative clamps to zero.
+- **The ledger row.** Only products that MOVED today are listed: opening, add (received + returned), sold,
+  closing, days-left (closing ÷ 7-day average), retail values, and a variance flag when
+  opening + add − sold does not match the reverse-computed closing.
+- **It is snapshotted** in `daily_reports.item_ledger`, so the paper cannot change after it is filed.
+
+The day reconciles on the demo data: **opening 100 + add 0 − sold 4 = closing 96**, which is exactly the
+stock on the shelf — the same four units the four `order_items` rows say were sold.
+
+Both variants now render at the legacy URL, from the legacy markup:
+
+| variant | what it prints |
+|---|---|
+| `?detail=0` | the 80 mm summary slip: totals, payment split, the opening/sold/closing block, brand footer |
+| `?detail=1` | the A4 sheet: shop header + "Prepared By", eight stat cards, three ledger cards, the per-product table with its **Total value** row, brand footer |
+
+With both slips real, the till finally carries the **Print Sales Report** dropdown — *Summary only* and
+*With items*, opening in a new window so the cart is never lost. That closes the last control the
+CodeIgniter till had and this one did not; the till's nav is now identical, control for control.
+
 ---
 
 ## 3. Per-controller coverage (`AGENTS.md` §9)

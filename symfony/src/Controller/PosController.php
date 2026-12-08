@@ -52,6 +52,7 @@ final class PosController extends AbstractController
         'hold', 'opened_hold', 'hold_ref_number', 'order_bill', 'bill_number',
         'sales_person', 'note', 'resume_bill', 'discard', 'today_sales',
         'add_new_customer', 'collection_sets', 'set', 'sets', 'not_sellable',
+        'print_sales_report', 'summary_only', 'with_items',
         'remove_set', 'set_out_of_stock',
     ];
 

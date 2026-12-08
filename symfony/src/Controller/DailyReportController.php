@@ -83,6 +83,26 @@ final class DailyReportController extends AbstractController
             ? (string) ($this->outletName($outletId) ?? ('Outlet #' . $outletId))
             : $this->t($user->locale, 'all_outlets');
 
+        // The opening / sold / closing totals the slip prints above the itemised
+        // table — computed from the SNAPSHOTTED ledger, never from live stock.
+        $ledger = is_array($report['item_ledger'] ?? null) ? $report['item_ledger'] : [];
+        $tot = ['open_qty' => 0.0, 'open_val' => 0.0, 'sold_qty' => 0.0, 'sold_val' => 0.0,
+                'close_qty' => 0.0, 'close_val' => 0.0];
+
+        foreach ($ledger as $it) {
+            $price = (float) ($it['price'] ?? 0);
+            $oq = (float) ($it['opening'] ?? 0);
+            $sq = (float) ($it['sold'] ?? 0);
+            $cq = (float) ($it['closing'] ?? 0);
+
+            $tot['open_qty'] += $oq;
+            $tot['open_val'] += (float) ($it['opening_value'] ?? ($oq * $price));
+            $tot['sold_qty'] += $sq;
+            $tot['sold_val'] += (float) ($it['sold_value'] ?? ($sq * $price));
+            $tot['close_qty'] += $cq;
+            $tot['close_val'] += (float) ($it['closing_value'] ?? ($cq * $price));
+        }
+
         $posTotal = (float) ($report['pos_total'] ?? 0);
         $otherTotal = (float) ($report['other_payment_total'] ?? 0);
 
@@ -101,6 +121,19 @@ final class DailyReportController extends AbstractController
                 'credit_sales_today' => $this->t($user->locale, 'credit_sales_today'),
                 'sold_items' => $this->t($user->locale, 'sold_items'),
                 'orders' => $this->t($user->locale, 'orders'),
+                'opening' => $this->t($user->locale, 'opening'),
+                'add' => $this->t($user->locale, 'add'),
+                'sold' => $this->t($user->locale, 'sold'),
+                'closing' => $this->t($user->locale, 'closing'),
+                'days_left' => $this->t($user->locale, 'days_left'),
+                'value' => $this->t($user->locale, 'value'),
+                'total_value' => $this->t($user->locale, 'total_value'),
+                'name' => $this->t($user->locale, 'name'),
+                'qty' => $this->t($user->locale, 'qty'),
+                'variance' => $this->t($user->locale, 'variance'),
+                'prepared_by' => $this->t($user->locale, 'prepared_by'),
+                'business_address' => $this->t($user->locale, 'business_address'),
+                'business_phone' => $this->t($user->locale, 'business_phone'),
             ],
             'date' => $date,
             'report' => $report,
@@ -108,13 +141,19 @@ final class DailyReportController extends AbstractController
             'order_count' => $orderCount,
             'units_sold' => $unitsSold,
             'pos_total' => $posTotal,
+            'detail' => ((int) $request->query->get('detail', '0')) === 1 ? 1 : 0,
+            'item_ledger' => $ledger,
+            'ledger_totals' => $tot,
             'other_rest' => $otherTotal - $posTotal,
             'currency' => $this->setting->currencySymbol(),
             'brand' => (string) ($_ENV['SP_BRAND'] ?? 'Salepoint'),
             'shop' => [
                 'name' => (string) $this->setting->get('site_name', ''),
                 'logo' => (string) $this->setting->get('site_logo', ''),
+                'address' => (string) $this->setting->get('business_address', ''),
+                'phone' => (string) $this->setting->get('business_phone', ''),
             ],
+            'prepared_by' => (string) $user->name,
         ]);
     }
 
