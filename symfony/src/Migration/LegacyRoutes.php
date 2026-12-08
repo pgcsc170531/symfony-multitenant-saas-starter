@@ -21,16 +21,38 @@ final class LegacyRoutes
     {
     }
 
-    /** Is this path (no leading slash, no query) a route the legacy app serves? */
+    /**
+     * Is this path (no leading slash, no query) a route the legacy app serves?
+     *
+     * Compared case-insensitively. CodeIgniter's own router is not, but real
+     * links are: `/products/printBarcode` is the method's actual spelling and
+     * `/products/printbarcode` is how the parity map records it. A 404 on a
+     * working print link would be our bug, not the shop's.
+     */
     public function owns(string $path): bool
     {
-        $path = trim($path, '/');
+        $path = strtolower(trim($path, '/'));
 
         if ($path === '') {
             return false;
         }
 
-        return isset($this->all()[$path]);
+        return isset(self::lowered($this->all())[$path]);
+    }
+
+    /**
+     * @param  array<string,mixed> $paths
+     * @return array<string,mixed>
+     */
+    private static function lowered(array $paths): array
+    {
+        $out = [];
+
+        foreach ($paths as $path => $owner) {
+            $out[strtolower((string) $path)] = $owner;
+        }
+
+        return $out;
     }
 
     /** @return array<string,string> */

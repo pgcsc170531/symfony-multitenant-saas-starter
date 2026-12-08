@@ -1,0 +1,38 @@
+{#
+  One page of products, drawn by the server.
+
+  Quantities are the SUM of every `inventory` row for that product (duplicate rows
+  are legal in this database), and money is formatted here so the first paint and
+  the JavaScript row look identical.
+#}
+{% for p in rows %}
+<tr>
+    <td class="hidden px-4 py-3 text-gray-600 md:table-cell">{{ p.code }}</td>
+    <td class="px-4 py-3 text-gray-900">{{ p.name }}</td>
+    <td class="hidden px-4 py-3 text-gray-600 md:table-cell">{{ p.category_name }}</td>
+    {% if show_purchase %}
+    <td class="px-4 py-3 text-right text-gray-900">{{ p.purchase_price|number_format(2, '.', ',') }}</td>
+    {% endif %}
+    {% if show_wholesale %}
+    <td class="px-4 py-3 text-right text-gray-900">{{ p.wholesale_price|number_format(2, '.', ',') }}</td>
+    {% endif %}
+    <td class="px-4 py-3 text-right text-gray-900">{{ p.retail_price|number_format(2, '.', ',') }}</td>
+    <td class="px-4 py-3 text-right text-gray-600">{{ p.qty|number_format(2, '.', ',') }}</td>
+    {% if show_expiry %}
+    <td class="px-4 py-3 text-gray-600">{{ p.exp_date ?: '—' }}</td>
+    {% endif %}
+    <td class="hidden px-4 py-3 text-gray-600 md:table-cell">{{ p.last_update ?: '-' }}</td>
+    <td class="px-4 py-3 whitespace-nowrap">
+        {% if can_edit %}
+        <button type="button" @click="openProductEdit('{{ p.code }}')"
+                class="cursor-pointer font-medium text-accent hover:text-accent-dark">{{ t.edit }}</button>
+        {% endif %}
+        <a href="/products/printBarcode?pcode={{ p.code|url_encode }}" target="_blank"
+           class="ms-3 cursor-pointer font-medium text-gray-700 hover:text-gray-900">{{ t.print_price_tag }}</a>
+    </td>
+</tr>
+{% else %}
+<tr>
+    <td colspan="10" class="px-4 py-6 text-center text-gray-400">{{ t.no_match_found }}</td>
+</tr>
+{% endfor %}

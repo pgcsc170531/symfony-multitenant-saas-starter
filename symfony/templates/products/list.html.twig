@@ -1,0 +1,154 @@
+{% extends 'layout.html.twig' %}
+
+{#
+  Products list — a direct port of `application/views/products_list.php`.
+
+  The first page is rendered by Twig (it must work with JavaScript off, and it is
+  the fastest first paint). Alpine then does what needs a round trip: the live
+  search (which replaces the tbody, never the page) and the inline editor.
+  Every control, label and column order is the legacy screen's — the shop has
+  been reading this table for years.
+#}
+{% block content %}
+<div class="w-full" x-data="productsPage()" @product-saved.window="onSaved()"
+     data-rows-url="/api/products"
+     data-expiry="{{ expiry }}"
+     data-page="{{ page }}" data-pages="{{ page_count }}"
+     data-shown="{{ rows|length }}" data-total="{{ total }}"
+     data-show-purchase="{{ show_purchase ? 1 : 0 }}"
+     data-show-wholesale="{{ show_wholesale ? 1 : 0 }}"
+     data-show-expiry="{{ show_expiry ? 1 : 0 }}"
+     data-can-edit="{{ can_edit ? 1 : 0 }}">
+
+    <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <h1 class="text-2xl font-semibold text-gray-900">{{ t.list_products }}</h1>
+        <div class="flex flex-wrap items-center gap-2">
+            <a href="/products/print_price_list" target="_blank"
+               class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                {{ t.print_price_list }}
+            </a>
+            {% if can_add %}
+            <a href="/products/addproduct"
+               class="inline-flex min-h-[44px] items-center rounded-lg bg-accent px-4 text-sm font-medium text-white hover:bg-accent-dark">
+                {{ t.add_product }}
+            </a>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="mb-4 flex flex-wrap items-center gap-2">
+        <input type="search" x-model="term" @focus="clearSearch()"
+               @input.debounce.300ms="search()" @keydown.enter.prevent="search()"
+               placeholder="{{ t.search }}..."
+               class="min-h-[44px] w-full max-w-xs rounded-lg border border-gray-300 px-3 text-base text-gray-900 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+        <button type="button" @click="reset()"
+                class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-medium text-gray-700 hover:bg-gray-50">
+            {{ t.reset }}
+        </button>
+
+        {% if show_expiry %}
+        <form method="get" action="/products/list_products" class="flex items-center gap-2">
+            <label for="expiry-filter" class="text-sm font-medium text-gray-700">{{ t.expiry_filter }}:</label>
+            <select id="expiry-filter" name="expiry" onchange="this.form.submit()"
+                    class="min-h-[44px] rounded-lg border border-gray-300 bg-white px-3 text-base">
+                <option value="0" {% if expiry == 0 %}selected{% endif %}>{{ t.all }}</option>
+                <option value="1" {% if expiry == 1 %}selected{% endif %}>{{ t.within_1_month }}</option>
+                <option value="2" {% if expiry == 2 %}selected{% endif %}>{{ t.within_2_months }}</option>
+                <option value="3" {% if expiry == 3 %}selected{% endif %}>{{ t.within_3_months }}</option>
+                <option value="4" {% if expiry == 4 %}selected{% endif %}>{{ t.within_4_months }}</option>
+            </select>
+        </form>
+        {% if expiry > 0 %}
+        <a href="/products/list_products" class="text-sm font-medium text-accent hover:text-accent-dark">{{ t.clear }}</a>
+        {% endif %}
+        {% endif %}
+    </div>
+
+    <div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div class="overflow-x-auto">
+            <table class="min-w-[720px] w-full divide-y divide-gray-200 text-sm">
+                <thead class="bg-gray-50 text-left">
+                    <tr>
+                        <th class="hidden px-4 py-3 font-medium text-gray-600 md:table-cell">{{ t.code }}</th>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.name }}</th>
+                        <th class="hidden px-4 py-3 font-medium text-gray-600 md:table-cell">{{ t.category }}</th>
+                        {% if show_purchase %}
+                        <th class="px-4 py-3 text-right font-medium text-gray-600">{{ t.cost }}</th>
+                        {% endif %}
+                        {% if show_wholesale %}
+                        <th class="px-4 py-3 text-right font-medium text-gray-600">{{ t.wholesale_price }}</th>
+                        {% endif %}
+                        <th class="px-4 py-3 text-right font-medium text-gray-600">{{ t.retail_price }}</th>
+                        <th class="px-4 py-3 text-right font-medium text-gray-600">{{ t.qty }}</th>
+                        {% if show_expiry %}
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.exp_date }}</th>
+                        {% endif %}
+                        <th class="hidden px-4 py-3 font-medium text-gray-600 md:table-cell">{{ t.last_update }}</th>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.action }}</th>
+                    </tr>
+                </thead>
+
+                <tbody id="product-rows" class="divide-y divide-gray-100" x-show="!searched">
+                    {% include 'products/_rows.html.twig' %}
+                </tbody>
+
+                <tbody class="divide-y divide-gray-100" x-show="searched" x-cloak>
+                    <template x-for="p in results" :key="p.id">
+                        <tr>
+                            <td class="hidden px-4 py-3 text-gray-600 md:table-cell" x-text="p.code"></td>
+                            <td class="px-4 py-3 text-gray-900" x-text="p.name"></td>
+                            <td class="hidden px-4 py-3 text-gray-600 md:table-cell" x-text="p.category_name"></td>
+                            {% if show_purchase %}
+                            <td class="px-4 py-3 text-right text-gray-900" x-text="money(p.purchase_price)"></td>
+                            {% endif %}
+                            {% if show_wholesale %}
+                            <td class="px-4 py-3 text-right text-gray-900" x-text="money(p.wholesale_price)"></td>
+                            {% endif %}
+                            <td class="px-4 py-3 text-right text-gray-900" x-text="money(p.retail_price)"></td>
+                            <td class="px-4 py-3 text-right text-gray-600" x-text="money(p.qty)"></td>
+                            {% if show_expiry %}
+                            <td class="px-4 py-3 text-gray-600" x-text="p.exp_date || '—'"></td>
+                            {% endif %}
+                            <td class="hidden px-4 py-3 text-gray-600 md:table-cell" x-text="p.last_update || '-'"></td>
+                            <td class="px-4 py-3 whitespace-nowrap">
+                                {% if can_edit %}
+                                <button type="button" @click="openProductEdit(p.code)"
+                                        class="cursor-pointer font-medium text-accent hover:text-accent-dark">{{ t.edit }}</button>
+                                {% endif %}
+                                <a :href="'/products/printBarcode?pcode=' + encodeURIComponent(p.code)" target="_blank"
+                                   class="ms-3 cursor-pointer font-medium text-gray-700 hover:text-gray-900">{{ t.print_price_tag }}</a>
+                            </td>
+                        </tr>
+                    </template>
+                    <tr x-show="searched && results.length === 0">
+                        <td colspan="10" class="px-4 py-6 text-center text-gray-400">{{ t.no_match_found }}</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 px-4 py-3" x-show="!searched">
+            <p class="text-xs text-gray-500">
+                {{ t.showing }} <span x-text="shown">{{ rows|length }}</span> / <span x-text="total">{{ total }}</span> {{ t.entries }}
+            </p>
+            <div class="flex items-center gap-2">
+                <button type="button" @click="load(page - 1)" :disabled="page <= 1 || loading"
+                        class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40">
+                    {{ t.previous }}
+                </button>
+                <span class="text-sm font-semibold text-gray-700">
+                    {{ t.page }} <span x-text="page">{{ page }}</span> {{ t.of }} <span x-text="pages">{{ page_count }}</span>
+                </span>
+                <button type="button" @click="load(page + 1)" :disabled="page >= pages || loading"
+                        class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40">
+                    {{ t.next }}
+                </button>
+            </div>
+        </div>
+    </div>
+
+    {% if can_edit %}
+    {% include 'products/_edit_modal.html.twig' %}
+    {% endif %}
+</div>
+{% endblock %}

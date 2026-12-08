@@ -1,0 +1,68 @@
+{% extends 'layout.html.twig' %}
+
+{# Product categories — port of `category_list.php`. #}
+{% block content %}
+<div class="w-full" x-data="categoryPage()" data-rows-url="/api/product-categories">
+
+    <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <h1 class="text-2xl font-semibold text-gray-900">{{ t.product_category }}</h1>
+        {% if can_add %}
+        <a href="/products/addproductcategory"
+           class="inline-flex min-h-[44px] items-center rounded-lg bg-accent px-4 text-sm font-medium text-white hover:bg-accent-dark">
+            {{ t.add_product_category }}
+        </a>
+        {% endif %}
+    </div>
+
+    <div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div class="overflow-x-auto">
+            <table class="min-w-[420px] w-full divide-y divide-gray-200 text-sm">
+                <thead class="bg-gray-50 text-left">
+                    <tr>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.name }}</th>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.status }}</th>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.action }}</th>
+                    </tr>
+                </thead>
+                <tbody id="category-rows" class="divide-y divide-gray-100">
+                    {% for c in rows %}
+                    <tr>
+                        <td class="px-4 py-3 text-gray-900">{{ c.name }}</td>
+                        <td class="px-4 py-3">
+                            {% if c.status == '1' %}
+                            <span class="font-medium text-emerald-700">{{ t.active }}</span>
+                            {% else %}
+                            <span class="font-medium text-red-600">{{ t.inactive }}</span>
+                            {% endif %}
+                        </td>
+                        <td class="px-4 py-3">
+                            <a href="/products/editproductcategory?id={{ c.id }}"
+                               class="cursor-pointer font-medium text-accent hover:text-accent-dark">{{ t.edit }}</a>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="3" class="px-4 py-6 text-center text-gray-400">{{ t.no_match_found }}</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 px-4 py-3">
+            <p class="text-xs text-gray-500">
+                {{ t.showing }} {{ rows|length }} / {{ total }} {{ t.entries }}
+            </p>
+            <div class="flex items-center gap-2">
+                <a href="/products/product_category?page={{ page - 1 }}"
+                   class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50 {% if page <= 1 %}pointer-events-none opacity-40{% endif %}">
+                    {{ t.previous }}
+                </a>
+                <span class="text-sm font-semibold text-gray-700">{{ t.page }} {{ page }} {{ t.of }} {{ page_count }}</span>
+                <a href="/products/product_category?page={{ page + 1 }}"
+                   class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50 {% if page >= page_count %}pointer-events-none opacity-40{% endif %}">
+                    {{ t.next }}
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

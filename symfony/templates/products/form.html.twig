@@ -1,0 +1,201 @@
+{% extends 'layout.html.twig' %}
+
+{#
+  Add / edit product — port of `product_add.php` and `product_edit.php`.
+
+  One template for both because they are the same form with different data; the
+  differences are `mode`, the code field (empty + optional auto-coding when
+  adding, read-only when editing) and the delete button.
+
+  The percentage helper is the legacy behaviour exactly: cost × (1 + pct/100),
+  rounded to the nearest ten for cost+retail shops. It only fills the retail box —
+  the operator can always type over it.
+#}
+{% block content %}
+{% set p = product ?? {} %}
+<div class="w-full"
+     x-data="productForm({
+        mode: '{{ mode }}',
+        id: {{ p.id ?? 0 }},
+        showPercentage: {{ show_percentage ? 'true' : 'false' }},
+        roundToTen: {{ round_to_ten ? 'true' : 'false' }},
+        purchase: '{{ p.purchase_price ?? '' }}',
+        percentage: '{{ p.percentage ?? '' }}',
+        retail: '{{ p.retail_price ?? '' }}'
+     })">
+
+    <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <h1 class="text-2xl font-semibold text-gray-900">
+            {% if mode == 'add' %}
+                {{ t.add_product }}
+            {% else %}
+                {{ t.edit_product }} : {{ p.code }}
+            {% endif %}
+        </h1>
+        <a href="/products/list_products"
+           class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-medium text-gray-700 hover:bg-gray-50">
+            {{ t.back }}
+        </a>
+    </div>
+
+    <form @submit.prevent="submit()" data-product-form
+          class="space-y-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
+        {% if mode == 'edit' %}<input type="hidden" name="id" value="{{ p.id }}">{% endif %}
+
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            {% if mode == 'edit' %}
+            <div>
+                <label class="mb-1 block text-sm font-medium text-gray-700" for="pf-code">{{ t.product_code }} <span class="text-red-600">*</span></label>
+                <input id="pf-code" type="text" name="code" readonly value="{{ p.code }}"
+                       class="w-full rounded-lg border border-gray-300 bg-gray-100 px-3 py-2 text-sm focus:outline-none">
+            </div>
+            {% elseif auto_code %}
+            <input type="hidden" name="code" value="">
+            <div class="sm:col-span-2">
+                <p class="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-gray-600">{{ t.auto_code_hint }}</p>
+            </div>
+            {% else %}
+            <div>
+                <label class="mb-1 block text-sm font-medium text-gray-700" for="pf-code">{{ t.product_code }} <span class="text-red-600">*</span></label>
+                <input id="pf-code" type="text" name="code" maxlength="250" required autocomplete="off"
+                       class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                <p class="mt-1 text-xs text-gray-500">{{ t.product_code_hint }}</p>
+            </div>
+            {% endif %}
+
+            <div>
+                <label class="mb-1 block text-sm font-medium text-gray-700" for="pf-name">{{ t.product_name }} <span class="text-red-600">*</span></label>
+                <input id="pf-name" type="text" name="name" required maxlength="250" value="{{ p.name ?? '' }}" autofocus
+                       class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+            </div>
+
+            <div>
+                <label class="mb-1 block text-sm font-medium text-gray-700" for="pf-cat">{{ t.product_category }} <span class="text-red-600">*</span></label>
+                <select id="pf-cat" name="category" required
+                        class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                    <option value="">{{ t.select_product_category }}</option>
+                    {% for c in categories %}
+                    <option value="{{ c.id }}" {% if (p.category ?? '') == c.id %}selected{% endif %}>{{ c.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div>
+                <label class="mb-1 block text-sm font-medium text-gray-700" for="pf-purchase">{{ t.purchase_price }} ({{ t.cost }}) <span class="text-red-600">*</span></label>
+                <input id="pf-purchase" type="text" name="purchase" x-model="purchase" @input="calcRetail()" required maxlength="250"
+                       class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+            </div>
+
+            {% if show_percentage %}
+            <div>
+                <label class="mb-1 block text-sm font-medium text-gray-700" for="pf-pct">{{ t.percentage }} (%)</label>
+                <input id="pf-pct" type="text" name="percentage" x-model="percentage" @input="calcRetail()" maxlength="10"
+                       class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+            </div>
+            {% endif %}
+
+            <div>
+                <label class="mb-1 block text-sm font-medium text-gray-700" for="pf-retail">{{ t.retail_price }} ({{ t.price }}) <span class="text-red-600">*</span></label>
+                <input id="pf-retail" type="text" name="retail" x-model="retail" required maxlength="250"
+                       class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+            </div>
+
+            {% if show_wholesale %}
+            <div>
+                <label class="mb-1 block text-sm font-medium text-gray-700" for="pf-wholesale">{{ t.wholesale_price }}</label>
+                <input id="pf-wholesale" type="text" name="wholesale" maxlength="250" value="{{ p.wholesale_price ?? '' }}"
+                       class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+            </div>
+            {% endif %}
+
+            {% if show_expiry %}
+            <div>
+                <label class="mb-1 block text-sm font-medium text-gray-700" for="pf-exp">{{ t.exp_date }}</label>
+                <input id="pf-exp" type="date" name="exp_date" value="{{ p.exp_date ?? '' }}"
+                       class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+            </div>
+            {% endif %}
+
+            {% if mode == 'edit' %}
+            <div>
+                <label class="mb-1 block text-sm font-medium text-gray-700" for="pf-status">{{ t.status }} <span class="text-red-600">*</span></label>
+                <select id="pf-status" name="status"
+                        class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                    <option value="1" {% if p.status == '1' %}selected{% endif %}>{{ t.active }}</option>
+                    <option value="0" {% if p.status == '0' %}selected{% endif %}>{{ t.inactive }}</option>
+                </select>
+            </div>
+            {% endif %}
+        </div>
+
+        <div>
+            <p class="mb-2 text-sm font-semibold text-gray-700">{{ mode == 'add' ? t.quantity : t.adjust_qty }}</p>
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                {% for o in outlets %}
+                <div>
+                    <label class="mb-1 block text-xs text-gray-500" for="pf-qty-{{ o.id }}">
+                        {{ o.name }}{% if mode == 'edit' %} ({{ t.current }}: {{ o.qty|number_format(2, '.', ',') }}){% endif %}
+                    </label>
+                    <input id="pf-qty-{{ o.id }}" type="number" step="0.01" min="0" name="qty[{{ o.id }}]"
+                           value="{% if mode == 'add' %}0{% else %}{% endif %}" placeholder="0"
+                           class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        {% if mode == 'edit' and (p.thumbnail ?? '') != '' and p.thumbnail != 'no_image.jpg' %}
+        <div class="flex items-center gap-3">
+            <span class="text-sm text-gray-500">{{ t.image }}</span>
+            <img src="/assets/upload/products/xsmall/{{ p.code }}/{{ p.thumbnail }}" alt=""
+                 class="h-16 w-16 rounded-lg border border-gray-200 object-cover">
+        </div>
+        {% endif %}
+
+        <p x-show="error" x-cloak class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" x-text="error"></p>
+
+        <div class="flex flex-wrap justify-end gap-2">
+            {% if mode == 'edit' and can_delete %}
+            <button type="button" @click="remove()" :disabled="saving"
+                    class="inline-flex min-h-[44px] items-center rounded-lg border border-red-200 bg-white px-5 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-60">
+                {{ t.delete_product }}
+            </button>
+            {% endif %}
+            <a href="/products/list_products"
+               class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 px-4 text-sm font-medium text-gray-700 hover:bg-gray-50">{{ t.back }}</a>
+            <button type="submit" :disabled="saving"
+                    class="inline-flex min-h-[44px] items-center rounded-lg bg-accent px-5 text-sm font-semibold text-white hover:bg-accent-dark disabled:opacity-60">
+                <span x-text="saving ? '{{ t.please_wait }}' : '{{ mode == 'add' ? t.add : t.update }}'"></span>
+            </button>
+        </div>
+    </form>
+
+    {% if mode == 'edit' %}
+    {# Stock by outlet. Legacy showed the FIRST row's qty here; the list and the
+       form above show the SUM, so this panel does too — one number per outlet. #}
+    <div class="mt-5 rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
+        <h2 class="mb-4 text-base font-semibold text-gray-900">{{ t.inventory_by_outlet }}</h2>
+        <div class="overflow-x-auto rounded-lg border border-gray-200">
+            <table class="min-w-[420px] w-full divide-y divide-gray-200 text-sm">
+                <thead class="bg-gray-50 text-left">
+                    <tr>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.outlets }}</th>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.inventory_count }}</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    {% for o in outlets %}
+                    <tr>
+                        <td class="px-4 py-3 text-gray-900">{{ o.name }}</td>
+                        <td class="px-4 py-3 text-gray-600">{{ o.qty|number_format(2, '.', ',') }}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="2" class="px-4 py-6 text-center text-gray-400">{{ t.no_match_found }}</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

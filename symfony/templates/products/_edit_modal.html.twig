@@ -1,0 +1,120 @@
+{#
+  The shared "Edit product" modal — a port of `includes/product_edit_modal.php`.
+
+  It loads its data from `/api/products/lookup?code=…` and saves to
+  `POST /api/products/{id}`, then fires `product-saved` so the list behind it can
+  refresh without a page reload.
+
+  NOT ported yet: the image upload box. The legacy screen resizes the photo with
+  GD into `xsmall/` and `small/` copies; this image has no GD and the uploads live
+  in the legacy `assets/upload/products` folder which the Symfony app does not
+  serve. The photo field therefore stays on the legacy full-edit screen (the
+  "Edit product ↗" link) until the media service lands — recorded in STATUS.md.
+#}
+<div x-data="productEditor()" data-product-editor="1"
+     @keydown.escape.window="close()">
+    <div x-show="open" x-cloak class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 p-3 sm:items-center sm:p-4">
+        <div @click.outside="close()"
+             class="max-h-[92dvh] w-full max-w-3xl overflow-y-auto overscroll-contain rounded-xl bg-white p-4 shadow-xl sm:p-6">
+
+            <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+                <h3 class="text-lg font-semibold text-gray-900">
+                    {{ t.edit_product }} : <span class="text-gray-500" x-text="form.code"></span>
+                </h3>
+                <button type="button" @click="close()" class="rounded-lg px-2 py-1 text-gray-400 hover:text-gray-600">✕</button>
+            </div>
+
+            <div x-show="loading" class="py-10 text-center text-sm text-gray-400">{{ t.loading }}</div>
+
+            <div x-show="!loading" x-cloak class="space-y-4">
+                <p x-show="error" x-cloak class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" x-text="error"></p>
+
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                    <div>
+                        <label class="mb-1 block text-sm font-medium text-gray-700" for="pe-code">{{ t.product_code }}</label>
+                        <input id="pe-code" type="text" :value="form.code" readonly
+                               class="w-full rounded-lg border border-gray-300 bg-gray-100 px-3 py-2 text-sm focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="mb-1 block text-sm font-medium text-gray-700" for="pe-name">{{ t.product_name }} <span class="text-red-600">*</span></label>
+                        <input id="pe-name" type="text" x-model="form.name" maxlength="250"
+                               class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                    </div>
+                    <div>
+                        <label class="mb-1 block text-sm font-medium text-gray-700" for="pe-cat">{{ t.category }} <span class="text-red-600">*</span></label>
+                        <select id="pe-cat" x-model="form.category"
+                                class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                            <option value="">{{ t.select_product_category }}</option>
+                            <template x-for="c in categories" :key="c.id">
+                                <option :value="String(c.id)" x-text="c.name"></option>
+                            </template>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="mb-1 block text-sm font-medium text-gray-700" for="pe-purchase">{{ t.purchase_price }} <span class="text-red-600">*</span></label>
+                        <input id="pe-purchase" type="text" x-model="form.purchase" @input="calcRetail()"
+                               class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                    </div>
+                    <div x-show="flags.show_percentage" x-cloak>
+                        <label class="mb-1 block text-sm font-medium text-gray-700" for="pe-pct">{{ t.percentage }} (%)</label>
+                        <input id="pe-pct" type="text" x-model="form.percentage" @input="calcRetail()" maxlength="10"
+                               class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                    </div>
+                    <div>
+                        <label class="mb-1 block text-sm font-medium text-gray-700" for="pe-retail">{{ t.retail_price }} <span class="text-red-600">*</span></label>
+                        <input id="pe-retail" type="text" x-model="form.retail"
+                               class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                    </div>
+                    <div x-show="flags.show_wholesale" x-cloak>
+                        <label class="mb-1 block text-sm font-medium text-gray-700" for="pe-wholesale">{{ t.wholesale_price }}</label>
+                        <input id="pe-wholesale" type="text" x-model="form.wholesale"
+                               class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                    </div>
+                    <div x-show="flags.show_expiry" x-cloak>
+                        <label class="mb-1 block text-sm font-medium text-gray-700" for="pe-exp">{{ t.exp_date }}</label>
+                        <input id="pe-exp" type="date" x-model="form.exp_date"
+                               class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                    </div>
+                    <div>
+                        <label class="mb-1 block text-sm font-medium text-gray-700" for="pe-status">{{ t.status }}</label>
+                        <select id="pe-status" x-model="form.status"
+                                class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                            <option value="1">{{ t.active }}</option>
+                            <option value="0">{{ t.inactive }}</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div x-show="outlets.length > 0" x-cloak>
+                    <p class="mb-2 text-sm font-semibold text-gray-700">{{ t.adjust_qty }}</p>
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                        <template x-for="o in outlets" :key="o.id">
+                            <div>
+                                <label class="mb-1 block text-xs text-gray-500">
+                                    <span x-text="o.name"></span> ({{ t.current }}: <span x-text="o.qty"></span>)
+                                </label>
+                                <input type="number" step="0.01" min="0" x-model="qty[o.id]" placeholder="0"
+                                       class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                            </div>
+                        </template>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-end gap-2 border-t border-gray-100 pt-4">
+                    <a :href="'/products/editproduct?id=' + form.id"
+                       class="me-auto text-sm font-medium text-accent hover:text-accent-dark">
+                        {{ t.edit_product }} ↗
+                    </a>
+                    <button type="button" @click="close()"
+                            class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 px-5 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                        {{ t.cancel }}
+                    </button>
+                    <button type="button" @click="save()" :disabled="saving"
+                            class="inline-flex min-h-[44px] items-center rounded-lg bg-accent px-5 text-sm font-semibold text-white hover:bg-accent-dark disabled:opacity-60">
+                        <span x-text="saving ? '{{ t.please_wait }}' : '{{ t.update }}'"></span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

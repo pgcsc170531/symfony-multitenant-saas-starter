@@ -808,6 +808,57 @@ list-report labels, so a word the template used was never translated. Every scre
 declares the exact label list it needs (`STOCK_STRINGS`), which makes a missing key fail
 in development instead of printing `outlet` on a shop's screen.
 
+### 2.30 Products are Symfony's (P4, first half)
+
+The product record is what the till, the stock reports and the purchase orders all
+hang off, so it is the right thing to port straight after the reports. Six screens
+moved, all on their original URLs:
+
+| URL | What it is |
+|---|---|
+| `/products/list_products` | the list: search, expiry filter, paging, inline editor |
+| `/products/addproduct` | add (stays open after saving, so the next item can be scanned) |
+| `/products/editproduct?id=` | full edit, stock per outlet, delete |
+| `/products/product_category` | category list |
+| `/products/addproductcategory` | add category |
+| `/products/editproductcategory?id=` | edit / delete category |
+
+Ten JSON endpoints behind them (`/api/products`, `/api/products/lookup`,
+`/api/products/{id}`, `/api/product-categories…`). Print windows
+(`printBarcode`, `print_price_list`) stay in CodeIgniter for now and the fallback
+hands them over — which is how a real bug surfaced: `/products/printBarcode` 404'd
+because the parity map records `products/printbarcode` in lower case and ownership
+was compared case-sensitively. `LegacyRoutes::owns()` now compares case-insensitively;
+a working print link must never 404 because of our spelling.
+
+**The rules that were carried over, not reinvented.** Code is the barcode on the
+packet (auto-coding only fills an empty box); a blank expiry is NULL and a blank
+optional price is 0, or strict-mode MySQL refuses the whole save; quantity is the
+SUM of every `inventory` row and an adjustment lands on the OLDEST row; deleting a
+product clears its stock rows first and leaves order/purchase/return history alone;
+the code of a product being deleted is read from the row, never from the request.
+
+**Verified against the database, not just the screen:** create wrote
+`ZZTESTUI / 150.00 / percentage 50` plus a complete stock row (`new_qty`,
+`new_qty_date`, `updatetime` — the NOT NULL trap that used to abort inserts);
+`+10` in the edit form took stock 4 → 14; delete removed the product **and** its
+`inventory` rows; duplicate code → 409, illegal characters → 422, blank name → 422,
+a write without the CSRF header → 403. Category add/edit/delete round-tripped. Both
+test products and the test category were removed afterwards; the demo data is back
+to one product in one category.
+
+360/390/414/768/1280: no horizontal scroll on any of the six screens, and the edit
+modal is 375 px wide at a 360 px viewport with the page still not scrolling
+sideways.
+
+**Known gap, recorded on purpose:** the product **image** box is not ported. The
+legacy screen resizes the photo with GD into `xsmall/` and `small/` copies inside
+`assets/upload/products`, and this PHP build has no GD and does not serve that
+folder. Rather than silently break thumbnails, the Symfony edit screen shows the
+existing thumbnail read-only and the modal links to the legacy full-edit screen
+(`Edit Product ↗`) where the upload still lives. This closes when the media service
+lands (GD in the image + a route for the shared uploads), not before.
+
 ---
 
 ## 3. Per-controller coverage (`AGENTS.md` §9)

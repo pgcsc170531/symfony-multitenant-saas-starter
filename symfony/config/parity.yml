@@ -349,6 +349,15 @@ symfony:
   - /api/pos/products
   - /api/pos/sale
   - /api/pos/today
+  - /api/product-categories
+  - /api/product-categories
+  - '/api/product-categories/{id}'
+  - '/api/product-categories/{id}'
+  - /api/products
+  - /api/products
+  - /api/products/lookup
+  - '/api/products/{id}'
+  - '/api/products/{id}'
   - /api/shell
   - /customers/view
   - /dailyreport
@@ -360,6 +369,13 @@ symfony:
   - /pos
   - /pos/view_hold
   - /pos/view_invoice
+  - /products
+  - /products/addproduct
+  - /products/addproductcategory
+  - /products/editproduct
+  - /products/editproductcategory
+  - /products/list_products
+  - /products/product_category
   - /reports/daily_stock
   - /shell-demo
   - '/{path}'
