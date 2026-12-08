@@ -1,0 +1,12 @@
+.git
+.gitignore
+.env
+.DS_Store
+.vscode
+node_modules
+application/cache/*
+application/logs/*
+!application/cache/index.html
+!application/logs/index.html
+docs/handout
+*.log

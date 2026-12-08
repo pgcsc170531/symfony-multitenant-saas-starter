@@ -43,6 +43,11 @@ final class DailyReportController extends AbstractController
     ) {
     }
 
+    private const STOCK_STRINGS = [
+        'daily_stock', 'date', 'outlet', 'all_outlets', 'get_report', 'product_name',
+        'price', 'current_qty', 'qty', 'value', 'no_records',
+    ];
+
     private const STRINGS = [
         'daily_report', 'date', 'choose_outlet', 'all_outlets', 'compile',
         'outlets', 'total_amount', 'stock', 'expenses', 'action', 'view',
@@ -169,6 +174,7 @@ final class DailyReportController extends AbstractController
             'po_number', 'supplier', 'top_customers', 'no_records', 'margin',
             'margin_percent', 'running_cost', 'purchase_orders_created', 'po_number',
             'supplier', 'top_customers', 'sold_items', 'stock_in_items', 'unit_cost',
+        'daily_stock', 'product_name', 'price', 'current_qty', 'value', 'get_report',
         ];
 
         $data = $this->payload->shell($user, $this->translator->t('daily_report', $user->locale), 'daily_report', $keys);
@@ -186,6 +192,57 @@ final class DailyReportController extends AbstractController
             'outlet_label' => $outletId > 0 ? ($this->outletName($outletId) ?? ('Outlet #' . $outletId)) : null,
             'pos_total' => (float) ($report['pos_total'] ?? 0),
             'other_rest' => (float) ($report['other_payment_total'] ?? 0) - (float) ($report['pos_total'] ?? 0),
+        ]), $token);
+    }
+
+    /**
+     * Daily Stock — `Reports::daily_stock()`.
+     *
+     * Every product in stock, with the quantity it HAD on the chosen day (the same
+     * reverse walk the sales slip uses) next to what is on the shelf now, because
+     * the two disagreeing is the whole point of the report.
+     */
+    #[Route('/reports/daily_stock', name: 'reports_daily_stock', methods: ['GET'])]
+    public function dailyStock(Request $request): Response
+    {
+        $user = $this->session->user($request);
+
+        if ($user === null) {
+            return $this->redirect('/');
+        }
+
+        $date = (string) $request->query->get('search_date', '');
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+            $date = date('Y-m-d');
+        }
+
+        // 0 = all outlets, which is what the legacy screen calls "-".
+        $outletId = (int) $request->query->get('outlet_id', '0');
+        if ($user->role !== 1) {
+            $outletId = (int) $user->outlet;
+        }
+
+        $user = $this->locale->apply($user, $request);
+        $token = $this->csrf->token($request);
+
+        $report = $this->reports->stockOnDate($date, $outletId);
+
+        $data = $this->payload->shell($user, $this->translator->t('daily_stock', $user->locale), 'daily_stock', self::STOCK_STRINGS);
+        $data += [
+            'csrf' => $token,
+            'currency' => $this->setting->currencySymbol(),
+            'pageJs' => '',
+        ];
+
+        return $this->csrf->attach($this->render('reports/daily_stock.html.twig', $data + [
+            'app_json' => json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            'rows' => $report['rows'],
+            'total_value' => $report['total_value'],
+            'current_total' => $report['current_total'],
+            'date' => $date,
+            'outlet_id' => $outletId,
+            'outlets' => $this->pos->outlets(),
+            'can_see_all_outlets' => $user->role === 1,
         ]), $token);
     }
 

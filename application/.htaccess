@@ -1,0 +1,15 @@
+# Deny all direct HTTP access to the CodeIgniter application directory.
+# Everything in here is included internally by index.php — no browser should
+# ever request it directly. Without this file, URLs such as
+#   /application/views/includes/product_edit_modal.php
+# are executed by PHP and leak absolute server paths in any error output.
+#
+# Works on Apache 2.4 (authz_core_module) and falls back to the 2.2 syntax.
+
+<IfModule mod_authz_core.c>
+    Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+</IfModule>

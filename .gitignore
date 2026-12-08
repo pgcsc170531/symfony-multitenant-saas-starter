@@ -19,3 +19,8 @@ error_log
 # local docker env
 .env
 
+
+# runtime cache + logs written by the containers (owned by www-data)
+application/cache/
+application/logs/
+symfony/var/

@@ -552,6 +552,89 @@ final class DailyReportRepository
         return $ledger;
     }
 
+    /**
+     * The Daily Stock report: every product in stock, with the quantity it had on a
+     * given day and what that was worth at retail.
+     *
+     * `$outletId === 0` means ALL outlets, and then the day's figure is the sum of
+     * each outlet's own walk — never a single call with outlet 0, because the
+     * reverse walk must respect the same scope as the current stock it starts from.
+     *
+     * @return array{rows: array<int,array<string,mixed>>, total_value: float, current_total: float}
+     */
+    public function stockOnDate(string $date, int $outletId = 0): array
+    {
+        try {
+            $invSql = 'SELECT product_code, SUM(qty) AS total_qty FROM inventory';
+            $invBind = [];
+
+            if ($outletId > 0) {
+                $invSql .= ' WHERE outlet_id = ?';
+                $invBind[] = $outletId;
+            }
+
+            $invSql .= ' GROUP BY product_code';
+
+            $current = [];
+            foreach ($this->db()->fetchAllAssociative($invSql, $invBind) as $row) {
+                $current[(string) $row['product_code']] = (float) $row['total_qty'];
+            }
+
+            if ($current === []) {
+                return ['rows' => [], 'total_value' => 0.0, 'current_total' => 0.0];
+            }
+
+            $outletIds = [$outletId];
+
+            if ($outletId === 0) {
+                $outletIds = array_map(
+                    static fn (array $o): int => (int) $o['id'],
+                    $this->db()->fetchAllAssociative('SELECT id FROM outlets ORDER BY id ASC')
+                );
+            }
+
+            $codes = array_keys($current);
+            $placeholders = implode(',', array_fill(0, \count($codes), '?'));
+
+            $products = $this->db()->fetchAllAssociative(
+                'SELECT code, name, retail_price FROM products WHERE code IN (' . $placeholders . ') ORDER BY name ASC',
+                $codes
+            );
+        } catch (\Throwable) {
+            return ['rows' => [], 'total_value' => 0.0, 'current_total' => 0.0];
+        }
+
+        $rows = [];
+        $totalValue = 0.0;
+        $currentTotal = 0.0;
+
+        foreach ($products as $product) {
+            $code = (string) $product['code'];
+            $price = (float) $product['retail_price'];
+            $currentQty = $current[$code] ?? 0.0;
+
+            $historyQty = 0.0;
+            foreach ($outletIds as $id) {
+                $historyQty += $this->stockAtDate($code, (int) $id, $date);
+            }
+
+            $value = $historyQty * $price;
+            $totalValue += $value;
+            $currentTotal += $currentQty * $price;
+
+            $rows[] = [
+                'code' => $code,
+                'name' => (string) $product['name'],
+                'price' => $price,
+                'current_qty' => $currentQty,
+                'history_qty' => $historyQty,
+                'value' => $value,
+            ];
+        }
+
+        return ['rows' => $rows, 'total_value' => $totalValue, 'current_total' => $currentTotal];
+    }
+
     /** Decode the JSON columns so a view never has to. */
     private function decode(array $row): array
     {

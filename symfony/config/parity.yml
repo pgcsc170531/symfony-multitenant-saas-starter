@@ -360,7 +360,9 @@ symfony:
   - /pos
   - /pos/view_hold
   - /pos/view_invoice
+  - /reports/daily_stock
   - /shell-demo
+  - '/{path}'
 moved:
   dashboard/index: /dashboard
   customers/view: /customers/view

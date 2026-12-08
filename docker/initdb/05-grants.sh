@@ -1,0 +1,51 @@
+#!/bin/bash
+# =============================================================================
+# 05 — privileges for the application user.
+#
+# The tenant databases are created by root (01 and 04), so the app user must be
+# granted access explicitly. In v1 every tenant shares one MySQL account; this
+# grant is the choke point where per-tenant users will replace it later.
+# =============================================================================
+set -e
+
+SQL=(mysql -uroot -p"${MYSQL_ROOT_PASSWORD}")
+
+# -----------------------------------------------------------------------------
+# Stage S4 changed the registry grants from database-level to table-level so
+# that landlord_audit can be INSERT+SELECT only. A database-level grant cannot
+# be partially revoked, so an install created by an earlier stage must drop it
+# first. On a fresh volume there is nothing to drop (MariaDB has no
+# "REVOKE IF EXISTS"), hence the explicit check.
+# -----------------------------------------------------------------------------
+DB_GRANTS=$("${SQL[@]}" -N -B -e \
+  "SELECT COUNT(*) FROM mysql.db WHERE Db = 'sp_landlord' AND User = '${MYSQL_USER}';")
+
+if [ "${DB_GRANTS}" != "0" ]; then
+  "${SQL[@]}" -e "REVOKE ALL PRIVILEGES ON \`sp_landlord\`.* FROM '${MYSQL_USER}'@'%';"
+fi
+
+"${SQL[@]}" -e "
+  GRANT SELECT, INSERT, UPDATE ON \`sp_landlord\`.\`tenants\`          TO '${MYSQL_USER}'@'%';
+  GRANT SELECT, INSERT, UPDATE ON \`sp_landlord\`.\`tenant_domains\`   TO '${MYSQL_USER}'@'%';
+  GRANT SELECT, INSERT, UPDATE ON \`sp_landlord\`.\`platform_hosts\`   TO '${MYSQL_USER}'@'%';
+  GRANT SELECT, INSERT, UPDATE ON \`sp_landlord\`.\`landlord_users\`   TO '${MYSQL_USER}'@'%';
+  GRANT SELECT, INSERT, UPDATE ON \`sp_landlord\`.\`plans\`            TO '${MYSQL_USER}'@'%';
+  GRANT SELECT, INSERT, UPDATE ON \`sp_landlord\`.\`subscriptions\`    TO '${MYSQL_USER}'@'%';
+  GRANT SELECT, INSERT, UPDATE ON \`sp_landlord\`.\`invoices\`         TO '${MYSQL_USER}'@'%';
+  GRANT SELECT, INSERT, UPDATE ON \`sp_landlord\`.\`provisioning_log\` TO '${MYSQL_USER}'@'%';
+  GRANT SELECT, INSERT, UPDATE ON \`sp_landlord\`.\`provisioning_queue\` TO '${MYSQL_USER}'@'%';
+  -- Stage S9: the shop's billing desk writes claims and notices, and the
+  -- console reads them. Invoices already carry the settlement columns.
+  GRANT SELECT, INSERT, UPDATE ON \`sp_landlord\`.\`invoice_lines\`      TO '${MYSQL_USER}'@'%';
+  GRANT SELECT, INSERT, UPDATE ON \`sp_landlord\`.\`invoice_payments\`   TO '${MYSQL_USER}'@'%';
+  GRANT SELECT, INSERT, UPDATE ON \`sp_landlord\`.\`billing_claims\`     TO '${MYSQL_USER}'@'%';
+  GRANT SELECT, INSERT, UPDATE ON \`sp_landlord\`.\`billing_notices\`    TO '${MYSQL_USER}'@'%';  GRANT SELECT, INSERT, UPDATE ON `sp_landlord`.`credit_notes`      TO '${MYSQL_USER}'@'%';  GRANT SELECT, INSERT, UPDATE ON \`sp_landlord\`.\`landlord_settings\`  TO '${MYSQL_USER}'@'%';
+  GRANT SELECT, INSERT         ON \`sp_landlord\`.\`landlord_audit\`   TO '${MYSQL_USER}'@'%';
+  -- Underscores are wildcards in MySQL grant names: escape them, or
+  -- sp_acme would also grant spXacme. sp_demo is granted (escaped) by the
+  -- image entrypoint from MYSQL_DATABASE; do not re-grant it here.
+  GRANT ALL PRIVILEGES ON \`sp\_acme\`.* TO '${MYSQL_USER}'@'%';
+  FLUSH PRIVILEGES;
+"
+
+echo "05-grants: application user ready"

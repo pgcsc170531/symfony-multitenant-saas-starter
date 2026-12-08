@@ -785,6 +785,29 @@ mistyped URL put `{"ok":false,…}` in a browser tab. The listener now answers a
 page (status, the plain-English sentence, a way back) while `/api/*`, XHR and `Accept: application/json`
 still get the envelope. Verified all three.
 
+### 2.29 Daily Stock is a real screen, not a redirect
+
+`/reports/daily_stock` was the last report still bounced to CodeIgniter. It is now
+Symfony's own screen: a date, an outlet filter (`All Outlets` sums each outlet's own
+reverse stock walk, so a shared product is never counted twice), and one row per product
+— name, retail price, **current** quantity, **quantity on the chosen date**, and value at
+that date's price. The footer carries the two totals the shop actually asks for: value of
+stock on that date, and what today's quantity is worth at retail.
+
+`DailyReportRepository::stockOnDate()` is the whole of it: the same reverse walk the item
+ledger uses, run from today back to the requested date, so this screen and the ledger can
+never disagree.
+
+Checked on `:8091` against `:8090` for 08 Dec 2026 / all outlets: `Demo Product 1,500.00
+96.00 96.00 144,000.00`, footer `₦ 144,000.00` twice — identical. 360/390/414/768/1280:
+no horizontal scroll, the five column headers wrap on phones.
+
+**A bug this exposed, worth remembering.** The screen threw a 500 with
+`Key "outlet" … does not exist` — the controller had asked `Payload::shell()` for the
+list-report labels, so a word the template used was never translated. Every screen now
+declares the exact label list it needs (`STOCK_STRINGS`), which makes a missing key fail
+in development instead of printing `outlet` on a shop's screen.
+
 ---
 
 ## 3. Per-controller coverage (`AGENTS.md` §9)

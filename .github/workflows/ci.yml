@@ -1,0 +1,81 @@
+name: CI
+
+# Nothing here deploys. It answers one question on every push and pull request:
+# does the money code still behave, do the help pages still point at real
+# routes, and does every PHP file still parse?
+#
+# The suite runs inside the same docker compose stack the developer uses, so CI
+# and a laptop cannot disagree about PHP version, extensions or the database.
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the stack
+        run: docker compose build
+
+      - name: Start the stack
+        run: docker compose up -d
+
+      - name: Wait for the database to accept connections
+        run: |
+          for i in $(seq 1 60); do
+            if docker compose exec -T db mysqladmin -uroot -psalepoint_root ping --silent >/dev/null 2>&1; then
+              echo "database ready"; break
+            fi
+            sleep 2
+          done
+
+      - name: Wait for the registry schema
+        run: |
+          for i in $(seq 1 60); do
+            n=$(docker compose exec -T db mysql -uroot -psalepoint_root -N -B \
+                -e "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA='sp_landlord' AND TABLE_NAME='invoices';" 2>/dev/null | tr -d '\r')
+            if [ "$n" = "1" ]; then echo "schema ready"; break; fi
+            sleep 2
+          done
+
+      - name: PHP syntax check (every file in the app)
+        run: |
+          fail=0
+          while IFS= read -r f; do
+            if ! docker compose exec -T app php -l "$f" >/dev/null; then
+              echo "::error file=$f::PHP syntax error"
+              fail=1
+            fi
+          done < <(git ls-files '*.php' | grep -v '^vendor/')
+          exit $fail
+
+      - name: Money-path tests (billing ledger, credit notes, migration guard)
+        run: docker compose exec -T app php index.php tests all
+
+      - name: Remove the throwaway tenants the tests created
+        if: always()
+        run: ./tools/purge-test-tenants.sh
+
+      - name: Help pages point at real routes
+        run: docker compose exec -T app php tools/check_help.php
+
+      - name: Homepage translations are complete (EN -> FR/AR)
+        run: docker compose exec -T app php tools/check_home_i18n.php
+
+      - name: Stack logs on failure
+        if: failure()
+        run: docker compose logs --no-color --tail=200
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose down -v

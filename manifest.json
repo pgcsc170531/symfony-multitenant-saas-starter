@@ -1,0 +1,31 @@
+{
+	"name": "Salepoint POS",
+	"short_name": "Salepoint",
+	"description": "Point of sale that keeps selling when the internet drops.",
+	"start_url": "./pos",
+	"scope": "./",
+	"display": "standalone",
+	"orientation": "any",
+	"background_color": "#e5e7eb",
+	"theme_color": "#111827",
+	"icons": [
+		{
+			"src": "./assets/img/logo/icon-192.png",
+			"sizes": "192x192",
+			"type": "image/png",
+			"purpose": "any"
+		},
+		{
+			"src": "./assets/img/logo/icon-512.png",
+			"sizes": "512x512",
+			"type": "image/png",
+			"purpose": "any"
+		},
+		{
+			"src": "./assets/img/logo/icon-maskable-512.png",
+			"sizes": "512x512",
+			"type": "image/png",
+			"purpose": "maskable"
+		}
+	]
+}
