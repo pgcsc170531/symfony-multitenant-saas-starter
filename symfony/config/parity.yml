@@ -342,13 +342,23 @@ symfony:
   - /api/dashboard/notifications
   - /api/health
   - /api/pos/customers
+  - /api/pos/hold
+  - /api/pos/hold
+  - /api/pos/hold/discard
+  - /api/pos/holds
   - /api/pos/products
   - /api/pos/sale
+  - /api/pos/today
   - /api/shell
   - /customers/view
+  - /dailyreport
+  - /dailyreport/compile
+  - /dailyreport/sales_slip
+  - /dailyreport/view
   - /dashboard
   - /health
   - /pos
+  - /pos/view_hold
   - /pos/view_invoice
   - /shell-demo
 moved:

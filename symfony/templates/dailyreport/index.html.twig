@@ -1,0 +1,74 @@
+{% extends 'layout.html.twig' %}
+
+{% block content %}
+<div class="w-full">
+
+    <div class="mb-6">
+        <h1 class="text-xl font-semibold text-gray-900 sm:text-2xl">{{ t.daily_report }}</h1>
+    </div>
+
+    {# Compile is a GET, exactly as it is in the legacy screen: shops have that URL
+       in their notes and their cron, and this form must keep producing it. #}
+    <form action="/dailyreport/compile" method="get"
+          class="mb-6 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div>
+                <label class="mb-1 block text-sm font-medium text-gray-700" for="dr-date">{{ t.date }}</label>
+                <input id="dr-date" type="date" name="date" value="{{ today }}"
+                       class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-gray-500 focus:outline-none">
+            </div>
+            <div>
+                <label class="mb-1 block text-sm font-medium text-gray-700" for="dr-outlet">{{ t.choose_outlet }}</label>
+                <select id="dr-outlet" name="outlet_id"
+                        class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-gray-500 focus:outline-none">
+                    {% if can_see_all_outlets %}
+                    <option value="0">{{ t.all_outlets }}</option>
+                    {% endif %}
+                    {% for o in outlets %}
+                    <option value="{{ o.id }}">{{ o.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="flex items-end">
+                <button type="submit" class="w-full rounded-lg bg-accent px-4 py-2.5 text-sm font-medium text-white hover:bg-accent-dark">{{ t.compile }}</button>
+            </div>
+        </div>
+    </form>
+
+    <div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-gray-200 text-sm">
+                <thead class="bg-gray-50 text-left">
+                    <tr>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.date }}</th>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.outlets }}</th>
+                        <th class="px-4 py-3 text-right font-medium text-gray-600">{{ t.total_amount }}</th>
+                        <th class="px-4 py-3 text-right font-medium text-gray-600">{{ t.stock }}</th>
+                        <th class="px-4 py-3 text-right font-medium text-gray-600">{{ t.expenses }}</th>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.action }}</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    {% for r in reports %}
+                    <tr>
+                        <td class="px-4 py-3 font-medium text-gray-900">{{ r.report_date|date('d M Y') }}</td>
+                        <td class="px-4 py-3 text-gray-600">{{ r.outlet_id == 0 ? t.all_outlets : r.outlet_id }}</td>
+                        <td class="px-4 py-3 text-right text-gray-900">{{ r.total_sales|number_format(2) }}</td>
+                        <td class="px-4 py-3 text-right text-gray-900">{{ r.total_stock_in|number_format(2) }}</td>
+                        <td class="px-4 py-3 text-right text-gray-900">{{ r.total_expenses|number_format(2) }}</td>
+                        <td class="px-4 py-3 whitespace-nowrap">
+                            <a href="/dailyreport/view?date={{ r.report_date }}&outlet_id={{ r.outlet_id }}"
+                               class="font-medium text-accent hover:text-accent-dark">{{ t.view }}</a>
+                            <a href="/dailyreport/sales_slip?detail=1&date={{ r.report_date }}&outlet_id={{ r.outlet_id }}"
+                               target="_blank" class="ms-3 font-medium text-gray-700 hover:text-gray-900">PDF</a>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="6" class="px-4 py-8 text-center text-gray-400">{{ t.no_records }}</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

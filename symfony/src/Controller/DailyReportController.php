@@ -2,10 +2,13 @@
 
 namespace App\Controller;
 
+use App\Http\AppPayload;
+use App\Http\Csrf;
 use App\Repository\DailyReportRepository;
 use App\Repository\PosRepository;
 use App\Repository\SettingRepository;
 use App\Security\Ci3SessionBridge;
+use App\Security\Permissions;
 use App\Ui\LocaleOverride;
 use App\Ui\Translator;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -34,7 +37,156 @@ final class DailyReportController extends AbstractController
         private readonly LocaleOverride $locale,
         private readonly Translator $translator,
         private readonly PosRepository $pos,
+        private readonly Permissions $permissions,
+        private readonly AppPayload $payload,
+        private readonly Csrf $csrf,
     ) {
+    }
+
+    private const STRINGS = [
+        'daily_report', 'date', 'choose_outlet', 'all_outlets', 'compile',
+        'outlets', 'total_amount', 'stock', 'expenses', 'action', 'view',
+        'no_records', 'reports',
+    ];
+
+    /**
+     * The report screen — the compiled days, and the button that compiles one.
+     *
+     * Same shape as `Dailyreport::index()`: a date + outlet form on top of a table of
+     * the last thirty snapshots. Compiling is a GET, exactly as it is in CI3, because
+     * that is the URL every shop already has bookmarked and in their cron notes.
+     */
+    #[Route('/dailyreport', name: 'dailyreport', methods: ['GET'])]
+    public function index(Request $request): Response
+    {
+        $user = $this->session->user($request);
+
+        if ($user === null) {
+            return $this->redirect('/');
+        }
+
+        $user = $this->locale->apply($user, $request);
+        $token = $this->csrf->token($request);
+
+        $reports = $this->reports->recent(30);
+
+        // A branch operator only ever sees their own outlet's days.
+        if ($user->role !== 1) {
+            $reports = array_values(array_filter(
+                $reports,
+                static fn (array $r): bool => (int) $r['outlet_id'] === (int) $user->outlet
+            ));
+        }
+
+        $data = $this->payload->shell($user, $this->translator->t('daily_report', $user->locale), 'dailyreport', self::STRINGS);
+        $data += [
+            'csrf' => $token,
+            'currency' => $this->setting->currencySymbol(),
+            'pageJs' => '',
+        ];
+
+        return $this->csrf->attach($this->render('dailyreport/index.html.twig', $data + [
+            'app_json' => json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            'reports' => $reports,
+            'outlets' => $this->pos->outlets(),
+            'today' => date('Y-m-d'),
+            'can_see_all_outlets' => $user->role === 1,
+        ]), $token);
+    }
+
+    /**
+     * Compile a day, then land on it. The legacy action also redirects to the report,
+     * so a shop that keeps the URL in a bookmark still ends up looking at figures.
+     */
+    #[Route('/dailyreport/compile', name: 'dailyreport_compile', methods: ['GET'])]
+    public function compile(Request $request): Response
+    {
+        $user = $this->session->user($request);
+
+        if ($user === null) {
+            return $this->redirect('/');
+        }
+
+        $date = (string) $request->query->get('date', '');
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+            $date = date('Y-m-d');
+        }
+
+        $outletId = (int) $request->query->get('outlet_id', (string) $user->outlet);
+
+        if ($user->role !== 1) {
+            $outletId = (int) $user->outlet;
+        }
+
+        $this->reports->compile($date, $outletId);
+
+        return $this->redirect('/dailyreport/view?date=' . $date . '&outlet_id=' . $outletId);
+    }
+
+    /**
+     * One compiled day, on screen — `Dailyreport::view()`.
+     *
+     * Reads the snapshot and nothing else, so what the owner sees at 20:00 is what
+     * the paper said at 20:00, even if a till syncs at 20:05. The section order is
+     * the legacy page's order.
+     */
+    #[Route('/dailyreport/view', name: 'dailyreport_view', methods: ['GET'])]
+    public function view(Request $request): Response
+    {
+        $user = $this->session->user($request);
+
+        if ($user === null) {
+            return $this->redirect('/');
+        }
+
+        $date = (string) $request->query->get('date', '');
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+            $date = date('Y-m-d');
+        }
+
+        $outletId = (int) $request->query->get('outlet_id', '0');
+        if ($user->role !== 1) {
+            $outletId = (int) $user->outlet;
+        }
+
+        $report = $this->reports->ensure($date, $outletId);
+
+        if ($report === null) {
+            throw $this->createNotFoundException('That day has not been compiled.');
+        }
+
+        $user = $this->locale->apply($user, $request);
+        $token = $this->csrf->token($request);
+
+        $keys = [
+            'daily_report', 'back', 'print', 'summary_only', 'with_items', 'date', 'outlet',
+            'today_sales', 'cash', 'transfer_bank', 'others', 'tax', 'credit_sales_today',
+            'returns', 'expenses', 'today_purchases', 'repayments_received',
+            'outstanding_balance', 'payment_methods', 'payment_method', 'amount',
+            'cashier_accountability', 'sales_person', 'orders', 'sold_items', 'name',
+            'qty', 'total', 'stock_in_items', 'unit_cost', 'expense_details', 'category',
+            'reason', 'customer', 'paid_by', 'returned_items', 'purchase_orders_created',
+            'po_number', 'supplier', 'top_customers', 'no_records', 'margin',
+            'margin_percent', 'running_cost', 'purchase_orders_created', 'po_number',
+            'supplier', 'top_customers', 'sold_items', 'stock_in_items', 'unit_cost',
+        ];
+
+        $data = $this->payload->shell($user, $this->translator->t('daily_report', $user->locale), 'dailyreport', $keys);
+        $data += [
+            'csrf' => $token,
+            'currency' => $this->setting->currencySymbol(),
+            'pageJs' => '',
+        ];
+
+        return $this->csrf->attach($this->render('dailyreport/view.html.twig', $data + [
+            'app_json' => json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            'report' => $report,
+            'date' => $date,
+            'outlet_id' => $outletId,
+            'outlet_label' => $outletId > 0 ? ($this->outletName($outletId) ?? ('Outlet #' . $outletId)) : null,
+            'pos_total' => (float) ($report['pos_total'] ?? 0),
+            'other_rest' => (float) ($report['other_payment_total'] ?? 0) - (float) ($report['pos_total'] ?? 0),
+        ]), $token);
     }
 
     #[Route('/dailyreport/sales_slip', name: 'dailyreport_sales_slip', methods: ['GET'])]

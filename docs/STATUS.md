@@ -713,6 +713,26 @@ With both slips real, the till finally carries the **Print Sales Report** dropdo
 *With items*, opening in a new window so the cart is never lost. That closes the last control the
 CodeIgniter till had and this one did not; the till's nav is now identical, control for control.
 
+### 2.26 The report has a screen, not just a URL
+
+Three routes now, all at the legacy paths: `/dailyreport` (the compiled days, newest first, with the
+date + outlet form), `/dailyreport/compile` (a **GET**, because that is the URL shops have in their
+bookmarks and cron notes — it compiles and lands on the report), and `/dailyreport/view?date=&outlet_id=`
+(the day itself). The Table's **View** and **PDF** links both resolve now; PDF goes to the A4 slip.
+
+The screen reads the **snapshot** and nothing else — twelve figure cards (sales, cash, transfer, POS,
+others, credit, returns, expenses, stock-in, repayments, tax, outstanding) and nine sections in the
+legacy order: payment methods, cashier accountability, items sold, stock received, expense detail,
+repayments, returned items, purchase orders raised, top customers. Verified at 1280 and 390: 12 cards,
+9 sections, no horizontal scroll.
+
+Two small things the port caught:
+
+- `layout.html.twig` exposes **`content`**, not `body` — a template with the wrong block name renders an
+  empty page with no error. (Worth knowing: it is silent.)
+- the parity gate failed as designed when the three routes appeared (`config/parity.yml stale`), so the
+  ownership map was regenerated rather than left lying.
+
 ---
 
 ## 3. Per-controller coverage (`AGENTS.md` §9)

@@ -70,6 +70,26 @@ final class DailyReportRepository
         return $this->report($date, $outletId);
     }
 
+    /**
+     * The last N compiled days, newest first — what the report screen lists.
+     *
+     * @return array<int,array<string,mixed>>
+     */
+    public function recent(int $limit = 30): array
+    {
+        try {
+            return $this->db()->fetchAllAssociative(
+                'SELECT id, report_date, outlet_id, total_sales, total_stock_in,
+                        total_expenses, total_returns, created_datetime
+                   FROM daily_reports
+                  ORDER BY report_date DESC, outlet_id ASC
+                  LIMIT ' . max(1, $limit)
+            );
+        } catch (\Throwable) {
+            return [];
+        }
+    }
+
     /** Compute and store (insert or update) the day, returning its row id. */
     public function compile(string $date, int $outletId = 0): int
     {
