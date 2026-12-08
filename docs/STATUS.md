@@ -859,6 +859,35 @@ existing thumbnail read-only and the modal links to the legacy full-edit screen
 (`Edit Product ↗`) where the upload still lives. This closes when the media service
 lands (GD in the image + a route for the shared uploads), not before.
 
+### 2.31 Collection sets have an office screen again
+
+`/products/sets` was the one Product-menu entry with no Symfony owner: the till
+could sell a set, but nobody could define one. It is ported — the health strip
+(ready / needs attention / switched off), the table with the expandable member
+breakdown (required, in stock, sets supported, shortfall), and the editor that
+searches products, merges a repeated pick into a bigger quantity, and shows the
+set's price and how many can be built *before* saving.
+
+Availability is `SetRepository::forOutlet()` — the same call the till tiles make, so
+the office and the counter cannot disagree. `SetRepository` grew its write side
+(`find`, `detail`, `codeTaken`, `nextCode`, `save` in one transaction, `toggle`,
+`remove`), and two gaps surfaced while porting:
+
+- `tablesExist()` was declared `bool` and returned `[]` on the failure path;
+- `forOutlet()` selected `ps.status` and the category name but never handed them on,
+  so a caller asking for `$set['status']` got an undefined-key warning — that was
+  the 500 on this screen's first load.
+
+Verified: fixing the leftover demo set loaded it (1 member, qty 2, 48 buildable);
+re-picking the same product merged to qty 3 → total ₦4,500 / 32 buildable; saving
+renamed and switched it off → the row read "Switched off by the shop." and the
+health strip moved it into the switched-off column; switching it back on and
+deleting it left "No sets yet." — and closed the demo's last loose end
+(`product_sets.code = 'ZZCOMBO'` is gone). API checks: auto code
+`SET-P4TESTBUNDLE`, a set code that collides with a **product** code → 409, no
+members → 422, unknown member → 422, lookup after delete → 404. 360/390/414: no
+horizontal scroll; the editor is 321 px wide at 360 px.
+
 ---
 
 ## 3. Per-controller coverage (`AGENTS.md` §9)

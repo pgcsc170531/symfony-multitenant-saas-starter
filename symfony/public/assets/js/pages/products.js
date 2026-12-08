@@ -386,6 +386,183 @@
             };
         });
 
+        /* ------------------------------------------------------------------ sets */
+
+        Alpine.data('setsApp', function (config) {
+            const outletId = (config && config.outletId) || 0;
+
+            return {
+                editorOpen: false,
+                saving: false,
+                codeTouched: false,
+                error: '',
+                outletId: outletId,
+                form: { id: 0, name: '', code: '', description: '', category: '', status: 1 },
+                members: [],
+                search: '',
+                results: [],
+
+                async openEditor(id) {
+                    this.editorOpen = true;
+                    this.members = [];
+                    this.search = '';
+                    this.results = [];
+                    this.error = '';
+                    this.codeTouched = id > 0;
+                    this.form = { id: 0, name: '', code: '', description: '', category: '', status: 1 };
+
+                    try {
+                        const data = await window.App.request('/api/sets/lookup?id=' + (id || 0) + '&outlet_id=' + this.outletId);
+                        const s = data.set;
+                        this.form = {
+                            id: s.id,
+                            name: s.name || '',
+                            code: s.code || '',
+                            description: s.description || '',
+                            category: s.category || '',
+                            status: String(s.status) === '0' ? 0 : 1
+                        };
+                        this.members = (s.members || []).map(function (m) {
+                            return { pcode: m.pcode, name: m.name, qty: parseInt(m.qty, 10) || 1, in_stock: m.in_stock, retail: m.retail };
+                        });
+                    } catch (e) {
+                        this.error = e.message;
+                    }
+                },
+
+                /** The code is suggested from the name until the operator edits it. */
+                syncCode() {
+                    if (this.form.id > 0 || this.codeTouched) { return; }
+                    const slug = (this.form.name || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+                    this.form.code = slug ? ('SET-' + slug) : '';
+                },
+
+                async findProducts() {
+                    const term = (this.search || '').trim();
+
+                    if (term.length < 2) {
+                        this.results = [];
+                        return;
+                    }
+
+                    try {
+                        const data = await window.App.request('/api/sets/products?term=' + encodeURIComponent(term) + '&outlet_id=' + this.outletId);
+                        this.results = data.products || [];
+                    } catch (e) {
+                        this.results = [];
+                    }
+                },
+
+                addMember(p) {
+                    const hit = this.members.find(function (m) { return m.pcode === p.code; });
+
+                    if (hit) {
+                        hit.qty = (parseInt(hit.qty, 10) || 0) + 1;
+                    } else {
+                        this.members.push({ pcode: p.code, name: p.name, qty: 1, in_stock: p.in_stock, retail: p.price });
+                    }
+
+                    this.search = '';
+                    this.results = [];
+                },
+
+                removeMember(i) {
+                    this.members.splice(i, 1);
+                },
+
+                money(n) {
+                    return money(n);
+                },
+
+                setTotal() {
+                    return this.members.reduce(function (s, m) {
+                        return s + (parseFloat(m.retail) || 0) * (parseInt(m.qty, 10) || 0);
+                    }, 0);
+                },
+
+                memberSets(m) {
+                    const qty = parseInt(m.qty, 10) || 0;
+                    if (qty < 1) { return 0; }
+
+                    return Math.floor((parseFloat(m.in_stock) || 0) / qty);
+                },
+
+                setsAvailable() {
+                    if (this.members.length === 0) { return 0; }
+
+                    return Math.min.apply(null, this.members.map((m) => this.memberSets(m)));
+                },
+
+                async save() {
+                    if (!this.form.name.trim()) { this.error = 'Please give the set a name.'; return; }
+                    if (this.members.length === 0) { this.error = 'Add at least one item to the set.'; return; }
+
+                    this.saving = true;
+                    this.error = '';
+
+                    try {
+                        const res = await window.App.requestEnvelope('/api/sets', {
+                            method: 'POST',
+                            headers: { 'X-CSRF-Token': A.csrf || '' },
+                            body: {
+                                id: this.form.id,
+                                name: this.form.name,
+                                code: this.form.code,
+                                description: this.form.description,
+                                category: this.form.category,
+                                status: this.form.status,
+                                member_code: this.members.map((m) => m.pcode),
+                                member_qty: this.members.map((m) => m.qty)
+                            }
+                        });
+
+                        this.editorOpen = false;
+                        this.toast(res.message || 'Set saved.', 'ok');
+                        window.setTimeout(function () { window.location.reload(); }, 1200);
+                    } catch (e) {
+                        this.error = e.message;
+                        this.saving = false;
+                    }
+                },
+
+                async toggleSet(id, status) {
+                    try {
+                        const res = await window.App.requestEnvelope('/api/sets/' + id + '/toggle', {
+                            method: 'POST',
+                            headers: { 'X-CSRF-Token': A.csrf || '' },
+                            body: { status: status }
+                        });
+                        this.toast(res.message || 'Set updated.', 'ok');
+                        window.setTimeout(function () { window.location.reload(); }, 900);
+                    } catch (e) {
+                        this.toast(e.message, 'error');
+                    }
+                },
+
+                async deleteSet(id, name) {
+                    if (!window.confirm('Delete the set "' + name + '"?\n\nSales already made keep their record. To stop selling it but keep it, use Disable instead.')) { return; }
+
+                    try {
+                        const res = await window.App.requestEnvelope('/api/sets/' + id, {
+                            method: 'DELETE',
+                            headers: { 'X-CSRF-Token': A.csrf || '' }
+                        });
+                        this.toast(res.message || 'Set deleted.', 'ok');
+                        window.setTimeout(function () { window.location.reload(); }, 900);
+                    } catch (e) {
+                        this.toast(e.message, 'error');
+                    }
+                },
+
+                toast(message, kind) {
+                    const root = document.querySelector('[x-data^="shell"]');
+                    if (root && window.Alpine) {
+                        window.Alpine.$data(root).toast(message, kind);
+                    }
+                }
+            };
+        });
+
         /* ----------------------------------------------------------- categories */
 
         Alpine.data('categoryPage', function () {

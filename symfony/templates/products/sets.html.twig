@@ -1,0 +1,298 @@
+{% extends 'layout.html.twig' %}
+
+{#
+  Collection sets — the office view. A direct port of `product_sets.php`.
+
+  A set owns no stock and no price. Everything printed here is derived from
+  `SetRepository::forOutlet()`, the same call the till tiles use, so a set that
+  reads "2 available" here reads "2 available" at the counter.
+
+  The editor is the only place a set is defined; "Fix set" and "Add set" open the
+  same modal, and disabling a set (not deleting it) is how a shop takes one off
+  the till.
+#}
+{% block content %}
+<div class="w-full" x-data="setsApp({ outletId: {{ outlet_id }} })" x-cloak>
+
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+            <h1 class="text-2xl font-semibold text-gray-900">{{ t.collection_sets }}</h1>
+            <p class="mt-1 text-sm text-gray-500">{{ t.set_not_a_product_hint }}</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            {% if outlets|length > 1 %}
+            <form action="/products/sets" method="get" class="flex items-center gap-2">
+                <label for="set-outlet" class="text-sm text-gray-600">{{ t.outlet }}</label>
+                <select id="set-outlet" name="outlet" onchange="this.form.submit()"
+                        class="min-h-[44px] rounded-lg border border-gray-300 bg-white px-3 text-base">
+                    {% for o in outlets %}
+                    <option value="{{ o.id }}" {% if o.id == outlet_id %}selected{% endif %}>{{ o.name }}</option>
+                    {% endfor %}
+                </select>
+            </form>
+            {% endif %}
+            {% if can_manage %}
+            <button type="button" @click="openEditor(0)"
+                    class="inline-flex min-h-[44px] items-center rounded-lg bg-accent px-4 text-sm font-medium text-white hover:bg-accent-dark">
+                {{ t.add_set }}
+            </button>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+            <p class="text-xs font-medium uppercase tracking-wide text-gray-500">{{ t.sets_sellable }}</p>
+            <p class="mt-1 text-2xl font-bold text-emerald-700">{{ counts.sellable }}</p>
+        </div>
+        <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+            <p class="text-xs font-medium uppercase tracking-wide text-gray-500">{{ t.sets_need_attention }}</p>
+            <p class="mt-1 text-2xl font-bold {% if counts.attention > 0 %}text-amber-600{% else %}text-gray-900{% endif %}">{{ counts.attention }}</p>
+        </div>
+        <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+            <p class="text-xs font-medium uppercase tracking-wide text-gray-500">{{ t.sets_disabled_count }}</p>
+            <p class="mt-1 text-2xl font-bold text-gray-500">{{ counts.disabled }}</p>
+        </div>
+    </div>
+
+    <div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div class="overflow-x-auto">
+            <table class="min-w-[760px] w-full divide-y divide-gray-200 text-sm">
+                <thead class="bg-gray-50 text-left">
+                    <tr>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.set_name }}</th>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.set_members }}</th>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.sets_available }}</th>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.status }}</th>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.why_not_sellable }}</th>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.action }}</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    {% for s in sets %}
+                    {% set off = s.status != 1 %}
+                    <tr class="{{ off ? 'bg-gray-50' : '' }}">
+                        <td class="px-4 py-3 align-top">
+                            <p class="font-semibold text-gray-900">{{ s.name }}</p>
+                            <p class="mt-0.5 text-xs text-gray-500">
+                                {{ s.code }}{% if s.category_name is defined and s.category_name %} · {{ s.category_name }}{% endif %}
+                            </p>
+                            <p class="mt-1 text-xs text-gray-500">{{ currency }} {{ s.retail_total|number_format(2, '.', ',') }} {{ t.total }}</p>
+
+                            <details class="mt-2">
+                                <summary class="cursor-pointer text-xs font-medium text-accent hover:text-accent-dark">
+                                    {{ t.set_members }} ({{ s.members|length }})
+                                </summary>
+                                <table class="mt-2 w-full text-xs">
+                                    <thead>
+                                        <tr class="text-left text-gray-500">
+                                            <th class="py-1 pe-2 font-medium">{{ t.name }}</th>
+                                            <th class="py-1 pe-2 font-medium">{{ t.required_per_set }}</th>
+                                            <th class="py-1 pe-2 font-medium">{{ t.in_stock }}</th>
+                                            <th class="py-1 pe-2 font-medium">{{ t.sets_supported }}</th>
+                                            <th class="py-1 font-medium">{{ t.shortfall }}</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for m in s.members %}
+                                        <tr class="border-t border-gray-100">
+                                            <td class="py-1 pe-2 text-gray-800">
+                                                {{ m.name }}
+                                                <span class="text-gray-400">({{ m.pcode }})</span>
+                                                {% if not m.active %}
+                                                <span class="ms-1 rounded bg-red-100 px-1 text-red-700">{{ t.inactive }}</span>
+                                                {% endif %}
+                                            </td>
+                                            <td class="py-1 pe-2 text-gray-700">{{ m.required_qty }}</td>
+                                            <td class="py-1 pe-2 {{ m.short > 0 ? 'font-semibold text-red-600' : 'text-gray-700' }}">{{ m.in_stock }}</td>
+                                            <td class="py-1 pe-2 text-gray-700">{{ m.sets_supported }}</td>
+                                            <td class="py-1 {{ m.short > 0 ? 'font-semibold text-red-600' : 'text-gray-400' }}">
+                                                {{ m.short > 0 ? m.short : '—' }}
+                                            </td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </details>
+                        </td>
+
+                        <td class="px-4 py-3 align-top text-gray-700">{{ s.members|length }}</td>
+
+                        <td class="px-4 py-3 align-top">
+                            <span class="text-lg font-bold {{ s.sellable ? 'text-gray-900' : 'text-red-600' }}">{{ s.sets_available }}</span>
+                        </td>
+
+                        <td class="px-4 py-3 align-top">
+                            {% if off %}
+                            <span class="rounded-md bg-gray-200 px-2 py-0.5 text-xs font-medium text-gray-700">{{ t.inactive }}</span>
+                            {% elseif s.sellable %}
+                            <span class="rounded-md bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800">{{ t.sellable }}</span>
+                            {% else %}
+                            <span class="rounded-md bg-red-100 px-2 py-0.5 text-xs font-medium text-red-700">{{ t.not_sellable }}</span>
+                            {% endif %}
+                        </td>
+
+                        <td class="px-4 py-3 align-top text-gray-700">{{ s.reason is not empty ? s.reason : '—' }}</td>
+
+                        <td class="px-4 py-3 align-top">
+                            {% if can_manage %}
+                            <div class="flex flex-wrap items-center gap-2">
+                                <button type="button" @click="openEditor({{ s.id }})"
+                                        class="min-h-[36px] rounded-md border border-gray-300 px-2.5 text-xs font-medium text-gray-700 hover:bg-gray-50">
+                                    {{ t.fix_set }}
+                                </button>
+                                <button type="button" @click="toggleSet({{ s.id }}, {{ off ? 1 : 0 }})"
+                                        class="min-h-[36px] rounded-md border border-gray-300 px-2.5 text-xs font-medium text-gray-700 hover:bg-gray-50">
+                                    {{ off ? t.active : t.disable }}
+                                </button>
+                                <button type="button" @click="deleteSet({{ s.id }}, '{{ s.name|e('js') }}')"
+                                        class="min-h-[36px] rounded-md border border-red-200 px-2.5 text-xs font-medium text-red-600 hover:bg-red-50">
+                                    {{ t.delete }}
+                                </button>
+                            </div>
+                            {% else %}
+                            <span class="text-xs text-gray-400">—</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="6" class="px-4 py-8 text-center text-gray-400">{{ t.no_sets_yet }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    {# ── Editor ─────────────────────────────────────────────────────────── #}
+    <div x-show="editorOpen" x-cloak class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-3 sm:p-4">
+        <div class="mt-4 w-full max-w-3xl rounded-xl bg-white shadow-xl sm:mt-6" @click.outside="editorOpen = false">
+
+            <div class="flex items-center justify-between border-b border-gray-100 px-4 py-3 sm:px-5">
+                <h2 class="text-base font-semibold text-gray-900" x-text="form.id > 0 ? '{{ t.fix_set }}' : '{{ t.add_set }}'"></h2>
+                <button type="button" @click="editorOpen = false" class="rounded-lg px-2 py-1 text-xl leading-none text-gray-400 hover:text-gray-700">&times;</button>
+            </div>
+
+            <div class="grid grid-cols-1 gap-4 px-4 py-4 sm:grid-cols-2 sm:px-5">
+                <div class="sm:col-span-2">
+                    <label class="mb-1 block text-sm font-medium text-gray-700" for="sf-name">{{ t.set_name }}</label>
+                    <input id="sf-name" type="text" x-model="form.name" @input="syncCode()" maxlength="255"
+                           class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                </div>
+                <div>
+                    <label class="mb-1 block text-sm font-medium text-gray-700" for="sf-code">{{ t.set_code }}</label>
+                    <input id="sf-code" type="text" x-model="form.code" @input="codeTouched = true" maxlength="50"
+                           class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base uppercase focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                    <p class="mt-1 text-xs text-gray-500">{{ t.set_code_hint }}</p>
+                </div>
+                <div>
+                    <label class="mb-1 block text-sm font-medium text-gray-700" for="sf-cat">{{ t.product_category }} <span class="text-gray-400">({{ t.optional }})</span></label>
+                    <select id="sf-cat" x-model="form.category"
+                            class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                        <option value="">—</option>
+                        {% for c in categories %}
+                        <option value="{{ c.id }}">{{ c.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="sm:col-span-2">
+                    <label class="mb-1 block text-sm font-medium text-gray-700" for="sf-desc">{{ t.description }} <span class="text-gray-400">({{ t.optional }})</span></label>
+                    <input id="sf-desc" type="text" x-model="form.description" maxlength="255"
+                           class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                </div>
+                <div>
+                    <label class="mb-1 block text-sm font-medium text-gray-700" for="sf-status">{{ t.status }}</label>
+                    <select id="sf-status" x-model="form.status"
+                            class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                        <option value="1">{{ t.active }}</option>
+                        <option value="0">{{ t.disable }}</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="border-t border-gray-100 px-4 py-4 sm:px-5">
+                <label class="mb-1 block text-sm font-medium text-gray-700" for="sf-search">{{ t.set_members }}</label>
+
+                <div class="relative">
+                    <input id="sf-search" type="text" x-model="search" @input.debounce.300ms="findProducts()"
+                           placeholder="{{ t.search_product }}" autocomplete="off"
+                           class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+
+                    <div x-show="results.length > 0" x-cloak
+                         class="absolute z-10 mt-1 max-h-64 w-full overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-lg">
+                        <template x-for="p in results" :key="p.code">
+                            <button type="button" @click="addMember(p)"
+                                    class="flex w-full items-center justify-between px-3 py-2 text-left text-sm hover:bg-gray-50">
+                                <span>
+                                    <span class="font-medium text-gray-800" x-text="p.name"></span>
+                                    <span class="text-gray-400" x-text="'(' + p.code + ')'"></span>
+                                </span>
+                                <span class="text-xs text-gray-500">
+                                    {{ currency }} <span x-text="money(p.price)"></span>
+                                    · {{ t.in_stock }}: <span x-text="p.in_stock"></span>
+                                </span>
+                            </button>
+                        </template>
+                    </div>
+                </div>
+
+                <div class="mt-3 overflow-x-auto rounded-lg border border-gray-200">
+                    <table class="min-w-[560px] w-full divide-y divide-gray-200 text-sm">
+                        <thead class="bg-gray-50 text-left">
+                            <tr>
+                                <th class="px-3 py-2 font-medium text-gray-600">{{ t.name }}</th>
+                                <th class="w-24 px-3 py-2 font-medium text-gray-600">{{ t.qty }}</th>
+                                <th class="w-28 px-3 py-2 font-medium text-gray-600">{{ t.in_stock }}</th>
+                                <th class="w-28 px-3 py-2 font-medium text-gray-600">{{ t.sets_supported }}</th>
+                                <th class="w-16 px-3 py-2 font-medium text-gray-600">{{ t.action }}</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-100">
+                            <template x-for="(m, i) in members" :key="m.pcode">
+                                <tr>
+                                    <td class="px-3 py-2">
+                                        <p class="font-medium text-gray-800" x-text="m.name"></p>
+                                        <p class="text-xs text-gray-400" x-text="m.pcode"></p>
+                                    </td>
+                                    <td class="px-3 py-2">
+                                        <input type="number" min="1" step="1" x-model.number="m.qty"
+                                               class="min-h-[36px] w-20 rounded-md border border-gray-300 px-2 text-sm focus:border-accent focus:outline-none">
+                                    </td>
+                                    <td class="px-3 py-2 text-gray-700" x-text="m.in_stock"></td>
+                                    <td class="px-3 py-2" :class="memberSets(m) > 0 ? 'text-gray-700' : 'font-semibold text-red-600'" x-text="memberSets(m)"></td>
+                                    <td class="px-3 py-2">
+                                        <button type="button" @click="removeMember(i)" class="text-xs font-medium text-red-600 hover:text-red-800">{{ t.delete }}</button>
+                                    </td>
+                                </tr>
+                            </template>
+                            <tr x-show="members.length === 0">
+                                <td colspan="5" class="px-3 py-4 text-center text-xs text-gray-400">{{ t.add_member }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm">
+                    <p class="text-gray-600">{{ t.total }}: {{ currency }} <span class="font-semibold" x-text="money(setTotal())"></span></p>
+                    <p class="text-gray-600">
+                        {{ t.sets_available }}:
+                        <span class="font-semibold" :class="setsAvailable() > 0 ? 'text-emerald-700' : 'text-red-600'" x-text="setsAvailable()"></span>
+                    </p>
+                </div>
+            </div>
+
+            <p x-show="error" x-cloak class="mx-4 mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 sm:mx-5" x-text="error"></p>
+
+            <div class="flex items-center justify-end gap-2 border-t border-gray-100 px-4 py-3 sm:px-5">
+                <button type="button" @click="editorOpen = false"
+                        class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 px-4 text-sm font-medium text-gray-700 hover:bg-gray-50">{{ t.cancel }}</button>
+                <button type="button" @click="save()" :disabled="saving"
+                        class="inline-flex min-h-[44px] items-center rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-dark disabled:opacity-50">
+                    <span x-text="saving ? '{{ t.loading }}' : '{{ t.submit }}'"></span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

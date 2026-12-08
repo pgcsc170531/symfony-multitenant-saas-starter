@@ -358,6 +358,11 @@ symfony:
   - /api/products/lookup
   - '/api/products/{id}'
   - '/api/products/{id}'
+  - /api/sets
+  - /api/sets/lookup
+  - /api/sets/products
+  - '/api/sets/{id}'
+  - '/api/sets/{id}/toggle'
   - /api/shell
   - /customers/view
   - /dailyreport
@@ -376,6 +381,7 @@ symfony:
   - /products/editproductcategory
   - /products/list_products
   - /products/product_category
+  - /products/sets
   - /reports/daily_stock
   - /shell-demo
   - '/{path}'

@@ -68,3 +68,7 @@ overlaps:
     ci3: '/products/editproductcategory on :8090'
     symfony: '/products/editproductcategory on :8091'
     reason: 'Complete on both sides.'
+  - route: 'products/sets'
+    ci3: '/products/sets on :8090'
+    symfony: '/products/sets on :8091'
+    reason: 'Complete on both sides — the office view, the editor, toggle and delete. Kept as an overlap until CI3 retires.'
