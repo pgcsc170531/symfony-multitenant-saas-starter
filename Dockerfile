@@ -1,44 +1,60 @@
-# Stage 1: Build dependencies
-FROM dunglas/frankenphp:1-php8.4-alpine AS builder
+# Salepoint ONLINE — PHP application image
+#
+# Same shape as PaySync's Dockerfile (php-fpm + docker-php-ext-install), pinned
+# to PHP 7.4 because that is the runtime this application is proven on
+# (docs/online/MULTITENANT.md, decision D2). Moving to PHP 8.1 requires
+# CodeIgniter 3.1.13 and is a separate, tested stage.
+#
+# The 7.4 image is based on Debian bullseye, which has moved to the Debian
+# archive; without the sed below apt-get returns 404 for every package.
+FROM php:7.4-fpm-bullseye
 
-WORKDIR /app
+RUN sed -i \
+        -e 's|deb.debian.org|archive.debian.org|g' \
+        -e 's|security.debian.org|archive.debian.org|g' \
+        /etc/apt/sources.list \
+    && apt-get -o Acquire::Check-Valid-Until=false update \
+    && apt-get install -y --no-install-recommends \
+        libpng-dev \
+        libjpeg62-turbo-dev \
+        libfreetype6-dev \
+        libzip-dev \
+        libonig-dev \
+        libxml2-dev \
+        unzip \
+    && docker-php-ext-configure gd --with-freetype --with-jpeg \
+    && docker-php-ext-install -j"$(nproc)" \
+        mysqli \
+        pdo_mysql \
+        gd \
+        zip \
+        mbstring \
+        xml \
+        exif \
+        opcache \
+    && rm -rf /var/lib/apt/lists/*
 
-# 1. Install system dependencies and PHP extensions
-RUN install-php-extensions pdo_mysql intl zip opcache gd
+# PHP-FPM clears the environment by default; the tenant bootstrap reads SP_*
+# through getenv(), so the pool must keep it.
+RUN sed -i 's/^;*clear_env = .*/clear_env = no/' /usr/local/etc/php-fpm.d/www.conf \
+    || echo 'clear_env = no' >> /usr/local/etc/php-fpm.d/www.conf
 
-# 2. Install Composer
-COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
+WORKDIR /var/www/html
 
-# 3. Copy only composer files first (This makes builds 10x faster!)
-COPY composer.json composer.lock ./
-
-# 4. Install PHP dependencies (Run before copying code to cache this layer)
-RUN composer install --no-dev --no-scripts --no-autoloader
-
-# 5. Copy the rest of the project
 COPY . .
 
-# 6. Finalize composer (Now it runs scripts and autoloader)
-ENV APP_ENV=prod
-RUN composer install --no-dev --optimize-autoloader
+RUN mkdir -p \
+        application/cache \
+        application/logs \
+        assets/upload/products \
+        assets/upload/expenses \
+        assets/upload/shop_payments \
+    && chown -R www-data:www-data \
+        application/cache \
+        application/logs \
+        assets/upload \
+        assets/img
 
-# Stage 2: Final Production Image
-FROM dunglas/frankenphp:1-php8.4-alpine
+EXPOSE 9000
 
-WORKDIR /app
-
-# 7. Re-install required runtime extensions
-RUN install-php-extensions pdo_mysql intl zip opcache gd
-
-# 8. Copy ONLY the built application from the builder
-COPY --from=builder /app /app
-
-# 9. Set permissions
-RUN chown -R www-data:www-data /app/var
-
-# 10. Warm up Symfony cache for production speed
-# This ensures the first user doesn't experience a slow page load
-RUN php bin/console cache:clear --env=prod
-
-ENV APP_ENV=prod
-ENV FRANKENPHP_CONFIG="worker ./public/index.php"
+CMD ["php-fpm"]

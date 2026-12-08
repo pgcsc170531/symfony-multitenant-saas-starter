@@ -1,0 +1,78 @@
+<!-- Mobile overlay -->
+<div x-show="sidebarOpen" @click="sidebarOpen = false" class="fixed inset-0 z-30 bg-black/40 lg:hidden" x-cloak></div>
+
+<aside
+    id="tenant-sidebar"
+    :class="sidebarOpen ? 'translate-x-0' : (rtl ? 'translate-x-full' : '-translate-x-full')"
+    class="fixed inset-y-0 start-0 z-40 flex w-64 transform flex-col border-e border-white/10 text-gray-100 transition-transform duration-200 lg:translate-x-0">
+
+    <div class="flex h-16 items-center justify-between border-b border-white/10 px-4">
+        <a href="/dashboard" class="flex min-w-0 items-center gap-2.5">
+            <span class="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-white/10 text-sm font-bold uppercase text-white ring-1 ring-white/15"
+                  aria-hidden="true">{{ tenant.initial }}</span>
+            <span class="min-w-0">
+                <span class="block truncate text-sm font-semibold leading-tight text-white">{{ tenant.name }}</span>
+                <span class="block text-[11px] leading-tight text-gray-400">{{ t.point_of_sales }}</span>
+            </span>
+        </a>
+        <button type="button" @click="sidebarOpen = false" class="text-gray-400 hover:text-white lg:hidden" aria-label="{{ t.close }}">&times;</button>
+    </div>
+
+    <nav class="flex-1 overflow-y-auto p-3">
+        <!-- Every rail has a filter field at the top: sticky, 44px, translated. -->
+        <div class="sticky top-0 z-20 -mx-3 mb-2 bg-black/20 px-3 pb-2 pt-3 backdrop-blur-md">
+            <div class="relative">
+                <span class="pointer-events-none absolute inset-y-0 start-0 grid w-9 place-items-center text-gray-400">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-4.35-4.35M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0Z"/></svg>
+                </span>
+                <input type="search" x-model="navQ" autocomplete="off"
+                       placeholder="{{ t.search }}" aria-label="{{ t.search }}"
+                       class="h-11 w-full rounded-lg border border-white/15 bg-white/10 ps-9 pe-3 text-sm text-white placeholder:text-gray-400 focus:border-white/30 focus:bg-white/15 focus:outline-none focus:ring-2 focus:ring-white/25">
+            </div>
+        </div>
+
+        <template x-for="item in nav" :key="item.key">
+            <div x-show="railHit(item)" x-cloak>
+                <template x-if="item.type === 'link'">
+                    <a :href="item.href" :data-label="label(item)"
+                       :class="route === item.key ? 'bg-accent font-semibold text-white' : 'font-medium text-gray-300 hover:bg-white/10 hover:text-white'"
+                       class="flex min-h-[44px] items-center rounded-lg px-3 py-2 text-sm md:min-h-[40px]"
+                       x-text="label(item)"></a>
+                </template>
+
+                <template x-if="item.type === 'group'">
+                    <div class="mt-1" :data-group-label="label(item)" x-data="{ open: groups[item.key] || false }"
+                         x-init="if (route === item.key || hasChild(item)) open = true">
+                        <button type="button" @click="open = !open"
+                                :class="hasChild(item) ? 'bg-white/10 font-semibold text-white' : 'font-medium text-gray-300 hover:bg-white/10 hover:text-white'"
+                                class="flex min-h-[44px] w-full items-center justify-between rounded-lg px-3 py-2 text-sm md:min-h-[40px]">
+                            <span x-text="label(item)"></span>
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 transition-transform" :class="open ? 'rotate-180' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                        </button>
+                        <div x-show="open || navQ.trim() !== ''" x-cloak class="ps-3">
+                            <template x-for="child in item.items" :key="child.key">
+                                <a :href="child.href" :data-label="label(child)"
+                                   x-show="match(label(child)) || groupLabelHit(item)"
+                                   :class="route === child.key ? 'bg-white/10 font-semibold text-white' : 'text-gray-300 hover:text-white'"
+                                   class="flex min-h-[44px] items-center rounded-lg px-3 py-1.5 text-sm md:min-h-[40px]"
+                                   x-text="label(child)"></a>
+                            </template>
+                        </div>
+                    </div>
+                </template>
+            </div>
+        </template>
+
+        <p x-show="!anyHit()" x-cloak class="px-3 py-6 text-center text-xs text-gray-400">{{ t.no_match_found }}</p>
+    </nav>
+
+    <div class="shrink-0 border-t border-white/10 px-3 py-3">
+        <div class="flex items-center gap-2.5">
+            <span class="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/10 text-xs font-bold uppercase text-gray-200 ring-1 ring-white/15" aria-hidden="true">{{ user.name|slice(0,1)|upper }}</span>
+            <span class="min-w-0 flex-1">
+                <span class="block truncate text-sm font-semibold leading-tight text-white">{{ user.name }}</span>
+                <span class="block truncate text-xs leading-tight text-gray-400">{{ user.email }}</span>
+            </span>
+        </div>
+    </div>
+</aside>

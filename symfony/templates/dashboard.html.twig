@@ -1,0 +1,334 @@
+{% extends 'layout.html.twig' %}
+
+{% block content %}
+{% set m = metrics %}
+{% set money = '%s' %}
+
+<div x-data="dashboardPage()" x-init="init()">
+
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+            <h1 class="text-xl font-bold text-gray-900 sm:text-2xl">{{ t.dashboard }}</h1>
+            {% if m.today.scoped %}
+                <p class="mt-1 text-xs text-gray-500">{{ t.your_sales_only }}</p>
+            {% endif %}
+        </div>
+        <div class="flex items-center gap-2">
+            <button type="button" @click="refresh()"
+                    class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50">
+                <span x-show="!loading">{{ t.refresh }}</span>
+                <span x-show="loading" x-cloak>{{ t.loading }}</span>
+            </button>
+            <button type="button" @click="masked = !masked"
+                    class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50">
+                <span x-text="masked ? '{{ t.show_value }}' : '{{ t.hide_value }}'"></span>
+            </button>
+        </div>
+    </div>
+
+    {# ── The day's money ───────────────────────────────────────────────────
+       Phones get ONE tab strip with one card body, not four stacked cards: on a
+       390 px screen the four cards pushed the tables two scrolls down. From md up
+       they are four cards again. Same definition feeds both, so the two layouts
+       cannot drift apart (the legacy dashboard was already built this way). #}
+    {% set pulse = [
+        { key: 'sales',     label: t.today_sales,     short: t.pulse_sales,    value: m.today.sales,     accent: true },
+        { key: 'purchases', label: t.today_purchases, short: t.pulse_stock_in, value: m.today.purchases, accent: false },
+        { key: 'expenses',  label: t.expenses,        short: t.expenses,       value: m.today.expenses,  accent: false },
+        { key: 'cash',      label: t.cash_flow,       short: t.pulse_cash,     value: m.today.cash_flow, accent: false }
+    ] %}
+
+    <div class="md:hidden" x-data="{ pulseTab: 'sales' }">
+        <div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+            <div class="flex items-stretch border-b border-gray-200" role="tablist">
+                {% for card in pulse %}
+                    <button type="button" role="tab" @click="pulseTab = '{{ card.key }}'"
+                            :aria-selected="pulseTab === '{{ card.key }}' ? 'true' : 'false'"
+                            :class="pulseTab === '{{ card.key }}' ? 'border-accent text-accent' : 'border-transparent text-gray-500'"
+                            class="-mb-px flex min-h-11 flex-1 items-center justify-center border-b-2 px-1 py-2 text-center text-[11px] font-semibold leading-tight">
+                        {{ card.short }}
+                    </button>
+                {% endfor %}
+            </div>
+            {% for card in pulse %}
+                <div x-show="pulseTab === '{{ card.key }}'" {% if not loop.first %}x-cloak{% endif %} class="p-3">
+                    <p class="text-[11px] font-medium uppercase tracking-wide text-gray-500">{{ card.label }}</p>
+                    <p class="mt-1 text-2xl font-bold {{ card.accent ? 'text-accent' : 'text-gray-900' }}"
+                       x-show="!masked">{{ currency }} {{ card.value|number_format(2) }}</p>
+                    <p class="mt-1 text-2xl font-bold text-gray-400" x-show="masked" {% if loop.first %}x-cloak{% endif %}>••••••</p>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="hidden grid-cols-2 gap-3 md:grid xl:grid-cols-4">
+        {% for card in pulse %}
+            <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+                <p class="text-xs font-semibold uppercase tracking-wide text-gray-500">{{ card.label }}</p>
+                <p class="mt-1 text-2xl font-bold {{ card.accent ? 'text-accent' : 'text-gray-900' }}"
+                   x-show="!masked">{{ currency }} {{ card.value|number_format(2) }}</p>
+                <p class="mt-1 text-2xl font-bold text-gray-400" x-show="masked" x-cloak>••••••</p>
+            </div>
+        {% endfor %}
+    </div>
+
+    {# ── Returns, supplier payable, margin ───────────────────────────────── #}
+    <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+            <p class="text-xs font-semibold uppercase tracking-wide text-gray-500">{{ t.net_sales }}</p>
+            <p class="mt-1 text-xl font-bold text-gray-900" x-show="!masked">{{ currency }} {{ m.today.net_sales|number_format(2) }}</p>
+            <p class="mt-1 text-xl font-bold text-gray-400" x-show="masked" x-cloak>••••••</p>
+            <p class="mt-1 text-xs text-gray-500">
+                {{ t.returns_today }}:
+                <span x-show="!masked">{{ currency }} {{ m.today.returns|number_format(2) }}</span>
+                <span x-show="masked" x-cloak>••••</span>
+                ({{ m.today.returns_count }})
+            </p>
+            <a href="/returnorder/return_report" class="mt-1 inline-block text-xs font-medium text-accent hover:text-accent-dark">{{ t.return_order_report }}</a>
+        </div>
+
+        {% if m.today.margin_visible %}
+        <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+            <p class="text-xs font-semibold uppercase tracking-wide text-gray-500">{{ t.gross_margin }}</p>
+            <p class="mt-1 text-xl font-bold text-gray-900" x-show="!masked">{{ currency }} {{ m.today.margin|number_format(2) }}</p>
+            <p class="mt-1 text-xl font-bold text-gray-400" x-show="masked" x-cloak>••••••</p>
+            <p class="mt-1 text-xs text-gray-500">{{ m.today.margin_pct }}%</p>
+        </div>
+        {% endif %}
+
+        {% if m.supplier.visible %}
+        <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+            <p class="text-xs font-semibold uppercase tracking-wide text-gray-500">{{ t.supplier_payable }}</p>
+            <p class="mt-1 text-xl font-bold {{ m.supplier.total > 0 ? 'text-amber-700' : 'text-emerald-700' }}"
+               x-show="!masked">{{ currency }} {{ m.supplier.total|number_format(2) }}</p>
+            <p class="mt-1 text-xl font-bold text-gray-400" x-show="masked" x-cloak>••••••</p>
+            <p class="mt-1 text-xs text-gray-500">
+                {% if m.supplier.count > 0 %}{{ m.supplier.count }} supplier(s){% else %}{{ t.all_suppliers_settled }}{% endif %}
+            </p>
+            <a href="/setting/suppliers" class="mt-1 inline-block text-xs font-medium text-accent hover:text-accent-dark">{{ t.settle_suppliers }}</a>
+        </div>
+        {% endif %}
+
+        <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+            <p class="text-xs font-semibold uppercase tracking-wide text-gray-500">{{ t.logged_in_today }}</p>
+            {% if m.logged_in is empty %}
+                <p class="mt-1 text-sm text-gray-400">{{ t.no_records }}</p>
+            {% else %}
+                <ul class="mt-1 space-y-0.5 text-sm text-gray-700">
+                    {% for u in m.logged_in %}
+                        <li class="truncate">{{ u.fullname }} · {{ u.first_login|slice(11, 5) }}</li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+        </div>
+    </div>
+
+    {# ── Stock watch: one card, three tabs ─────────────────────────────────
+       Three cards spent a whole row on lists that are usually empty. Each tab
+       carries its count, so nothing hides behind a click. #}
+    <div class="mt-3 rounded-xl border border-gray-200 bg-white shadow-sm" x-data="{ stock: 'out' }">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 px-2 py-2 sm:px-3">
+            <div class="flex min-w-0 flex-wrap gap-1" role="tablist">
+                <button type="button" role="tab" @click="stock = 'out'"
+                        :class="stock === 'out' ? 'bg-accent-soft text-accent ring-1 ring-accent' : 'text-gray-600 hover:bg-gray-50'"
+                        :aria-selected="stock === 'out' ? 'true' : 'false'"
+                        class="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-lg px-2 text-[13px] font-semibold sm:px-3 sm:text-sm md:min-h-[36px]">
+                    {{ t.out_of_stock }}
+                    <span class="rounded-full bg-red-50 px-1.5 text-[11px] font-bold text-red-700 ring-1 ring-red-200">{{ m.counts.out_of_stock }}</span>
+                </button>
+                <button type="button" role="tab" @click="stock = 'low'"
+                        :class="stock === 'low' ? 'bg-accent-soft text-accent ring-1 ring-accent' : 'text-gray-600 hover:bg-gray-50'"
+                        :aria-selected="stock === 'low' ? 'true' : 'false'"
+                        class="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-lg px-2 text-[13px] font-semibold sm:px-3 sm:text-sm md:min-h-[36px]">
+                    {{ t.low_stock_warning }}
+                    <span class="rounded-full bg-amber-50 px-1.5 text-[11px] font-bold text-amber-700 ring-1 ring-amber-200">{{ m.counts.low_stock }}</span>
+                </button>
+                <button type="button" role="tab" @click="stock = 'exp'"
+                        :class="stock === 'exp' ? 'bg-accent-soft text-accent ring-1 ring-accent' : 'text-gray-600 hover:bg-gray-50'"
+                        :aria-selected="stock === 'exp' ? 'true' : 'false'"
+                        class="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-lg px-2 text-[13px] font-semibold sm:px-3 sm:text-sm md:min-h-[36px]">
+                    {{ t.expiring_soon }}
+                    <span class="rounded-full bg-gray-100 px-1.5 text-[11px] font-bold text-gray-700 ring-1 ring-gray-200">{{ m.counts.expiring }}</span>
+                </button>
+            </div>
+            <a :href="stock === 'out' ? '/dashboard/out_of_stock' : (stock === 'low' ? '/dashboard/low_stock' : '/dashboard/expiring_soon')"
+               class="shrink-0 whitespace-nowrap px-1 text-xs font-medium text-accent hover:text-accent-dark">{{ t.view_all }} →</a>
+        </div>
+
+        <div class="p-3 sm:p-4">
+            <ul x-show="stock === 'out'" class="divide-y divide-gray-100 text-sm">
+                {% for row in m.out_of_stock %}
+                    <li class="flex items-start justify-between gap-3 py-2">
+                        <span class="min-w-0 truncate text-gray-700">{{ row.name }}</span>
+                        <span class="shrink-0 font-semibold text-red-700">{{ row.qty|number_format(2) }}</span>
+                    </li>
+                {% else %}
+                    <li class="py-2 text-gray-400">{{ t.no_records }}</li>
+                {% endfor %}
+            </ul>
+
+            <ul x-show="stock === 'low'" x-cloak class="divide-y divide-gray-100 text-sm">
+                {% for row in m.low_stock %}
+                    <li class="flex items-start justify-between gap-3 py-2">
+                        <span class="min-w-0 truncate text-gray-700">{{ row.name }}</span>
+                        <span class="shrink-0 font-semibold text-amber-700">{{ row.qty|number_format(2) }}</span>
+                    </li>
+                {% else %}
+                    <li class="py-2 text-gray-400">{{ t.no_records }}</li>
+                {% endfor %}
+            </ul>
+
+            <ul x-show="stock === 'exp'" x-cloak class="divide-y divide-gray-100 text-sm">
+                {% for row in m.expiring %}
+                    <li class="flex items-start justify-between gap-3 py-2">
+                        <span class="min-w-0 truncate text-gray-700">{{ row.name }}</span>
+                        <span class="shrink-0 whitespace-nowrap text-xs text-gray-500">{{ row.exp_date }}</span>
+                    </li>
+                {% else %}
+                    <li class="py-2 text-gray-400">{{ t.no_records }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+
+    {# ── Top sellers + money owed ────────────────────────────────────────── #}
+    <div class="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-2">
+        <div class="rounded-xl border border-gray-200 bg-white shadow-sm">
+            <div class="flex items-center justify-between border-b border-gray-100 px-4 py-3">
+                <h2 class="text-sm font-bold text-gray-900">{{ t.top_performing_items }}</h2>
+                <a href="/dashboard/top_performing" class="text-xs font-medium text-accent hover:text-accent-dark">{{ t.view_all }} →</a>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="min-w-[320px] w-full text-left text-sm">
+                    <thead class="bg-white text-xs uppercase tracking-wide text-gray-500">
+                        <tr>
+                            <th class="px-4 py-2 font-semibold">{{ t.product_name }}</th>
+                            <th class="px-4 py-2 text-right font-semibold">{{ t.qty }}</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        {% if m.top_items is empty %}
+                            <tr><td colspan="2" class="px-4 py-4 text-gray-400">{{ t.no_records }}</td></tr>
+                        {% else %}
+                            {% for row in m.top_items %}
+                                <tr>
+                                    <td class="px-4 py-2 text-gray-800">{{ row.name ?: row.product_code }}</td>
+                                    <td class="px-4 py-2 text-right font-medium text-gray-700">{{ row.qty|number_format(2) }}</td>
+                                </tr>
+                            {% endfor %}
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="rounded-xl border border-gray-200 bg-white shadow-sm">
+            <div class="flex items-center justify-between border-b border-gray-100 px-4 py-3">
+                <h2 class="text-sm font-bold text-gray-900">{{ t.outstanding_balances }}</h2>
+                <a href="/customers/view" class="text-xs font-medium text-accent hover:text-accent-dark">{{ t.customers }} →</a>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="min-w-[320px] w-full text-left text-sm">
+                    <thead class="bg-white text-xs uppercase tracking-wide text-gray-500">
+                        <tr>
+                            <th class="px-4 py-2 font-semibold">{{ t.customer_name }}</th>
+                            <th class="px-4 py-2 text-right font-semibold">{{ t.amount }}</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        {% if m.outstanding is empty %}
+                            <tr><td colspan="2" class="px-4 py-4 text-gray-400">{{ t.no_records }}</td></tr>
+                        {% else %}
+                            {% for row in m.outstanding|slice(0, 8) %}
+                                <tr>
+                                    <td class="px-4 py-2 text-gray-800">{{ row.customer_name }}</td>
+                                    <td class="px-4 py-2 text-right font-medium text-amber-700">
+                                        <span x-show="!masked">{{ currency }} {{ row.balance|number_format(2) }}</span>
+                                        <span x-show="masked" x-cloak>••••</span>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    {# ── Admin notifications (AGENTS.md §7.2) ────────────────────────────── #}
+    {% if user.role in [1, 2] %}
+    <div x-show="notifOpen" x-cloak class="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-3 sm:items-center" @click.self="notifOpen = false">
+        <div class="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-xl bg-white p-4 shadow-xl sm:p-5">
+            <div class="mb-3 flex items-center justify-between">
+                <h2 class="text-base font-bold text-gray-900">{{ t.notifications }}</h2>
+                <button type="button" @click="notifOpen = false" class="rounded-lg px-2 py-1 text-gray-500 hover:bg-gray-100">{{ t.close }} ✕</button>
+            </div>
+            <template x-if="notif">
+                <div class="space-y-4 text-sm">
+                    <div class="rounded-lg bg-gray-50 p-3">
+                        <p class="text-xs font-semibold uppercase tracking-wide text-gray-500">{{ t.today_sales }}</p>
+                        <p class="mt-0.5 text-lg font-bold text-accent">{{ currency }} <span x-text="fmt(notif.today_sales)"></span></p>
+                    </div>
+                    <div>
+                        <p class="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">{{ t.low_stock_warning }} (<span x-text="notif.low_stock.length"></span>)</p>
+                        <template x-if="notif.low_stock.length === 0">
+                            <p class="text-gray-400">{{ t.no_records }}</p>
+                        </template>
+                        <ul class="space-y-1">
+                            <template x-for="p in notif.low_stock" :key="p.id">
+                                <li class="flex justify-between gap-2">
+                                    <span class="min-w-0 truncate text-gray-800" x-text="p.name"></span>
+                                    <span class="shrink-0 font-medium text-amber-700" x-text="p.item_qty"></span>
+                                </li>
+                            </template>
+                        </ul>
+                    </div>
+                    <div>
+                        <p class="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">{{ t.pending_purchase_orders }} (<span x-text="notif.pending_po.length"></span>)</p>
+                        <template x-if="notif.pending_po.length === 0">
+                            <p class="text-gray-400">{{ t.no_records }}</p>
+                        </template>
+                        <ul class="space-y-1">
+                            <template x-for="po in notif.pending_po" :key="po.id">
+                                <li class="flex justify-between gap-2">
+                                    <span class="min-w-0 truncate text-gray-800" x-text="(po.po_number || ('#' + po.id)) + ' · ' + (po.supplier_name || '')"></span>
+                                    <span class="shrink-0 font-medium text-gray-700" x-text="fmt(po.grandTotal)"></span>
+                                </li>
+                            </template>
+                        </ul>
+                    </div>
+                    <div>
+                        <p class="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">{{ t.outstanding_balances }} (<span x-text="notif.outstanding.length"></span>)</p>
+                        <template x-if="notif.outstanding.length === 0">
+                            <p class="text-gray-400">{{ t.no_records }}</p>
+                        </template>
+                        <ul class="space-y-1">
+                            <template x-for="c in notif.outstanding" :key="c.customer_id">
+                                <li class="flex justify-between gap-2">
+                                    <span class="min-w-0 truncate text-gray-800" x-text="c.customer_name"></span>
+                                    <span class="shrink-0 font-medium text-amber-700" x-text="fmt(c.balance)"></span>
+                                </li>
+                            </template>
+                        </ul>
+                    </div>
+                    <div>
+                        <p class="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">{{ t.recent_activity }}</p>
+                        <template x-if="notif.recent_activity.length === 0">
+                            <p class="text-gray-400">{{ t.no_records }}</p>
+                        </template>
+                        <ul class="space-y-1">
+                            <template x-for="o in notif.recent_activity" :key="o.id">
+                                <li class="flex justify-between gap-2">
+                                    <span class="min-w-0 truncate text-gray-800" x-text="(o.customer_name || '—') + ' · ' + String(o.ordered_datetime).slice(0, 16)"></span>
+                                    <span class="shrink-0 font-medium text-gray-700" x-text="fmt(o.grandtotal)"></span>
+                                </li>
+                            </template>
+                        </ul>
+                    </div>
+                </div>
+            </template>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,8 @@
+# Dependencies and runtime artefacts are never committed.
+/vendor/
+/var/
+/public/bundles/
+.env.local
+.env.*.local
+.phpunit.cache/
+composer.phar

@@ -1,0 +1,177 @@
+<?php
+
+namespace App\Tenancy;
+
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\DriverManager;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
+
+/**
+ * The registry: host → tenant, and the landlord database connection.
+ *
+ * Faithful port of `application/libraries/Tenancy/TenantResolver.php` +
+ * `LandlordDb.php`. The precedence rules are NOT to be "improved":
+ *
+ *   1. the base domain itself is never a tenant;
+ *   2. a registered exact host (custom domain in `tenant_domains`) wins;
+ *   3. otherwise a single subdomain label is the tenant key;
+ *   4. unknown host → null (caller answers a neutral 404);
+ *   5. only active/suspended/provisioning tenants may reach the app.
+ */
+final class Registry
+{
+    private ?Connection $landlord = null;
+
+    /** @var array<string, ?Connection> connections already built */
+    private array $tenantConnections = [];
+
+    public function __construct(
+        #[Autowire('%env(SP_BASE_DOMAIN)%')] private readonly string $baseDomain,
+        #[Autowire('%env(SP_DB_HOST)%')] private readonly string $dbHost,
+        #[Autowire('%env(SP_DB_PORT)%')] private readonly string $dbPort,
+        #[Autowire('%env(SP_DB_USER)%')] private readonly string $dbUser,
+        #[Autowire('%env(SP_DB_PASS)%')] private readonly string $dbPass,
+        #[Autowire('%env(SP_LANDLORD_DB)%')] private readonly string $landlordDb,
+    ) {
+    }
+
+    /**
+     * @return Tenant|null null when the host is not a tenant (or not serviceable)
+     *
+     * @throws RegistryUnavailableException when the registry cannot be reached —
+     *                                      the caller fails closed with a 503
+     */
+    public function byHost(string $host): ?Tenant
+    {
+        $host = strtolower(trim(explode(':', $host)[0]));
+
+        $row = $this->fetchOne(
+            'SELECT t.tenant_key, t.name, t.db_name, t.status
+               FROM tenant_domains d
+               JOIN tenants t ON t.id = d.tenant_id
+              WHERE d.host = ?',
+            [$host]
+        );
+
+        if ($row === null) {
+            $key = self::subdomainKey($host, $this->baseDomain);
+            if ($key === null) {
+                return null;
+            }
+
+            $row = $this->fetchOne(
+                'SELECT tenant_key, name, db_name, status FROM tenants WHERE tenant_key = ?',
+                [$key]
+            );
+        }
+
+        if ($row === null) {
+            return null;
+        }
+
+        $tenant = new Tenant(
+            (string) $row['tenant_key'],
+            (string) $row['name'],
+            (string) $row['db_name'],
+            (string) $row['status'],
+            $host
+        );
+
+        return $tenant->isServiceable() ? $tenant : null;
+    }
+
+    /** The demo tenant — bare domain, CLI and tests (same rule as CI3's TenantBoot). */
+    public function demo(string $key, string $fallbackDb): Tenant
+    {
+        $row = $this->fetchOne(
+            'SELECT tenant_key, name, db_name, status FROM tenants WHERE tenant_key = ?',
+            [$key]
+        );
+
+        if ($row === null) {
+            // A registry without the demo row must still boot: CI3 falls back to
+            // the single-install database in exactly this situation.
+            return new Tenant($key, 'Demo', $fallbackDb, 'active', $this->baseDomain);
+        }
+
+        return new Tenant(
+            (string) $row['tenant_key'],
+            (string) $row['name'],
+            (string) $row['db_name'],
+            (string) $row['status'],
+            $this->baseDomain
+        );
+    }
+
+    /** A connection to one tenant database, memoised per db name. */
+    public function connectionFor(string $dbName): Connection
+    {
+        if (!isset($this->tenantConnections[$dbName])) {
+            $this->tenantConnections[$dbName] = DriverManager::getConnection($this->params($dbName));
+        }
+
+        return $this->tenantConnections[$dbName];
+    }
+
+    public function landlordConnection(): Connection
+    {
+        if ($this->landlord === null) {
+            $this->landlord = DriverManager::getConnection($this->params($this->landlordDb));
+        }
+
+        return $this->landlord;
+    }
+
+    /**
+     * "acme.localhost" + "localhost" -> "acme"; "a.b.localhost" -> null.
+     * Ported verbatim from TenantResolver::subdomainKey.
+     */
+    public static function subdomainKey(string $host, string $base): ?string
+    {
+        if ($base === '' || $host === $base) {
+            return null;
+        }
+
+        $suffix = '.' . $base;
+        $len = \strlen($suffix);
+
+        if (substr($host, -$len) !== $suffix) {
+            return null;
+        }
+
+        $key = substr($host, 0, -$len);
+
+        if ($key === '' || str_contains($key, '.')) {
+            return null;
+        }
+
+        return preg_match('/^[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?$/', $key) === 1 ? $key : null;
+    }
+
+    /** @return array<string,mixed>|null */
+    private function fetchOne(string $sql, array $params): ?array
+    {
+        try {
+            $row = $this->landlordConnection()->fetchAssociative($sql, $params);
+        } catch (\Throwable $e) {
+            throw new RegistryUnavailableException('The registry could not be read.', 0, $e);
+        }
+
+        return $row === false ? null : $row;
+    }
+
+    /** @return array<string,mixed> */
+    private function params(string $dbName): array
+    {
+        return [
+            'dbname' => $dbName,
+            'user' => $this->dbUser,
+            'password' => $this->dbPass,
+            'host' => $this->dbHost,
+            'port' => (int) $this->dbPort,
+            'driver' => 'pdo_mysql',
+            'charset' => 'utf8mb4',
+            'serverVersion' => '10.11-MariaDB',
+        ];
+    }
+}

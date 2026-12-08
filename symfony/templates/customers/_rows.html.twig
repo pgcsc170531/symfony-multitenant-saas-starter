@@ -1,0 +1,44 @@
+{#
+    One customer row. Rendered by Twig for the first paint AND by Alpine after a
+    search, so a row can never look different once you start filtering.
+
+    Kept as an include (not a macro) because Alpine re-renders it from JSON with the
+    same markup below in customers.js — the two must stay identical.
+#}
+{% for row in rows %}
+<tr {% if row.is_walk_in %}data-walk-in="1"{% endif %}>
+    <td class="px-4 py-2.5">
+        <div class="flex items-center gap-2">
+            <span class="font-medium text-gray-900">{{ row.fullname }}</span>
+            {% if row.is_walk_in %}
+                <span class="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 ring-1 ring-emerald-200">{{ t.walk_in_account }}</span>
+            {% endif %}
+        </div>
+    </td>
+    <td class="px-4 py-2.5 text-gray-600">{{ row.email ?: '—' }}</td>
+    <td class="px-4 py-2.5 text-gray-600">{{ row.mobile ?: '—' }}</td>
+    <td class="px-4 py-2.5 text-right font-medium {{ row.balance > 0.009 ? 'text-amber-700' : (row.balance < -0.009 ? 'text-emerald-700' : 'text-gray-500') }}">
+        {{ currency }} {{ row.balance|number_format(2) }}
+    </td>
+    <td class="px-4 py-2.5">
+        <div class="flex flex-wrap items-center justify-end gap-2 text-xs font-semibold">
+            {% if can_edit and not row.is_walk_in %}
+                <button type="button" @click="openEdit({{ row.id }}, {{ row.fullname|json_encode }}, {{ row.email|json_encode }}, {{ row.mobile|json_encode }})"
+                        class="text-accent hover:text-accent-dark">{{ t.edit }}</button>
+            {% endif %}
+            <a href="/customers/customer_history?cust_id={{ row.id }}" class="text-gray-600 hover:text-gray-900">{{ t.history }}</a>
+            <a href="/customers/debit_history?cust_id={{ row.id }}" class="text-gray-600 hover:text-gray-900">{{ t.debit }}</a>
+            {% if can_delete and not row.is_walk_in %}
+                <button type="button" @click="remove({{ row.id }}, {{ row.fullname|json_encode }})"
+                        class="text-red-600 hover:text-red-700">{{ t.delete }}</button>
+            {% endif %}
+        </div>
+    </td>
+</tr>
+{% else %}
+<tr>
+    <td colspan="5" class="px-4 py-6 text-center text-sm text-gray-400">
+        {{ term is defined and term is not empty ? t.no_match_found : t.no_records }}
+    </td>
+</tr>
+{% endfor %}

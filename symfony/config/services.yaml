@@ -1,0 +1,48 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+        public: false
+
+    App\:
+        resource: '../src/'
+        exclude:
+            - '../src/Kernel.php'
+            - '../src/Domain/'
+
+    # Every controller is a route target.
+    App\Controller\:
+        resource: '../src/Controller/'
+        tags: ['controller.service_arguments']
+
+    # The software's own mark. Never the client's business name (AGENTS.md §7.6).
+    App\Http\AppPayload:
+        arguments:
+            $brand: '%env(SP_BRAND)%'
+            $assetDir: '%kernel.project_dir%/public/assets'
+
+    App\Http\ExceptionToJsonListener:
+        arguments:
+            $debug: '%kernel.debug%'
+
+    # Translation packs live in symfony/translations/messages.{en,fr,ar}.yaml
+    App\Ui\Translator:
+        arguments:
+            $translationDir: '%kernel.project_dir%/translations'
+
+    # Migration tooling: reads the CI3 source through a read-only mount.
+    # Never used at request time.
+    App\Command\I18nImportCommand:
+        arguments:
+            $projectDir: '%kernel.project_dir%'
+            $legacyRoot: '%env(SP_LEGACY_ROOT)%'
+
+    App\Command\ParityScanCommand:
+        arguments:
+            $projectDir: '%kernel.project_dir%'
+            $legacyRoot: '%env(SP_LEGACY_ROOT)%'
+
+    App\Command\I18nCheckCommand:
+        arguments:
+            $translationDir: '%kernel.project_dir%/translations'
+            $legacyRoot: '%env(SP_LEGACY_ROOT)%'

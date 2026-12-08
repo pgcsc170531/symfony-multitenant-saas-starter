@@ -1,0 +1,114 @@
+# SALEPOINT (Symfony) — agent instructions
+
+You are working in the **new** Salepoint application. The CodeIgniter 3 app one directory up
+(`../application`, `../system`) is the **legacy** product being replaced; it is frozen except for
+hotfixes and is deleted at the end of the migration.
+
+## Read these first, in this order
+
+They are **inside this repo** at `config/docs/` so the rules travel with the code:
+
+| File | What it settles |
+|---|---|
+| `config/docs/00-PLAN.md` | why we migrate, the strangler strategy, phases P0–P9, the gates, the decision log |
+| `config/docs/01-CONVENTIONS.md` | **the contract**: JSON envelope, Alpine shells, Tailwind/theme, i18n, tenancy in code, permissions, money/stock/ledger services, printing, definition of done |
+| `config/docs/02-DOMAIN-MAP.md` | the inventory: 32 controllers, 369 routes, 112 views, 65 tables — where each one goes, and what must be ported **identically** |
+| `config/docs/03-TENANCY-DATA-CUTOVER.md` | tenant resolution, DBAL-first schema policy, the session bridge, cut-over and rollback |
+| `config/docs/AGENTS-ci3-legacy.md` | the legacy app's own rules — read only to understand old behaviour (naming, multi-branch DB writes, i18n, printing) |
+
+## Non-negotiable rules (from the plan; do not re-litigate)
+
+1. **The shops must not notice.** Same URLs, same screens, same printed figures, same numbers.
+   A changed route, a changed total or a changed receipt is a **bug**, not an improvement.
+2. **Do not rewrite business logic.** Port it literally first; refactor only behind the invariant
+   services (`Money`, `CustomerBalance`, `Stock`) and only with a golden test proving equality.
+3. **JSON only.** Every endpoint answers the envelope of `01-CONVENTIONS.md` §2 — success, validation,
+   permission, 500. No HTML ever reaches a `fetch()`.
+4. **Twig renders shells; Alpine renders data.** No server-rendered tables, no inline UI logic in Twig.
+5. **DBAL first.** Entities only for tables this migration creates. Legacy tables are reached with SQL,
+   because 200+ installs have drifted schemas — a missing column must fail one call, not the whole page.
+6. **Tenancy only through `App\Tenancy`.** Never name a database, never open a second tenant's DB in a
+   request. The worker is the only privileged component.
+7. **i18n keys are preserved verbatim** from the legacy `message_lang.php` packs (979 keys). Never rename a
+   key; never ship an English string in a template.
+8. **Responsive is part of done**: 390 px and 360 px, no horizontal page scroll, wide tables scroll inside
+   their card, nav reachable.
+9. **Additive migrations only**, continuing `../sql/migrations/db_upgrade_0NN_*.sql` numbering.
+10. **One owner per route** — `config/parity.yml`. A route is `ci3` or `symfony`, never both.
+
+## Where things live
+
+| Concern | Path |
+|---|---|
+| Controllers (one per legacy controller, **same route paths**) | `src/Controller/` |
+| Business rules (money, ledger, stock) — with tests | `src/Domain/` |
+| DBAL queries per table/area | `src/Repository/` |
+| Tenant resolution, connection, gate | `src/Tenancy/` |
+| JSON envelope, exception → JSON, CSRF | `src/Http/` |
+| Shells (layout, nav, i18n payload, theme tokens) | `templates/` |
+| Alpine components (one per screen) | `assets/js/pages/` |
+| Migrated docs | `config/docs/` |
+| Translation packs (generated, keys verbatim) | `translations/messages.{en,fr,ar}.yaml` |
+| Route ownership (generated) | `config/parity.yml` |
+| Routes that have MOVED here | `config/parity.moves.yml` |
+
+## Adding a screen (the P2 pattern)
+
+1. `src/Repository/` — DBAL queries, ported from the CI3 model **verbatim** (the carry rule, the
+   cashier scoping, the delete guards). Business arithmetic goes in `src/Domain/`.
+2. `src/Controller/` — `GET /path` renders the shell **with the first page of rows already in it**;
+   `/api/...` serves paging, search and writes.
+3. Writes: `$this->csrf->assert($request)` first, then `Json::ok(...)` / `Json::fail(...)`.
+   A refusal the operator must read is `new Refusal('…', Json::CONFLICT)`, never a bare 403.
+4. `templates/` — one page template + a `_rows.html.twig` include; `public/assets/js/pages/<screen>.js`
+   for the Alpine component (`Alpine.data('xPage', …)` inside `alpine:init`).
+5. Add the move to `config/parity.moves.yml`, run `./bin/build-css`, `app:i18n:check --strict`,
+   `app:parity:scan`, then check 1280 / 390 / 360 in EN, FR and AR (`?lang=arabic` on any screen).
+
+## How to run it
+
+```bash
+docker compose up -d symfony          # http://demo.localhost:8091
+curl -s http://demo.localhost:8091/health | jq .
+curl -s http://demo.localhost:8091/api/shell | jq .
+```
+
+`/health` must answer `{ok:true, data:{tenant, db, status, php}}` — if it does not, tenancy is broken and
+nothing else is worth debugging yet. `/shell-demo` must render the rail; if it renders unstyled or the
+rail is empty, open the browser console: an Alpine "X is not defined" almost always means the asset was
+served with the wrong content type by `public/router.php`.
+
+## Migration tooling
+
+```bash
+./bin/build-css                           # compile Tailwind -> public/assets/css/app.css
+php bin/console app:i18n:import           # legacy packs -> translations/*.yaml (keys verbatim)
+php bin/console app:i18n:check --strict   # fails when the code asks for a key no pack defines
+php bin/console app:parity:scan           # writes config/parity.yml from the code
+php bin/console app:parity:scan --check   # fails when config/parity.yml is stale (use in CI)
+```
+
+**Styling is compiled, never loaded from a CDN.** No `<script src="…tailwindcss…">`, no third-party
+host on the critical path. Add classes normally, then run `./bin/build-css` and commit
+`public/assets/css/app.css` — a deploy must not need Node. Classes produced by string concatenation
+must be added to `safelist` in `tailwind.config.js`, or they will not exist.
+
+**The first paint carries the rows** (`01-CONVENTIONS.md` §3, decision D10): render page 1 with Twig,
+and use `/api/...` only for paging and filtering afterwards.
+
+The CI3 tree is mounted read-only at `/legacy` (`SP_LEGACY_ROOT`) for these commands only. Nothing
+serves a request from it.
+
+## Definition of done for one controller
+
+Use the checklist in `config/docs/01-CONVENTIONS.md` §12. In short: routes exist and answer JSON,
+shell + Alpine built, golden figures match legacy, i18n clean, 390/360 checked, permissions enforced
+server-side, `config/parity.yml` flipped, manual page written.
+
+## What you must never do here
+
+- Copy a legacy `.php` view into `templates/` and render its logic in Twig.
+- Add a new framework dependency without recording why in `00-PLAN.md` §9 (decision log).
+- "Improve" a calculation while porting it.
+- Delete anything under `../application/` or `../system/`.
+- Write to `ci_sessions` (two session writers corrupt logins — see `03` §3).

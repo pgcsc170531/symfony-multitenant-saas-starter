@@ -1,0 +1,57 @@
+{% set t = strings %}
+<!DOCTYPE html>
+<html lang="{{ locale|slice(0,2) }}" dir="{{ dir }}"
+      style="{% for name, value in themeVars %}{{ name }}: {{ value }}; {% endfor %}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>{{ title }} — {{ brand }}</title>
+    {# CSRF: a <meta name="csrf-token"> arrives with the first screen that writes (P2),
+       when the session contract is switched from the CI3 bridge to Symfony's. #}
+
+    {# ONE compiled stylesheet, no runtime Tailwind: 17 KB of the utilities this app
+       uses instead of a ~450 KB JIT compiler. `bin/build-css` regenerates it after a
+       template change; the mtime is the cache key. #}
+    <link rel="stylesheet" href="/assets/css/app.css?v={{ css_ver }}">
+
+    <script>window.APP = {{ app_json|raw }};</script>
+    <script defer src="/assets/js/api.js?v={{ js_ver }}"></script>
+    <script defer src="/assets/js/shell.js?v={{ js_ver }}"></script>
+    {% if pageJs is defined and pageJs %}
+    {# One component per screen, loaded only by that screen. #}
+    <script defer src="{{ pageJs }}?v={{ js_ver }}"></script>
+    {% endif %}
+    {# Alpine is self-hosted (MIT, already shipped with the product): a third party on
+       the critical path is a third party that can be slow or unreachable. #}
+    <script defer src="/assets/js/alpine.min.js?v={{ alpine_ver }}"></script>
+</head>
+<body class="min-h-screen bg-gray-50 text-gray-800 antialiased">
+<div x-data="shell()" class="min-h-screen">
+
+    {% include 'shell/_rail.html.twig' %}
+
+    <!-- Main column -->
+    <div class="lg:ps-64">
+        {% include 'shell/_topbar.html.twig' %}
+
+        <main class="px-4 py-5 md:px-6 md:py-6">
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+
+    <!-- The one alert/toast surface of the whole application -->
+    <div class="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex flex-col items-center gap-2 px-4">
+        <template x-for="toast in toasts" :key="toast.id">
+            <div x-show="true" x-transition
+                 class="pointer-events-auto flex w-full max-w-sm items-start gap-2 rounded-lg border px-3 py-2 text-sm shadow-lg"
+                 :class="toast.kind === 'error'
+                        ? 'border-red-200 bg-red-50 text-red-800'
+                        : (toast.kind === 'warn' ? 'border-amber-200 bg-amber-50 text-amber-900' : 'border-emerald-200 bg-emerald-50 text-emerald-800')">
+                <span class="min-w-0 flex-1" x-text="toast.message"></span>
+                <button type="button" @click="dismiss(toast.id)" class="shrink-0 text-xs opacity-60 hover:opacity-100">&times;</button>
+            </div>
+        </template>
+    </div>
+</div>
+</body>
+</html>

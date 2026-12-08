@@ -1,0 +1,34 @@
+# Routes that have MOVED from the legacy application to Symfony.
+#
+# `bin/console app:parity:scan` reads this file and marks the CI3 side of each pair
+# as `retired`, so `config/parity.yml` always names exactly ONE live owner per URL
+# (docs/symfony/00-PLAN.md D6, rule 10).
+#
+# One entry per move, added in the phase that does the move:
+#
+#   'ci3:controller/method': '/symfony-path'
+#
+# Both sides keep working during the migration (the two apps run on different ports
+# and, later, behind different nginx locations) — "retired" means "no longer the
+# owner", not "deleted".
+
+moves:
+  'dashboard/index': '/dashboard'
+  'customers/view': '/customers/view'
+  # P3a: the sale WRITE moved; the till screen itself is still CI3's.
+  'pos/insertsale': '/api/pos/sale'
+
+# Overlaps kept ON PURPOSE while both apps are live.
+#
+# The rule is one live owner per URL. These pairs exist because the screen on one side
+# is not yet a full replacement for the other; they must disappear as each phase
+# finishes, so the scanner reports them in config/parity.yml and does not fail on them.
+overlaps:
+  - route: 'pos/index'
+    ci3: '/pos on :8090 — the till that is in production'
+    symfony: '/pos on :8091 — P3b till (no holds, offline, gift cards, sets, edit-sale)'
+    reason: 'The write path is proven equal, the screen is not yet feature-complete. CI3 keeps the URL.'
+  - route: 'pos/viewinvoice'
+    ci3: '/pos/view_invoice on :8090'
+    symfony: '/pos/view_invoice on :8091'
+    reason: 'Each till prints its own receipt. Symfony already renders ANY stored order faithfully.'

@@ -1,0 +1,24 @@
+{% set t = strings %}
+<!DOCTYPE html>
+<html lang="{{ locale|slice(0,2) }}" dir="{{ dir }}"
+      style="{% for name, value in themeVars %}{{ name }}: {{ value }}; {% endfor %}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>{{ title }} — {{ brand }}</title>
+    <link rel="stylesheet" href="/assets/css/app.css?v={{ css_ver }}">
+    <script>window.APP = {{ app_json|raw }};</script>
+    <script defer src="/assets/js/api.js?v={{ js_ver }}"></script>
+    {% if pageJs %}<script defer src="{{ pageJs }}?v={{ js_ver }}"></script>{% endif %}
+    <script defer src="/assets/js/alpine.min.js?v={{ alpine_ver }}"></script>
+    <style>
+        /* The till is a full-height screen with its own top bar: no side rail, so a
+           cashier never scrolls past navigation to reach Payment. */
+        [x-cloak] { display: none !important; }
+        html, body { height: 100%; }
+    </style>
+</head>
+<body class="min-h-screen bg-gray-100 text-gray-800 antialiased">
+{% block body %}{% endblock %}
+</body>
+</html>

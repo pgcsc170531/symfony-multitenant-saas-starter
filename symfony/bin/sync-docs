@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+#
+# Copy the migration documents from the canonical location (../docs/symfony)
+# into this app, so an agent working inside `symfony/` always reads the current
+# rules — the copies travel with the code and into the container image.
+#
+# Run after editing ../docs/symfony/*.md  (or from a composer script).
+set -euo pipefail
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+src="$here/../docs/symfony"
+dst="$here/config/docs"
+
+if [ ! -d "$src" ]; then
+    echo "docs/symfony not found at $src — nothing copied." >&2
+    exit 1
+fi
+
+mkdir -p "$dst"
+cp "$src"/*.md "$dst"/
+# The legacy app's own rules, for reference only (never edited here).
+if [ -f "$here/../AGENTS.md" ]; then
+    cp "$here/../AGENTS.md" "$dst/AGENTS-ci3-legacy.md"
+fi
+
+echo "synced $(ls -1 "$dst" | wc -l) documents into config/docs/"
+ls -1 "$dst"

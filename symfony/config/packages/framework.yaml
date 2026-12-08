@@ -1,0 +1,18 @@
+framework:
+    secret: '%env(APP_SECRET)%'
+    http_method_override: false
+    handle_all_throwables: true
+    php_errors:
+        log: true
+
+    # No sessions yet: during the migration the login is CI3's (see
+    # docs/migration/03-TENANCY-DATA-CUTOVER.md §3). Symfony learns to read it
+    # in P0 and owns it from P7.
+    session: false
+
+    router:
+        utf8: true
+
+when@dev:
+    framework:
+        profiler: false

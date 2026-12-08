@@ -1,0 +1,103 @@
+{% extends 'layout.html.twig' %}
+
+{% block content %}
+<div x-data="customersPage()" x-init="init()"
+     data-rows-url="/api/customers">
+
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h1 class="text-xl font-bold text-gray-900 sm:text-2xl">{{ t.customers }}</h1>
+        {% if can_add %}
+        <button type="button" @click="openAdd()"
+                class="inline-flex min-h-[44px] items-center rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-dark">
+            + {{ t.add_customer }}
+        </button>
+        {% endif %}
+    </div>
+
+    {# A plain GET form: searching works with JavaScript off, and Alpine takes over
+       when it is available (only the table body is replaced). #}
+    <form method="get" action="/customers/view" @submit.prevent="load(1)" class="mb-3 flex flex-wrap gap-2">
+        <input type="search" name="q" value="{{ term }}" autocomplete="off"
+               placeholder="{{ t.search }}"
+               class="min-h-[44px] w-full max-w-sm rounded-lg border border-gray-300 bg-white px-3 text-base text-gray-900 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+        <button type="submit"
+                class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50">
+            {{ t.search }}
+        </button>
+        {% if term is not empty %}
+            <a href="/customers/view" class="inline-flex min-h-[44px] items-center rounded-lg px-3 text-sm font-semibold text-gray-500 hover:text-gray-800">{{ t.cancel }}</a>
+        {% endif %}
+    </form>
+
+    <div class="rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div class="overflow-x-auto">
+            <table class="min-w-[720px] w-full text-left text-sm">
+                <thead class="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
+                    <tr>
+                        <th class="px-4 py-2.5 font-semibold">{{ t.customer_name }}</th>
+                        <th class="px-4 py-2.5 font-semibold">{{ t.email }}</th>
+                        <th class="px-4 py-2.5 font-semibold">{{ t.mobile }}</th>
+                        <th class="px-4 py-2.5 text-right font-semibold">{{ t.balance }}</th>
+                        <th class="px-4 py-2.5 text-right font-semibold">{{ t.action }}</th>
+                    </tr>
+                </thead>
+                <tbody id="customer-rows" class="divide-y divide-gray-100">
+                    {% include 'customers/_rows.html.twig' %}
+                </tbody>
+            </table>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 px-4 py-3">
+            <p class="text-xs text-gray-500">
+                {{ t.showing }} <span id="cust-shown">{{ rows|length }}</span> / <span id="cust-total">{{ total }}</span> {{ t.entries }}
+            </p>
+            <div class="flex items-center gap-2">
+                <button type="button" id="cust-prev" @click="load(page - 1)" :disabled="page <= 1"
+                        class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40">
+                    {{ t.previous }}
+                </button>
+                <span class="text-sm font-semibold text-gray-700">
+                    {{ t.page }} <span id="cust-page" x-text="page">{{ page }}</span> {{ t.of }} <span x-text="pages">{{ page_count }}</span>
+                </span>
+                <button type="button" id="cust-next" @click="load(page + 1)" :disabled="page >= pages"
+                        class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40">
+                    {{ t.next }}
+                </button>
+            </div>
+        </div>
+    </div>
+
+    {# ── Add / edit ──────────────────────────────────────────────────────── #}
+    <div x-show="formOpen" x-cloak class="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-3 sm:items-center" @click.self="formOpen = false">
+        <form @submit.prevent="save()" class="w-full max-w-md rounded-xl bg-white p-4 shadow-xl sm:p-5">
+            <div class="mb-3 flex items-center justify-between">
+                <h2 class="text-base font-bold text-gray-900" x-text="editing ? '{{ t.edit_customer }}' : '{{ t.add_customer }}'"></h2>
+                <button type="button" @click="formOpen = false" class="rounded-lg px-2 py-1 text-gray-500 hover:bg-gray-100">✕</button>
+            </div>
+
+            <label class="mb-1 block text-xs font-semibold uppercase tracking-wide text-gray-500" for="cf-name">{{ t.customer_name }}</label>
+            <input id="cf-name" x-model="form.fullname" type="text" required autocomplete="off"
+                   class="mb-3 min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+
+            <label class="mb-1 block text-xs font-semibold uppercase tracking-wide text-gray-500" for="cf-email">{{ t.email }}</label>
+            <input id="cf-email" x-model="form.email" type="email" autocomplete="off"
+                   class="mb-3 min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+
+            <label class="mb-1 block text-xs font-semibold uppercase tracking-wide text-gray-500" for="cf-mobile">{{ t.mobile }}</label>
+            <input id="cf-mobile" x-model="form.mobile" type="tel" inputmode="tel" autocomplete="off"
+                   class="mb-4 min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+
+            <p x-show="error" x-cloak class="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800" x-text="error"></p>
+
+            <div class="flex justify-end gap-2">
+                <button type="button" @click="formOpen = false"
+                        class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50">{{ t.cancel }}</button>
+                <button type="submit" :disabled="saving"
+                        class="inline-flex min-h-[44px] items-center rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-dark disabled:opacity-50">
+                    <span x-text="saving ? '{{ t.loading }}' : '{{ t.save }}'"></span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

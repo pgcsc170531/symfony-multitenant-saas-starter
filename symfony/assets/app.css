@@ -1,0 +1,22 @@
+/**
+ * The stylesheet source of the Symfony application.
+ *
+ * Built once into `public/assets/css/app.css`:
+ *
+ *     ./bin/build-css
+ *
+ * Why a build instead of `https://cdn.tailwindcss.com`: the CDN is a ~450 KB
+ * runtime JIT compiler that has to parse every class on every page load and
+ * then generate CSS in the browser. The compiled file is ~15 KB of the utilities
+ * this app actually uses, needs no third-party request, and cannot be
+ * unavailable when a shop's internet is flaky.
+ *
+ * The per-business accent is NOT baked in: Tailwind's `accent` palette reads the
+ * CSS variables in `theme.css`, which the layout sets on <html> from
+ * `site_setting.primary_color`.
+ */
+@import 'theme.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;

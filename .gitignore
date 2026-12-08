@@ -1,27 +1,21 @@
+# Salepoint licence guard — runtime secrets (never commit/deploy the private key)
+/guard/license.json
+/guard/hardware_id.txt
+/guard/hardware_ids.json
+/guard/private_key.pem
+/guard/guard.log/guard/boot.json
+# Setup wizard runtime lock and config backups
+/setup/setup.lock
+/application/config/database.php.bak_*
 
-###> symfony/framework-bundle ###
-/.env.local
-/.env.local.php
-/.env.*.local
-/config/secrets/prod/prod.decrypt.private.php
-/public/bundles/
-/var/
-/vendor/
-###< symfony/framework-bundle ###
+# Generated documents and leftovers that must not reach a client build
+/docs/handout/
+error_log
+*.bak_*
 
-###> phpunit/phpunit ###
-/phpunit.xml
-/.phpunit.cache/
-###< phpunit/phpunit ###
+# Developer-only material lives OUTSIDE the web root: C:\xampp\kyahi_dev\
+# (sql upgrades, proposals, vendor signing tool, built releases)
 
-###> symfony/asset-mapper ###
-/public/assets/
-/assets/vendor/
-###< symfony/asset-mapper ###
-edus_bundle.tar
-/vendor/
-/var/
+# local docker env
+.env
 
-
-# === CUSTOM IGNORES ===
-compose.yaml

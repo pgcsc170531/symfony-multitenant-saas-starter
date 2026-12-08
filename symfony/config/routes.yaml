@@ -1,0 +1,8 @@
+# Routes are attribute routes on the controllers themselves. The page paths are
+# the LEGACY ones (`/customers/view`, `/pos`, …) so menus, bookmarks and the PWA
+# keep working; data endpoints live under `/api/<noun>`.
+controllers:
+    resource:
+        path: '../src/Controller/'
+        namespace: App\Controller
+    type: attribute

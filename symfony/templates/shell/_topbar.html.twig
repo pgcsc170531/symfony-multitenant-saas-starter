@@ -1,0 +1,40 @@
+<header class="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-gray-200 bg-white px-4 md:px-6">
+    <button type="button" @click="sidebarOpen = true" class="rounded p-1 text-gray-600 hover:bg-gray-100 lg:hidden" aria-label="{{ t.search }}">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+    </button>
+
+    <div class="ms-auto flex items-center gap-3">
+        {% if tenant.readOnly %}
+        <span class="hidden rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800 ring-1 ring-amber-200 sm:inline">{{ t.account_read_only }}</span>
+        {% endif %}
+
+        <!-- Help: the manual page for the screen the user is on -->
+        <a href="/help" title="{{ t.help_for_this_page }}" class="rounded-lg p-1.5 text-gray-600 hover:bg-gray-100">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        </a>
+
+        <!-- Language toggle -->
+        <div x-data="{ open: false }" class="relative">
+            <button type="button" @click="open = !open" class="rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
+                {{ locale|slice(0,2)|upper }}
+            </button>
+            <div x-show="open" x-cloak @click.outside="open = false" class="absolute end-0 z-30 mt-1 w-32 rounded-lg border border-gray-200 bg-white py-1 shadow-lg">
+                <a href="?lang=english" class="block px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-100">English</a>
+                <a href="?lang=french" class="block px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-100">Fran&ccedil;ais</a>
+                <a href="?lang=arabic" class="block px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-100">&#1575;&#1604;&#1593;&#1585;&#1576;&#1610;&#1577;</a>
+            </div>
+        </div>
+
+        <!-- User menu -->
+        <div x-data="{ open: false }" class="relative">
+            <button type="button" @click="open = !open" class="flex items-center gap-2 text-sm text-gray-700 hover:text-gray-900">
+                <span class="max-w-[9rem] truncate">{{ user.name }}</span>
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+            </button>
+            <div x-show="open" x-cloak @click.outside="open = false" class="absolute end-0 z-30 mt-1 w-40 rounded-lg border border-gray-200 bg-white py-1 shadow-lg">
+                <a href="/setting/change_password" class="block px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-100">{{ t.change_password }}</a>
+                <a href="/auth/logout" class="block px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-100">{{ t.logout }}</a>
+            </div>
+        </div>
+    </div>
+</header>

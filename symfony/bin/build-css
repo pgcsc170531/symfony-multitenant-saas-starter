@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+#
+# Compile the stylesheet. Run after changing templates, Tailwind classes, or
+# assets/*.css. The output (public/assets/css/app.css) is committed — a deploy
+# must not need Node.
+#
+#   ./bin/build-css
+#
+# Uses whatever Tailwind 3 CLI is on this machine; set TAILWIND_BIN to override.
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+TAILWIND_BIN="${TAILWIND_BIN:-/home/ibrahim/projects/paysync/node_modules/.bin/tailwindcss}"
+
+if [ ! -x "$TAILWIND_BIN" ]; then
+    echo "Tailwind CLI not found at $TAILWIND_BIN" >&2
+    echo "Install it (npm i -D tailwindcss@3) or set TAILWIND_BIN." >&2
+    exit 1
+fi
+
+mkdir -p public/assets/css
+
+# --minify: ship bytes, not whitespace. No purge flag: Tailwind 3 derives the
+# used classes from `content` in tailwind.config.js.
+"$TAILWIND_BIN" -c tailwind.config.js -i assets/app.css -o public/assets/css/app.css --minify
+
+printf 'app.css  %s bytes\n' "$(wc -c < public/assets/css/app.css)"
