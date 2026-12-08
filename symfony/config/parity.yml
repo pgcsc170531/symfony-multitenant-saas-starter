@@ -26,11 +26,11 @@ ci3:
   customers/searchcustomer: screen
   customers/updatecustomer: screen
   customers/view: retired
-  dailyreport/compile: screen
-  dailyreport/index: screen
+  dailyreport/compile: retired
+  dailyreport/index: retired
   dailyreport/pdf: screen
-  dailyreport/sales_slip: screen
-  dailyreport/view: screen
+  dailyreport/sales_slip: retired
+  dailyreport/view: retired
   dashboard/dashboard_data: screen
   dashboard/expiring_soon: screen
   dashboard/index: retired
@@ -186,7 +186,7 @@ ci3:
   purchase_order/settlereceivedpo: screen
   purchase_order/updatepo: screen
   purchase_order/viewpo: screen
-  reports/daily_stock: screen
+  reports/daily_stock: retired
   reports/daily_stock_json: screen
   reports/exportsalesreport: screen
   reports/exportsoldbymodelreport: screen
@@ -383,3 +383,8 @@ moved:
   dashboard/index: /dashboard
   customers/view: /customers/view
   pos/insertsale: /api/pos/sale
+  dailyreport/index: /dailyreport
+  dailyreport/compile: /dailyreport/compile
+  dailyreport/view: /dailyreport/view
+  dailyreport/sales_slip: /dailyreport/sales_slip
+  reports/daily_stock: /reports/daily_stock

@@ -17,6 +17,13 @@ moves:
   'customers/view': '/customers/view'
   # P3a: the sale WRITE moved; the till screen itself is still CI3's.
   'pos/insertsale': '/api/pos/sale'
+  # P3c/P3d: the daily report is Symfony's — compiled from the same snapshot and
+  # checked equal to CI3's numbers before the move.
+  'dailyreport/index': '/dailyreport'
+  'dailyreport/compile': '/dailyreport/compile'
+  'dailyreport/view': '/dailyreport/view'
+  'dailyreport/sales_slip': '/dailyreport/sales_slip'
+  'reports/daily_stock': '/reports/daily_stock'
 
 # Overlaps kept ON PURPOSE while both apps are live.
 #
@@ -32,3 +39,32 @@ overlaps:
     ci3: '/pos/view_invoice on :8090'
     symfony: '/pos/view_invoice on :8091'
     reason: 'Each till prints its own receipt. Symfony already renders ANY stored order faithfully.'
+  # P4: the product screens. Symfony owns the record (list, add, edit, delete,
+  # categories) and the till reads the same rows, but the IMAGE box is still the
+  # legacy screen's job: this PHP build has no GD and does not serve
+  # assets/upload/products. Until the media service lands, both screens are live
+  # and CI3 is what a shop using product photos should be pointed at.
+  - route: 'products/list_products'
+    ci3: '/products/list_products on :8090'
+    symfony: '/products/list_products on :8091'
+    reason: 'Symfony list + inline editor are complete; the photo upload is still legacy.'
+  - route: 'products/addproduct'
+    ci3: '/products/addproduct on :8090'
+    symfony: '/products/addproduct on :8091'
+    reason: 'Same form, same rules; no image box on the Symfony side yet.'
+  - route: 'products/editproduct'
+    ci3: '/products/editproduct on :8090'
+    symfony: '/products/editproduct on :8091'
+    reason: 'Stock-per-outlet and delete are ported; the photo upload is not.'
+  - route: 'products/product_category'
+    ci3: '/products/product_category on :8090'
+    symfony: '/products/product_category on :8091'
+    reason: 'Complete on both sides — kept as an overlap until the media gap closes in one go.'
+  - route: 'products/addproductcategory'
+    ci3: '/products/addproductcategory on :8090'
+    symfony: '/products/addproductcategory on :8091'
+    reason: 'Complete on both sides.'
+  - route: 'products/editproductcategory'
+    ci3: '/products/editproductcategory on :8090'
+    symfony: '/products/editproductcategory on :8091'
+    reason: 'Complete on both sides.'
