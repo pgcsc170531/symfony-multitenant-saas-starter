@@ -46,3 +46,13 @@ services:
         arguments:
             $translationDir: '%kernel.project_dir%/translations'
             $legacyRoot: '%env(SP_LEGACY_ROOT)%'
+
+    # Sends a not-yet-migrated screen to the app that still serves it. Empty
+    # SP_LEGACY_URL switches it off (production owns every route).
+    App\Migration\LegacyRoutes:
+        arguments:
+            $projectDir: '%kernel.project_dir%'
+
+    App\Controller\LegacyFallbackController:
+        arguments:
+            $legacyUrl: '%env(default::SP_LEGACY_URL)%'

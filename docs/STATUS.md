@@ -767,6 +767,24 @@ clipped outside its own scroll box):
 Tab behaviour checked at those widths too: four chips, one panel visible at a time, `aria-selected` moving
 with the click, strip 44 px and wrapping to two lines on a 390 px phone.
 
+### 2.28 The rail no longer dead-ends, and a 404 looks like the app
+
+The rail is CodeIgniter's rail, so most of its links point at screens Symfony has not ported yet — on
+`:8091` every one of them answered **404**, which reads like the app is broken.
+
+`LegacyFallbackController` is the last route (priority −100): a **GET** for a path the legacy app still owns
+is handed to it, anything else stays a 404. It is narrow on purpose — GET only (a write must never be
+silently moved to another application), and the list of owned paths is read from **`config/parity.yml`**,
+the file the parity gate keeps honest, so a typo cannot become a redirect and the list cannot drift.
+`SP_LEGACY_URL` switches it off entirely, which is what production will do once there is one host.
+
+Checked: `/reports/daily_stock` on `:8091` → the real CI3 screen; `/nonsense/path` → 404.
+
+**And the 404 is now a page, not a JSON blob.** Every exception used to become the JSON envelope, so a
+mistyped URL put `{"ok":false,…}` in a browser tab. The listener now answers a browser with a small styled
+page (status, the plain-English sentence, a way back) while `/api/*`, XHR and `Accept: application/json`
+still get the envelope. Verified all three.
+
 ---
 
 ## 3. Per-controller coverage (`AGENTS.md` §9)
