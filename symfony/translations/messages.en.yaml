@@ -194,12 +194,14 @@ description: Description
 difference_collected: 'Difference collected'
 dis_amt: 'Dis. Amt.'
 disable: Disable
+discard: Discard
 discount: Discount
 discount_amount: 'Discount Amount'
 discount_below_cost: 'That discount would sell below the purchase price.'
 discount_enabled: Discount
 discount_enabled_hint: 'Allow discounts on sales.'
 discount_max_allowed: 'Largest discount allowed'
+dismiss: Dismiss
 does_not_reconcile: 'Does not reconcile with sales'
 done: Done
 download_file: 'Download File'
@@ -426,6 +428,7 @@ offline_export_queue: 'Export Queue'
 offline_failed: Failed
 offline_figures_note: 'figures may increase until all tills have synced'
 offline_flag_clock_skew: 'Device clock was wrong'
+offline_flag_how_to_clear: 'This clears by itself as soon as each till opens the POS again. A till that has been replaced or removed should be retired under POS Devices.'
 offline_flag_late: 'Revised: %s offline sale(s) were imported after this day closed.'
 offline_flag_negative_stock: 'Stock went negative'
 offline_flag_offline_credit: 'Credit taken offline'
@@ -704,6 +707,7 @@ restaurant_food: 'Restaurant / Food'
 restaurant_mode: 'Restaurant mode (running cost)'
 restaurant_mode_hint: 'Turn on the daily running-cost sheet, so the kitchen can record what the day cost to cook.'
 restaurant_no_outlet: 'No outlet selected.'
+resume_bill: Resume
 resume_count: 'Resume / Count'
 retail_price: 'Retail Price'
 retail_price_value: 'Retail Value'
@@ -864,6 +868,7 @@ suppliers: Suppliers
 suppliers_page_hint: 'Search a supplier to view the ledger and record a payment.'
 suppliers_search_placeholder: 'Search supplier by name or phone...'
 suppliers_to_settle: 'Suppliers to settle'
+sync_status: 'Sync status'
 system_date_format: 'System Date Format'
 system_setting: 'System Setting'
 system_settings_hint: 'Regional and system-wide defaults.'

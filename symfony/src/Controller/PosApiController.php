@@ -6,6 +6,7 @@ use App\Domain\Sale;
 use App\Domain\SaleRefused;
 use App\Http\Csrf;
 use App\Http\Json;
+use App\Repository\HoldRepository;
 use App\Repository\PosRepository;
 use App\Repository\SaleRepository;
 use App\Repository\SettingRepository;
@@ -39,6 +40,7 @@ final class PosApiController extends AbstractController
         private readonly SaleRepository $sales,
         private readonly SettingRepository $setting,
         private readonly PosRepository $pos,
+        private readonly HoldRepository $holds,
     ) {
     }
 
@@ -102,9 +104,66 @@ final class PosApiController extends AbstractController
         );
     }
 
-    /** The product grid, filtered by name or code (a scanner types into the same box). */
-    #[Route('/api/pos/products', name: 'api_pos_products', methods: ['GET'])]
-    public function products(Request $request): Response
+    /**
+     * Hold the cart as an OPEN BILL.
+     *
+     * Same rules as `Pos::insertSale()`'s `hold_bill_submit` branch: a hold writes
+     * only `suspend` + `suspend_items`, so it can never be counted as a sale. The
+     * figures are the till's own (sub total, discount, tax, total, qty), and the
+     * answer carries the slip URL the cashier is sent to.
+     */
+    #[Route('/api/pos/hold', name: 'api_pos_hold', methods: ['POST'])]
+    public function hold(Request $request): Response
+    {
+        $user = $this->session->user($request);
+
+        if ($user === null) {
+            return Json::fail('Your session has ended. Sign in again to continue.', [], Json::UNAUTHENTICATED);
+        }
+
+        if (!$this->permissions->can($user, 'pos.hold')) {
+            return Json::fail('You do not have permission to hold a bill.', [], Json::FORBIDDEN);
+        }
+
+        $this->csrf->assert($request);
+
+        $in = $this->body($request);
+
+        $outlet = (int) ($in['outlet'] ?? $user->outlet);
+
+        // A branch operator may only hold a bill in the outlet they are standing in.
+        if ($user->role !== 1 && $outlet !== $user->outlet) {
+            return Json::fail('That outlet is not yours.', [], Json::FORBIDDEN);
+        }
+
+        try {
+            $suspendId = $this->holds->store([
+                'ref' => (string) ($in['ref'] ?? ''),
+                'note' => (string) ($in['note'] ?? ''),
+                'customer_id' => (string) ($in['customer_id'] ?? '0'),
+                'outlet' => $outlet,
+                'subtotal' => (float) ($in['subtotal'] ?? 0),
+                'discount' => (float) ($in['discount_amount'] ?? 0),
+                'tax' => (float) ($in['tax'] ?? 0),
+                'grandtotal' => (float) ($in['total'] ?? 0),
+                'total_items' => (float) ($in['qty'] ?? 0),
+            ], \is_array($in['lines'] ?? null) ? $in['lines'] : [], $user->id);
+        } catch (SaleRefused $e) {
+            return Json::fail($e->getMessage(), [$e->field => $e->getMessage()], $e->status);
+        }
+
+        return Json::ok(
+            ['suspend_id' => $suspendId, 'hold_url' => '/pos/view_hold?id=' . $suspendId],
+            'Bill held.',
+            [],
+            '/pos/view_hold?id=' . $suspendId,
+            Json::CREATED
+        );
+    }
+
+    /** The open bills the "Opened Hold" button lists. */
+    #[Route('/api/pos/holds', name: 'api_pos_holds', methods: ['GET'])]
+    public function holds(Request $request): Response
     {
         $user = $this->session->user($request);
 
@@ -113,13 +172,88 @@ final class PosApiController extends AbstractController
         }
 
         $outlet = (int) $request->query->get('outlet', (string) $user->outlet);
-        $q = (string) $request->query->get('q', '');
+        $bills = $this->holds->open($outlet, $user->role === 1, (string) $request->query->get('q', ''));
 
         return Json::ok([
-            'products' => $this->pos->products($outlet, $q),
-            'tax_percent' => $this->pos->taxPercent(),
+            'holds' => array_map(static fn (array $b): array => [
+                'id' => (int) $b['id'],
+                'ref' => (string) $b['ref_number'],
+                'customer' => (string) $b['fullname'],
+                'mobile' => (string) $b['mobile'],
+                'note' => (string) $b['des_text'],
+                'total' => (float) $b['grandtotal'],
+                'items' => (float) $b['total_items'],
+                'outlet_id' => (int) $b['outlet_id'],
+                'created' => (string) $b['created_datetime'],
+            ], $bills),
+            'currency' => $this->setting->currencySymbol(),
         ]);
     }
+
+    /** One open bill, with its lines, for resuming it into the cart. */
+    #[Route('/api/pos/hold', name: 'api_pos_hold_get', methods: ['GET'])]
+    public function holdGet(Request $request): Response
+    {
+        $user = $this->session->user($request);
+
+        if ($user === null) {
+            return Json::fail('Your session has ended. Sign in again to continue.', [], Json::UNAUTHENTICATED);
+        }
+
+        $id = (int) $request->query->get('id', '0');
+        $bill = $this->holds->find($id);
+
+        if ($bill === null) {
+            return Json::fail('That bill is no longer open.', [], Json::NOT_FOUND);
+        }
+
+        // A branch operator may only resume a bill from their own outlet.
+        if ($user->role !== 1 && (int) $bill['outlet_id'] !== $user->outlet) {
+            return Json::fail('That bill belongs to another outlet.', [], Json::FORBIDDEN);
+        }
+
+        return Json::ok([
+            'hold' => [
+                'id' => (int) $bill['id'],
+                'ref' => (string) $bill['ref_number'],
+                'customer_id' => (int) $bill['customer_id'],
+                'customer' => (string) $bill['fullname'],
+                'note' => (string) $bill['des_text'],
+                'discount_total' => (float) $bill['discount_total'],
+                'grandtotal' => (float) $bill['grandtotal'],
+            ],
+            'items' => $this->holds->items($id),
+        ]);
+    }
+
+    /** Throw an open bill away (status 1, kept for the reference trail). */
+    #[Route('/api/pos/hold/discard', name: 'api_pos_hold_discard', methods: ['POST'])]
+    public function discardHold(Request $request): Response
+    {
+        $user = $this->session->user($request);
+
+        if ($user === null) {
+            return Json::fail('Your session has ended. Sign in again to continue.', [], Json::UNAUTHENTICATED);
+        }
+
+        if (!$this->permissions->can($user, 'pos.hold')) {
+            return Json::fail('You do not have permission to change a held bill.', [], Json::FORBIDDEN);
+        }
+
+        $this->csrf->assert($request);
+
+        $in = $this->body($request);
+        $id = (int) ($in['id'] ?? 0);
+
+        if (!$this->holds->discard($id, $user->id)) {
+            return Json::fail('That bill is no longer open.', [], Json::NOT_FOUND);
+        }
+
+        return Json::ok(['id' => $id], 'Bill discarded.');
+    }
+
+    /** The product grid, filtered by name or code (a scanner types into the same box). */
+    #[Route('/api/pos/products', name: 'api_pos_products', methods: ['GET'])]
 
     /** The customer picker behind "Change customer". */
     #[Route('/api/pos/customers', name: 'api_pos_customers', methods: ['GET'])]

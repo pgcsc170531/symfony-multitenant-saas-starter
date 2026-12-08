@@ -194,12 +194,14 @@ description: Description
 difference_collected: 'Différence encaissée'
 dis_amt: 'Montant remise'
 disable: Désactiver
+discard: Écarter
 discount: Remise
 discount_amount: 'Montant de la remise'
 discount_below_cost: 'Cette remise ferait vendre en dessous du prix d’achat.'
 discount_enabled: Remise
 discount_enabled_hint: 'Autoriser les remises sur les ventes.'
 discount_max_allowed: 'Remise maximale autorisée'
+dismiss: Masquer
 does_not_reconcile: 'Ne concorde pas avec les ventes'
 done: Terminé
 download_file: 'Télécharger le fichier'
@@ -426,6 +428,7 @@ offline_export_queue: 'Exporter la file'
 offline_failed: Échec
 offline_figures_note: "les chiffres peuvent augmenter jusqu'à la synchro de toutes les caisses"
 offline_flag_clock_skew: "Horloge de l'appareil incorrecte"
+offline_flag_how_to_clear: 'Ce message disparaît de lui-même dès que chaque caisse rouvre le point de vente. Une caisse remplacée ou retirée doit être désactivée dans Appareils POS.'
 offline_flag_late: 'Révisé : %s vente(s) hors ligne importée(s) après la clôture de cette journée.'
 offline_flag_negative_stock: 'Stock devenu négatif'
 offline_flag_offline_credit: 'Crédit accordé hors ligne'
@@ -704,6 +707,7 @@ restaurant_food: 'Restaurant / Alimentation'
 restaurant_mode: 'Mode restaurant (coût de fonctionnement)'
 restaurant_mode_hint: 'Active la fiche quotidienne du coût de fonctionnement, pour que la cuisine note ce que la journée a coûté à produire.'
 restaurant_no_outlet: 'Aucun point de vente sélectionné.'
+resume_bill: Reprendre
 resume_count: 'Reprendre / Compter'
 retail_price: 'Prix de détail'
 retail_price_value: 'Valeur au détail'
@@ -864,6 +868,7 @@ suppliers: Fournisseurs
 suppliers_page_hint: 'Recherchez un fournisseur pour voir son grand livre et enregistrer un paiement.'
 suppliers_search_placeholder: 'Rechercher un fournisseur par nom ou téléphone...'
 suppliers_to_settle: 'Fournisseurs à régler'
+sync_status: 'État de synchronisation'
 system_date_format: 'Format de date'
 system_setting: 'Paramètres système'
 system_settings_hint: 'Paramètres régionaux et généraux du système.'

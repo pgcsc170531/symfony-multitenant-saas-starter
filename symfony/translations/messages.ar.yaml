@@ -194,12 +194,14 @@ description: الوصف
 difference_collected: 'تم تحصيل الفرق'
 dis_amt: 'مبلغ الخصم'
 disable: تعطيل
+discard: تجاهل
 discount: الخصم
 discount_amount: 'مبلغ الخصم'
 discount_below_cost: 'هذا الخصم سيجعل البيع أقل من سعر الشراء.'
 discount_enabled: خصم
 discount_enabled_hint: 'السماح بالخصم على المبيعات.'
 discount_max_allowed: 'أقصى خصم مسموح'
+dismiss: إخفاء
 does_not_reconcile: 'غير مطابق للمبيعات'
 done: تم
 download_file: 'تنزيل الملف'
@@ -426,6 +428,7 @@ offline_export_queue: 'تصدير القائمة'
 offline_failed: فشل
 offline_figures_note: 'قد ترتفع الأرقام حتى تتم مزامنة جميع الأجهزة'
 offline_flag_clock_skew: 'ساعة الجهاز غير صحيحة'
+offline_flag_how_to_clear: 'تختفي هذه الرسالة تلقائيًا عند فتح كل صندوق لنقطة البيع مرة أخرى. أما الصندوق المستبدل أو المُزال فيجب إيقافه من شاشة أجهزة نقاط البيع.'
 offline_flag_late: 'مراجعة: تم استيراد %s عملية بيع دون اتصال بعد إغلاق هذا اليوم.'
 offline_flag_negative_stock: 'أصبح المخزون سالبًا'
 offline_flag_offline_credit: 'بيع بالآجل دون اتصال'
@@ -704,6 +707,7 @@ restaurant_food: 'مطعم / أغذية'
 restaurant_mode: 'وضع المطعم (تكلفة التشغيل)'
 restaurant_mode_hint: 'تفعيل جدول تكلفة التشغيل اليومي لتسجيل ما كلّفه الطبخ في اليوم.'
 restaurant_no_outlet: 'لم يتم اختيار فرع.'
+resume_bill: استئناف
 resume_count: 'متابعة / عد'
 retail_price: 'سعر التجزئة'
 retail_price_value: 'قيمة التجزئة'
@@ -864,6 +868,7 @@ suppliers: الموردون
 suppliers_page_hint: 'ابحث عن مورد لعرض دفتره وتسجيل دفعة.'
 suppliers_search_placeholder: 'ابحث عن المورد بالاسم أو الهاتف...'
 suppliers_to_settle: 'موردون للتسوية'
+sync_status: 'حالة المزامنة'
 system_date_format: 'تنسيق التاريخ'
 system_setting: 'إعدادات النظام'
 system_settings_hint: 'الإعدادات الإقليمية والعامة للنظام.'

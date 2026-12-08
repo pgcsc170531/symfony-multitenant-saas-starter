@@ -5,12 +5,14 @@ namespace App\Controller;
 use App\Http\AppPayload;
 use App\Http\Csrf;
 use App\Http\Json;
+use App\Repository\HoldRepository;
 use App\Repository\PosRepository;
 use App\Repository\SaleRepository;
 use App\Repository\SettingRepository;
 use App\Security\Ci3SessionBridge;
 use App\Security\Permissions;
 use App\Ui\LocaleOverride;
+use App\Ui\Translator;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -45,6 +47,9 @@ final class PosController extends AbstractController
         'print', 'back', 'total_payable_amt', 'total_purchase_items', 'product_not_found',
         'price_below_cost', 'discount_below_cost', 'discount_max_allowed',
         'walk_in_credit_needs_account', 'invoice', 'date', 'outlet', 'thank_you',
+        // Held bills (P3c).
+        'hold', 'opened_hold', 'hold_ref_number', 'order_bill', 'bill_number',
+        'sales_person', 'note', 'resume_bill', 'discard',
     ];
 
     public function __construct(
@@ -53,9 +58,11 @@ final class PosController extends AbstractController
         private readonly PosRepository $pos,
         private readonly SettingRepository $setting,
         private readonly SaleRepository $sales,
+        private readonly HoldRepository $holds,
         private readonly Permissions $permissions,
         private readonly Csrf $csrf,
         private readonly LocaleOverride $locale,
+        private readonly Translator $translator,
     ) {
     }
 
@@ -110,6 +117,7 @@ final class PosController extends AbstractController
             'tax_percent' => $this->pos->taxPercent(),
             'walk_in_id' => $this->setting->defaultCustomerId(),
             'currency' => $this->setting->currencySymbol(),
+            'allow_hold' => $this->permissions->can($user, 'pos.hold'),
             'pageJs' => '/assets/js/pages/pos.js',
         ];
         $data['app_json'] = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
@@ -163,5 +171,54 @@ final class PosController extends AbstractController
         $data['app_json'] = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
         return $this->render('pos/receipt.html.twig', $data);
+    }
+
+    /**
+     * The hold slip (`/pos/view_hold?id=`) — the SAME URL the legacy till opens
+     * after "Save to Opened Bills", so a bookmark or a reprint still resolves.
+     *
+     * It prints the frozen figures written when the bill was held, never today's
+     * prices: an open bill is a promise made to a customer at a moment in time.
+     */
+    #[Route('/pos/view_hold', name: 'pos_view_hold', methods: ['GET'])]
+    public function holdSlip(Request $request): Response
+    {
+        $id = (int) $request->query->get('id', '0');
+
+        $user = $this->session->user($request);
+
+        if ($user === null) {
+            return $this->redirect('/');
+        }
+
+        $bill = $this->holds->find($id);
+
+        if ($bill === null) {
+            throw $this->createNotFoundException('That held bill does not exist, or it has already been completed.');
+        }
+
+        $user = $this->locale->apply($user, $request);
+        $token = $this->csrf->token($request);
+
+        $data = $this->payload->shell(
+            $user,
+            $this->translator->t('order_bill', $user->locale) . ' #' . $id,
+            'pos',
+            self::STRINGS
+        );
+        $data += [
+            'bill' => $bill,
+            'items' => $this->holds->items($id),
+            'currency' => $this->setting->currencySymbol(),
+            'shop' => [
+                'name' => (string) $this->setting->get('site_name', ''),
+                'logo' => (string) $this->setting->get('site_logo', ''),
+            ],
+            'pageJs' => '',
+            'csrf' => $token,
+        ];
+        $data['app_json'] = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+        return $this->render('pos/hold_slip.html.twig', $data);
     }
 }

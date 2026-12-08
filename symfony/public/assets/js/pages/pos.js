@@ -31,12 +31,14 @@
 
                 /* ---- cart ---- */
                 items: [],
-                discount: '',
+                barcode: '',
+                discount: '0',
                 discountHint: '',
 
                 /* ---- payer ---- */
                 customerId: String(A.walk_in_id || '0'),
                 customerName: '',
+                walkInLabel: '',
                 walkInName: '',
                 paidBy: '1',
                 cash: 0,
@@ -55,6 +57,19 @@
                 toasts: [],
                 nextToastId: 1,
 
+                /* ---- held bills (open bills) ---- */
+                allowHold: !!A.allow_hold,
+                holdOpen: false,
+                holdRef: String(Math.floor(Math.random() * 9999)),
+                holdNote: '',
+                holdsOpen: false,
+                holds: [],
+                holdsLoading: false,
+                holdsQ: '',
+                // The bill we resumed, so completing the sale closes it. Without
+                // this the hold would stay open and could be sold twice.
+                suspendId: '0',
+
                 init() {
                     this.customerId = String(A.walk_in_id || '0');
                     this.customerName = '';
@@ -62,7 +77,13 @@
                     // A walk-in buyer is the common case; the till opens on it, exactly
                     // like the legacy screen, so nobody has to pick a customer to sell
                     // a bottle of water.
-                    this.searchCustomers();
+                    this.searchCustomers().then(() => {
+                        const walkIn = (this.customerResults || []).find(
+                            (c) => String(c.id) === String(A.walk_in_id || '0')
+                        );
+                        this.walkInLabel = walkIn ? walkIn.fullname : '';
+                        if (this.walkInLabel) { this.customerQ = this.walkInLabel; }
+                    });
                 },
 
                 /* ------------------------------------------------------- catalogue */
@@ -118,6 +139,7 @@
                     this.items.push({
                         code: p.code,
                         name: p.name,
+                        category: p.category || '',
                         price: price,
                         qty: 1,
                         cost: Number(p.cost || 0),
@@ -175,6 +197,13 @@
                     return this.net() + this.taxAmt();
                 },
 
+                /* Whole quantities read as "3"; weights keep their decimals. */
+                qtyLabel() {
+                    const q = this.qtyTotal();
+
+                    return q % 1 === 0 ? String(q) : q.toFixed(3).replace(/0+$/, '').replace(/\.$/, '');
+                },
+
                 qtyTotal() {
                     return this.roundQty(this.items.reduce((s, it) => s + (Number(it.qty) || 0), 0));
                 },
@@ -218,7 +247,13 @@
 
                 openCustomers() {
                     this.customerOpen = true;
-                    this.searchCustomers();
+                    this.searchCustomers().then(() => {
+                        const walkIn = (this.customerResults || []).find(
+                            (c) => String(c.id) === String(A.walk_in_id || '0')
+                        );
+                        this.walkInLabel = walkIn ? walkIn.fullname : '';
+                        if (this.walkInLabel) { this.customerQ = this.walkInLabel; }
+                    });
                 },
 
                 async searchCustomers() {
@@ -230,6 +265,24 @@
                     } catch (e) {
                         this.toast(e.message, 'error');
                     }
+                },
+
+                /* Tap a row in the inline list: the field becomes the name. */
+                pickCustomer(c) {
+                    this.customerQ = c.fullname || '';
+                    this.customerOpen = false;
+                    this.chooseCustomer(c);
+                },
+
+                /* The X inside the field returns the till to a walk-in sale. */
+                clearCustomer() {
+                    this.customerQ = this.walkInLabel || '';
+                    this.customerId = String(A.walk_in_id || '0');
+                    this.customerName = '';
+                    this.customerOpen = false;
+                    this.paidBy = '1';
+                    this.useDeposit = false;
+                    this.depositAvailable = 0;
                 },
 
                 async chooseCustomer(c) {
@@ -311,6 +364,7 @@
                                 return_change: String(Math.round(this.change() * 100) / 100),
                                 walk_in_name: this.walkInName || '',
                                 outlet: A.outlet ? A.outlet.id : 0,
+                                suspend_id: this.suspendId || '0',
                             }
                         });
 
@@ -330,12 +384,174 @@
 
                 reset() {
                     this.items = [];
-                    this.discount = '';
+                    this.discount = '0';
                     this.discountHint = '';
                     this.walkInName = '';
                     this.customerId = String(A.walk_in_id || '0');
                     this.customerName = '';
+                    this.suspendId = '0';
                     this.payOpen = false;
+                },
+
+                /*
+                 * The scanner types into its own box and presses Enter. An exact code
+                 * wins immediately; otherwise the server is asked for it (a product
+                 * outside the visible grid can still be scanned). Anything else is a
+                 * plain "not found" rather than a silent no-op.
+                 */
+                async addByBarcode() {
+                    const code = String(this.barcode || '').trim();
+
+                    if (code === '') { return; }
+
+                    const hit = this.products.find((p) => String(p.code) === code);
+                    if (hit) {
+                        this.add(hit);
+                        this.barcode = '';
+                        return;
+                    }
+
+                    try {
+                        const url = new URL('/api/pos/products', location.origin);
+                        url.searchParams.set('outlet', String(A.outlet ? A.outlet.id : 0));
+                        url.searchParams.set('q', code);
+                        const data = await window.App.request(url.toString());
+                        const found = (data.products || []).find((p) => String(p.code) === code);
+
+                        if (found) {
+                            this.add(found);
+                            this.barcode = '';
+                            return;
+                        }
+                    } catch (e) {
+                        this.toast(e.message, 'error');
+                        return;
+                    }
+
+                    this.toast(A.strings?.product_not_found || 'No product with that code', 'error');
+                },
+
+                /* ------------------------------------------------------- held bills */
+
+                openHold() {
+                    if (this.items.length === 0 || this.saving) { return; }
+                    this.error = '';
+                    if (!this.holdRef) { this.holdRef = String(Math.floor(Math.random() * 9999)); }
+                    this.holdOpen = true;
+                },
+
+                /*
+                 * Save the cart as an OPEN BILL.
+                 *
+                 * The figures are the till's own (gross, discount, tax, payable, qty),
+                 * which are the same numbers the sale would send — a hold is the same
+                 * basket, just never paid. The server writes `suspend` +
+                 * `suspend_items` and nothing else, so nothing here can reach a report.
+                 */
+                async submitHold() {
+                    if (this.saving) { return; }
+                    this.saving = true;
+                    this.error = '';
+
+                    try {
+                        const data = await window.App.request('/api/pos/hold', {
+                            method: 'POST',
+                            headers: { 'X-CSRF-Token': A.csrf || '' },
+                            body: {
+                                ref: String(this.holdRef || ''),
+                                note: String(this.holdNote || ''),
+                                customer_id: String(this.customerId),
+                                outlet: A.outlet ? A.outlet.id : 0,
+                                subtotal: Math.round(this.gross() * 100) / 100,
+                                discount_amount: Math.round(this.discAmt() * 100) / 100,
+                                tax: Math.round(this.taxAmt() * 100) / 100,
+                                total: Math.round(this.grandTotal() * 100) / 100,
+                                qty: this.qtyTotal(),
+                                lines: this.items.map((it) => ({ code: it.code, price: it.price, qty: it.qty })),
+                            }
+                        });
+
+                        this.holdOpen = false;
+
+                        // Straight to the slip, exactly where the legacy till goes.
+                        if (data && data.hold_url) {
+                            window.location.href = data.hold_url;
+                            return;
+                        }
+                    } catch (e) {
+                        this.error = e.message;
+                        this.toast(e.message, 'error');
+                    } finally {
+                        this.saving = false;
+                    }
+                },
+
+                async openHolds() {
+                    this.holdsOpen = true;
+                    await this.loadHolds();
+                },
+
+                async loadHolds() {
+                    this.holdsLoading = true;
+
+                    try {
+                        const url = new URL('/api/pos/holds', location.origin);
+                        url.searchParams.set('outlet', String(A.outlet ? A.outlet.id : 0));
+                        if (String(this.holdsQ || '').trim() !== '') { url.searchParams.set('q', this.holdsQ.trim()); }
+
+                        const data = await window.App.request(url.toString());
+                        this.holds = (data && data.holds) || [];
+                    } catch (e) {
+                        this.holds = [];
+                        this.toast(e.message, 'error');
+                    } finally {
+                        this.holdsLoading = false;
+                    }
+                },
+
+                /*
+                 * Put a held bill back in the cart. The lines carry the price that was
+                 * frozen when the bill was held — re-pricing them now would silently
+                 * change a total the customer was quoted.
+                 */
+                async resumeHold(h) {
+                    try {
+                        const data = await window.App.request('/api/pos/hold?id=' + h.id);
+                        const hold = data && data.hold ? data.hold : null;
+
+                        if (!hold) { throw new Error('That bill is no longer open.'); }
+
+                        this.items = ((data.items) || []).map((it) => ({
+                            code: it.code,
+                            name: it.name,
+                            price: Number(it.price) || 0,
+                            qty: Number(it.qty) || 0,
+                            cost: Number(it.cost) || 0,
+                        }));
+                        this.discount = hold.discount_total > 0 ? String(hold.discount_total) : '';
+                        this.discountHint = '';
+                        this.suspendId = String(hold.id);
+                        this.customerId = String(hold.customer_id || A.walk_in_id || '0');
+                        this.customerName = hold.customer || '';
+                        this.holdsOpen = false;
+                        this.error = '';
+                        this.toast(hold.ref || ('#' + hold.id), 'ok');
+                    } catch (e) {
+                        this.toast(e.message, 'error');
+                    }
+                },
+
+                async discardHold(h) {
+                    try {
+                        await window.App.request('/api/pos/hold/discard', {
+                            method: 'POST',
+                            headers: { 'X-CSRF-Token': A.csrf || '' },
+                            body: { id: h.id }
+                        });
+                        await this.loadHolds();
+                    } catch (e) {
+                        this.toast(e.message, 'error');
+                    }
                 },
 
                 /* ------------------------------------------------------------ toasts */

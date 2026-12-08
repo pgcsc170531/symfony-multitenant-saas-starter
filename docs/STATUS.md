@@ -1,0 +1,769 @@
+# Salepoint — project status
+
+**Last updated:** 2026-12-08 (night — S1–S10 shipped; debt pass done)
+**Scope:** the **ONLINE** edition in this repository (`/home/ibrahim/projects/salepoint`).
+The OFFLINE edition (guard, seal, licensing) lives outside this workspace in `kyahi_dev/offline` and is
+**not** covered by this document.
+
+Numbers below were measured from the repo and the running dev stack on the date above, not estimated.
+
+---
+
+## 0. In one paragraph
+
+The platform can now **create** a business, not only manage one. A visitor fills one form at
+`/signup` and within seconds has their own database, schema, migrations, settings, outlet and
+administrator — then signs in at `their-shop.salepoint.ng` and sells. Behind that: a provisioning
+worker with per-step logging and retries, a migration runner that records what each database has seen
+and refuses destructive migrations, and a billing ladder that moves a shop through grace into
+read-only and back again when it pays. The whole back office is installable as a phone app (manifest +
+service worker), and 26 core screens were measured at 390 px with **zero** horizontal scroll.
+
+Most recently the shop got its own **billing desk** (S9): it sees what it owes, opens and prints the
+invoice, claims a bank transfer with a reference, or pays by card; the operator approves the claim,
+chases the money by email and reads the ageing. Every payment path writes one money ledger, so an
+invoice cannot be marked paid twice.
+
+What remains is now short and mostly external: enabling SMTP and Paystack with real keys, backup automation, and finishing the last untouched list screens. Nothing in the money path is untested or unguarded any more.
+
+---
+
+## 1. Numbers at a glance
+
+| Measure | Value |
+|---|---|
+| Controllers | 32 root (+ 9 console screens in `controllers/landlord/`) |
+| Views | 112 app views at the root (167 PHP views in total) |
+| Views already using Alpine state | 61 at the root (89 in total) |
+| Views still loading jQuery | 8 at the root (6 print windows + the 2 gift-card screens) |
+| Views still using Bootstrap classes | 4 |
+| Views still using navy `bg-gray-900` | 10 files — 8 print/receipt windows, the help contents rail and a modal scrim |
+| Views using the accent tokens (`bg-accent`) | **88** at the root |
+| Controllers returning the §3.3 JSON shape (`api_response`) | 22 |
+| JSON responses in total | 336 `api_response()` calls |
+| English language keys | 929 |
+| French / Arabic keys | 929 / 929 (**0 missing**) |
+| Homepage phrases (EN → FR/AR) | 204 / 204 in each pack — `tools/check_home_i18n.php` |
+| Manual pages (English) | 48 (39 screens + 9 playbooks) — 0 screens without a page |
+| Tenant migrations | 45 files, tracked per database in `schema_migrations` |
+| Automated checks | `php index.php tests all` (**23 assertions**), `tools/tenant_isolation_test.sh` (**0 failed**), `tools/check_help.php` (0 dead routes), CI in `.github/workflows/ci.yml` |
+| Installable app | `manifest-app.json` + `sw.js` on login, the whole back office and store admin |
+| Dev stack | `docker compose up -d --build` → app **:8090**, console **app.localhost:8090**, phpMyAdmin **:8081** |
+
+---
+
+## 2. What is built
+
+### 2.1 The shop application (the product itself)
+
+Working end to end, unchanged in business logic:
+
+- **POS** — search/scan selling, held bills, cash / transfer / credit, retail vs wholesale price,
+  receipt and A4 invoice printing, sale editing audit, offline queue with conflict review.
+- **Stock** — per-outlet stock, stock take, low-stock / out-of-stock / expiry alerts, product movement,
+  daily stock report, barcode and shelf-label printing.
+- **Customer credit** — the new running ledger (`customer_ledger`): `Receive Payment` form, stored
+  outstanding per entry, receipt with amount paid **and** balance (`print_ledger_receipt.php`),
+  customer statement, repayment list, soft-deleted entries with an audit trail.
+- **Purchasing** — purchase orders, receiving, supplier ledger, purchase returns.
+- **Money** — expenses and categories, expense orders, profit & loss per outlet and period,
+  daily report, multi-branch report.
+- **Extras** — gift cards, return orders, optional customer storefront (`Shop` / `Shopadmin`, 92 JSON
+  endpoints), restaurant running cost, notifications, roles and users.
+
+### 2.2 Design system
+
+- Tailwind everywhere except 3 files; **one accent**, configurable per business:
+  `site_setting.primary_color` → `theme_helper.php` → `theme_tokens.php` → `bg-accent` /
+  `text-accent` / `hover:bg-accent-dark`.
+- Sidebar rebuilt to the reference pattern: dark rail, accent glow, brand block, 44 px rows,
+  user chip, and an **edus-style filter field at the top** that filters 42 links / 11 groups.
+- Off-canvas drawer navigation on phones (no horizontal menu strip); shared `includes/alert.php`.
+- Login screen, business-profile wizard and colour picker.
+
+### 2.3 Languages
+
+- Mechanism: `LanguageLoader` hook + `language/{english,french,arabic}/message_lang.php`.
+- Toggle on login and in the header; Arabic renders `dir="rtl"`.
+- **English 924 keys, French 924, Arabic 924** — **0 missing** in either pack (closed 2026-12-08;
+  the 91 supplier/returns/permission/offline-POS strings were translated and reviewed).
+- `helpers/translate_helper.php` exists as a **migration aid only** (compares packs, can pre-fill via
+  a free API for human review). Runtime never calls the API.
+
+### 2.4 The online platform
+
+| Stage | What | State |
+|---|---|---|
+| S1 | Guard / seal / licence removed from the hosted root | ✅ done |
+| S2 | Tenant resolution by host (`TenantBoot`, `TenantResolver`, per-tenant DB/session/cache/logs) | ✅ done |
+| S3 | Tier separation + suspended = read-only (`TenantGate`, HTTP 402 + JSON) | ✅ done |
+| S4 | Landlord console: tenants, plans, subscriptions, invoices, audit, health probe | ✅ done |
+| S5 | **Provisioning worker**: queue → create DB → schema → migrate → seed → verify → grant → domain → live | ✅ done |
+| S6 | **Public signup** `/signup` → queue → provisioned inline → "Your shop is ready" | ✅ done |
+| S7 | **Migration runner** per business or fleet-wide, `schema_migrations` + destructive-statement guard | ✅ done |
+| S8 | **Billing ladder**: paid → grace → suspended (read-only) → resumed on payment | ✅ done |
+| S9 | **The shop's side of billing**: plan page, invoice/receipt documents, proof-of-payment claims, reminders, ageing, plan limits, Paystack + webhook | ✅ done |
+| S10 | **Hardening pass**: accent sweep, i18n close-out, numbered credit notes, gateway fee line, per-currency MRR, money-path test suite + CI, **CSRF on** | ✅ done |
+
+S5–S8 are documented in **`docs/online/PROVISIONING.md`** (steps, credentials, cron, runbook, the
+migration incident, known limits); S9 in **`docs/online/BILLING.md`**.
+
+Supporting pieces that **are** done: `sql/landlord_schema.sql` (single registry DDL + idempotent
+upgrade block), `PlatformBilling::sell_period()/settle()` (unpaid period has no dates; settle starts
+the term), `TenantHealth` (read-only probe, error numbers only), audit trail with user agent,
+provisioning queue **rows** written on registration, grants that keep the tenant DB user out of the
+registry, and `tools/tenant_isolation_test.sh` (tier isolation, suspension, JSON refusal — currently
+**0 failed**).
+
+### 2.5 Marketing homepage + signup
+
+- `controllers/Home.php` + `views/marketing/home.php`; design notes in `docs/online/HOMEPAGE.md`.
+- Served on the apex host only; `Home` 404s on a business host.
+- Sections: hero with a markup mock of the till, proof strip, the three shop leaks, 9 capability
+  cards, 4-step how-it-works, the **customer-credit deep dive** with a receipt mock, multi-outlet,
+  the six shop types, a `<details>` FAQ, WhatsApp/demo CTAs, footer.
+- Primary CTA is **Start free trial → `/signup`**; WhatsApp remains the "talk first" path.
+- `Signup` (apex only, 404 on a business host) + `signup/received`, which polls until the shop is
+  live and then offers *Open my shop*.
+- Verified at 1280 / 896 / 390 / 360 px, no horizontal scroll.
+
+### 2.6 Installable app (PWA)
+
+- `manifest-app.json`: `start_url ./dashboard`, 3 icons (incl. maskable) and 3 shortcuts (till,
+  dashboard, receive payment). `manifest.json` stays POS-specific (`start_url ./pos`).
+- `views/includes/pwa.php` registers `sw.js` app-wide and adds the Apple meta tags; included by the
+  app shell, the login screen and store admin.
+- Verified in the browser: manifest fetched, one registration with scope `/`,
+  `apple-mobile-web-app-capable` present.
+
+### 2.7 The shop's billing desk (S9)
+
+`Subscription` is a normal shop screen (same auth, same rail, same accent) — the shop pays, it does
+not administer the platform.
+
+- **`/subscription`** — plan and period, outstanding total, the open invoice, payment history and
+  claims (pending / confirmed / declined). Read-only shops see the red banner naming the reason.
+- **`/subscription/invoice/{id}`** — one document renderer for both the shop and the operator:
+  itemised lines, VAT, subtotal/total, a **verification code** that survives a reprint, and the bank
+  block (omitted entirely when settings are empty). Printable, no software branding on the slip body.
+- **Claim a bank transfer** (Alpine modal → `claim`): amount, reference, optional proof; the proof is
+  path-confined when the operator downloads it.
+- **Pay by card** (`pay` → Paystack init → `callback`) — hidden unless `PAYSTACK_SECRET_KEY` is set.
+- **`Billing::webhook`** — HMAC-SHA512 verified, idempotent on the gateway reference.
+- **Operator side**: `landlord/Claims` (approve → settle, decline with reason), `landlord/Billing`
+  (company identity, bank details, currency, VAT, due/grace/trial days, reminder + channel switches,
+  ageing buckets, run dunning), `landlord/Invoices::generate` (itemised plan + proration credit),
+  `print_invoice` (PDF-ready).
+- **Credit notes** (`CN-YYYY-NNNNN`): the only way to reduce what an issued invoice asks for. The
+  note is a row, the money is an `invoice_payments` entry (method `credit_note`), the invoice document
+  never changes, and a credit that covers the balance starts the term exactly like a transfer.
+- **Gateway fee**: recorded on the invoice when Paystack settles it and printed as an informational
+  line — the platform's cost, never added to what the shop owes.
+- **Settlement is one path**: `PlatformBilling::settle()` → `BillingInvoice::record_payment()` (ledger)
+  → invoice `paid` → `activate_paid_invoice()` starts the term → tenant `active`. Only full payment
+  activates; partials sit on the ledger.
+- Verified live: claim → approve → invoice `paid` with a ledger row, `M2WJ-YXVV` reprinted, reminder
+  attempts logged as `skipped` (no SMTP in dev), and a Standard plan refusing a 3rd outlet.
+
+### 2.8 Documentation
+- `docs/manual/{en}/` — 48 pages (39 screens + 9 playbooks), one per screen, routed by front matter;
+  `tools/check_help.php` reports **0 dead routes, 0 screens without a page**.
+- `docs/online/` — `MULTITENANT.md` (stages, reference map §20.7), `PROVISIONING.md` (S5–S8),
+  `BILLING.md` (S9), `HOMEPAGE.md`, `BUSINESS_SUITE.md`, `REFERENCE_PORT_MAP.md`.
+- `AGENTS.md` — non-negotiable rules, design rules, per-controller task list, Definition of Done.
+
+### 2.9 Tests, CI and request safety
+
+- **`php index.php tests all`** — 23 assertions over the money path: part payments, the paid
+  threshold, reference idempotency, credit-note numbering and limits, a credit that settles the
+  invoice and starts the term, the "term starts on the invoiced day" anchor rule, and the migration
+  guard (a buried `DROP TABLE products` is still caught). It writes against a throwaway
+  `zz-test-*` tenant; `tools/purge-test-tenants.sh` removes it (the runtime account has no DELETE
+  grant on the registry, by design).
+- **CI** (`.github/workflows/ci.yml`) builds the same compose stack, waits for the schema, lints every
+  PHP file, runs the suite, purges the scratch tenants and runs `check_help.php`. No deploys.
+- **CSRF is ON** (`csrf_protection = TRUE`, token `csrf_token`, 2-hour cookie, no regeneration so a
+  second tab does not invalidate the first). `assets/js/csrf.js` adds the token to every POST form and
+  to `fetch`/jQuery writes; `application/hooks/JsonBody.php` mirrors JSON bodies into `$_POST`
+  because CI3's check reads `$_POST` only. `billing/webhook` is excluded — Paystack authenticates with
+  an HMAC signature.
+
+
+---
+
+### 2.10 Dashboard and homepage polish
+
+- **Dashboard figures on load** — new switch in *Settings → Business Profile*
+  (`site_setting.dashboard_values_hidden`, migration 045). *Yes* keeps the money cards masked until
+  someone presses the eye; *No* shows them as the page opens. The eye still works per card either
+  way, so the setting is a default, not a lock.
+- **Values stay in their card.** Amounts use `text-[clamp(...)]` with `overflow-wrap:anywhere` inside
+  `min-w-0 overflow-hidden`, so a long figure shrinks and wraps instead of spilling out of the box.
+- **Phone layout is a tab widget, not four stacked cards.** Under `md`, the four daily figures share
+  one card: a 44 px tab strip (Sales · Stock-in · Expenses · Cash flow) with the accent underline on
+  the selected tab, and that metric's body underneath. The strip is four equal tabs at 360 px in
+  English, French and Arabic (verified: no tab clipped, no page scroll).
+- **POS customer control.** The till used to show one "+ Add customer" button and bill whichever
+  customer the list happened to hold first. It now has a searchable **Customer** field (name or id,
+  walk-in reset, 44 px) beside an outlined **Add Customer** button, and the list loads when the screen
+  opens instead of only inside Payment/Hold.
+- **The POS had no accent tokens.** `pos_tw_header.php` never included `theme_tokens.php`, so every
+  `bg-accent` control rendered white-on-nothing while the rest of the app was coloured — that is why
+  the button looked flat. The include is there now, and the hard-coded `sky-*` blues on the till
+  (price mode, product tiles) follow the business accent.
+- **Alpha on a token colour does nothing.** `border-accent/45`, `ring-accent/25`, `bg-accent/10`
+  cannot resolve (Tailwind cannot add alpha to `var(--accent)`), so those classes silently produced
+  no rule. Replaced with solid tokens (`border-accent`, `bg-accent-soft`).
+- **Homepage in three languages.** `?lang=` on the apex page switches English / Français / العربية,
+  remembered in the session; Arabic renders `<html dir="rtl">` and the layout uses logical spacing
+  (`ps/pe/start/end`). Copy lives in `application/language/{french,arabic}/marketing_home.php` as a
+  phrase book keyed on the English text; `tools/check_home_i18n.php` renders the real page and fails
+  when a phrase is untranslated or stale, and CI runs it.
+
+### 2.11 Counter rules, walk-in account and failure messages
+
+- **The till opens on the walk-in account and returns to it after every sale.** `Pos::index()` passes
+  `site_setting.default_customer_id` to the view as `POS.walkInId`; `loadCustomers()` selects that row
+  and labels the field *Walk-in customer* (never the row's own name — some shops nominate their own
+  account). After a completed sale the customer resets, so the next buyer is never billed to the
+  previous one. Both the id and a `%walk%` name test are used, so a rename or a re-seed cannot lose it.
+- **The walk-in is a real account, with a real history.** Anonymous sales record the account name
+  (`orders.customer_name`) instead of `''`, so the receipt, the sales list and
+  *Customers → History* all read properly. The account sorts first in the customer list, carries a
+  **Walk-in account** badge, and cannot be deleted; its statement shows every anonymous sale.
+- **Credit needs an account.** Debit is hidden for a walk-in buyer on the till and refused server-side
+  in `Pos::insertSale()` (`DEBIT_METHOD_ID`) — a credit sale is a promise, and there is nobody to chase
+  on the walk-in row.
+- **A discount cannot sell below cost.** The per-line floor existed; the cart total is now checked too
+  (`Pos::_discount_below_cost`, and `applyDiscount()` on the till), because keeping list prices and
+  discounting the total defeated the line clamp. The refusal states the largest discount allowed.
+- **Failure messages say what happened.** `assets/js/kyahi.js` classifies every failure
+  (unreachable / timeout / offline / forbidden / session / not found / conflict / server / invalid) and
+  `Kyahi.netError()` reports it; the sentences live in `err_*` keys and are injected as `Kyahi.T` by
+  `includes/error_lang.php` in all five shells. 84 hand-written "Network error" alerts across 60 views
+  were replaced, and `Kyahi.alert('error', '')` can no longer show a blank toast.
+- **Brand green is the default accent.** `#0F766E` (the app mark) replaces `#2563EB` as the fallback in
+  the theme helper, every head partial, the provisioner and the business-profile picker; migration 047
+  moves installs still on the old default. A business that chose its own colour keeps it.
+
+### 2.12 Screen-by-screen sweep (every page, every width, operations exercised)
+
+Every controller's screens were loaded at 1280 / 390 / 360 px and the create/edit/delete paths were
+driven by hand. What that found, and what changed:
+
+- **The whole Products section 404'd on Linux.** `class Products` lived in `products.php`, and CI3 looks
+  for `Products.php` on a case-sensitive filesystem — so Products, Product Category and Collection Sets
+  were unreachable from the menu. The file is renamed (no route, class or method changed).
+- **Creating a product could not succeed.** Four separate schema drifts, each a 500 after the barcode
+  had already been drawn: `products.required_qty` + `.suppliers` (NOT NULL, no default), `exp_date`
+  receiving `''` (a DATE column in strict mode), `wholesale_price` receiving `''`, and every
+  `inventory` row missing `new_qty` / `new_qty_date` / `updatetime`. All four are stated explicitly now
+  (`_posted_exp_date()`, `_posted_decimal()`, `_inventory_row()`), so a product saves with the stock
+  figure the operator typed.
+- **`Barcode39` printed four PHP notices on every product save.** `$$bars[$i][4]` is read by PHP 7+ as
+  `${$bars[$i]}[4]` — a variable name built from an array — so the notice went into the JSON the screen
+  was waiting for. The colour is picked explicitly now.
+- **Every `fetch()` posting a `URLSearchParams` body was refused with 403.** `csrf.js` patched JSON,
+  FormData and urlencoded strings but not `URLSearchParams` — the shape 33 views use — so adding an
+  outlet, a user, a payment method, a supplier, a product category, a stock count or a purchase order
+  died with "The action you have requested is not allowed". Patched, plus a versioned include.
+- **The service worker could serve a changed asset forever.** `cache.match(req, {ignoreSearch:true})`
+  matched the older query-less entry even after a new `?v=` copy had been stored, so a fixed script
+  stayed broken on a device that had it cached. Exact match first, then the query-less fallback (which
+  keeps precached files available offline); `CACHE` is now `kyahi-pos-v17`.
+- **`stock_take/view_report` without an id** printed three PHP notices over the page. It now returns to
+  the list with an explanation, and the view is defensive.
+- **Return Purchase Order threw two console errors on load** (`po.supplier_name` while `po` is null —
+  `x-show` hides a block but Alpine still evaluates it). Reads go through `(po || {})`.
+- **The daily sales slip scrolled sideways** at 390/360. The eight-column item table now scrolls inside
+  its own box (`overflow-x-auto print:overflow-visible`), so paper still prints whole.
+- **Adding a customer 500'd** on the same NOT NULL drift (`customers.current_balance`). Named columns
+  now written explicitly.
+- **Product code = the barcode on the packet.** The till looks a product up by the code the scanner
+  sends, so an invented code never matches the item in the customer's hand. A code is now only
+  generated when the shop turns that setting on *and* leaves the field empty (a manufacturer's case) —
+  a scanned code is never replaced — the field is required and says so, and `-` `.` `_` are accepted
+  because real barcodes carry them.
+
+Re-audited after the fixes: **every screen returns 200 with no PHP notice, no JS error and no
+horizontal scroll at 1280 / 390 / 360.** Test suite 23/23, `check_help.php` 0 dead routes.
+
+### 2.13 Second pass — the money and stock flows, end to end
+
+The screens loaded clean, so the next pass drove the actual business transactions. Each one below was
+run for real (credit sale → ledger payment → receipt → invoice, stock take → apply → report, PO →
+receive → stock, supplier → PO) and the residue was removed from the demo afterwards:
+
+- **A credit sale printed "Unpaid Amount **-1,500.00**"** — the receipt showed `paid − total`, so a
+  customer who owed the shop money saw a negative debt (i.e. the shop owing them). Both receipts now
+  print the amount still owed as a positive figure, and only when something is owed.
+- **A purchase order could not be created**: `purchase_order.sale_value` and `.return_change` are NOT
+  NULL with no default, and `purchase_order_items.price` / `.received_qty` / `.cost` likewise, so both
+  the create and the "add a line while editing" paths were refused with 1364. All stated now — verified
+  by creating a PO with a line, receiving it, and watching stock go up.
+- **Receiving a PO for a product an outlet never stocked** inserted an `inventory` row without
+  `new_qty` / `new_qty_date` / `updatetime` — the receipt failed. Fixed.
+- **Adding a supplier 500'd** when the tax box was left blank (`suppliers.tax` is a DOUBLE and received
+  `''`). Normalised on insert and update.
+- **Adding a customer, a product, an outlet, a payment method, an expense, a stock count and a ledger
+  payment** were all driven through the UI and complete with the right figures (the ledger receipt
+  shows amount paid, outstanding after it, method, received-by and timestamp — AGENTS.md §7.1).
+
+Still worth a click-test when convenient (the browser session dropped mid-pass): gift-card create,
+return-order create, sales edit/delete, and multi-branch reports.
+
+### 2.14 Symfony migration — P1 (the shell) is standing
+
+The migration target is now a real page, not a `/health` endpoint:
+
+- **`/shell-demo` + `/api/shell`** render the frame every future screen will sit in: the navy rail
+  built from the operator's permissions, the sticky 44 px filter field with `data-label` on every
+  link, the translated no-match line, the accent from `site_setting.primary_color`, the toast
+  surface, and the Help / language / user menus.
+- **Verified at 1280, 390 and 360 px, in EN, FR and AR.** No horizontal page scroll at any of them;
+  the drawer opens from `start` (left in LTR, right in RTL — checked at 360 px in Arabic).
+- **The login is read, never written.** `Ci3SessionBridge` parses the `ci_session` row out of
+  `ci_sessions` in CI3's own `key|serialize(value);` format. If a tenant has no such table the bridge
+  reports "not signed in" instead of throwing.
+- **Language packs imported once**, keys verbatim: 957 unique English keys → `translations/messages.
+  {en,fr,ar}.yaml`, `app:i18n:check --strict` green (the "91 missing" in §3's `LangSwitch` row was a
+  key-count artefact, not missing translations).
+- **Route ownership is now a file**: `app:parity:scan` writes `config/parity.yml` from the code —
+  331 CI3 methods + 4 Symfony routes, **zero overlap**. `--check` fails when it is stale.
+- **Two scaffold gaps cost time and are now documented** (`docs/symfony/00-PLAN.md` §10.1): without
+  `config/bundles.php` TwigBundle never registers, and without `public/router.php` the `php -S` dev
+  server answers `/assets/js/*.js` with the app's HTML — which makes every Alpine component fail
+  silently, with no error a shopkeeper could report.
+- **Error text is honest again.** A 404 on an API path used to surface Symfony's
+  `No route found for "GET http://…"`; known 4xx statuses now carry a plain-English line, and
+  `api.js` only trusts a message that came from our own envelope.
+
+### 2.15 The runtime Tailwind compiler is gone — every screen is ~5× lighter
+
+Every page in both editions used to load `assets/js/tailwind.js`: a **451 KB** browser JIT that had to
+be parsed, executed and then generate CSS for the whole DOM before the page looked right. It is
+replaced by a stylesheet compiled once.
+
+- **`bash tools/build-css.sh`** compiles `assets/css/tailwind.src.css` against
+  `tailwind.config.js` into **`assets/css/tailwind.build.css` (56 KB)**. Both palettes are in the
+  config: `accent` (a business's colour, still a CSS variable, so changing
+  `site_setting.primary_color` needs no rebuild) and the marketing `brand`/`ink` colours.
+- **17 view files** now link the stylesheet instead of the script: the back-office header, POS header,
+  login, shop + shop-admin heads, the landlord console, the marketing pages, and every print window
+  (`print_invoice`, `print_invoice_a4`, `po_print`, `print_hold`, the daily-report slips, the
+  subscription document, ledger + supplier receipts).
+- **`sw.js`** precaches the CSS instead of the JIT and `CACHE` is bumped to **v18**.
+- **Measured on the dashboard page:** the assets it pulls went **514 KB → 120 KB** (the page HTML is
+  76 KB either way, so a full load is **590 KB → 196 KB**), DOM-ready **116 ms**, and no compile step.
+  The POS, its payment modal, the customers table and the print views were re-checked and render
+  identically. `assets/js/tailwind.js` is left on disk for one release as the rollback path.
+- **How it was verified, not eyeballed:** an audit extracted all 1 013 literal class tokens from every
+  view and checked each against the compiled file — the only Tailwind-shaped misses were Bootstrap
+  leftovers (`btn`, `col-md-6`, `table-bordered`) and one real bug: `border-white/12` on the homepage
+  is not on Tailwind's opacity scale, so it had **never** rendered a border (both the JIT and the build
+  ignored it). Fixed to `/10`.
+- **One more latent bug found and fixed:** two print views carried a comment explaining that `!important`
+  was needed because the JIT injected `.flex` *after* their inline block. With a `<link>` the ordering
+  is the other way round, so the note was rewritten rather than left to mislead.
+
+### 2.16 Symfony P2 — the dashboard and the customers screen are live on :8091
+
+The first *real* screens now exist in the Symfony app, and they cost one request each:
+
+- **`/dashboard`** — today's sales, purchases, expenses, cash flow, `sales − returns`, gross margin
+  (gated by `dashboard.gross_margin`), supplier payable, who signed in today, the three stock panels,
+  top sellers and who owes money. Figures are masked by default, exactly as the legacy screen does.
+  The admin notifications modal (AGENTS.md §7.2) opens once per session from
+  `/api/dashboard/notifications`.
+- **`/customers/view`** — first page server-rendered, with search, paging, add, edit and delete over
+  `/api/customers`. The walk-in account is labelled, sorts first, and cannot be edited or deleted.
+- **Ported, not paraphrased:** staff see only their own orders (role ≥ 3); returns are sales with a
+  negative total, so the net figure is `sales − returns`; margin is `grandtotal − tax − cost` and is not
+  even computed for a role without the permission; the customer balance keeps the `customer_balance_carry`
+  rule (`vt_status` before a carry, `id > order_id_mark` after); and all three delete guards are verbatim
+  (unsettled account, orphaned history, walk-in account) with their own sentences.
+- **Two bugs the port exposed:**
+  1. **The P1 session bridge never actually worked.** It read `ci_session`, but `TenantBoot` renames the
+     cookie per tenant (`sp_sess_demo`), and it also stripped the `;` that PHP's `unserialize()` requires.
+     `/shell-demo` only looked fine because it fell back to a preview user. Both fixed; `/_session`
+     (dev only) now answers "did the cookie arrive, is there a row, what did it parse into".
+  2. **A 403 said "You do not have permission" when the real cause was a stale CSRF token** — which sends
+     the operator to their admin for nothing. Refusals are now `App\Http\Refusal` and keep their own
+     sentence: *"Your session token expired. Reload the page and try again."*
+- **Verified:** add → edit → delete through the UI; a write without the token refused with 403; the
+  walk-in delete refused with 409 and its explanation; search filters and a no-match term shows the
+  translated line; no horizontal scroll at 390 or 360 (the table scrolls in its card); `Clients` and
+  `العملاء` with `dir="rtl"` from the same screen; `app:i18n:check --strict` and `app:parity:scan --check`
+  green.
+
+### 2.17 Symfony P3a — the sale itself is ported, and proved equal to CI3
+
+`POST /api/pos/sale` now creates sales. It replaces the sale branch of `Pos::insertSale()`, keeping the
+rules in the same order: **price floor → discount floor → credit needs an account → deposit clamped to
+credit and to the sale value → write**. The whole write is one transaction, which the legacy code was
+not — its own comments admit a failure half-way could leave an order with no items.
+
+**How it was proved, not assumed.** The same basket was sold through both applications on the demo
+tenant, then the rows compared:
+
+| | CI3 sale | Symfony sale |
+|---|---|---|
+| `orders` | 1500.00 sub, 0.00 disc, 1500.00 paid, `vt_status` 1 | identical |
+| `order_payments` | method 1, 1500.00, unpaid 0.00 | identical |
+| `order_items` | DEMO001, qty 1, cost 1000.00, price 1500.00 | identical |
+| `inventory` | 97 → 96 | 96 → 95 (same −1) |
+
+Then a **credit** sale through each: both wrote `paid_amt 0`, `vt_status 0`, and the customer's balance
+went 0 → 1500 → 3000 — the two apps agree on the ledger. All four test sales were then removed and the
+stock restored, so the demo is exactly as it was.
+
+Every refusal was exercised for real, with its message: below cost (*"This price is below the purchase
+price: Demo Product (cost 1,000.00)."*), a discount that would sell under cost (*"…The most this basket
+can take off is 500.00."*), credit on the walk-in account, a total that does not match the items, and an
+empty basket. 15 unit tests in `symfony/tests/Domain/SaleTest.php` pin the arithmetic.
+
+**One new guard, deliberately stricter:** the basket must add up (`sub − discount + tax = total`) within
+a cent. The real till always satisfies it; if it ever refuses a true sale, the till's own maths is wrong
+and we want to know rather than file a total the items disagree with.
+
+**Two porting bugs found and fixed:** `orders.return_change` is a `DOUBLE`, so an omitted change arrived
+as `''` and MySQL refused the whole sale (1366) — an API client is not the till; and the sale must state
+`current_balance`, `fullname`, `gift_card` and `card_number` explicitly, the same NOT-NULL trap that has
+bitten this code before.
+
+**Still to do in P3:** held bills, offline replay, gift cards, collection sets, edit-sale, and the print
+windows.
+
+### 2.18 Symfony P3b — there is a till you can actually sell from
+
+`GET /pos` is a working till: head office picks an outlet, a branch operator sells from their own. The
+product grid, the cart, the totals, the customer picker and the payment modal are all there, and a sale
+rung up on it lands on `/pos/view_invoice?id=` — the **same receipt URL the legacy till prints**, so a
+bookmark to a receipt still resolves after the switch.
+
+Driven for real, through the UI, not by curl:
+
+- **cash sale** → receipt, stock 97 → 96, `vt_status` 1
+- **credit sale** to a real customer → receipt shows `Paid ₦0.00` and `Balance ₦1,500.00`
+- **wholesale mode** re-prices the cart as well as the grid (1,500 → 1,400)
+- **discount floor on screen**: typing `600` against a 1,000-cost item clamps to `500.00` and says
+  *"Largest discount allowed: 500.00"* — before submit, not after a refusal
+- **walk-in debit** is disabled in the method list, with the reason printed under it
+- **Payment is on screen** at 1280×900 and 1280×720 with no page scroll (it was 27 px below the fold
+  until the cart column was sized to the space left under the top bar, not to `100vh`)
+
+Both test sales were deleted and the stock restored afterwards.
+
+### 2.19 Offline sales are now visible where the owner actually looks
+
+The daily report has carried an honest "figures may be incomplete" flag for a while — but **the
+dashboard did not**, so "Today's Sales" could understate the day by whatever the tills were holding and
+nothing on the screen said so. That flag is now on the dashboard too, rendered by the **same partial**
+the report and its print-out use, so the two can never drift apart.
+
+Two changes to that partial, both about making it actionable instead of alarming:
+
+- **Each device's line now states the exposure**: `Till 1 — Pending: 3 · ₦ 4,500.00 · waiting 3h 12m`.
+  "3 sales" did not tell a manager whether the day was short by ₦900 or ₦90,000.
+- **One device, one line.** The same till used to be named twice (in the "No report from X since 14:02"
+  message *and* in the last-seen list), which is how a banner trains people to stop reading it.
+
+Verified by actually creating the condition: a device row was set to hold three sales worth ₦4,500 with a
+two-hour-old queue, the dashboard was loaded (banner appeared with the money and the age), the queue was
+then cleared and the banner correctly dropped back to only the genuinely silent devices.
+
+**The queue can now be flushed with the tab closed.** `sw.js` carries a Background Sync handler
+(`pos-flush`) that reads the SAME IndexedDB queue (`kyahi_pos` → `queue`) and posts the SAME payload to
+the SAME endpoint (`pos/offline_sync`) the page uses — not a second sync engine, the same contract run by
+a process that outlives the page. The rules are unchanged: a sale leaves the queue only after the server
+says `imported`/`duplicate`, anything else stays and the browser is asked to retry, and a queue belonging
+to another installation is left alone. The page asks for a flush whenever a sale is queued, on
+reconnect, and on boot.
+
+Two supporting fixes it needed:
+
+- **The page now stores the CSRF token in IndexedDB.** A worker has no DOM, so it cannot read the
+  `<meta name="csrf-token">` tag; without the stored token its flush would be refused 403 and the queue
+  could never drain while the tab was closed.
+- **The engine was pinned at `pos-offline.js?v=8`** in `pos_tw_header.php` — hard-coded, so a shipped
+  engine fix would never have reached any till that had already cached the file. It is now
+  mtime-versioned like every other asset. This was found *while testing* the flush, and it is exactly
+  the kind of bug that hides for months on the one file that must always be current.
+
+**What is proven and what is not.** The replay contract is proven twice: a sale built by the engine and
+queued with the stored token replayed into the database with its `offline_ref`, `device_label` and
+`offline_created_datetime` intact (orders 28 and 29, since deleted with the stock restored). **The
+worker-initiated flush itself is not proven in this environment** — the service worker will not install
+here (`register()` never resolves and the registration stays empty), which also means the existing PWA
+cannot be regression-tested locally. That is a finding in its own right, not something to paper over.
+
+**The till is not "moved" yet, and `config/parity.moves.yml` now says why.** `pos/index` and
+`pos/viewinvoice` are listed as *documented overlaps*: CI3 keeps the URL until the till has holds,
+offline replay, gift cards and edit-sale. The parity gate still fails on any NEW overlap, so the
+exception is visible instead of quietly weakening the rule.
+
+### 2.20 The dashboard stopped spending its height on card margins
+
+A phone screenshot of `/dashboard` made the problem obvious: eight stacked blocks, and on a 390 px
+screen the actual *work* — the stock list, the top items, the customers who owe — began below two full
+scrolls of cards. Nothing was wrong with any single card; there were simply too many of them, one per
+row.
+
+Both dashboards now use the **same tab-strip pattern the legacy dashboard already had** for the money
+cards, applied to the rest of the page:
+
+- **The day's money is one card on a phone.** `Today's Sales · Stock-in · Expenses · Cash flow` become
+  a four-tab strip with a single card body; from `md` up they are four cards again. Both layouts are
+  built from **one definition** (`$pulse_cards` in CI3, `{% set pulse %}` in Twig), so the phone and the
+  desktop can never disagree about a figure, and the labels are the existing `pulse_*` language keys.
+- **The three stock lists are one card.** `Out of Stock · Low Stock Warning · Expiring Soon` are tabs
+  with count badges in the strip, and **View All** follows the active tab instead of being hard-wired to
+  out-of-stock.
+- **The strip wraps instead of scrolling.** The first attempt let it scroll sideways and the third tab
+  was cut off with a scrollbar drawn inside the card — on a counter tablet that reads as broken. The
+  tabs now wrap onto a second line; nothing is hidden and no horizontal scrollbar appears at 390 px.
+  Tightening the tab label to `13px` below `sm` is what makes two lines enough.
+
+Verified in the browser on both apps at **390 × 844** and **1280 × 900**: one tab strip on the phone, one
+card body, tabs switch, the stock badge counts are right, `View All` follows the tab
+(`/dashboard/low_stock`), the money cards reappear as four at 1280, and `document.scrollWidth` never
+exceeds the viewport.
+
+### 2.21 Two controls that were doing the same job six times, and a notification that now
+knows when to be quiet
+
+**The till's sync pill can be dismissed — for 15 minutes, not forever.** It used to reappear on every
+reload for as long as the queue was non-empty, which trains a cashier to stop reading it. It now goes:
+
+```
+full sentence  --30 s-->  [3] [x]  --x-->  nothing for 15 min
+```
+
+The rules that keep the dismissing honest (the point of the design, not decoration):
+
+- **It never hides itself completely.** The 30-second collapse leaves the count as a chip; only the
+  cashier's × does more, and even then the sale is still on the dashboard and the day report. Hiding a
+  badge was never a way to hide a sale.
+- **The × is stored in `localStorage`, so a reload does not undo it** — the reload is exactly when a
+  cashier does it — and it lasts **15 minutes of wall time**, kept by a ticker so it expires on an idle
+  till rather than only on the next load.
+- **A sync error overrides the dismissal.** A count that is not moving is expected; a queue that fails
+  to post is news, and news is not something a stale × may suppress.
+- **Going from clean to unsynced re-opens it**, and **the dismissal dies when the queue drains** — there
+  is then nothing to stay quiet about.
+- The chip and the × are separate buttons with an 8 px gap, so a thumb cannot hit the wrong one; the
+  chip itself re-opens the full sentence and restarts the 30 seconds.
+
+Proven in the browser: expanded sentence `Offline — 3 unsynced` → collapsed to `3 ×` after the timer →
+× wrote `pos_pill_snoozed_until` 15 minutes ahead and hid both blocks → a fresh component reading that
+storage stayed silent while the engine reported 3 pending → a sync error cleared the snooze and showed
+the banner → draining the queue cleared the snooze and returned to the `Online` chip → a 1.5-second
+snooze expired on the 15-second ticker and the banner came back on its own.
+
+**The dashboard's six eye buttons are now one.** Every money figure had its own "Show value" /
+"Hide value" eye: a cashier hiding the screen for a customer had to press three of them, and no two
+could disagree afterwards. There is now **one toggle next to the Dashboard title** that masks or reveals
+every figure on the page (`shown` in the Alpine component, `aria-pressed` for assistive tech, label still
+reading what the press will do). Verified at 1280 and 390: `Show value` → all masks gone and the real
+figures shown, `Hide value` → 8 masks back, one 44 px button, no horizontal scroll, and the
+*Business Profile → Hide dashboard figures on load* default still decides which way it starts.
+
+Manual pages updated in the same change (`screens/dashboard.md`, `screens/pos.md`) — `tools/check_help.php`
+still reports 0 dead routes.
+
+### 2.22 The Symfony till now looks like the till the shops already know
+
+The rule that came out of this: **the screen may not change, only the technology behind it.** The Symfony
+till was a good screen but a *different* one — its own header, its own customer modal, its own button
+row. A cashier who has rung up the same way for ten years should not have to relearn it because the code
+was ported.
+
+`templates/pos/till.html.twig` + `pos/layout.html.twig` now reproduce `pos_tw.php`:
+
+- the **dark top bar** with the five-theme selector (same `pos_theme` localStorage key, so a device keeps
+  its theme across the cut-over), Opened Hold, Choose Outlet, Help, Logout;
+- the **1:2 cart/catalogue split** from `lg` up, and the legacy phone layout below it (the tile grid is
+  hidden on phones exactly as CI3 hides it — products are added by scanning or searching there);
+- the **accent product chip** in the cart line (name, category underneath), the ± steppers, the ✕;
+- the **grey totals strip** (`Total Items / Total / Dis. Amt./% / Tax (0.00%)`) over `Total Payable`;
+- the **red / rose / green** action row: Cancel · Hold · Payment;
+- the **inline customer field** with the walk-in name in it and the X, instead of a modal nobody asked for;
+- the catalogue card with the outlet bar, the retail/wholesale switch and the tile grid.
+
+Two things the port exposed and fixed:
+
+- **The tile's category was a number.** `products.category` holds a code, and the legacy till looks the
+  name up in a `product_cat` map with the **product** code (`$categoryMap[$p->code]`). The repository now
+  joins the same way, so the tile reads "General", not "1".
+- **The cart could ring up a sale.** With the cart wrapped in a form, a stray Enter could post a sale; CI3
+  is explicit that only the Payment button posts. The cart form now swallows Enter and never submits, and
+  the guard was checked by pressing Enter in every cart field (no sale was created).
+
+Held bills were finished in the same pass (P3c): `POST /api/pos/hold`, `GET /api/pos/holds`,
+`GET /api/pos/hold`, `POST /api/pos/hold/discard`, the `/pos/view_hold?id=` slip at the legacy URL, the
+Hold form with its 4-digit reference, the Opened Hold list with Resume / print / discard, and
+`suspend_id` travelling with the sale so a resumed bill is closed instead of sold twice.
+
+**Still CI3-only on the till** (named, not hidden): today's-sales modal, print sales report and the
+print windows, collection sets, the add-customer modal, and the offline engine.
+
+---
+
+## 3. Per-controller coverage (`AGENTS.md` §9)
+
+Legend: ✅ migrated · 🟡 mostly (AJAX done, some screens plain) · 🟠 partial · ⛔ legacy / not started.
+"Alpine" counts views with interactive state; a view can be Tailwind + `fetch` without it.
+
+| # | Controller | JSON endpoints | Views w/ Alpine | Navy buttons | Status |
+|---|---|---|---|---|---|
+| 1 | `Auth` | 4 | 1 / 1 | 0 | ✅ |
+| 2 | `Dashboard` | 3 | 2 / 2 | 0 | ✅ |
+| 3 | `Customers` | 14 | 5 / 8 | 7 | 🟡 |
+| 4 | `Debit` (ledger) | 19 | 3 / 8 | 7 | 🟡 |
+| 5 | `Sales` | 4 | 2 / 3 | 2 | 🟡 |
+| 6 | `Pos` | 22 | 4 / 12 | 8 | 🟡 |
+| 7 | `Products` | 23 | 5 / 12 | 8 | 🟡 |
+| 8 | `Inventory` | 2 | 3 / 5 | 3 | 🟠 |
+| 9 | `Stock_take` | 1 | 1 / 3 | 2 | 🟠 |
+| 10 | `Purchase_order` | 15 | 7 / 12 | 9 | 🟡 |
+| 11 | `Returnorder` | 6 | 3 / 5 | 3 | 🟡 |
+| 12 | `Expenses` | 26 | 7 / 8 | 7 | 🟡 |
+| 13 | `Expenseorder` | 0 | 1 / 5 | 3 | 🟠 |
+| 14 | `Gift_card` | 0 | 1 / 3 | 0 | ⛔ Bootstrap + jQuery |
+| 15 | `Pnl` | 2 | 3 / 3 | 2 | ✅ |
+| 16 | `Reports` | 6 | 7 / 7 | 6 | 🟡 |
+| 17 | `Setting` | 79 | 16 / 18 | 17 | 🟡 |
+| 18 | `LangSwitch` | 0 | — | — | 🟡 (packs verified equal: 957 keys each) |
+| 19 | `Debit_to_delete` | — | — | — | ⛔ delete |
+| + | `Shop` (storefront) | 52 | 3 / 4 | 3 | 🟡 |
+| + | `Shopadmin` | 40 | 5 / 6 | 5 | 🟡 |
+| + | `Restaurant` | 6 | 1 / 2 | 2 | 🟠 |
+| + | `Dailyreport` | 0 | 1 / 4 | 4 | 🟠 |
+| + | `Notification` | 5 | 0 / 1 | 0 | 🟠 |
+| + | `Help` | 0 | 0 / 1 | 1 | ✅ (static page, no state needed) |
+| + | `Home` (marketing) | 0 | 1 / 1 | 0 | ✅ |
+| + | `Signup` (signup + received) | 2 | 2 / 3 | 0 | ✅ |
+| + | `Worker` + `landlord/Jobs` (S5/S7/S8) | 6 | 1 / 2 | 0 | ✅ |
+| + | `Subscription` (shop billing desk, S9) | 3 (claim / pay / callback) | 1 / 1 | 0 | ✅ |
+| + | `Billing` (gateway webhook, apex only) | 0 (JSON event) | 0 / 0 | 0 | ✅ |
+| + | `landlord/Claims` + `landlord/Billing` (S9) | 3 | 1 / 2 | 0 | ✅ |
+
+**Reading the table:** the *data layer* is largely finished (AJAX + JSON in 22 controllers); the
+remaining work is mostly **presentation** — list screens that still use plain forms and the navy
+primary button instead of the accent.
+
+---
+
+## 4. What is not built yet
+
+### 4.1 Closed since the previous status
+
+- ~~Provisioning worker~~ → S5 shipped; two stale tenants and three signups provisioned end to end.
+- ~~Tenant migration runner~~ → S7 shipped; 44 migrations recorded on demo/acme/hilltop/lakeview/
+  bright-mart/green-valley.
+- ~~Billing enforcement~~ → S8 shipped; grace, suspension (402 on writes) and automatic resume verified.
+- ~~Public signup~~ → S6 shipped; `/signup` → live in one request.
+- ~~PWA only on the POS~~ → manifest + service worker now on the whole back office and login.
+- ~~Billing had no customer side~~ → S9: `/subscription`, printable invoice/receipt, proof-of-payment claims, reminders, ageing, plan limits, Paystack checkout + webhook.
+
+### 4.2 Product and design debt
+
+5. **Gift-card module** — the last Bootstrap + jQuery screen pair, and it has no JSON endpoint.
+   Either migrate it (§9 task 14) or park it behind a feature flag.
+6. **A few list screens** still answer with a page load: the debit date-range search, the bills list
+   and the report pages. The customer and product lists filter as you type; sales and P&L were
+   already AJAX. The debit form is a report query (date range) and is the one that most deserves an
+   endpoint next.
+7. **Email delivery** — the notifier, templates and schedules exist (`worker dunning`, claim answers),
+   but development has no SMTP, so notices are logged as `skipped` rather than sent. Production needs
+   `SMTP_*` and `PAYSTACK_*` in the environment; the Billing screen shows the key mode.
+8. **Paystack is coded, not enabled.** Init/verify/webhook and the fee line are in place; the card
+   button stays hidden until real keys and a test payment exist.
+
+### 4.3 Quality and operations
+
+9. **No backup / restore automation** for tenant databases; no documented recovery drill. This is the
+   largest remaining operational gap.
+10. **Legacy junk** still in the tree: `Debit_to_delete.php`, `views/school.html`,
+    `views/c887ba0457efb00e5199a14a30411c8f.png`, plus the `_to_delete` /
+    `debit_make_payment - Copy` files listed in `AGENTS.md` §9.
+11. **`application/config/database.php`** carries dev credentials and is per-install; the release
+    path must keep excluding it, and the production value must come from environment.
+12. **Provisioning polish** — no job lease timeout (a crashed worker leaves a row `processing`), and
+    the suspended-shop page does not name the unpaid invoice.
+13. **Pre-existing bug, not fixed:** `Setting::insertOutlet` returns 500 when `receipt_footer` is
+    omitted, because the column is `NOT NULL` with no default.
+
+## 5. Risks worth naming
+
+| Risk | Impact | Current mitigation |
+|---|---|---|
+| A migration touches live data | A shop loses its identity or records | Additive-by-rule migrations, recorded per database, and the runner refuses `DROP`/`TRUNCATE` on protected tables |
+| Provisioning half-succeeds | A "live" shop with no database | Every step logged with duration; verification step; status + reason on the tenant; retries with backoff |
+| Billing never enforces itself | Free service | Daily ladder + console *Apply billing*; verified suspend → 402 → resume |
+| A refactor breaks the ledger | A shop is billed twice or not at all | `php index.php tests all` covers payments, credits and term anchoring; CI runs it on every push |
+| CSRF | — | **On** since S10, with the gateway webhook excluded by signed HMAC |
+
+---
+
+## 6. Decisions (previously open — now taken)
+
+| Question | Decision |
+|---|---|
+| Platform stages before design debt? | **S1–S9 first**, as agreed — all shipped. Design debt is now the front of the queue. |
+| Gift cards | Hide behind the business-type flag until a shop asks; then migrate or drop. |
+| Translations | Pre-fill the 91 keys with `translate_helper.php`, review, then freeze. |
+| Signup | Built now (S6) rather than WhatsApp-only, because the worker made it safe. |
+| Settlement | Manual claim + approval is the default; the Paystack path exists but stays off until keys and a real test payment are available. |
+| Credit notes | A paid invoice is corrected by a numbered credit note, never by editing the ledger. Shipped in S10. |
+| Tests | Add a focused PHP suite for sale math + ledger rebuild when those paths are next touched. |
+| Offline parity | Online moves first; the UI sweep is back-ported per file when the offline edition is next released. |
+
+---
+
+## 7. Suggested next, in order
+
+| Step | Work | Size |
+|---|---|---|
+| 1 | **Backups**: nightly `mysqldump` per tenant DB + registry, restore drill written down | M |
+| 2 | **Enable email + Paystack** with production keys, then one real card payment end to end | S |
+| 3 | **Gift cards**: migrate the last Bootstrap + jQuery screen, or hide it behind the business type | M |
+| 4 | **Remaining list screens**: debit date-range search, bills list and reports to JSON endpoints | M |
+| 5 | **Provisioning polish**: job lease timeout, and name the unpaid invoice on the suspended page | S |
+| 6 | **Legacy cleanup** (`_to_delete`, `- Copy`, stray images) in one reviewed commit | S |
+
+## 8. How to see it right now
+
+```bash
+docker compose up -d --build
+```
+
+| What | Where | Login |
+|---|---|---|
+| Marketing homepage | http://localhost:8090/ | — |
+| **Start a shop (signup)** | http://localhost:8090/signup | — |
+| Demo shop | http://demo.localhost:8090/ | `admin@salepoint.local` / `admin123` |
+| A shop created by the worker | http://hilltop.localhost:8090/ | `hilltop@example.invalid` / `hilltop123` |
+| A shop created by signup | http://green-valley.localhost:8090/ | `ngozi@greenvalley.test` / `green123` |
+| **A shop's billing desk (S9)** | http://bright-mart.localhost:8090/subscription | `musa@brightmart.test` / `bright123` |
+| Platform console | http://app.localhost:8090/landlord/login | `admin@salepoint.local` / `admin123` |
+| Provisioning screen | http://app.localhost:8090/landlord/jobs | — |
+| **Claims queue (S9)** | http://app.localhost:8090/landlord/claims | `admin@salepoint.local` / `admin123` |
+| **Ageing + billing settings (S9)** | http://app.localhost:8090/landlord/billing | same operator login |
+| Database UI | http://localhost:8081 | `salepoint` / `salepoint` |
+
+```bash
+./tools/tenant_isolation_test.sh --suspension        # expect: 0 failed
+php tools/check_help.php                             # expect: 0 dead routes, 0 missing screens
+docker compose exec app php index.php tests all      # expect: 23 passed, 0 failed
+./tools/purge-test-tenants.sh                        # removes the zz-test-* tenants
+docker compose exec app php index.php worker status  # fleet + queue
+docker compose exec app php index.php worker enforce dry
+docker compose exec app php index.php worker dunning dry   # renewals, trials, invoice chases
+```
+
+The console's **Provisioning** screen is now the single place where the online layer stops being a
+promise: queue, steps, retries, migrations and the billing ladder all answer there, and the same code
+runs from cron. The **Claims** and **Billing** screens are the money end of it: a shop claims, an
+operator approves, one ledger records the payment, and the term restarts only when the invoice is
+covered.

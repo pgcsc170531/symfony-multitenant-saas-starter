@@ -64,13 +64,19 @@ final class PosRepository
             $params[] = $like;
         }
 
-        $sql = "SELECT p.code, p.name, p.category, p.retail_price, p.wholesale_price,
-                       p.purchase_price, p.thumbnail,
+        // The tile prints the category NAME. The legacy till builds a map from
+        // `product_cat` and reads it with the PRODUCT code ($categoryMap[$p->code]),
+        // not with `products.category` — in the shipped data `product_cat.code` is
+        // the product code. Joining on p.category showed a bare number, so the join
+        // reproduces the legacy lookup exactly.
+        $sql = "SELECT p.code, p.name, COALESCE(pc.category_name, '') AS category,
+                       p.retail_price, p.wholesale_price, p.purchase_price, p.thumbnail,
                        COALESCE(SUM(i.qty), 0) AS stock
                   FROM products p
+                  LEFT JOIN product_cat pc ON pc.code = p.code
                   LEFT JOIN inventory i ON i.product_code = p.code AND i.outlet_id = ?
                  WHERE 1 = 1" . $where . "
-                 GROUP BY p.code, p.name, p.category, p.retail_price, p.wholesale_price,
+                 GROUP BY p.code, p.name, pc.category_name, p.retail_price, p.wholesale_price,
                            p.purchase_price, p.thumbnail
                  ORDER BY p.name ASC
                  LIMIT " . max(1, $limit);
@@ -104,10 +110,13 @@ final class PosRepository
     {
         try {
             $row = $this->db()->fetchAssociative(
-                "SELECT p.code, p.name, p.category, p.retail_price, p.wholesale_price, p.purchase_price,
+                "SELECT p.code, p.name, COALESCE(pc.category_name, '') AS category,
+                        p.retail_price, p.wholesale_price, p.purchase_price,
                         (SELECT COALESCE(SUM(i.qty), 0) FROM inventory i
                           WHERE i.product_code = p.code AND i.outlet_id = ?) AS stock
-                   FROM products p WHERE p.code = ? LIMIT 1",
+                   FROM products p
+                   LEFT JOIN product_cat pc ON pc.code = p.code
+                  WHERE p.code = ? LIMIT 1",
                 [$outletId, $code]
             );
         } catch (\Throwable) {

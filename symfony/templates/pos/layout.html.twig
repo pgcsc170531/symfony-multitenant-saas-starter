@@ -6,19 +6,117 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>{{ title }} — {{ brand }}</title>
+    <link rel="icon" href="/assets/img/logo/favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="/assets/css/app.css?v={{ css_ver }}">
-    <script>window.APP = {{ app_json|raw }};</script>
-    <script defer src="/assets/js/api.js?v={{ js_ver }}"></script>
-    {% if pageJs %}<script defer src="{{ pageJs }}?v={{ js_ver }}"></script>{% endif %}
-    <script defer src="/assets/js/alpine.min.js?v={{ alpine_ver }}"></script>
+    <meta name="csrf-token" content="{{ csrf|default('') }}">
     <style>
-        /* The till is a full-height screen with its own top bar: no side rail, so a
-           cashier never scrolls past navigation to reach Payment. */
-        [x-cloak] { display: none !important; }
-        html, body { height: 100%; }
+        [x-cloak]{display:none!important}
+        /* ---- POS themes ------------------------------------------------------
+           The SAME five themes and the same overrides the CodeIgniter till ships
+           (includes/pos_tw_header.php). The cashier picks a theme once and the
+           device remembers it, so the two tills cannot disagree in "dark" just
+           because one is running newer code.
+        ---------------------------------------------------------------------- */
+        body:not([data-theme]),
+        body[data-theme="light"]{background:#f1f5f9!important;color:#0f172a!important}
+        body:not([data-theme]) .bg-white,
+        body[data-theme="light"] .bg-white{background:#ffffff!important;color:#111827!important}
+
+        body[data-theme="dim"]{background:#cbd5e1!important;color:#1e293b!important}
+        body[data-theme="dim"] .bg-white{background:#e2e8f0!important;color:#0f172a!important;border-color:#94a3b8!important}
+        body[data-theme="dim"] .bg-gray-100,
+        body[data-theme="dim"] .bg-gray-50{background:#dbe3ec!important}
+        body[data-theme="dim"] .text-gray-900,
+        body[data-theme="dim"] .text-gray-800{color:#0f172a!important}
+        body[data-theme="dim"] .text-gray-700,
+        body[data-theme="dim"] .text-gray-600,
+        body[data-theme="dim"] .text-gray-500{color:#334155!important}
+        body[data-theme="dim"] .text-gray-400{color:#64748b!important}
+        body[data-theme="dim"] .border-gray-200,
+        body[data-theme="dim"] .border-gray-300,
+        body[data-theme="dim"] .border-gray-400{border-color:#94a3b8!important}
+        body[data-theme="dim"] .divide-gray-100 > :not([hidden]) ~ :not([hidden]){border-color:#b6c2d1!important}
+        body[data-theme="dim"] input,
+        body[data-theme="dim"] select,
+        body[data-theme="dim"] textarea{background:#f8fafc!important;color:#0f172a!important;border-color:#94a3b8!important}
+
+        body[data-theme="dark"]{background:#0f172a!important;color:#e2e8f0!important}
+        body[data-theme="dark"] .bg-white{background:#1e293b!important;color:#e2e8f0!important;border-color:#334155!important}
+        body[data-theme="dark"] .bg-gray-100,
+        body[data-theme="dark"] .bg-gray-50{background:#1e293b!important}
+        body[data-theme="dark"] .text-gray-900,
+        body[data-theme="dark"] .text-gray-700,
+        body[data-theme="dark"] .text-gray-600,
+        body[data-theme="dark"] .text-gray-500{color:#cbd5e1!important}
+        body[data-theme="dark"] .text-gray-800{color:#f1f5f9!important}
+        body[data-theme="dark"] .text-gray-400{color:#94a3b8!important}
+        body[data-theme="dark"] .border-gray-200,
+        body[data-theme="dark"] .border-gray-300,
+        body[data-theme="dark"] .border-gray-400{border-color:#334155!important}
+        body[data-theme="dark"] .divide-gray-100 > :not([hidden]) ~ :not([hidden]){border-color:#334155!important}
+        body[data-theme="dark"] input,body[data-theme="dark"] select,body[data-theme="dark"] textarea{background:#0f172a!important;color:#e2e8f0!important;border-color:#475569!important}
+
+        body[data-theme="midnight"]{background:#020617!important;color:#cbd5e1!important}
+        body[data-theme="midnight"] .bg-white{background:#0f172a!important;color:#cbd5e1!important;border-color:#1e293b!important}
+        body[data-theme="midnight"] .bg-gray-100,
+        body[data-theme="midnight"] .bg-gray-50{background:#0f172a!important}
+        body[data-theme="midnight"] .text-gray-900,
+        body[data-theme="midnight"] .text-gray-700,
+        body[data-theme="midnight"] .text-gray-600,
+        body[data-theme="midnight"] .text-gray-500{color:#94a3b8!important}
+        body[data-theme="midnight"] .text-gray-800{color:#e2e8f0!important}
+        body[data-theme="midnight"] .text-gray-400{color:#64748b!important}
+        body[data-theme="midnight"] .border-gray-200,
+        body[data-theme="midnight"] .border-gray-300,
+        body[data-theme="midnight"] .border-gray-400{border-color:#1e293b!important}
+        body[data-theme="midnight"] .divide-gray-100 > :not([hidden]) ~ :not([hidden]){border-color:#1e293b!important}
+        body[data-theme="midnight"] input,body[data-theme="midnight"] select,body[data-theme="midnight"] textarea{background:#020617!important;color:#cbd5e1!important;border-color:#1e293b!important}
+
+        body[data-theme="sepia"]{background:#e8dfc8!important;color:#3f3a2e!important}
+        body[data-theme="sepia"] .bg-white{background:#f7efdd!important;color:#3f3a2e!important;border-color:#d8cba9!important}
+        body[data-theme="sepia"] .bg-gray-100,
+        body[data-theme="sepia"] .bg-gray-50{background:#eee5d0!important}
+        body[data-theme="sepia"] .text-gray-900,
+        body[data-theme="sepia"] .text-gray-700,
+        body[data-theme="sepia"] .text-gray-600,
+        body[data-theme="sepia"] .text-gray-500{color:#4a4435!important}
+        body[data-theme="sepia"] .text-gray-400{color:#7a705a!important}
+        body[data-theme="sepia"] .border-gray-200,
+        body[data-theme="sepia"] .border-gray-300,
+        body[data-theme="sepia"] .border-gray-400{border-color:#d8cba9!important}
+        body[data-theme="sepia"] .divide-gray-100 > :not([hidden]) ~ :not([hidden]){border-color:#d8cba9!important}
+        body[data-theme="sepia"] input,body[data-theme="sepia"] select,body[data-theme="sepia"] textarea{background:#f7efdd!important;color:#3f3a2e!important;border-color:#c9b98f!important}
+
+        /* ---- Mobile-safe POS shell ----------------
+           100vh is taller than the visible area on phones (the browser URL bar is
+           included), which pushes the totals + Cancel/Hold/Payment buttons off the
+           screen. 100dvh tracks the real visible height. */
+        .pos-shell{height:100vh;max-height:100vh;height:100dvh;max-height:100dvh;padding-bottom:env(safe-area-inset-bottom)}
+        html,body{max-width:100%;overflow-x:hidden;overscroll-behavior-x:none}
+        .pos-cart-row{overflow-wrap:anywhere}
     </style>
 </head>
-<body class="min-h-screen bg-gray-100 text-gray-800 antialiased">
+<body class="pos-shell flex flex-col overflow-hidden bg-gray-100 text-gray-900 antialiased">
+<script>
+    /* Theme, remembered per device — the same localStorage key the legacy till
+       uses, so a cashier moving between tills does not choose twice. */
+    (function () {
+        function setTheme(t) {
+            document.body.setAttribute('data-theme', t);
+            try { localStorage.setItem('pos_theme', t); } catch (e) {}
+            var s = document.getElementById('posThemeSel');
+            if (s) { s.value = t; }
+        }
+        var saved = null;
+        try { saved = localStorage.getItem('pos_theme'); } catch (e) {}
+        if (saved) { setTheme(saved); }
+        window.setTheme = setTheme;
+    })();
+</script>
+<script>window.APP = {{ app_json|raw }};</script>
+<script defer src="/assets/js/api.js?v={{ js_ver }}"></script>
+{% if pageJs %}<script defer src="{{ pageJs }}?v={{ js_ver }}"></script>{% endif %}
+<script defer src="/assets/js/alpine.min.js?v={{ alpine_ver }}"></script>
 {% block body %}{% endblock %}
 </body>
 </html>

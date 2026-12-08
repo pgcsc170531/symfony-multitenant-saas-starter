@@ -1,0 +1,75 @@
+---
+title: Dashboard
+route: dashboard, dashboard/out_of_stock, dashboard/low_stock, dashboard/expiring_soon, dashboard/top_performing
+permission: dashboard.view
+summary: The first screen after login — today at a glance, and what needs attention.
+---
+
+# Dashboard
+
+What is happening today, and what is about to go wrong. Nothing on this screen
+changes the books; it only reads.
+
+## The top cards
+
+| Card | Meaning |
+|---|---|
+| **Today's Sales** | Value of sales recorded today, all outlets you can see. |
+| **Today Purchases (Stock-In)** | Stock received/bought today. |
+| **Expenses** | Money spent today. |
+| **Repayments / Cash Flow** | Money customers paid against their balance today. |
+| **Returns** | Goods returned today. |
+| **Supplier payable** | What you still owe suppliers, and the last payment made. |
+
+The money figures start masked (••••••). One **Show value / Hide value** button
+next to the *Dashboard* title reveals or hides **every** figure on the page at
+once — so the dashboard can be left open on a shop counter without showing
+takings to customers, and one press puts it back before you read it.
+
+Whether they start masked or showing is a business decision: *Settings → Business
+Profile → Hide dashboard figures on load*. The button always works either way.
+
+On a phone the four daily cards become four **tabs** — tap a tab to see that card.
+That keeps the top of the screen short and leaves the stock warnings reachable
+without scrolling past four cards.
+
+> Big numbers are per **outlet**. A manager sees their own outlet; the super admin
+> sees all of them.
+
+## The lists underneath
+
+| List | What to do with it |
+|---|---|
+| **Out of Stock** | Reorder now. A cashier cannot sell what is not there. |
+| **Low Stock Warning** | Reorder this week. The threshold is set in the business profile. |
+| **Expiring Soon** | Only when expiry tracking is on: sell or return these first. |
+| **Top Performing Items** | What actually makes the money — keep it in stock. |
+| **Logged In Today** | Who is on shift, and when they signed in. |
+
+## Notifications
+
+The bell in the menu bar lists everything the system raised: low stock, an online
+order waiting, a payment to confirm, a sale edited. Press it to read, or
+**View all** for the full list. An admin also gets a summary popup on the first
+login of the day.
+
+## Common mistakes
+
+- Reading **Today's Sales** as profit. It is turnover; cost of goods is on
+  **Profit & Loss**.
+- Assuming an empty chart means no data — the figures are masked until you press
+  **Show value**.
+- Ignoring **Low Stock** until the shelf is empty.
+
+## Who can do what
+
+| Action | Permission |
+|---|---|
+| Open the dashboard | `dashboard.view` |
+| See gross margin | `dashboard.gross_margin` |
+
+## Related
+
+- [Sales Report](help/sales-report)
+- [Daily Report](help/daily-report)
+- [Read the numbers](help/read-the-numbers)
