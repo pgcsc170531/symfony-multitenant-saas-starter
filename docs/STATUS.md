@@ -604,8 +604,22 @@ Held bills were finished in the same pass (P3c): `POST /api/pos/hold`, `GET /api
 Hold form with its 4-digit reference, the Opened Hold list with Resume / print / discard, and
 `suspend_id` travelling with the sale so a resumed bill is closed instead of sold twice.
 
-**Still CI3-only on the till** (named, not hidden): today's-sales modal, print sales report and the
-print windows, collection sets, the add-customer modal, and the offline engine.
+**Then the two nav controls the cashier uses every hour were ported, not faked:**
+
+- **Today's Sales** (`GET /api/pos/today`) prints the legacy panel's six lines in the legacy order —
+  Cash · Nett · VISA · MASTER · Cheque · Total — from `PosRepository::todayTakings()`, which keeps the
+  legacy rule exactly: paid tender rows (`status = '1'`) inside today, for this outlet's orders, and the
+  total adds every tender row whatever its method. Checked against CI3 on the same data: both said
+  `4500 / 0 / 0 / 0 / 0 / 4500`.
+- **Add Customer** beside the customer field, with the legacy modal's three fields and the
+  single-click lock, posting to the existing `POST /api/customers`; the new customer is selected at once
+  because that is why the cashier opened the box. Tested: added "Zzz Test Customer", it appeared in the
+  field and the toast said so (the row was then deleted from the demo).
+
+**Still CI3-only on the till** (named, not hidden): the print sales report and the print windows, the
+collection sets, and the offline engine. The sales slip is not a styling gap — it reads the compiled
+daily report (`Dailyreport_model::get_report()`), so it belongs with the Reports phase rather than being
+half-built here.
 
 ---
 

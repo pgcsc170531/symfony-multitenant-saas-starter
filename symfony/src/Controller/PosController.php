@@ -49,7 +49,8 @@ final class PosController extends AbstractController
         'walk_in_credit_needs_account', 'invoice', 'date', 'outlet', 'thank_you',
         // Held bills (P3c).
         'hold', 'opened_hold', 'hold_ref_number', 'order_bill', 'bill_number',
-        'sales_person', 'note', 'resume_bill', 'discard',
+        'sales_person', 'note', 'resume_bill', 'discard', 'today_sales',
+        'add_new_customer',
     ];
 
     public function __construct(
@@ -118,6 +119,7 @@ final class PosController extends AbstractController
             'walk_in_id' => $this->setting->defaultCustomerId(),
             'currency' => $this->setting->currencySymbol(),
             'allow_hold' => $this->permissions->can($user, 'pos.hold'),
+            'allow_add_customer' => $this->permissions->can($user, 'customers.add'),
             'pageJs' => '/assets/js/pages/pos.js',
         ];
         $data['app_json'] = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);

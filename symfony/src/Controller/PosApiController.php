@@ -252,6 +252,31 @@ final class PosApiController extends AbstractController
         return Json::ok(['id' => $id], 'Bill discarded.');
     }
 
+    /** The till's "Today's Sales" panel: today's takings by method, for one outlet. */
+    #[Route('/api/pos/today', name: 'api_pos_today', methods: ['GET'])]
+    public function today(Request $request): Response
+    {
+        $user = $this->session->user($request);
+
+        if ($user === null) {
+            return Json::fail('Your session has ended. Sign in again to continue.', [], Json::UNAUTHENTICATED);
+        }
+
+        $outlet = (int) $request->query->get('outlet', (string) $user->outlet);
+
+        // A branch operator only ever sees their own outlet's takings.
+        if ($user->role !== 1) {
+            $outlet = $user->outlet;
+        }
+
+        $format = (string) $this->setting->get('datetime_format', 'd-m-Y');
+
+        return Json::ok($this->pos->todayTakings($outlet) + [
+            'todaydate' => date($format === '' ? 'd-m-Y' : $format),
+            'currency' => $this->setting->currencySymbol(),
+        ]);
+    }
+
     /** The product grid, filtered by name or code (a scanner types into the same box). */
     #[Route('/api/pos/products', name: 'api_pos_products', methods: ['GET'])]
 

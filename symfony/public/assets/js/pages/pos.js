@@ -62,6 +62,14 @@
                 holdOpen: false,
                 holdRef: String(Math.floor(Math.random() * 9999)),
                 holdNote: '',
+                // Add customer (the button beside the customer field).
+                addCustomerOpen: false,
+                savingCustomer: false,
+                newCust: { fullname: '', email: '', mobile: '' },
+
+                // Today's takings panel (nav: Today's Sales).
+                todayOpen: false,
+                today: { todaydate: '', totalCash: 0, totalNett: 0, totalVisa: 0, totalMaster: 0, totalCheque: 0, totalAmt: 0 },
                 holdsOpen: false,
                 holds: [],
                 holdsLoading: false,
@@ -483,6 +491,76 @@
                         this.toast(e.message, 'error');
                     } finally {
                         this.saving = false;
+                    }
+                },
+
+                openAddCustomer() {
+                    this.newCust = { fullname: '', email: '', mobile: '' };
+                    this.addCustomerOpen = true;
+                },
+
+                /*
+                 * Save a customer from the till. One click only: the first press
+                 * locks the button, so a double-click cannot create the row twice
+                 * (the same rule the legacy modal applies).
+                 *
+                 * On success the new customer is CHOSEN — that is why the cashier
+                 * opened the box — and the sale continues where it was.
+                 */
+                async saveCustomer() {
+                    if (this.savingCustomer) { return; }
+
+                    if (String(this.newCust.fullname || '').trim() === '') {
+                        this.toast(A.strings?.enter_customer_name || 'Enter the customer name', 'error');
+                        return;
+                    }
+
+                    this.savingCustomer = true;
+
+                    try {
+                        const data = await window.App.request('/api/customers', {
+                            method: 'POST',
+                            headers: { 'X-CSRF-Token': A.csrf || '' },
+                            body: {
+                                fullname: this.newCust.fullname,
+                                email: this.newCust.email,
+                                mobile: this.newCust.mobile,
+                            }
+                        });
+
+                        const customer = data && data.customer ? data.customer : null;
+
+                        this.newCust = { fullname: '', email: '', mobile: '' };
+                        this.addCustomerOpen = false;
+
+                        if (customer) {
+                            this.customerQ = customer.fullname || '';
+                            await this.chooseCustomer(customer);
+                            this.customerOpen = false;
+                            this.toast((data && data.message) || customer.fullname, 'ok');
+                        }
+                    } catch (e) {
+                        this.toast(e.message, 'error');
+                    } finally {
+                        this.savingCustomer = false;
+                    }
+                },
+
+                /*
+                 * Today's takings, read from the server — the same six figures the
+                 * legacy panel shows, for this outlet only. Never computed on the
+                 * till: a till that has not synced would otherwise under-report.
+                 */
+                async openTodaySales() {
+                    this.todayOpen = true;
+
+                    try {
+                        const url = new URL('/api/pos/today', location.origin);
+                        url.searchParams.set('outlet', String(A.outlet ? A.outlet.id : 0));
+                        const data = await window.App.request(url.toString());
+                        if (data) { this.today = data; }
+                    } catch (e) {
+                        this.toast(e.message, 'error');
                     }
                 },
 

@@ -102,6 +102,64 @@ final class PosRepository
     }
 
     /**
+     * Today's takings for one outlet, split by payment method — the numbers behind
+     * the till's "Today's Sales" panel.
+     *
+     * Same rule as `Pos::loadTodaySales()`: only PAID tender rows (`status = '1'`)
+     * whose timestamp falls inside today, and only for orders belonging to this
+     * outlet. Method ids are the legacy fixed ones (1 cash, 2 nett, 3 visa,
+     * 4 master, 5 cheque); the total adds every tender row, whatever its method,
+     * exactly as the legacy loop does — changing that would change a figure the
+     * shop has reconciled against for years.
+     *
+     * @return array<string,mixed>
+     */
+    public function todayTakings(int $outletId): array
+    {
+        $start = date('Y-m-d 00:00:00');
+        $end = date('Y-m-d 23:59:59');
+
+        $out = [
+            'totalCash' => 0.0,
+            'totalNett' => 0.0,
+            'totalVisa' => 0.0,
+            'totalMaster' => 0.0,
+            'totalCheque' => 0.0,
+            'totalAmt' => 0.0,
+        ];
+
+        try {
+            $rows = $this->db()->fetchAllAssociative(
+                'SELECT p.payment_method_id AS method_id, SUM(p.payment_amount) AS amount
+                   FROM order_payments p
+                   JOIN orders o ON o.id = p.order_id
+                  WHERE p.created_datetime BETWEEN ? AND ?
+                    AND p.status = \'1\'
+                    AND o.outlet_id = ?
+                  GROUP BY p.payment_method_id',
+                [$start, $end, $outletId]
+            );
+        } catch (\Throwable) {
+            return $out;
+        }
+
+        $map = ['1' => 'totalCash', '2' => 'totalNett', '3' => 'totalVisa', '4' => 'totalMaster', '5' => 'totalCheque'];
+
+        foreach ($rows as $row) {
+            $amount = (float) $row['amount'];
+            $key = $map[(string) $row['method_id']] ?? null;
+
+            if ($key !== null) {
+                $out[$key] += $amount;
+            }
+
+            $out['totalAmt'] += $amount;
+        }
+
+        return $out;
+    }
+
+    /**
      * One product, with its cost — the till needs the cost to keep a price above it.
      *
      * @return array<string,mixed>|null
