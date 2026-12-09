@@ -229,6 +229,84 @@ final class ReturnRepository
         return $out;
     }
 
+    /* ------------------------------------------------------------- the report */
+
+    /**
+     * Returns inside a date range — one row per return, the range's money, and the
+     * defective-goods summary.
+     *
+     * `$outletId` and `$paidId` are 0 for "all". Every amount is negative in the
+     * data (a return takes money out) and is reported as stored, exactly as the
+     * legacy report printed it.
+     *
+     * @return array{rows:list<array<string,mixed>>,totals:array<string,float>,defective:array<string,float|int>}
+     */
+    public function report(string $start, string $end, int $outletId, int $paidId, string $dateFormat): array
+    {
+        $where = "o.status = '2' AND o.ordered_datetime >= ? AND o.ordered_datetime <= ?";
+        $params = [$start . ' 00:00:00', $end . ' 23:59:59'];
+
+        if ($outletId > 0) {
+            $where .= ' AND o.outlet_id = ?';
+            $params[] = $outletId;
+        }
+
+        if ($paidId > 0) {
+            $where .= ' AND o.payment_method = ?';
+            $params[] = $paidId;
+        }
+
+        $orders = $this->db()->fetchAllAssociative(
+            'SELECT o.* FROM orders o WHERE ' . $where . ' ORDER BY o.ordered_datetime DESC',
+            $params
+        );
+
+        $rows = [];
+        $totalSub = 0.0;
+        $totalTax = 0.0;
+        $totalGrand = 0.0;
+
+        foreach ($orders as $order) {
+            $stamp = strtotime((string) $order['ordered_datetime']);
+            $totalSub += (float) $order['subtotal'];
+            $totalTax += (float) $order['tax'];
+            $totalGrand += (float) $order['grandtotal'];
+
+            $rows[] = [
+                'id' => (int) $order['id'],
+                'datetime' => $stamp === false ? (string) $order['ordered_datetime'] : date($dateFormat . ' H:i A', $stamp),
+                'outlet' => (string) $order['outlet_name'],
+                'payment' => $this->paymentName((string) $order['payment_method']),
+                'refund_method' => (string) $order['refund_status'] === '1' ? 'full' : 'partial',
+                'subtotal' => (float) $order['subtotal'],
+                'tax' => (float) $order['tax'],
+                'grandtotal' => (float) $order['grandtotal'],
+            ];
+        }
+
+        // Defective goods: recorded, never put back on the shelf.
+        $defective = $this->db()->fetchAssociative(
+            "SELECT COUNT(ri.id) AS cnt, COALESCE(SUM(ri.qty * ri.price), 0) AS val
+               FROM return_items ri
+               JOIN orders o ON o.id = ri.order_id
+              WHERE ri.item_condition = '2' AND " . $where,
+            $params
+        ) ?: ['cnt' => 0, 'val' => 0];
+
+        return [
+            'rows' => $rows,
+            'totals' => [
+                'subtotal' => round($totalSub, 2),
+                'tax' => round($totalTax, 2),
+                'grandtotal' => round($totalGrand, 2),
+            ],
+            'defective' => [
+                'count' => (int) $defective['cnt'],
+                'value' => round((float) $defective['val'], 2),
+            ],
+        ];
+    }
+
     /** @param list<array<string,mixed>> $items */
     private function soldPrice(array $items, string $code): float
     {

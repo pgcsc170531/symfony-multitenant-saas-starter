@@ -215,7 +215,7 @@ ci3:
   returnorder/insertreturnorder: screen
   returnorder/printreturn: screen
   returnorder/return_report: screen
-  returnorder/return_report_json: screen
+  returnorder/return_report_json: retired
   returnorder/searchproduct: screen
   sales/deletesale: screen
   sales/deletesuspended: screen
@@ -424,6 +424,8 @@ symfony:
   - /returnorder/create_return
   - /returnorder/get_invoice_json
   - /returnorder/printReturn
+  - /returnorder/return_report
+  - /returnorder/return_report_json
   - /sales/deleteSale
   - /sales/list_sales
   - /sales/list_sales_json
@@ -465,4 +467,5 @@ moved:
   sales/list_sales: /sales/list_sales
   sales/list_sales_json: /sales/list_sales_json
   sales/opened_bill: /sales/opened_bill
+  returnorder/return_report_json: /returnorder/return_report_json
   purchase_order/get_po_json: /api/purchase-orders/lookup

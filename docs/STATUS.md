@@ -1304,6 +1304,30 @@ migration and a decision about historical rows.
 The return **report** (`/returnorder/return_report`) and its Excel export are still
 CodeIgniter.
 
+### 2.42 Return order report: what came back, and what could not be resold
+
+`/returnorder/return_report` and `/returnorder/return_report_json` are Symfony's — the
+**Return Order group is now complete** except its Excel export.
+
+Filters are outlet (head office only gets "All"), refund method and a date range; a range
+is required, and a missing or malformed one is refused with **422 "Please select a date
+range!"** rather than silently reporting on everything. A branch operator is pinned to
+their own outlet whatever the URL says.
+
+The rows are the returns in the range, with the money **as stored — negative** — exactly
+as the legacy report printed it, plus the refund-method words (Full / Partial refund). The
+four summary cards total the range's sub total, tax and grand total, and then the figure a
+shopkeeper actually needs: **Defective** — goods that came back but could not go on the
+shelf, with a count and a value.
+
+Verified with a real defective return: sale of 2 × 1,500 → return 1 unit marked **Not
+Good** → report row `41 · Main Shop · Cash · Full Refund · −1,500.00 · ₦0.00 ·
+−1,500.00`, cards summing to the same, and **Defective ₦1,500.00 / 1 item** — and stock
+did **not** move, because unsellable goods never go back on the shelf. Test rows removed
+afterwards; stock back to 96. 360/390/414: no page scroll sideways.
+
+Still CodeIgniter: the return report's Excel export (`returnorder/exportReturnReport`).
+
 ---
 
 ## 3. Per-controller coverage (`AGENTS.md` §9)

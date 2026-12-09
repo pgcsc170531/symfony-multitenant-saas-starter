@@ -1,0 +1,137 @@
+{% extends 'layout.html.twig' %}
+{% set t = strings %}
+
+{#
+  Return Order Report — port of `return_report.php`.
+
+  Every amount is stored negative (a return takes money out) and is reported as
+  stored, exactly as the legacy report printed it. The defective card is the part a
+  shopkeeper actually needs: goods that came back but could not go on the shelf.
+#}
+{% block content %}
+<div class="w-full" x-data="returnReport({{ {
+    currency: currency,
+    isOwner: is_owner,
+    ownOutlet: own_outlet,
+    today: today
+}|json_encode|e('html_attr') }})">
+
+    <div class="mb-4">
+        <h1 class="text-2xl font-bold uppercase tracking-wide text-gray-900">{{ t.return_order_report }}</h1>
+    </div>
+
+    <!-- Filters -->
+    <div class="mb-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-5">
+            <div>
+                <label class="mb-1 block text-xs font-medium text-gray-600" for="rp-outlet">{{ t.outlets }}</label>
+                <select id="rp-outlet" x-model="outlet"
+                        class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-gray-500 focus:outline-none">
+                    {% if is_owner %}<option value="-">{{ t.all }}</option>{% endif %}
+                    {% for outlet_row in outlets_list %}
+                        <option value="{{ outlet_row.id }}">{{ outlet_row.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label class="mb-1 block text-xs font-medium text-gray-600" for="rp-paid">{{ t.refund_by }}</label>
+                <select id="rp-paid" x-model="paid"
+                        class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-gray-500 focus:outline-none">
+                    <option value="-">{{ t.all }}</option>
+                    {% for method in payment_methods %}
+                        <option value="{{ method.id }}">{{ method.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label class="mb-1 block text-xs font-medium text-gray-600" for="rp-start">{{ t.start_date }}</label>
+                <input id="rp-start" type="date" x-model="start"
+                       class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-gray-500 focus:outline-none" />
+            </div>
+            <div>
+                <label class="mb-1 block text-xs font-medium text-gray-600" for="rp-end">{{ t.end_date }}</label>
+                <input id="rp-end" type="date" x-model="end"
+                       class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-gray-500 focus:outline-none" />
+            </div>
+            <div class="flex items-end gap-2">
+                <button type="button" @click="search()"
+                        class="flex-1 rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-white hover:bg-accent-dark">{{ t.get_report }}</button>
+                <button type="button" @click="reset()"
+                        class="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50">{{ t.reset }}</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Summary -->
+    <div x-show="searched" x-cloak class="mb-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+            <div class="text-xs font-medium uppercase tracking-wide text-gray-500">{{ t.sub_total }}</div>
+            <div class="mt-1 text-xl font-bold text-gray-900" x-text="money(totals.subtotal)"></div>
+        </div>
+        <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+            <div class="text-xs font-medium uppercase tracking-wide text-gray-500">{{ t.tax_total }}</div>
+            <div class="mt-1 text-xl font-bold text-gray-900" x-text="money(totals.tax)"></div>
+        </div>
+        <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+            <div class="text-xs font-medium uppercase tracking-wide text-gray-500">{{ t.grand_total }}</div>
+            <div class="mt-1 text-xl font-bold text-gray-900" x-text="money(totals.grandtotal)"></div>
+        </div>
+        <div class="rounded-xl bg-red-50 p-4 shadow-sm">
+            <div class="text-xs font-medium uppercase tracking-wide text-red-600">{{ t.defective }}</div>
+            <div class="mt-1 text-xl font-bold text-red-600" x-text="money(defective.value)"></div>
+            <div class="text-xs text-red-400"><span x-text="defective.count"></span> {{ t.items }}</div>
+        </div>
+    </div>
+
+    <div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 px-4 py-3">
+            <h2 class="text-sm font-semibold text-gray-700">{{ t.return_order_report }}</h2>
+        </div>
+
+        <div x-show="loading" class="px-4 py-10 text-center text-gray-400">{{ t.loading }}</div>
+        <div x-show="!searched && !loading" class="px-4 py-10 text-center text-sm text-gray-400">{{ t.get_report }}</div>
+
+        <div x-show="searched && !loading" x-cloak class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-gray-200 text-sm">
+                <thead class="bg-gray-50 text-left text-xs font-medium uppercase tracking-wide text-gray-500">
+                    <tr>
+                        <th class="px-4 py-3">{{ t.date }}</th>
+                        <th class="px-4 py-3">{{ t.sale_id }}</th>
+                        <th class="px-4 py-3">{{ t.outlets }}</th>
+                        <th class="px-4 py-3">{{ t.refund_by }}</th>
+                        <th class="px-4 py-3">{{ t.refund_method }}</th>
+                        <th class="px-4 py-3 text-right">{{ t.sub_total }}</th>
+                        <th class="px-4 py-3 text-right">{{ t.tax }}</th>
+                        <th class="px-4 py-3 text-right">{{ t.grand_total }}</th>
+                        <th class="px-4 py-3">{{ t.action }}</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    <template x-for="row in rows" :key="row.id">
+                        <tr>
+                            <td class="whitespace-nowrap px-4 py-3 text-gray-900" x-text="row.datetime"></td>
+                            <td class="px-4 py-3 text-gray-900" x-text="row.id"></td>
+                            <td class="px-4 py-3 text-gray-900" x-text="row.outlet"></td>
+                            <td class="px-4 py-3 text-gray-900" x-text="row.payment"></td>
+                            <td class="px-4 py-3">
+                                <span x-show="row.refund_method === 'full'" class="rounded bg-gray-100 px-2 py-0.5 text-xs font-semibold text-gray-700">{{ t.full_refund }}</span>
+                                <span x-show="row.refund_method === 'partial'" class="rounded bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-700">{{ t.partial_refund }}</span>
+                            </td>
+                            <td class="px-4 py-3 text-right font-semibold text-red-600" x-text="money(row.subtotal)"></td>
+                            <td class="px-4 py-3 text-right text-gray-900" x-text="money(row.tax)"></td>
+                            <td class="px-4 py-3 text-right font-bold text-red-600" x-text="money(row.grandtotal)"></td>
+                            <td class="px-4 py-3">
+                                <a :href="'/returnorder/confirmation?return_id=' + row.id"
+                                   class="rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-white hover:bg-accent-dark">{{ t.view }}</a>
+                            </td>
+                        </tr>
+                    </template>
+                    <tr x-show="searched && !loading && rows.length === 0">
+                        <td colspan="9" class="px-4 py-8 text-center text-gray-400">{{ t.no_match_found }}</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

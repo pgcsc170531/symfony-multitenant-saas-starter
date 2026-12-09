@@ -179,5 +179,80 @@
                 }
             };
         });
+
+        // x-data="returnReport({currency, isOwner, ownOutlet, today})"
+        Alpine.data('returnReport', function (config) {
+            const cfg = config || {};
+
+            return {
+                outlet: cfg.isOwner ? '-' : String(cfg.ownOutlet || ''),
+                paid: '-',
+                start: '',
+                end: '',
+                rows: [],
+                totals: { subtotal: 0, tax: 0, grandtotal: 0 },
+                defective: { count: 0, value: 0 },
+                loading: false,
+                searched: false,
+                currency: cfg.currency || '',
+
+                money(value) {
+                    return this.currency + Number(value || 0).toLocaleString(undefined, {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2
+                    });
+                },
+
+                toast(message, kind) {
+                    const root = document.querySelector('[x-data^="shell"]');
+
+                    if (root) {
+                        try {
+                            Alpine.$data(root).toast(message, kind || 'ok');
+                        } catch (e) { /* no shell here */ }
+                    }
+                },
+
+                async search() {
+                    if (!this.start || !this.end) {
+                        this.toast('Please select a date range!', 'error');
+                        return;
+                    }
+
+                    this.loading = true;
+
+                    const params = new URLSearchParams({
+                        outlet: this.outlet || '-',
+                        paid: this.paid || '-',
+                        start_date: this.start,
+                        end_date: this.end
+                    });
+
+                    try {
+                        const data = await window.App.request('/returnorder/return_report_json?' + params.toString());
+
+                        this.rows = data.rows || [];
+                        this.totals = data.totals || { subtotal: 0, tax: 0, grandtotal: 0 };
+                        this.defective = data.defective || { count: 0, value: 0 };
+                        this.searched = true;
+                    } catch (err) {
+                        this.toast(err.message, 'error');
+                    }
+
+                    this.loading = false;
+                },
+
+                reset() {
+                    this.outlet = cfg.isOwner ? '-' : String(cfg.ownOutlet || '');
+                    this.paid = '-';
+                    this.start = '';
+                    this.end = '';
+                    this.rows = [];
+                    this.totals = { subtotal: 0, tax: 0, grandtotal: 0 };
+                    this.defective = { count: 0, value: 0 };
+                    this.searched = false;
+                }
+            };
+        });
     });
 })();

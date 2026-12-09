@@ -42,6 +42,11 @@ final class ReturnorderController extends AbstractController
         'return_order_confirmation', 'print_return_order_receipt', 'product_code',
         'product_name', 'date', 'quantity', 'no_match_found', 'print', 'address',
         'telephone', 'total', 'sale_id',
+
+        // the report
+        'return_order_report', 'refund_by', 'refund_method', 'full_refund',
+        'partial_refund', 'defective', 'start_date', 'end_date', 'get_report',
+        'reset', 'all', 'items', 'export_to_excel', 'sub_total', 'tax_total', 'action', 'tax', 'view',
     ];
 
     public function __construct(
@@ -204,6 +209,41 @@ final class ReturnorderController extends AbstractController
         ]);
     }
 
+    /**
+     * Returns inside a date range — what came back, what it was worth, and how much
+     * of it the shop could not put back on the shelf.
+     */
+    #[Route('/returnorder/return_report', name: 'returnorder_report', methods: ['GET'])]
+    public function report(Request $request): Response
+    {
+        $user = $this->requireUser($request);
+
+        if ($user instanceof Response) {
+            return $user;
+        }
+
+        if (!$this->canCreate($user)) {
+            return $this->forbidden();
+        }
+
+        $token = $this->csrf->token($request);
+        $data = $this->payload->shell($user, $this->translator->t('return_order_report', $user->locale), 'return_order', self::STRINGS);
+        $data['csrf'] = $token;
+        $data['pageJs'] = '/assets/js/pages/return-order.js';
+
+        $response = $this->render('returnorder/report.html.twig', $data + [
+            'app_json' => json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            'currency' => $this->setting->currencySymbol(),
+            'outlets_list' => $this->outlets((int) $user->role === 1 ? null : (int) $user->outlet),
+            'payment_methods' => $this->paymentMethods(),
+            'today' => date('Y-m-d'),
+            'is_owner' => (int) $user->role === 1,
+            'own_outlet' => (int) $user->outlet,
+        ]);
+
+        return $this->csrf->attach($response, $token);
+    }
+
     /* ---------------------------------------------------------------------- JSON */
 
     /**
@@ -299,6 +339,44 @@ final class ReturnorderController extends AbstractController
         );
     }
 
+    #[Route('/returnorder/return_report_json', name: 'returnorder_report_json', methods: ['GET'])]
+    public function reportJson(Request $request): Response
+    {
+        $user = $this->requireUser($request);
+
+        if ($user instanceof Response) {
+            return Json::fail('Your session has ended. Sign in again to continue.', [], Json::UNAUTHENTICATED);
+        }
+
+        if (!$this->canCreate($user)) {
+            return Json::fail('You do not have permission to do that.', [], Json::FORBIDDEN);
+        }
+
+        $start = trim((string) $request->query->get('start_date', ''));
+        $end = trim((string) $request->query->get('end_date', ''));
+
+        if ($this->day($start) === null || $this->day($end) === null) {
+            return Json::fail('Please select a date range!', ['start_date' => 'Required'], Json::INVALID);
+        }
+
+        $outlet = (string) $request->query->get('outlet', '');
+        $paid = (string) $request->query->get('paid', '');
+
+        // A branch operator may only report on their own outlet, whatever the URL says.
+        $outletId = (int) $user->role === 1 ? (int) $outlet : (int) $user->outlet;
+        $paidId = (int) $paid;
+
+        $dateFormat = (string) $this->setting->get('datetime_format', 'Y-m-d');
+
+        return Json::ok($this->returns->report(
+            $start,
+            $end,
+            $outletId > 0 ? $outletId : 0,
+            $paidId > 0 ? $paidId : 0,
+            $dateFormat
+        ));
+    }
+
     /* ------------------------------------------------------------------ internals */
 
     private function canCreate(SessionUser $user): bool
@@ -325,6 +403,41 @@ final class ReturnorderController extends AbstractController
         $data = json_decode((string) $request->getContent(), true);
 
         return \is_array($data) ? $data : $request->request->all();
+    }
+
+    /** A posted date as Y-m-d, or null when it is missing or not a real date. */
+    private function day(string $value): ?string
+    {
+        if ($value === '') {
+            return null;
+        }
+
+        $stamp = strtotime($value);
+
+        return $stamp === false ? null : date('Y-m-d', $stamp);
+    }
+
+    /** @return list<array<string,mixed>> */
+    private function outlets(?int $only): array
+    {
+        if ($only !== null && $only > 0) {
+            return $this->tenant->db()->fetchAllAssociative(
+                'SELECT id, name FROM outlets WHERE id = ? ORDER BY name ASC',
+                [$only]
+            );
+        }
+
+        return $this->tenant->db()->fetchAllAssociative('SELECT id, name FROM outlets ORDER BY name ASC');
+    }
+
+    /** @return list<array<string,mixed>> */
+    private function paymentMethods(): array
+    {
+        try {
+            return $this->tenant->db()->fetchAllAssociative('SELECT id, name FROM payment_method ORDER BY name ASC');
+        } catch (\Throwable) {
+            return [];
+        }
     }
 
     private function cssVersion(): string
