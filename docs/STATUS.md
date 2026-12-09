@@ -935,6 +935,39 @@ screen showed.
 `/inventory/exportinventory` (the PHPExcel dump) stays in CodeIgniter and is handed
 over by the legacy fallback; the Excel export lands with the report-export work.
 
+### 2.33 Stock take: count, apply, report — all Symfony's
+
+The full cycle moved (`/stock_take`, `/stock_take/start_new`,
+`/stock_take/count_interface`, `/stock_take/view_report`, plus
+`POST /api/stock-take/count` and `POST /api/stock-take/apply`).
+
+Walked end to end against the demo data: DEMO001 held **96**, counted as **90** →
+row flipped to "Stock Taken" with variance **−6** in place (no reload, because the
+counter keeps scanning); "Finish & Apply" took live stock to **90**, closed the count
+and put it in the list as Completed; the report then read expected **96**, counted
+**90**, variance **−6**, unit cost **1,000**, value **−6,000**, net **−6,000**. Stock
+was returned to 96 and the test count removed afterwards — the demo has one product,
+96 on hand, no stock-take history.
+
+Two rules kept, one bug fixed:
+
+- a count row stores the **live system quantity at the moment of counting**, so a sale
+  made afterwards cannot rewrite what the counter saw;
+- applying **adds the variance** instead of overwriting the shelf, so sales made while
+  counting survive; it lands on the oldest inventory row (an unqualified update used
+  to apply the same correction to every duplicate row);
+- the legacy `apply` inserted `(product_code, outlet_id, qty)` for an outlet with no
+  row — refused by MySQL (1364) and the correction silently vanished. It now goes
+  through `ProductsRepository::addStock()`, which writes a complete row.
+
+**Two things changed on purpose, both recorded above:** the outlet travels in the URL
+(`?outlet=`) instead of a session value — a count can no longer be written to outlet
+0, which no stock screen could see — and an owner whose own outlet is 0 now sees every
+count in the list, where the legacy query filtered on `outlet_id = 0` and showed them
+nothing.
+
+360/390/414: no horizontal scroll on the list, the counting screen or the report.
+
 ---
 
 ## 3. Per-controller coverage (`AGENTS.md` §9)

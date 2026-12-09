@@ -27,6 +27,10 @@ moves:
   # P4: the stock WRITE moved. The inventory screens are Symfony's; the legacy
   # method stays behind as the rollback.
   'inventory/updateinventoryqty': '/api/inventory/adjust'
+  # P4: stock take — the two writes moved, the screens came with them.
+  'stock_take/save_count': '/api/stock-take/count'
+  'stock_take/apply_inventory': '/api/stock-take/apply'
+  'stock_take/start_new': '/stock_take/start_new'
 
 # Overlaps kept ON PURPOSE while both apps are live.
 #
@@ -87,3 +91,15 @@ overlaps:
     ci3: '/inventory/searchInventory on :8090'
     symfony: '/inventory/searchInventory on :8091'
     reason: 'Complete on both sides. Symfony adds the code/name fields the legacy screen honoured but never showed.'
+  - route: 'stock_take/index'
+    ci3: '/stock_take on :8090'
+    symfony: '/stock_take on :8091'
+    reason: 'Complete on both sides. Symfony lists every outlet for an owner with no outlet of their own; the legacy query showed them none.'
+  - route: 'stock_take/count_interface'
+    ci3: '/stock_take/count_interface on :8090'
+    symfony: '/stock_take/count_interface on :8091'
+    reason: 'Complete on both sides; Symfony carries the outlet in the URL instead of a session value.'
+  - route: 'stock_take/view_report'
+    ci3: '/stock_take/view_report on :8090'
+    symfony: '/stock_take/view_report on :8091'
+    reason: 'Complete on both sides — expected, counted, variance, unit cost and the net loss/gain.'

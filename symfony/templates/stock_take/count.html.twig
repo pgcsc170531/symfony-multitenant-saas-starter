@@ -1,0 +1,108 @@
+{% extends 'layout.html.twig' %}
+
+{#
+  Counting screen — port of `count.php`.
+
+  The list is rendered by Twig on first paint (so the screen works before Alpine
+  boots and prints without it), and Alpine owns the rest: the scanner box filters,
+  "Confirm" writes one row, and the row flips to `taken` with its variance in place
+  — no reload, because the counter keeps scanning.
+
+  A counted row shows the system quantity as it was AT COUNT TIME, never the live
+  one: the count is the record, and a sale made afterwards must not rewrite it.
+#}
+{% block content %}
+<div class="w-full" x-data="stockCount({
+        takeId: {{ take.id }},
+        outletId: {{ outlet_id }},
+        products: {{ products|json_encode|e('html_attr') }}
+     })">
+
+    <div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <h1 class="text-2xl font-bold uppercase tracking-wide text-gray-900">{{ t.physical_stock_count }}</h1>
+        {% if can_count %}
+        <button type="button" @click="applyAll()" :disabled="applying"
+                class="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-red-600 px-4 text-sm font-bold text-white hover:bg-red-500 disabled:opacity-60">
+            <span x-text="applying ? '{{ t.loading }}' : '{{ t.finish_apply }}'"></span>
+        </button>
+        {% endif %}
+    </div>
+
+    {% if is_admin %}
+    <div class="mb-6 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+        <form method="get" action="/stock_take/count_interface" class="flex flex-wrap items-center gap-3">
+            <input type="hidden" name="id" value="{{ take.id }}">
+            <label for="st-outlet" class="text-sm font-medium text-gray-700">{{ t.choose_outlet }}:</label>
+            <select id="st-outlet" name="outlet" onchange="this.form.submit()"
+                    class="min-h-[44px] rounded-lg border border-gray-300 bg-white px-3 text-base">
+                {% for o in outlets %}
+                <option value="{{ o.id }}" {% if o.id == outlet_id %}selected{% endif %}>{{ o.name }}</option>
+                {% endfor %}
+            </select>
+        </form>
+    </div>
+    {% endif %}
+
+    <div class="mb-6 rounded-xl border border-accent-soft bg-accent-soft/40 p-4 text-sm text-gray-800">
+        {{ t.stock_take_instructions }}
+    </div>
+
+    <div class="mb-6">
+        <input type="text" x-model="search" placeholder="{{ t.scan_barcode }}" autofocus autocomplete="off"
+               class="min-h-[44px] w-full max-w-md rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+    </div>
+
+    <p x-show="error" x-cloak class="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" x-text="error"></p>
+
+    <div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div class="overflow-x-auto">
+            <table class="min-w-[760px] w-full divide-y divide-gray-200 text-sm">
+                <thead class="bg-gray-50 text-left">
+                    <tr>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.product_code }}</th>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.product_name }}</th>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.current_qty }}</th>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.counted_qty }}</th>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.variance }}</th>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.status }}</th>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.action }}</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    <template x-for="p in filtered" :key="p.code">
+                        <tr>
+                            <td class="px-4 py-3 font-medium text-gray-900" x-text="p.code"></td>
+                            <td class="px-4 py-3 text-gray-900" x-text="p.name"></td>
+                            <td class="px-4 py-3 text-gray-900" x-text="p.current_qty"></td>
+                            <td class="px-4 py-3">
+                                <input x-show="p.status === 'pending'" type="number" step="any" x-model.number="p.counted_qty"
+                                       placeholder="{{ t.counted_qty }}"
+                                       class="min-h-[40px] w-28 rounded-lg border border-gray-300 px-2 text-sm focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                                <span x-show="p.status === 'taken'" x-cloak class="font-medium text-gray-900" x-text="p.counted_qty"></span>
+                            </td>
+                            <td class="px-4 py-3">
+                                <span x-show="p.status === 'taken'" x-cloak class="font-semibold"
+                                      :class="p.variance < 0 ? 'text-red-600' : (p.variance > 0 ? 'text-emerald-600' : 'text-gray-500')"
+                                      x-text="(p.variance > 0 ? '+' : '') + p.variance"></span>
+                                <span x-show="p.status === 'pending'">-</span>
+                            </td>
+                            <td class="px-4 py-3">
+                                <span x-show="p.status === 'taken'" x-cloak class="rounded bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700">{{ t.stock_taken }}</span>
+                                <span x-show="p.status === 'pending'" class="rounded bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-700">{{ t.pending }}</span>
+                            </td>
+                            <td class="px-4 py-3">
+                                <button x-show="p.status === 'pending'" type="button" @click="confirmRow(p)" :disabled="saving === p.code"
+                                        class="inline-flex min-h-[36px] items-center rounded-md bg-accent px-3 text-sm font-medium text-white hover:bg-accent-dark disabled:opacity-60">{{ t.confirm }}</button>
+                                <span x-show="p.status === 'taken'" x-cloak class="text-sm font-medium text-emerald-600">{{ t.saved }}</span>
+                            </td>
+                        </tr>
+                    </template>
+                    <tr x-show="filtered.length === 0">
+                        <td colspan="7" class="px-4 py-8 text-center text-gray-400">{{ t.no_match_found }}</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

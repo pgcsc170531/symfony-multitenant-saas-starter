@@ -1,0 +1,64 @@
+{% extends 'layout.html.twig' %}
+
+{# Stock take list — port of `stock_index.php`. #}
+{% block content %}
+<div class="w-full">
+    <div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <h1 class="text-2xl font-bold uppercase tracking-wide text-gray-900">{{ t.stock_take_management }}</h1>
+        {% if can_start %}
+        <a href="/stock_take/start_new"
+           class="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-dark">
+            + {{ t.start_new_stock_take }}
+        </a>
+        {% endif %}
+    </div>
+
+    <div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div class="overflow-x-auto">
+            <table class="min-w-[600px] w-full divide-y divide-gray-200 text-sm">
+                <thead class="bg-gray-50 text-left">
+                    <tr>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.date_started }}</th>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.reference_no }}</th>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.status }}</th>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.date_closed }}</th>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.action }}</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    {% for st in takes %}
+                    <tr>
+                        <td class="whitespace-nowrap px-4 py-3 text-gray-900">{{ st.created_datetime }}</td>
+                        <td class="px-4 py-3 font-medium text-gray-900">
+                            {{ st.reference_no }}
+                            {% if st.outlet_name %}<span class="ms-1 text-xs font-normal text-gray-400">· {{ st.outlet_name }}</span>{% endif %}
+                        </td>
+                        <td class="px-4 py-3">
+                            {% if st.status == 0 %}
+                            <span class="rounded bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-700">{{ t.in_progress }}</span>
+                            {% else %}
+                            <span class="rounded bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700">{{ t.completed }}</span>
+                            {% endif %}
+                        </td>
+                        <td class="whitespace-nowrap px-4 py-3 text-gray-900">{{ st.closed_datetime ?: '-' }}</td>
+                        <td class="px-4 py-3">
+                            {% if st.status == 0 %}
+                            <a href="/stock_take/count_interface?id={{ st.id }}&outlet={{ st.outlet_id }}"
+                               class="inline-flex min-h-[36px] items-center rounded-md bg-accent px-3 text-sm font-medium text-white hover:bg-accent-dark">{{ t.resume_count }}</a>
+                            {% else %}
+                            <a href="/stock_take/view_report?id={{ st.id }}"
+                               class="inline-flex min-h-[36px] items-center rounded-md bg-gray-100 px-3 text-sm font-medium text-gray-700 hover:bg-gray-200">{{ t.view_report }}</a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="5" class="px-4 py-8 text-center text-gray-400">{{ t.no_stock_takes }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

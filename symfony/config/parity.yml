@@ -310,11 +310,11 @@ ci3:
   signup/received: platform
   signup/status: platform
   signup/submit: platform
-  stock_take/apply_inventory: screen
+  stock_take/apply_inventory: retired
   stock_take/count_interface: screen
   stock_take/index: screen
-  stock_take/save_count: screen
-  stock_take/start_new: screen
+  stock_take/save_count: retired
+  stock_take/start_new: retired
   stock_take/view_report: screen
   subscription/callback: platform
   subscription/claim: platform
@@ -366,6 +366,8 @@ symfony:
   - '/api/sets/{id}'
   - '/api/sets/{id}/toggle'
   - /api/shell
+  - /api/stock-take/apply
+  - /api/stock-take/count
   - /customers/view
   - /dailyreport
   - /dailyreport/compile
@@ -390,6 +392,10 @@ symfony:
   - /products/sets
   - /reports/daily_stock
   - /shell-demo
+  - /stock_take
+  - /stock_take/count_interface
+  - /stock_take/start_new
+  - /stock_take/view_report
   - '/{path}'
 moved:
   dashboard/index: /dashboard
@@ -401,3 +407,6 @@ moved:
   dailyreport/sales_slip: /dailyreport/sales_slip
   reports/daily_stock: /reports/daily_stock
   inventory/updateinventoryqty: /api/inventory/adjust
+  stock_take/save_count: /api/stock-take/count
+  stock_take/apply_inventory: /api/stock-take/apply
+  stock_take/start_new: /stock_take/start_new
