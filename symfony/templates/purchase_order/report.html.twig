@@ -1,0 +1,91 @@
+{% extends 'layout.html.twig' %}
+
+{#
+  Purchase order report — port of `po_report.php`.
+
+  Orders CREATED inside the range, with the purchase value (what the shop paid) and
+  the sales value (what the goods are worth at retail). The footer adds both across
+  the whole range and shows the gross margin between them — the number an owner
+  reads first.
+#}
+{% block content %}
+<div class="w-full" x-data="poReport({ start: '{{ month_start }}', end: '{{ today }}' })">
+    <div class="mb-6">
+        <h1 class="text-2xl font-semibold text-gray-900">{{ t.purchase_order_report }}</h1>
+    </div>
+
+    <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
+        <div class="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+                <label for="pr-start" class="mb-1 block text-sm font-medium text-gray-700">{{ t.start_date }}</label>
+                <input id="pr-start" type="date" x-model="start"
+                       class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+            </div>
+            <div>
+                <label for="pr-end" class="mb-1 block text-sm font-medium text-gray-700">{{ t.end_date }}</label>
+                <input id="pr-end" type="date" x-model="end"
+                       class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+            </div>
+            <div class="flex items-end gap-2">
+                <button type="button" @click="load()" :disabled="loading"
+                        class="inline-flex min-h-[44px] items-center rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-dark disabled:opacity-60">
+                    <span x-text="loading ? '{{ t.loading }}' : '{{ t.get_report }}'"></span>
+                </button>
+                <button type="button" @click="reset()"
+                        class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-medium text-gray-700 hover:bg-gray-50">{{ t.reset }}</button>
+            </div>
+        </div>
+
+        <p x-show="error" x-cloak class="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" x-text="error"></p>
+
+        <div class="overflow-x-auto rounded-lg border border-gray-200">
+            <table class="min-w-[860px] w-full divide-y divide-gray-200 text-sm">
+                <thead class="bg-gray-50 text-left">
+                    <tr>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.purchase_order_number }}</th>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.suppliers }}</th>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.created_date }}</th>
+                        <th class="px-4 py-3 text-right font-medium text-gray-600">{{ t.po_purchase_value }} ({{ currency }})</th>
+                        <th class="px-4 py-3 text-right font-medium text-gray-600">{{ t.po_sales_value }} ({{ currency }})</th>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.status }}</th>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.action }}</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    <template x-for="r in rows" :key="r.id">
+                        <tr>
+                            <td class="px-4 py-3 font-medium text-gray-900" x-text="r.po_number"></td>
+                            <td class="px-4 py-3 text-gray-600" x-text="r.supplier"></td>
+                            <td class="px-4 py-3 text-gray-600" x-text="r.created"></td>
+                            <td class="px-4 py-3 text-right text-gray-900" x-text="r.grandtotal"></td>
+                            <td class="px-4 py-3 text-right text-gray-900" x-text="r.sale_value"></td>
+                            <td class="px-4 py-3">
+                                <span class="font-medium" :class="r.status === 2 ? 'text-amber-600' : (r.status === 3 ? 'text-emerald-700' : 'text-gray-600')"
+                                      x-text="label(r.status)"></span>
+                                <span x-show="r.is_edited === 1" x-cloak class="ms-2 inline-flex rounded-full bg-orange-100 px-2 py-0.5 text-xs font-medium text-orange-700">{{ t.edited }}</span>
+                            </td>
+                            <td class="px-4 py-3 whitespace-nowrap">
+                                <a :href="'/purchase_order/viewpo?id=' + r.id" class="font-medium text-gray-700 hover:text-gray-900">{{ t.view }}</a>
+                            </td>
+                        </tr>
+                    </template>
+                    <tr x-show="loaded && rows.length === 0">
+                        <td colspan="7" class="px-4 py-6 text-center text-gray-400">{{ t.no_match_found }}</td>
+                    </tr>
+                    <tr x-show="loaded && rows.length > 0" x-cloak>
+                        <td colspan="3" class="px-4 py-3 text-right font-semibold text-gray-700">{{ t.total }}</td>
+                        <td class="px-4 py-3 text-right font-bold text-gray-900" x-text="totals.po_total"></td>
+                        <td class="px-4 py-3 text-right font-bold text-gray-900" x-text="totals.po_sale"></td>
+                        <td colspan="2"></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <p class="mt-3 text-sm text-gray-500" x-show="loaded" x-cloak>
+            {{ t.gross_margin }}:
+            <span class="font-semibold text-gray-900" x-text="totals.margin"></span>
+        </p>
+    </div>
+</div>
+{% endblock %}

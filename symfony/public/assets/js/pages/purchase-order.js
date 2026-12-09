@@ -153,6 +153,110 @@
             };
         });
 
+        /* --------------------------------------------------------------- reports */
+
+        Alpine.data('poReport', function (config) {
+            const cfg = config || {};
+
+            return {
+                start: cfg.start || '',
+                end: cfg.end || '',
+                rows: [],
+                totals: { po_total: '0.00', po_sale: '0.00', margin: '0.00' },
+                loaded: false,
+                loading: false,
+                error: '',
+
+                label(status) {
+                    const strings = A.strings || {};
+
+                    if (Number(status) === 1) { return strings.created || 'Created'; }
+                    if (Number(status) === 2) { return strings.checked_by_audit || 'Checked by Audit'; }
+
+                    return strings.received_instock || 'Received in Stock';
+                },
+
+                async load() {
+                    if (!this.start || !this.end) {
+                        this.error = A.strings?.start_date || 'Choose a start date and an end date.';
+                        return;
+                    }
+
+                    this.loading = true;
+                    this.error = '';
+
+                    try {
+                        const data = await window.App.request(
+                            '/api/purchase-orders/report?start_date=' + this.start + '&end_date=' + this.end
+                        );
+
+                        this.rows = data.rows || [];
+                        this.totals = { po_total: data.po_total, po_sale: data.po_sale, margin: data.margin };
+                        this.loaded = true;
+                    } catch (e) {
+                        this.error = e.message;
+                    }
+
+                    this.loading = false;
+                },
+
+                reset() {
+                    this.rows = [];
+                    this.loaded = false;
+                    this.error = '';
+                    this.totals = { po_total: '0.00', po_sale: '0.00', margin: '0.00' };
+                }
+            };
+        });
+
+        Alpine.data('poProductReport', function (config) {
+            const cfg = config || {};
+
+            return {
+                start: cfg.start || '',
+                end: cfg.end || '',
+                supplier: '0',
+                search: '',
+                rows: [],
+                summary: { total_qty: '0.00', total_cost: '0.00', total_value: '0.00' },
+                loaded: false,
+                loading: false,
+                error: '',
+
+                async load() {
+                    if (!this.start || !this.end) {
+                        this.error = A.strings?.start_date || 'Choose a start date and an end date.';
+                        return;
+                    }
+
+                    this.loading = true;
+                    this.error = '';
+
+                    try {
+                        const url = '/api/purchase-orders/product-report'
+                            + '?start_date=' + this.start
+                            + '&end_date=' + this.end
+                            + '&supplier=' + this.supplier
+                            + '&q=' + encodeURIComponent(this.search);
+
+                        const data = await window.App.request(url);
+
+                        this.rows = data.rows || [];
+                        this.summary = {
+                            total_qty: data.total_qty,
+                            total_cost: data.total_cost,
+                            total_value: data.total_value
+                        };
+                        this.loaded = true;
+                    } catch (e) {
+                        this.error = e.message;
+                    }
+
+                    this.loading = false;
+                }
+            };
+        });
+
         /* ---------------------------------------------------------- the receiving desk */
 
         Alpine.data('poReceive', function (config) {

@@ -388,6 +388,16 @@ final class PurchaseOrderRepository
             $completed = $open === 0;
 
             if ($completed) {
+                // `sale_value` is what this purchase is worth at the shop's own
+                // selling prices. The legacy receive never wrote it (it stayed
+                // 0.00 unless a line was later deleted), which made the PO report's
+                // "sales value" and gross margin meaningless. It is the intended
+                // meaning of the column, so receiving fills it in.
+                $saleValue = (float) $db->fetchOne(
+                    'SELECT COALESCE(SUM(received_qty * price), 0) FROM purchase_order_items WHERE po_id = ?',
+                    [$id]
+                );
+
                 $db->update('purchase_order', [
                     'status' => self::RECEIVED,
                     'received_user_id' => $userId,
@@ -396,6 +406,7 @@ final class PurchaseOrderRepository
                     'subTotal' => $subTotal,
                     'tax' => $taxAmount,
                     'grandTotal' => $grandTotal,
+                    'sale_value' => number_format($saleValue, 2, '.', ''),
                     'return_change' => $returnChange,
                     'supplier_tax' => $taxPercent,
                 ], ['id' => $id]);
@@ -445,6 +456,98 @@ final class PurchaseOrderRepository
             'grand_total' => round($grandTotal, 2),
             'payable' => $payable,
             'balance' => round($balance, 2),
+        ];
+    }
+
+    /* ----------------------------------------------------------------- reports */
+
+    /**
+     * Purchase orders created inside a date range (the PO report).
+     *
+     * @return array{rows:list<array<string,mixed>>,po_total:float,po_sale:float,margin:float}
+     */
+    public function report(string $start, string $end): array
+    {
+        $rows = $this->db()->fetchAllAssociative(
+            'SELECT * FROM purchase_order
+              WHERE created_datetime >= ? AND created_datetime <= ?
+           ORDER BY created_datetime DESC',
+            [$start . ' 00:00:00', $end . ' 23:59:59']
+        );
+
+        $poTotal = 0.0;
+        $poSale = 0.0;
+
+        foreach ($rows as $row) {
+            $poTotal += (float) $row['grandTotal'];
+            $poSale += (float) $row['sale_value'];
+        }
+
+        return [
+            'rows' => $rows,
+            'po_total' => round($poTotal, 2),
+            'po_sale' => round($poSale, 2),
+            'margin' => round($poSale - $poTotal, 2),
+        ];
+    }
+
+    /**
+     * What was actually received inside a date range, per product (the Purchase
+     * Product Report). Only lines with `received_qty > 0` count: an order placed and
+     * never delivered is not a purchase.
+     *
+     * @return array{rows:list<array<string,mixed>>,total_qty:float,total_cost:float,total_value:float}
+     */
+    public function productReport(string $start, string $end, ?int $supplierId, string $search): array
+    {
+        $where = 'poi.received_qty > 0 AND po.received_datetime >= ? AND po.received_datetime <= ?';
+        $params = [$start . ' 00:00:00', $end . ' 23:59:59'];
+
+        if ($supplierId !== null && $supplierId > 0) {
+            $where .= ' AND po.supplier_id = ?';
+            $params[] = $supplierId;
+        }
+
+        if ($search !== '') {
+            $where .= ' AND (p.name LIKE ? OR poi.product_code LIKE ?)';
+            $params[] = '%' . $search . '%';
+            $params[] = '%' . $search . '%';
+        }
+
+        $rows = $this->db()->fetchAllAssociative(
+            "SELECT poi.product_code,
+                    MAX(COALESCE(p.name, poi.product_code)) AS product_name,
+                    SUM(poi.received_qty) AS total_qty,
+                    SUM(poi.received_qty * poi.cost) AS total_cost,
+                    SUM(poi.received_qty * poi.price) AS total_sales_value,
+                    MAX(poi.cost) AS unit_cost,
+                    MAX(poi.price) AS unit_price,
+                    MAX(po.received_datetime) AS last_received,
+                    GROUP_CONCAT(DISTINCT po.supplier_name SEPARATOR ', ') AS suppliers
+               FROM purchase_order_items poi
+               JOIN purchase_order po ON po.id = poi.po_id
+          LEFT JOIN products p ON p.code = poi.product_code
+              WHERE " . $where . '
+           GROUP BY poi.product_code
+           ORDER BY last_received DESC',
+            $params
+        );
+
+        $qty = 0.0;
+        $cost = 0.0;
+        $value = 0.0;
+
+        foreach ($rows as $row) {
+            $qty += (float) $row['total_qty'];
+            $cost += (float) $row['total_cost'];
+            $value += (float) $row['total_sales_value'];
+        }
+
+        return [
+            'rows' => $rows,
+            'total_qty' => round($qty, 2),
+            'total_cost' => round($cost, 2),
+            'total_value' => round($value, 2),
         ];
     }
 

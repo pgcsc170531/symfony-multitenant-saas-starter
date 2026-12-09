@@ -46,7 +46,11 @@ final class PurchaseOrderController extends AbstractController
         'payment_method', 'payment_date', 'pay_supplier', 'done', 'submit', 'update',
         'cancel', 'loading', 'quantity', 'price', 'cost', 'exp_date',
         'wholesale_price', 'add', 'remove', 'search_product_by_namecode', 'code',
-        'name', 'total_quantity', 'save', 'close',
+        'name', 'total_quantity', 'save', 'close', 'purchase_order_report',
+        'po_purchase_value', 'po_sales_value', 'gross_margin', 'start_date',
+        'end_date', 'get_report', 'reset', 'purchase_product_report',
+        'sales_price', 'last_received', 'total_sales_value', 'total_cost',
+        'received_quantity', 'unit_cost', 'all',
     ];
 
     public function __construct(
@@ -276,6 +280,59 @@ final class PurchaseOrderController extends AbstractController
         return $this->csrf->attach($response, $token);
     }
 
+    #[Route('/purchase_order/report', name: 'purchase_order_report', methods: ['GET'])]
+    public function reportScreen(Request $request): Response
+    {
+        $user = $this->requireUser($request);
+
+        if ($user instanceof Response) {
+            return $user;
+        }
+
+        if (!$this->can($user)) {
+            return $this->forbidden();
+        }
+
+        $token = $this->csrf->token($request);
+        $data = $this->shell($user, 'purchase_order_report', $token);
+
+        $response = $this->render('purchase_order/report.html.twig', $data + [
+            'app_json' => json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            'today' => date('Y-m-d'),
+            'month_start' => date('Y-m-01'),
+            'currency' => $this->setting->currencySymbol(),
+        ]);
+
+        return $this->csrf->attach($response, $token);
+    }
+
+    #[Route('/purchase_order/product_report', name: 'purchase_order_product_report', methods: ['GET'])]
+    public function productReportScreen(Request $request): Response
+    {
+        $user = $this->requireUser($request);
+
+        if ($user instanceof Response) {
+            return $user;
+        }
+
+        if (!$this->can($user)) {
+            return $this->forbidden();
+        }
+
+        $token = $this->csrf->token($request);
+        $data = $this->shell($user, 'purchase_product_report', $token);
+
+        $response = $this->render('purchase_order/product_report.html.twig', $data + [
+            'app_json' => json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            'today' => date('Y-m-d'),
+            'month_start' => date('Y-m-01'),
+            'currency' => $this->setting->currencySymbol(),
+            'suppliers' => $this->orders->suppliers(),
+        ]);
+
+        return $this->csrf->attach($response, $token);
+    }
+
     /* ---------------------------------------------------------------------- JSON */
 
     #[Route('/api/purchase-orders/products', name: 'api_purchase_order_products', methods: ['GET'])]
@@ -365,6 +422,81 @@ final class PurchaseOrderController extends AbstractController
             '/purchase_order/po_view',
             Json::CREATED
         );
+    }
+
+    #[Route('/api/purchase-orders/report', name: 'api_purchase_order_report', methods: ['GET'])]
+    public function jsonReport(Request $request): Response
+    {
+        $user = $this->requireUser($request);
+
+        if ($user instanceof Response) {
+            return Json::fail('Your session has ended. Sign in again to continue.', [], Json::UNAUTHENTICATED);
+        }
+
+        [$start, $end] = $this->range($request);
+
+        if ($start === null) {
+            return Json::fail('Choose a start date and an end date.', [], Json::INVALID);
+        }
+
+        $report = $this->orders->report($start, $end);
+
+        return Json::ok([
+            'rows' => array_map(fn (array $row): array => [
+                'id' => (int) $row['id'],
+                'po_number' => (string) $row['po_number'],
+                'supplier' => (string) $row['supplier_name'],
+                'created' => (string) $row['po_date'],
+                'grandtotal' => number_format((float) $row['grandTotal'], 2, '.', ','),
+                'sale_value' => number_format((float) $row['sale_value'], 2, '.', ','),
+                'status' => (int) $row['status'],
+                'is_edited' => (int) ($row['is_edited'] ?? 0),
+            ], $report['rows']),
+            'po_total' => number_format($report['po_total'], 2, '.', ','),
+            'po_sale' => number_format($report['po_sale'], 2, '.', ','),
+            'margin' => number_format($report['margin'], 2, '.', ','),
+        ]);
+    }
+
+    #[Route('/api/purchase-orders/product-report', name: 'api_purchase_order_product_report', methods: ['GET'])]
+    public function jsonProductReport(Request $request): Response
+    {
+        $user = $this->requireUser($request);
+
+        if ($user instanceof Response) {
+            return Json::fail('Your session has ended. Sign in again to continue.', [], Json::UNAUTHENTICATED);
+        }
+
+        [$start, $end] = $this->range($request);
+
+        if ($start === null) {
+            return Json::fail('Choose a start date and an end date.', [], Json::INVALID);
+        }
+
+        $supplier = (int) $request->query->get('supplier', 0);
+        $report = $this->orders->productReport(
+            $start,
+            $end,
+            $supplier > 0 ? $supplier : null,
+            trim((string) $request->query->get('q', ''))
+        );
+
+        return Json::ok([
+            'rows' => array_map(static fn (array $row): array => [
+                'product_code' => (string) $row['product_code'],
+                'product_name' => (string) $row['product_name'],
+                'suppliers' => (string) ($row['suppliers'] ?? ''),
+                'total_qty' => number_format((float) $row['total_qty'], 2, '.', ','),
+                'unit_cost' => number_format((float) $row['unit_cost'], 2, '.', ','),
+                'total_cost' => number_format((float) $row['total_cost'], 2, '.', ','),
+                'unit_price' => number_format((float) $row['unit_price'], 2, '.', ','),
+                'total_value' => number_format((float) $row['total_sales_value'], 2, '.', ','),
+                'last_received' => (string) $row['last_received'],
+            ], $report['rows']),
+            'total_qty' => number_format($report['total_qty'], 2, '.', ','),
+            'total_cost' => number_format($report['total_cost'], 2, '.', ','),
+            'total_value' => number_format($report['total_value'], 2, '.', ','),
+        ]);
     }
 
     #[Route('/api/purchase-orders/{id}', name: 'api_purchase_order_update', methods: ['POST', 'PUT'], requirements: ['id' => '\d+'])]
@@ -750,6 +882,26 @@ final class PurchaseOrderController extends AbstractController
         }
 
         return null;
+    }
+
+    /**
+     * The report range as two `Y-m-d` strings, or [null, null] when either is
+     * missing or not a date. A report with no dates would silently mean "all time".
+     *
+     * @return array{0:string|null,1:string|null}
+     */
+    private function range(Request $request): array
+    {
+        $start = trim((string) $request->query->get('start_date', ''));
+        $end = trim((string) $request->query->get('end_date', ''));
+
+        foreach ([$start, $end] as $value) {
+            if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) !== 1) {
+                return [null, null];
+            }
+        }
+
+        return [$start, $end];
     }
 
     /** @return array<string,mixed> */

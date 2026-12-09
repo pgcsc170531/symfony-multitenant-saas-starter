@@ -1042,7 +1042,46 @@ and status; 360/390/414 on all three screens, no horizontal scroll.
 
 The supplier **ledger** (`/setting/supplier_ledger`, payment posting, printed receipt)
 is still CodeIgniter and is handed over by the fallback — that is the next slice, with
-the two PO reports and return purchase orders.
+return purchase orders.
+
+### 2.36 Purchase order reports: what was bought and what it is worth
+
+`/purchase_order/report` and `/purchase_order/product_report` are Symfony's, with
+`GET /api/purchase-orders/report` and `GET /api/purchase-orders/product-report`.
+
+**PO report** — one row per purchase order created inside the range: number, supplier,
+created date, PO purchase value, PO sales value, status, and a link to the order. The
+foot of the table totals the **whole range**, not the rendered page, and the report's
+own line underneath gives the gross margin (sales value − purchase value). Both dates
+must be supplied; a missing or malformed date is refused with **422 "Choose a start
+date and an end date."** rather than silently reporting on everything.
+
+**Purchase product report** — what actually arrived, per product: name, code, supplier,
+received quantity, unit cost, total cost, sales price, total sales value, last received.
+Supplier and product-name/code filters are applied **on the server**, so the three
+summary cards (received quantity, total cost, total sales value) always agree with the
+rows below them. Only lines with `received_qty > 0` and a `received_datetime` inside
+the range count — an order that was placed and never delivered is not a purchase.
+
+**One legacy data hole closed.** `purchase_order.sale_value` was written as `0.00` when
+an order was created and only ever recomputed when a line was later *deleted* — the
+receive step never touched it. The legacy PO report therefore printed a sales value of
+zero (and a negative gross margin) for every order that was received normally. Receiving
+now writes `sale_value = Σ(received_qty × price)` when the order completes, which is the
+column's intended meaning, so both the report and any screen reading the column are
+correct from now on. Historical orders keep whatever they already hold.
+
+Verified on a real cycle: create PO (DEMO001 ×2 → ×1) → receive at cost 1,000 / price
+1,500 → PO report row `2,000.00 / 0.00` (the pre-fix order) and `1,000.00 / 1,500.00`
+(the post-fix one), range totals `3,000.00 / 1,500.00`, margin computed from them;
+product report one row, qty 3.00, unit cost 1,000.00, total cost 3,000.00, sales price
+1,500.00, total value 4,500.00, supplier `Demo Supplier`, last received timestamp, and
+the same three figures in the cards. Then the test rows were deleted and stock returned
+to 96. 360/390/414 on both screens: no page scroll sideways, tables scroll inside their
+own card.
+
+Still CodeIgniter and handed over by the fallback: the supplier ledger and its payment
+receipt, return purchase orders, and the PO print window.
 
 ---
 

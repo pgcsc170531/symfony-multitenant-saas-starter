@@ -41,6 +41,9 @@ moves:
   'setting/insertsupplier': '/api/suppliers'
   'setting/updatesupplier': '/api/suppliers/{id}'
   'setting/deletesupplier': '/api/suppliers/{id}'
+  # P5b: the two purchase-order reports are read-only, so nothing of theirs
+  # stays behind in CI3 once the screens render here.
+  'purchase_order/product_report_json': '/api/purchase-orders/product-report'
 
 # Overlaps kept ON PURPOSE while both apps are live.
 #
@@ -145,3 +148,11 @@ overlaps:
     ci3: '/setting/editsupplier on :8090'
     symfony: '/setting/editsupplier on :8091'
     reason: 'Complete on both sides; delete is offered only when it is safe.'
+  - route: 'purchase_order/report'
+    ci3: '/purchase_order/report on :8090'
+    symfony: '/purchase_order/report on :8091'
+    reason: 'Complete on both sides — same columns, same totals, same gross margin line.'
+  - route: 'purchase_order/product_report'
+    ci3: '/purchase_order/product_report on :8090'
+    symfony: '/purchase_order/product_report on :8091'
+    reason: 'Complete on both sides; Symfony filters on the server so the totals match the rows.'
