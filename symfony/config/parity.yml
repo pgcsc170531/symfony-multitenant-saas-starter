@@ -333,6 +333,7 @@ ci3:
   worker/run: platform
   worker/status: platform
 symfony:
+  - /
   - /_session
   - /api/customers
   - /api/customers

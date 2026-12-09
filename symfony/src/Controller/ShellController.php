@@ -36,6 +36,30 @@ final class ShellController extends AbstractController
     ) {
     }
 
+    /**
+     * The front door.
+     *
+     * Every controller sends an unauthenticated visitor to `/`, so `/` must answer
+     * something real: the day's dashboard when that visitor is signed in, and the
+     * login screen when they are not. Without this the whole app dead-ends on a 404
+     * the moment a session expires.
+     *
+     * The login screen is still CodeIgniter's, so the redirect goes to its URL and
+     * the legacy fallback forwards it. When login moves here, only this one line
+     * changes.
+     */
+    #[Route('/', name: 'root', methods: ['GET'])]
+    public function root(Request $request): Response
+    {
+        $user = $this->session->user($request);
+
+        if ($user === null) {
+            return $this->redirect('/auth/login');
+        }
+
+        return $this->redirect('/dashboard');
+    }
+
     #[Route('/shell-demo', name: 'shell_demo', methods: ['GET'])]
     public function shell(Request $request): Response
     {
