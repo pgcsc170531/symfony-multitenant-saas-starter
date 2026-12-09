@@ -888,6 +888,53 @@ deleting it left "No sets yet." — and closed the demo's last loose end
 members → 422, unknown member → 422, lookup after delete → 404. 360/390/414: no
 horizontal scroll; the editor is 321 px wide at 360 px.
 
+### 2.32 Inventory: the stock bench is Symfony's
+
+Three screens moved, on their own URLs: `/inventory/view` (stock level with the
+outlet filter and the owner's four/five headline cards), `/inventory/view_detail`
+(per-outlet quantity + the adjustment form) and `/inventory/searchInventory` (the
+rail's "Search Product"). The stock **write** moved too: `POST /api/inventory/adjust`
+replaces `inventory/updateInventoryQty`.
+
+The arithmetic is the part that had to be right, and it is measured twice — once by
+the screen, once by SQL:
+
+| | card | DB |
+|---|---|---|
+| Total Stock Qty | 96 | 96 |
+| Total Stock Value | 96,000.00 | 96,000 |
+| Retail Value | 144,000.00 | 144,000 |
+| Wholesale Value | 134,400.00 | 134,400 |
+| Total Margin | 48,000.00 | 144,000 − 96,000 |
+
+Three rules were carried over unchanged: a quantity is the **sum** of every
+`inventory` row for that product/outlet (the table is not unique on that pair); a row
+whose outlet no longer exists is **not** stock anyone can sell, so it does not count;
+and the adjustment boxes are **additions**, never an absolute count.
+
+**One legacy bug is fixed, not copied.** `updateInventoryQty()` inserted
+`(product_code, outlet_id, qty)` only, and `inventory.new_qty`, `.new_qty_date` and
+`.updatetime` are NOT NULL without defaults — so on a product with no row for that
+outlet MySQL refused the insert (error 1364) and the stock never appeared. The
+Symfony path reuses `ProductsRepository::addStock()`, which writes a complete row, and
+also always adjusts the **oldest** row instead of whichever one `->row()` happened to
+return.
+
+Verified live: `+4` took DEMO001 96 → 100 and `−4` put it back to 96 (DB checked
+after each step); zero/blank quantities → 422 "Enter a quantity for at least one
+outlet."; an unknown product code → 404; the live search keeps the outlet filter
+selected on the page (a search that silently widened to every outlet would quote the
+wrong quantity). 360/390/414: no horizontal scroll on any of the three screens.
+
+**Deliberate, documented change:** the legacy "Search Product" screen honoured `code`
+(prefix) and `name` (contains) filters but showed no fields for them, and the rail
+link carries neither — so all it could ever do was list every product. The two inputs
+are now on the page. With no filters typed, the table is exactly what the legacy
+screen showed.
+
+`/inventory/exportinventory` (the PHPExcel dump) stays in CodeIgniter and is handed
+over by the legacy fallback; the Excel export lands with the report-export work.
+
 ---
 
 ## 3. Per-controller coverage (`AGENTS.md` §9)

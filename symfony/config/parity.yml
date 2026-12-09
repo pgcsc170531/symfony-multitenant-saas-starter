@@ -91,7 +91,7 @@ ci3:
   inventory/exportinventory: screen
   inventory/index: screen
   inventory/searchinventory: screen
-  inventory/updateinventoryqty: screen
+  inventory/updateinventoryqty: retired
   inventory/view: screen
   inventory/view_detail: screen
   is/index: screen
@@ -341,6 +341,8 @@ symfony:
   - /api/dashboard
   - /api/dashboard/notifications
   - /api/health
+  - /api/inventory
+  - /api/inventory/adjust
   - /api/pos/customers
   - /api/pos/hold
   - /api/pos/hold
@@ -371,6 +373,10 @@ symfony:
   - /dailyreport/view
   - /dashboard
   - /health
+  - /inventory
+  - /inventory/searchInventory
+  - /inventory/view
+  - /inventory/view_detail
   - /pos
   - /pos/view_hold
   - /pos/view_invoice
@@ -394,3 +400,4 @@ moved:
   dailyreport/view: /dailyreport/view
   dailyreport/sales_slip: /dailyreport/sales_slip
   reports/daily_stock: /reports/daily_stock
+  inventory/updateinventoryqty: /api/inventory/adjust

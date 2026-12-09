@@ -24,6 +24,9 @@ moves:
   'dailyreport/view': '/dailyreport/view'
   'dailyreport/sales_slip': '/dailyreport/sales_slip'
   'reports/daily_stock': '/reports/daily_stock'
+  # P4: the stock WRITE moved. The inventory screens are Symfony's; the legacy
+  # method stays behind as the rollback.
+  'inventory/updateinventoryqty': '/api/inventory/adjust'
 
 # Overlaps kept ON PURPOSE while both apps are live.
 #
@@ -72,3 +75,15 @@ overlaps:
     ci3: '/products/sets on :8090'
     symfony: '/products/sets on :8091'
     reason: 'Complete on both sides — the office view, the editor, toggle and delete. Kept as an overlap until CI3 retires.'
+  - route: 'inventory/view'
+    ci3: '/inventory/view on :8090'
+    symfony: '/inventory/view on :8091'
+    reason: 'Complete on both sides — same cards, same columns, same outlet filter; the write moved to /api/inventory/adjust.'
+  - route: 'inventory/view_detail'
+    ci3: '/inventory/view_detail on :8090'
+    symfony: '/inventory/view_detail on :8091'
+    reason: 'Complete on both sides; Symfony inserts a COMPLETE inventory row where the legacy insert was refused by MySQL.'
+  - route: 'inventory/searchinventory'
+    ci3: '/inventory/searchInventory on :8090'
+    symfony: '/inventory/searchInventory on :8091'
+    reason: 'Complete on both sides. Symfony adds the code/name fields the legacy screen honoured but never showed.'

@@ -1,0 +1,70 @@
+{% extends 'layout.html.twig' %}
+
+{# Per-product stock and the adjustment form — port of `inventory_product.php`. #}
+{% block content %}
+<div class="w-full" x-data="invProduct({ code: '{{ product.code|e('js') }}' })">
+
+    <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <h1 class="text-2xl font-semibold text-gray-900">{{ t.inventory_for_product }} : {{ product.code }}</h1>
+        <a href="/inventory/view"
+           class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-medium text-gray-700 hover:bg-gray-50">{{ t.back }}</a>
+    </div>
+
+    <div class="mb-5 rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
+        <p class="text-sm text-gray-500">{{ product.category_name }}</p>
+        <p class="text-lg font-semibold text-gray-900">{{ product.name }}</p>
+    </div>
+
+    <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
+        <h2 class="mb-4 text-lg font-semibold text-gray-900">{{ t.inventory_by_outlet }}</h2>
+        <div class="overflow-x-auto rounded-lg border border-gray-200">
+            <table class="min-w-[420px] w-full divide-y divide-gray-200 text-sm">
+                <thead class="bg-gray-50 text-left">
+                    <tr>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.outlets }}</th>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.current_inventory_qty }}</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    {% for o in outlets %}
+                    <tr>
+                        <td class="px-4 py-3 text-gray-900">{{ o.name }}</td>
+                        <td class="px-4 py-3 text-gray-600">{{ o.qty|number_format(2, '.', ',') }}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="2" class="px-4 py-6 text-center text-gray-400">{{ t.no_match_found }}</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    {% if can_adjust %}
+    <form @submit.prevent="submit()" data-adjust-form class="mt-5">
+        <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
+            <h2 class="mb-1 text-lg font-semibold text-gray-900">{{ t.update_inventory_by_outlet }}</h2>
+            <p class="mb-4 text-xs text-gray-500">{{ t.adjust_qty }}</p>
+
+            <div class="space-y-3">
+                {% for o in outlets %}
+                <div class="flex flex-wrap items-center gap-3">
+                    <label for="qty-{{ o.id }}" class="w-full text-sm font-medium text-gray-700 sm:w-64">{{ o.name }}</label>
+                    <input id="qty-{{ o.id }}" type="number" step="0.01" name="qty_{{ o.id }}" value="0"
+                           class="min-h-[44px] w-40 rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                </div>
+                {% endfor %}
+            </div>
+
+            <p x-show="error" x-cloak class="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" x-text="error"></p>
+
+            <div class="mt-5 flex justify-end">
+                <button type="submit" :disabled="loading"
+                        class="inline-flex min-h-[44px] items-center rounded-lg bg-accent px-5 text-sm font-semibold text-white hover:bg-accent-dark disabled:opacity-60">
+                    <span x-text="loading ? '{{ t.please_wait }}' : '{{ t.update }}'"></span>
+                </button>
+            </div>
+        </div>
+    </form>
+    {% endif %}
+</div>
+{% endblock %}

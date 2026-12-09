@@ -1,0 +1,162 @@
+{% extends 'layout.html.twig' %}
+
+{#
+  Stock level — a direct port of `inventory_list.php`.
+
+  The four (or five, for a wholesale shop) headline cards are the owner's view and
+  are shown to role 1 only, exactly as before. Every quantity is the SUM of that
+  product's inventory rows for the chosen outlet: `inventory` is not unique on
+  (product_code, outlet_id), and a single row would understate the shelf.
+
+  The live search replaces the table body only — the page, the outlet filter and
+  the pagination stay where they are.
+#}
+{% block content %}
+<div class="w-full" x-data="invList({ outlet: '{{ outlet_id ?? 'all' }}' })"
+     data-rows-url="/api/inventory"
+     data-outlet="{{ outlet_id ?? 'all' }}"
+     data-show-wholesale="{{ show_wholesale ? 1 : 0 }}"
+     data-can-detail="{{ can_view_detail ? 1 : 0 }}">
+
+    <div class="mb-6 text-center">
+        <h1 class="text-2xl font-bold uppercase tracking-wide text-gray-900">{{ tenant.name }}</h1>
+        <h2 class="mt-1 text-lg font-semibold uppercase text-gray-500">{{ t.stock_level }}</h2>
+    </div>
+
+    <form method="get" action="/inventory/view" class="mb-6 flex flex-wrap items-center gap-2">
+        {% if search is not empty %}<input type="hidden" name="q" value="{{ search }}">{% endif %}
+        <label for="inv-outlet" class="text-sm font-medium text-gray-700">{{ t.choose_outlet }}:</label>
+        <select id="inv-outlet" name="outlet" onchange="this.form.submit()"
+                class="min-h-[44px] rounded-lg border border-gray-300 bg-white px-3 text-base">
+            <option value="all" {% if outlet_id is null %}selected{% endif %}>{{ t.all_outlets }}</option>
+            {% for o in outlets %}
+            <option value="{{ o.id }}" {% if outlet_id == o.id %}selected{% endif %}>{{ o.name }}</option>
+            {% endfor %}
+        </select>
+    </form>
+
+    {% if show_summary %}
+    <div class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 {{ show_wholesale ? 'xl:grid-cols-5' : 'xl:grid-cols-4' }}">
+        <div class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+            <p class="text-sm text-gray-500">{{ t.total_stock_qty }}</p>
+            <p class="mt-1 text-2xl font-semibold text-gray-900">{{ summary.qty|number_format(0, '.', ',') }}</p>
+        </div>
+        <div class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+            <p class="text-sm text-gray-500">{{ t.total_stock_value }} ({{ currency }})</p>
+            <p class="mt-1 text-2xl font-semibold text-gray-900">{{ summary.purchase|number_format(2, '.', ',') }}</p>
+        </div>
+        <div class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+            <p class="text-sm text-gray-500">{{ t.retail_price_value }} ({{ currency }})</p>
+            <p class="mt-1 text-2xl font-semibold text-gray-900">{{ summary.retail|number_format(2, '.', ',') }}</p>
+        </div>
+        {% if show_wholesale %}
+        <div class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+            <p class="text-sm text-gray-500">{{ t.wholesale_price_value }} ({{ currency }})</p>
+            <p class="mt-1 text-2xl font-semibold text-gray-900">{{ summary.wholesale|number_format(2, '.', ',') }}</p>
+        </div>
+        {% endif %}
+        <div class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+            <p class="text-sm text-gray-500">{{ t.total_margin }} ({{ currency }})</p>
+            <p class="mt-1 text-2xl font-semibold {% if summary.margin >= 0 %}text-emerald-700{% else %}text-red-600{% endif %}">{{ summary.margin|number_format(2, '.', ',') }}</p>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="mb-6">
+        <input type="search" x-model="term" @input.debounce.300ms="search()"
+               placeholder="{{ t.search_by_name }}" autocomplete="off"
+               class="min-h-[44px] w-full max-w-md rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+    </div>
+
+    <div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div class="overflow-x-auto">
+            <table class="min-w-[720px] w-full divide-y divide-gray-200 text-sm">
+                <thead class="bg-gray-50 text-left">
+                    <tr>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.name }}</th>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.total_quantity }}</th>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.cost_price }} ({{ currency }})</th>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.retail_price }} ({{ currency }})</th>
+                        {% if show_wholesale %}
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.wholesale_price }} ({{ currency }})</th>
+                        {% endif %}
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.retail_price_value }}</th>
+                        {% if show_wholesale %}
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.wholesale_price_value }}</th>
+                        {% endif %}
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.last_update }}</th>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.action }}</th>
+                    </tr>
+                </thead>
+
+                <tbody class="divide-y divide-gray-100" x-show="!searched">
+                    {% for r in rows %}
+                    <tr>
+                        <td class="px-4 py-3 font-medium text-gray-900">{{ r.name }}</td>
+                        <td class="px-4 py-3 text-gray-900">{{ r.qty|number_format(2, '.', ',') }}</td>
+                        <td class="px-4 py-3 text-gray-900">{{ r.purchase_price|number_format(2, '.', ',') }}</td>
+                        <td class="px-4 py-3 text-gray-900">{{ r.retail_price|number_format(2, '.', ',') }}</td>
+                        {% if show_wholesale %}
+                        <td class="px-4 py-3 text-gray-900">{{ r.wholesale_price|number_format(2, '.', ',') }}</td>
+                        {% endif %}
+                        <td class="px-4 py-3 text-gray-900">{{ (r.qty * r.retail_price)|number_format(2, '.', ',') }}</td>
+                        {% if show_wholesale %}
+                        <td class="px-4 py-3 text-gray-900">{{ (r.qty * r.wholesale_price)|number_format(2, '.', ',') }}</td>
+                        {% endif %}
+                        <td class="px-4 py-3 text-gray-600">{{ r.last_update ?: '-' }}</td>
+                        <td class="px-4 py-3">
+                            {% if can_view_detail %}
+                            <a href="/inventory/view_detail?pcode={{ r.code|url_encode }}"
+                               class="inline-flex min-h-[36px] items-center rounded-md bg-accent px-3 text-sm font-medium text-white hover:bg-accent-dark">{{ t.view }}</a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="{{ show_wholesale ? 9 : 7 }}" class="px-4 py-6 text-center text-gray-400">{{ t.no_match_found }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+
+                <tbody class="divide-y divide-gray-100" x-show="searched" x-cloak>
+                    <template x-for="p in results" :key="p.code">
+                        <tr>
+                            <td class="px-4 py-3 font-medium text-gray-900" x-text="p.name"></td>
+                            <td class="px-4 py-3 text-gray-900" x-text="num(p.qty)"></td>
+                            <td class="px-4 py-3 text-gray-900" x-text="fmt(p.purchase_price)"></td>
+                            <td class="px-4 py-3 text-gray-900" x-text="fmt(p.retail_price)"></td>
+                            {% if show_wholesale %}
+                            <td class="px-4 py-3 text-gray-900" x-text="fmt(p.wholesale_price)"></td>
+                            {% endif %}
+                            <td class="px-4 py-3 text-gray-900" x-text="retailValue(p)"></td>
+                            {% if show_wholesale %}
+                            <td class="px-4 py-3 text-gray-900" x-text="wholesaleValue(p)"></td>
+                            {% endif %}
+                            <td class="px-4 py-3 text-gray-600" x-text="p.last_update || '-'"></td>
+                            <td class="px-4 py-3">
+                                <a x-show="canView" :href="'/inventory/view_detail?pcode=' + encodeURIComponent(p.code)"
+                                   class="inline-flex min-h-[36px] items-center rounded-md bg-accent px-3 text-sm font-medium text-white hover:bg-accent-dark">{{ t.view }}</a>
+                            </td>
+                        </tr>
+                    </template>
+                    <tr x-show="searched && results.length === 0">
+                        <td colspan="{{ show_wholesale ? 9 : 7 }}" class="px-4 py-6 text-center text-gray-400">{{ t.no_match_found }}</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 px-4 py-3" x-show="!searched">
+            <p class="text-xs text-gray-500">{{ t.showing }} {{ rows|length }} / {{ total }} {{ t.entries }}</p>
+            <div class="flex items-center gap-2">
+                {% set qs = (search is not empty ? 'q=' ~ search|url_encode ~ '&' : '') ~ 'outlet=' ~ (outlet_id ?? 'all') %}
+                <a href="/inventory/view?{{ qs }}&page={{ page - 1 }}"
+                   class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50 {% if page <= 1 %}pointer-events-none opacity-40{% endif %}">{{ t.previous }}</a>
+                <span class="text-sm font-semibold text-gray-700">{{ t.page }} {{ page }} {{ t.of }} {{ page_count }}</span>
+                <a href="/inventory/view?{{ qs }}&page={{ page + 1 }}"
+                   class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50 {% if page >= page_count %}pointer-events-none opacity-40{% endif %}">{{ t.next }}</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
