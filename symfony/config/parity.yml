@@ -162,20 +162,20 @@ ci3:
   products/updateproductcategory: screen
   purchase_order/checkpcode: screen
   purchase_order/create_purchase_order: screen
-  purchase_order/deletepo: screen
+  purchase_order/deletepo: retired
   purchase_order/deletepoitem: screen
   purchase_order/editpo: screen
   purchase_order/exportpurchaseorder: screen
   purchase_order/get_po_json: screen
   purchase_order/index: screen
-  purchase_order/insertnewpo: screen
+  purchase_order/insertnewpo: retired
   purchase_order/insertreturnpo: screen
   purchase_order/po_report: screen
   purchase_order/po_view: screen
   purchase_order/product_report: screen
   purchase_order/product_report_json: screen
   purchase_order/purchase_report_json: screen
-  purchase_order/receiveitemspo: screen
+  purchase_order/receiveitemspo: retired
   purchase_order/receivepo: screen
   purchase_order/report: screen
   purchase_order/return_po_view: screen
@@ -183,8 +183,8 @@ ci3:
   purchase_order/return_viewpo: screen
   purchase_order/search_products_ajax: screen
   purchase_order/searchproduct: screen
-  purchase_order/settlereceivedpo: screen
-  purchase_order/updatepo: screen
+  purchase_order/settlereceivedpo: retired
+  purchase_order/updatepo: retired
   purchase_order/viewpo: screen
   reports/daily_stock: retired
   reports/daily_stock_json: screen
@@ -360,6 +360,12 @@ symfony:
   - /api/products/lookup
   - '/api/products/{id}'
   - '/api/products/{id}'
+  - /api/purchase-orders
+  - /api/purchase-orders/products
+  - '/api/purchase-orders/{id}'
+  - '/api/purchase-orders/{id}'
+  - '/api/purchase-orders/{id}/receive'
+  - '/api/purchase-orders/{id}/settle'
   - /api/sets
   - /api/sets/lookup
   - /api/sets/products
@@ -390,6 +396,12 @@ symfony:
   - /products/list_products
   - /products/product_category
   - /products/sets
+  - /purchase_order
+  - /purchase_order/create_purchase_order
+  - /purchase_order/editpo
+  - /purchase_order/po_view
+  - /purchase_order/receivepo
+  - /purchase_order/viewpo
   - /reports/daily_stock
   - /shell-demo
   - /stock_take
@@ -410,3 +422,8 @@ moved:
   stock_take/save_count: /api/stock-take/count
   stock_take/apply_inventory: /api/stock-take/apply
   stock_take/start_new: /stock_take/start_new
+  purchase_order/insertnewpo: /api/purchase-orders
+  purchase_order/updatepo: '/api/purchase-orders/{id}'
+  purchase_order/receiveitemspo: '/api/purchase-orders/{id}/receive'
+  purchase_order/settlereceivedpo: '/api/purchase-orders/{id}/settle'
+  purchase_order/deletepo: '/api/purchase-orders/{id}'

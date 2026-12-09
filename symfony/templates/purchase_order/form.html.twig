@@ -1,0 +1,183 @@
+{% extends 'layout.html.twig' %}
+
+{#
+  Create / edit a purchase order — port of `po_create.php` + `po_edit.php`.
+
+  Create and edit are one screen because they are one job. Editing keeps the
+  existing lines (only the ORDERED quantity may change, exactly as before) and can
+  append new ones; prices are captured later, at the door.
+
+  A received order opens read-only: its lines, prices and stock are done.
+#}
+{% block content %}
+<div class="w-full"
+     x-data="poForm({
+        mode: '{{ mode }}',
+        existing: [
+            {% for l in lines %}{ id: {{ l.id }}, code: '{{ l.product_code|e('js') }}', name: '{{ (l.product_name ?? l.product_code)|e('js') }}', qty: {{ l.ordered_qty }} }{% if not loop.last %},{% endif %}{% endfor %}
+        ]
+     })">
+
+    <div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+            <h1 class="text-2xl font-bold uppercase tracking-wide text-gray-900">
+                {% if mode == 'create' %}{{ t.create_purchase_order }}{% elseif can_edit %}{{ t.edit_po_before_sent }}{% else %}{{ t.sent_to_supplier }}{% endif %}
+            </h1>
+            {% if mode == 'edit' %}
+            <p class="mt-1 text-sm text-gray-500">{{ t.purchase_order_number }} : {{ po_number }}</p>
+            {% endif %}
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            {% if mode == 'edit' %}
+            <a href="/purchase_order/receivepo?id={{ order.id }}"
+               class="inline-flex min-h-[44px] items-center rounded-lg bg-emerald-600 px-4 text-sm font-semibold text-white hover:bg-emerald-700">{{ t.receive }}</a>
+            {% endif %}
+            <a href="/purchase_order/po_view"
+               class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-medium text-gray-700 hover:bg-gray-50">{{ t.back }}</a>
+        </div>
+    </div>
+
+    <form data-po-form @submit.prevent="submit()" class="space-y-5">
+        {% if mode == 'edit' %}<input type="hidden" name="id" value="{{ order.id }}">{% endif %}
+
+        <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <div>
+                    <label for="po-number" class="mb-1 block text-sm font-medium text-gray-700">{{ t.purchase_order_number }} <span class="text-red-600">*</span></label>
+                    <input id="po-number" type="text" name="po_number" value="{{ po_number }}" required maxlength="499"
+                           class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                </div>
+                <div>
+                    <label for="po-supplier" class="mb-1 block text-sm font-medium text-gray-700">{{ t.choose_supplier }} <span class="text-red-600">*</span></label>
+                    <select id="po-supplier" name="supplier_id" required
+                            class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                        <option value="">{{ t.choose_supplier }}</option>
+                        {% for s in suppliers %}
+                        <option value="{{ s.id }}" {% if mode == 'edit' and order.supplier_id == s.id %}selected{% endif %}>{{ s.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label for="po-outlet" class="mb-1 block text-sm font-medium text-gray-700">{{ t.choose_outlet }} <span class="text-red-600">*</span></label>
+                    <select id="po-outlet" name="outlet_id" required
+                            class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                        <option value="">{{ t.choose_outlet }}</option>
+                        {% for o in outlets %}
+                        <option value="{{ o.id }}" {% if (mode == 'edit' and order.outlet_id == o.id) or (mode == 'create' and default_outlet == o.id) %}selected{% endif %}>{{ o.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label for="po-date" class="mb-1 block text-sm font-medium text-gray-700">{{ t.created_date }}</label>
+                    <input id="po-date" type="date" name="po_date" value="{{ today }}"
+                           class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                </div>
+                {% if mode == 'edit' %}
+                <div>
+                    <label for="po-status" class="mb-1 block text-sm font-medium text-gray-700">{{ t.purchase_order_status }}</label>
+                    <select id="po-status" name="status"
+                            class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                        <option value="1" {% if order.status == 1 %}selected{% endif %}>{{ t.created }}</option>
+                        <option value="2" {% if order.status == 2 %}selected{% endif %}>{{ t.checked_by_audit }}</option>
+                    </select>
+                </div>
+                {% endif %}
+                <div class="sm:col-span-2 lg:col-span-1">
+                    <label for="po-note" class="mb-1 block text-sm font-medium text-gray-700">{{ t.note }}</label>
+                    <input id="po-note" type="text" name="note" value="{{ order.note ?? '' }}" maxlength="255"
+                           class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                </div>
+            </div>
+        </div>
+
+        {% if can_edit %}
+        <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
+            <label for="po-scan" class="mb-1 block text-sm font-medium text-gray-700">{{ t.search_product_by_namecode }}</label>
+            <div class="relative">
+                <input id="po-scan" type="text" x-model="term" @input.debounce.300ms="search()" autocomplete="off"
+                       placeholder="{{ t.search }}"
+                       class="min-h-[44px] w-full max-w-md rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+
+                <div x-show="results.length > 0" x-cloak
+                     class="absolute z-10 mt-1 max-h-64 w-full max-w-md overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-lg">
+                    <template x-for="p in results" :key="p.code">
+                        <button type="button" @click="add(p)"
+                                class="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-gray-50">
+                            <span>
+                                <span class="font-medium text-gray-800" x-text="p.name"></span>
+                                <span class="text-gray-400" x-text="'(' + p.code + ')'"></span>
+                            </span>
+                            <span class="text-xs text-gray-500">{{ t.cost }}: <span x-text="money(p.purchase_price)"></span></span>
+                        </button>
+                    </template>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+            <div class="overflow-x-auto">
+                <table class="min-w-[600px] w-full divide-y divide-gray-200 text-sm">
+                    <thead class="bg-gray-50 text-left">
+                        <tr>
+                            <th class="px-4 py-3 font-medium text-gray-600">{{ t.product_code }}</th>
+                            <th class="px-4 py-3 font-medium text-gray-600">{{ t.product_name }}</th>
+                            <th class="w-36 px-4 py-3 font-medium text-gray-600">{{ t.order_qty }}</th>
+                            <th class="w-24 px-4 py-3 font-medium text-gray-600">{{ t.action }}</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        {% for l in lines %}
+                        <tr>
+                            <td class="px-4 py-3 font-medium text-gray-900">{{ l.product_code }}</td>
+                            <td class="px-4 py-3 text-gray-700">{{ l.product_name ?? l.product_code }}</td>
+                            <td class="px-4 py-3">
+                                <input type="number" min="0" step="1" name="qty_{{ l.id }}" value="{{ l.ordered_qty }}"
+                                       {% if not can_edit %}readonly{% endif %}
+                                       class="min-h-[40px] w-28 rounded-lg border border-gray-300 px-2 text-sm focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                            </td>
+                            <td class="px-4 py-3 text-gray-400">—</td>
+                        </tr>
+                        {% endfor %}
+
+                        <template x-for="(line, i) in newLines" :key="line.code">
+                            <tr>
+                                <td class="px-4 py-3 font-medium text-gray-900" x-text="line.code"></td>
+                                <td class="px-4 py-3 text-gray-700" x-text="line.name"></td>
+                                <td class="px-4 py-3">
+                                    <input type="number" min="1" step="1" x-model.number="line.qty"
+                                           class="min-h-[40px] w-28 rounded-lg border border-gray-300 px-2 text-sm focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                                </td>
+                                <td class="px-4 py-3">
+                                    <button type="button" @click="remove(i)" class="text-sm font-medium text-red-600 hover:text-red-800">{{ t.remove }}</button>
+                                </td>
+                            </tr>
+                        </template>
+
+                        <tr x-show="lineCount === 0">
+                            <td colspan="4" class="px-4 py-8 text-center text-gray-400">{{ t.no_match_found }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <p x-show="error" x-cloak class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" x-text="error"></p>
+
+        {% if can_edit %}
+        <div class="flex flex-wrap items-center justify-end gap-2">
+            {% if can_delete %}
+            <button type="button" @click="removeOrder()" :disabled="saving"
+                    class="inline-flex min-h-[44px] items-center rounded-lg border border-red-200 bg-white px-5 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-60">{{ t.delete }}</button>
+            {% endif %}
+            <a href="/purchase_order/po_view"
+               class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 px-4 text-sm font-medium text-gray-700 hover:bg-gray-50">{{ t.cancel }}</a>
+            <button type="submit" :disabled="saving"
+                    class="inline-flex min-h-[44px] items-center rounded-lg bg-accent px-5 text-sm font-semibold text-white hover:bg-accent-dark disabled:opacity-60">
+                <span x-text="saving ? '{{ t.loading }}' : '{{ mode == 'create' ? t.create_purchase_order : t.update }}'"></span>
+            </button>
+        </div>
+        {% endif %}
+    </form>
+</div>
+{% endblock %}

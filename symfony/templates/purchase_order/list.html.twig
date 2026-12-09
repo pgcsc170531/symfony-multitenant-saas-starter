@@ -1,0 +1,144 @@
+{% extends 'layout.html.twig' %}
+
+{#
+  Purchase order list — port of `purchase_order_list.php`.
+
+  Columns, statuses and the actions offered per status are the legacy ones:
+  a created order can be edited (and deleted by a manager), a checked order can be
+  edited, received or viewed, a received order can only be viewed.
+
+  The footer adds up every order in scope, not just the page on screen. The legacy
+  footer summed the rendered rows only, which reads as a grand total and is not one.
+#}
+{% block content %}
+<div class="w-full">
+    <div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <h1 class="text-2xl font-bold uppercase tracking-wide text-gray-900">{{ t.purchase_order }}</h1>
+        {% if can_create %}
+        <a href="/purchase_order/create_purchase_order"
+           class="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-dark">
+            + {{ t.create_purchase_order }}
+        </a>
+        {% endif %}
+    </div>
+
+    <form method="get" action="/purchase_order/po_view" class="mb-4 flex flex-wrap gap-2">
+        <input type="search" name="q" value="{{ search }}" autocomplete="off" placeholder="{{ t.search }}"
+               class="min-h-[44px] w-full max-w-sm rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+        <button type="submit"
+                class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50">{{ t.search }}</button>
+        {% if search is not empty %}
+        <a href="/purchase_order/po_view"
+           class="inline-flex min-h-[44px] items-center rounded-lg px-3 text-sm font-semibold text-gray-500 hover:text-gray-800">{{ t.cancel }}</a>
+        {% endif %}
+    </form>
+
+    <div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div class="overflow-x-auto">
+            <table class="min-w-[720px] w-full divide-y divide-gray-200 text-sm">
+                <thead class="bg-gray-50 text-left">
+                    <tr>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.purchase_order_number }}</th>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.suppliers }}</th>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.created_date }}</th>
+                        <th class="px-4 py-3 text-right font-medium text-gray-600">{{ t.purchase_order }} ({{ currency }})</th>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.status }}</th>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.action }}</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    {% for po in rows %}
+                    {% set status = po.status|number_format(0) %}
+                    <tr>
+                        <td class="px-4 py-3 font-medium text-gray-900">{{ po.po_number }}</td>
+                        <td class="px-4 py-3 text-gray-700">{{ po.supplier_name }}</td>
+                        <td class="px-4 py-3 text-gray-600">{{ po.po_date }}</td>
+                        <td class="px-4 py-3 text-right text-gray-900">{{ po.grandTotal|number_format(2, '.', ',') }}</td>
+                        <td class="px-4 py-3">
+                            {% if status == 1 %}
+                            <span class="rounded bg-gray-100 px-2 py-0.5 text-xs font-semibold text-gray-700">{{ t.created }}</span>
+                            {% elseif status == 2 %}
+                            <span class="rounded bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-700">{{ t.checked_by_audit }}</span>
+                            {% else %}
+                            <span class="rounded bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700">{{ t.received_instock }}</span>
+                            {% endif %}
+                            {% if po.is_edited == 1 %}
+                            <span class="ms-1 rounded bg-orange-100 px-2 py-0.5 text-xs font-semibold text-orange-700">{{ t.edited }}</span>
+                            {% endif %}
+                        </td>
+                        <td class="px-4 py-3 whitespace-nowrap">
+                            {% if status == 1 %}
+                            <a href="/purchase_order/editpo?id={{ po.id }}" class="font-medium text-accent hover:text-accent-dark">{{ t.edit }}</a>
+                            {% if role < 3 %}
+                            <button type="button" data-po-delete="{{ po.id }}" data-po-number="{{ po.po_number }}"
+                                    class="ms-3 font-medium text-red-600 hover:text-red-800">{{ t.delete }}</button>
+                            {% endif %}
+                            {% elseif status == 2 %}
+                            <a href="/purchase_order/editpo?id={{ po.id }}" class="font-medium text-accent hover:text-accent-dark">{{ t.edit }}</a>
+                            <a href="/purchase_order/receivepo?id={{ po.id }}" class="ms-3 font-medium text-gray-700 hover:text-gray-900">{{ t.receive }}</a>
+                            <a href="/purchase_order/viewpo?id={{ po.id }}" class="ms-3 font-medium text-gray-700 hover:text-gray-900">{{ t.view }}</a>
+                            {% if role < 3 %}
+                            <button type="button" data-po-delete="{{ po.id }}" data-po-number="{{ po.po_number }}"
+                                    class="ms-3 font-medium text-red-600 hover:text-red-800">{{ t.delete }}</button>
+                            {% endif %}
+                            {% else %}
+                            <a href="/purchase_order/viewpo?id={{ po.id }}" class="font-medium text-gray-700 hover:text-gray-900">{{ t.view }}</a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="6" class="px-4 py-6 text-center text-gray-400">{{ t.no_match_found }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                {% if rows is not empty %}
+                <tfoot>
+                    <tr class="bg-gray-50">
+                        <td colspan="3" class="px-4 py-3 text-right font-bold text-gray-900">{{ t.total }}:</td>
+                        <td class="px-4 py-3 text-right text-base font-bold text-gray-900">{{ page_total|number_format(2, '.', ',') }}</td>
+                        <td colspan="2"></td>
+                    </tr>
+                </tfoot>
+                {% endif %}
+            </table>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 px-4 py-3">
+            <p class="text-xs text-gray-500">{{ t.showing }} {{ rows|length }} / {{ total }} {{ t.entries }}</p>
+            <div class="flex items-center gap-2">
+                <a href="/purchase_order/po_view?page={{ page - 1 }}{% if search is not empty %}&q={{ search|url_encode }}{% endif %}"
+                   class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50 {% if page <= 1 %}pointer-events-none opacity-40{% endif %}">{{ t.previous }}</a>
+                <span class="text-sm font-semibold text-gray-700">{{ t.page }} {{ page }} {{ t.of }} {{ page_count }}</span>
+                <a href="/purchase_order/po_view?page={{ page + 1 }}{% if search is not empty %}&q={{ search|url_encode }}{% endif %}"
+                   class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50 {% if page >= page_count %}pointer-events-none opacity-40{% endif %}">{{ t.next }}</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Delete on the list (the legacy screen posted a hidden form). Only the rows
+    // that render the button reach this handler.
+    document.addEventListener('click', async function (e) {
+        const btn = e.target.closest('[data-po-delete]');
+        if (!btn) { return; }
+
+        const number = btn.getAttribute('data-po-number') || '';
+        if (!window.confirm('Delete purchase order ' + number + '?')) { return; }
+
+        try {
+            const res = await window.App.requestEnvelope('/api/purchase-orders/' + btn.getAttribute('data-po-delete'), {
+                method: 'DELETE',
+                headers: { 'X-CSRF-Token': (window.APP || {}).csrf || '' }
+            });
+            const root = document.querySelector('[x-data^="shell"]');
+            if (root && window.Alpine) { window.Alpine.$data(root).toast(res.message || 'Deleted.', 'ok'); }
+            window.setTimeout(function () { window.location.reload(); }, 800);
+        } catch (err) {
+            const root = document.querySelector('[x-data^="shell"]');
+            if (root && window.Alpine) { window.Alpine.$data(root).toast(err.message, 'error'); }
+        }
+    });
+</script>
+{% endblock %}

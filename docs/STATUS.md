@@ -968,6 +968,51 @@ nothing.
 
 360/390/414: no horizontal scroll on the list, the counting screen or the report.
 
+### 2.34 Purchase orders: create → edit → receive → pay (P5, first slice)
+
+The buying cycle is Symfony's: `/purchase_order/po_view` (list),
+`/purchase_order/create_purchase_order`, `/purchase_order/editpo`,
+`/purchase_order/viewpo` and `/purchase_order/receivepo`, with five JSON endpoints
+(`/api/purchase-orders`, `/{id}`, `/{id}/receive`, `/{id}/settle`, `/products`).
+Return purchase orders, the two PO reports and the print window are the next slice.
+
+**Walked end to end on demo data.** Created `690006106` for Demo Supplier (Main
+Shop, 1 × DEMO001) → list showed *Checked by Audit* and **0.00**, because a price is
+only known at the door. Receive defaulted cost 1000 / price 1500 / wholesale 1400
+from the product master, showed tax 5% = 50, total 950, **payable 1,000.00**, wrote
+the receipt, posted the supplier **debit** `PO-25` for 1,000, and asked "Is this
+order paid?". Choosing Cash + "Paid in full" posted the matching **credit**. Checked
+in SQL: header `status 3 / grandTotal 1000 / subTotal 950 / tax 50 / supplier_tax 5 /
+sale_value 1500`, the line `received 1 / cost 1000 / price 1500`, stock 96 → 97, and
+the ledger pair 1,000 debit + 1,000 credit with `balance_after 0`. Then the test was
+reversed: stock back to 96, order, lines and ledger rows deleted.
+
+Guards, each exercised: duplicate number → 409, missing supplier → 422, no lines →
+422, editing a received order → 409, settling twice → 409, deleting a received order
+→ refused (the legacy endpoint would have deleted it, stranding its stock and its
+payable).
+
+**Three legacy bugs deliberately not copied:**
+
+- `deletePO()` had no guard at all — it would delete a *received* order, leaving the
+  stock on the shelf and the payable in the ledger. Now refused with a sentence that
+  says why.
+- `updatePO()` took `status` straight from the request, so a client could mark an
+  order received without any goods arriving. Status now only moves between the two
+  open states; receiving is the only way to 3.
+- `insertNewPO()` threw away the date the operator picked (`$po_date =
+  date('Y-m-d')`). The posted date is kept, defaulting to today.
+
+One convenience, no flow change: the receive screen pre-fills cost and selling price
+from the product master instead of 0.00 (the legacy screen demanded both be typed for
+every line).
+
+**Demo seed:** the tenant had **no suppliers at all**, so purchase orders could not be
+exercised. One was added — `Demo Supplier`, tax 5% — and is kept: a demo shop needs a
+supplier before it can buy anything.
+
+360/390/414 on the list, the create form and the receive desk: no horizontal scroll.
+
 ---
 
 ## 3. Per-controller coverage (`AGENTS.md` §9)

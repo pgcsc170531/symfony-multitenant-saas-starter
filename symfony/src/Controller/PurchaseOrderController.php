@@ -1,0 +1,777 @@
+<?php
+
+namespace App\Controller;
+
+use App\Http\AppPayload;
+use App\Http\Csrf;
+use App\Http\Json;
+use App\Repository\ProductsRepository;
+use App\Repository\PurchaseOrderRepository;
+use App\Repository\SettingRepository;
+use App\Security\Ci3SessionBridge;
+use App\Security\Permissions;
+use App\Security\SessionUser;
+use App\Tenancy\TenantContext;
+use App\Ui\LocaleOverride;
+use App\Ui\Translator;
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Routing\Attribute\Route;
+
+/**
+ * Purchase orders — P5, first slice: list, create, edit, view, receive, settle,
+ * delete.
+ *
+ * Same URLs as `Purchase_order.php`; the writes are JSON. The order of business is
+ * the shop's own: an order is created (status 2), edited while it waits, then
+ * received — partly or in full — which is the only moment prices and stock move.
+ * Receiving the last line closes the order, writes the totals and posts the
+ * supplier payable; paying it posts the matching credit.
+ */
+final class PurchaseOrderController extends AbstractController
+{
+    private const STRINGS = [
+        'purchase_order', 'create_purchase_order', 'purchase_order_number',
+        'suppliers', 'supplier', 'outlets', 'outlet', 'created_date', 'note',
+        'choose_outlet', 'choose_supplier', 'status', 'action', 'edit', 'view',
+        'receive', 'delete', 'created', 'checked_by_audit', 'received_instock',
+        'edited', 'print_purchase_order', 'print', 'back', 'total', 'showing',
+        'entries', 'previous', 'next', 'page', 'of', 'no_match_found', 'search',
+        'product_name', 'product_code', 'order_qty', 'ordered_quantity',
+        'received_quantity', 'each_cost', 'waiting_from_supplier', 'discount_amount',
+        'tax', 'totat_payable', 'update_purchase_order', 'edit_po_before_sent',
+        'sent_to_supplier', 'purchase_order_status', 'receive_from_supplier',
+        'paid_question', 'paid_question_help', 'paid_in_full', 'not_paid_later',
+        'payment_method', 'payment_date', 'pay_supplier', 'done', 'submit', 'update',
+        'cancel', 'loading', 'quantity', 'price', 'cost', 'exp_date',
+        'wholesale_price', 'add', 'remove', 'search_product_by_namecode', 'code',
+        'name', 'total_quantity', 'save', 'close',
+    ];
+
+    public function __construct(
+        private readonly Ci3SessionBridge $session,
+        private readonly AppPayload $payload,
+        private readonly PurchaseOrderRepository $orders,
+        private readonly ProductsRepository $products,
+        private readonly SettingRepository $setting,
+        private readonly Permissions $permissions,
+        private readonly Csrf $csrf,
+        private readonly TenantContext $tenant,
+        private readonly LocaleOverride $locale,
+        private readonly Translator $translator,
+    ) {
+    }
+
+    /* ------------------------------------------------------------------- screens */
+
+    #[Route('/purchase_order', name: 'purchase_order_index', methods: ['GET'])]
+    public function index(): Response
+    {
+        return $this->redirect('/purchase_order/po_view');
+    }
+
+    #[Route('/purchase_order/po_view', name: 'purchase_order_list', methods: ['GET'])]
+    public function list(Request $request): Response
+    {
+        $user = $this->requireUser($request);
+
+        if ($user instanceof Response) {
+            return $user;
+        }
+
+        if (!$this->can($user)) {
+            return $this->forbidden();
+        }
+
+        // Role 1 sees every outlet; everyone else sees their own.
+        $outletId = (int) $user->role === 1 ? null : ($user->outlet > 0 ? $user->outlet : null);
+
+        $search = trim((string) $request->query->get('q', ''));
+        $perPage = $this->setting->perPage();
+        $page = max(1, (int) $request->query->get('page', 1));
+        $rows = $this->orders->page($search, $perPage, ($page - 1) * $perPage, $outletId);
+        $total = $this->orders->count($search, $outletId);
+
+        $token = $this->csrf->token($request);
+        $data = $this->shell($user, 'purchase_order', $token);
+
+        $response = $this->render('purchase_order/list.html.twig', $data + [
+            'app_json' => json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            'rows' => $rows,
+            'search' => $search,
+            'page' => $page,
+            'page_count' => max(1, (int) ceil($total / $perPage)),
+            'total' => $total,
+            'page_total' => $this->orders->totalValue($search, $outletId),
+            'currency' => $this->setting->currencySymbol(),
+            'role' => (int) $user->role,
+            'can_create' => $this->can($user),
+        ]);
+
+        return $this->csrf->attach($response, $token);
+    }
+
+    #[Route('/purchase_order/create_purchase_order', name: 'purchase_order_create', methods: ['GET'])]
+    public function create(Request $request): Response
+    {
+        $user = $this->requireUser($request);
+
+        if ($user instanceof Response) {
+            return $user;
+        }
+
+        if (!$this->can($user)) {
+            return $this->forbidden();
+        }
+
+        $token = $this->csrf->token($request);
+        $data = $this->shell($user, 'create_purchase_order', $token);
+
+        $response = $this->render('purchase_order/form.html.twig', $data + [
+            'app_json' => json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            'mode' => 'create',
+            'order' => null,
+            'lines' => [],
+            'suppliers' => $this->orders->suppliers(),
+            'outlets' => $this->orders->outlets(),
+            'po_number' => (string) random_int(100000000, 999999999),
+            'today' => date('Y-m-d'),
+            'default_outlet' => $user->outlet,
+            'show_wholesale' => $this->products->showWholesale(),
+            'show_expiry' => $this->products->showExpiry(),
+            'can_edit' => true,
+            'can_delete' => false,
+        ]);
+
+        return $this->csrf->attach($response, $token);
+    }
+
+    #[Route('/purchase_order/editpo', name: 'purchase_order_edit', methods: ['GET'])]
+    public function edit(Request $request): Response
+    {
+        $user = $this->requireUser($request);
+
+        if ($user instanceof Response) {
+            return $user;
+        }
+
+        if (!$this->can($user)) {
+            return $this->forbidden();
+        }
+
+        $order = $this->orders->find((int) $request->query->get('id', 0));
+
+        if ($order === null) {
+            return $this->redirect('/purchase_order/po_view');
+        }
+
+        // A received order is history: its lines, prices and stock are done.
+        $canEdit = (int) $order['status'] !== PurchaseOrderRepository::RECEIVED;
+
+        $token = $this->csrf->token($request);
+        $data = $this->shell($user, 'update_purchase_order', $token);
+
+        $response = $this->render('purchase_order/form.html.twig', $data + [
+            'app_json' => json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            'mode' => 'edit',
+            'order' => $order,
+            'lines' => $this->orders->items((int) $order['id']),
+            'suppliers' => $this->orders->suppliers(),
+            'outlets' => $this->orders->outlets(),
+            'po_number' => (string) $order['po_number'],
+            'today' => (string) $order['po_date'],
+            'default_outlet' => (int) $order['outlet_id'],
+            'show_wholesale' => $this->products->showWholesale(),
+            'show_expiry' => $this->products->showExpiry(),
+            'can_edit' => $canEdit,
+            'can_delete' => $canEdit && $this->mayDelete($user, (int) $order['status']),
+        ]);
+
+        return $this->csrf->attach($response, $token);
+    }
+
+    #[Route('/purchase_order/viewpo', name: 'purchase_order_view', methods: ['GET'])]
+    public function view(Request $request): Response
+    {
+        $user = $this->requireUser($request);
+
+        if ($user instanceof Response) {
+            return $user;
+        }
+
+        if (!$this->can($user)) {
+            return $this->forbidden();
+        }
+
+        $order = $this->orders->find((int) $request->query->get('id', 0));
+
+        if ($order === null) {
+            return $this->redirect('/purchase_order/po_view');
+        }
+
+        // The legacy view recomputed the sale value on every GET. That write is a
+        // repair, not a feature; it happens once, here, and only for a received
+        // order whose stored value is stale.
+        $saleValue = (float) $order['sale_value'];
+
+        if ((int) $order['status'] === PurchaseOrderRepository::RECEIVED) {
+            $saleValue = $this->orders->refreshSaleValue((int) $order['id']);
+        }
+
+        $token = $this->csrf->token($request);
+        $data = $this->shell($user, 'purchase_order', $token);
+
+        $response = $this->render('purchase_order/detail.html.twig', $data + [
+            'app_json' => json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            'order' => $order,
+            'lines' => $this->orders->items((int) $order['id']),
+            'sale_value' => $saleValue,
+            'currency' => $this->setting->currencySymbol(),
+            'payable' => $this->orders->payable((int) $order['id']),
+            'can_receive' => (int) $order['status'] !== PurchaseOrderRepository::RECEIVED,
+        ]);
+
+        return $this->csrf->attach($response, $token);
+    }
+
+    #[Route('/purchase_order/receivepo', name: 'purchase_order_receive', methods: ['GET'])]
+    public function receiveScreen(Request $request): Response
+    {
+        $user = $this->requireUser($request);
+
+        if ($user instanceof Response) {
+            return $user;
+        }
+
+        if (!$this->can($user)) {
+            return $this->forbidden();
+        }
+
+        $context = $this->orders->receiveContext((int) $request->query->get('id', 0));
+
+        if ($context === null) {
+            return $this->redirect('/purchase_order/po_view');
+        }
+
+        if ((int) $context['po']['status'] === PurchaseOrderRepository::RECEIVED) {
+            return $this->redirect('/purchase_order/viewpo?id=' . (int) $context['po']['id']);
+        }
+
+        $token = $this->csrf->token($request);
+        $data = $this->shell($user, 'receive_from_supplier', $token);
+
+        $response = $this->render('purchase_order/receive.html.twig', $data + [
+            'app_json' => json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            'order' => $context['po'],
+            'lines' => $context['items'],
+            'tax_percent' => $context['tax'],
+            'currency' => $this->setting->currencySymbol(),
+            'show_wholesale' => $this->products->showWholesale(),
+            'show_expiry' => $this->products->showExpiry(),
+            'payment_methods' => $this->orders->paymentMethods(),
+            'today' => date('Y-m-d'),
+        ]);
+
+        return $this->csrf->attach($response, $token);
+    }
+
+    /* ---------------------------------------------------------------------- JSON */
+
+    #[Route('/api/purchase-orders/products', name: 'api_purchase_order_products', methods: ['GET'])]
+    public function productSearch(Request $request): Response
+    {
+        $user = $this->requireUser($request);
+
+        if ($user instanceof Response) {
+            return Json::fail('Your session has ended. Sign in again to continue.', [], Json::UNAUTHENTICATED);
+        }
+
+        $rows = $this->orders->products(trim((string) $request->query->get('q', '')));
+
+        return Json::ok(['products' => array_map(static fn (array $r): array => [
+            'code' => (string) $r['code'],
+            'name' => (string) $r['name'],
+            'purchase_price' => (float) $r['purchase_price'],
+            'retail_price' => (float) $r['retail_price'],
+            'wholesale_price' => (float) ($r['wholesale_price'] ?? 0),
+            'exp_date' => (string) ($r['exp_date'] ?? ''),
+        ], $rows)]);
+    }
+
+    #[Route('/api/purchase-orders', name: 'api_purchase_order_create', methods: ['POST'])]
+    public function jsonCreate(Request $request): Response
+    {
+        $user = $this->requireUser($request);
+
+        if ($user instanceof Response) {
+            return Json::fail('Your session has ended. Sign in again to continue.', [], Json::UNAUTHENTICATED);
+        }
+
+        if (!$this->can($user)) {
+            return Json::fail('You do not have permission to do that.', [], Json::FORBIDDEN);
+        }
+
+        if ($this->tenant->isReadOnly()) {
+            return Json::fail('This shop is read-only right now, so nothing can be saved.', [], Json::FORBIDDEN);
+        }
+
+        $this->csrf->assert($request);
+        $input = $this->body($request);
+
+        $poNumber = trim((string) ($input['po_number'] ?? ''));
+        $outletId = (int) ($input['outlet_id'] ?? 0);
+        $supplierId = (int) ($input['supplier_id'] ?? 0);
+
+        if ($poNumber === '') {
+            return Json::fail('Please enter Purchase Order Number!', ['po_number' => 'Required'], Json::INVALID);
+        }
+
+        if ($outletId <= 0) {
+            return Json::fail('Please select Outlet for Purchase Order!', ['outlet_id' => 'Required'], Json::INVALID);
+        }
+
+        if ($supplierId <= 0) {
+            return Json::fail('Please select Supplier for Purchase Order!', ['supplier_id' => 'Required'], Json::INVALID);
+        }
+
+        if ($this->orders->poNumberTaken($poNumber)) {
+            return Json::fail(
+                "Purchase Order Number : $poNumber is already existing in the system! Please try another one!",
+                ['po_number' => 'Taken'],
+                Json::CONFLICT
+            );
+        }
+
+        $lines = $this->lines($input);
+
+        if ($lines === []) {
+            return Json::fail('Add at least one product to the purchase order.', [], Json::INVALID);
+        }
+
+        $supplier = $this->rowById($this->orders->suppliers(), $supplierId);
+        $outlet = $this->rowById($this->orders->outlets(), $outletId);
+
+        if ($supplier === null || $outlet === null) {
+            return Json::fail('Choose a supplier and an outlet that still exist.', [], Json::INVALID);
+        }
+
+        $id = $this->orders->create($this->header($poNumber, $supplier, $outlet, $input, $user, true), $lines);
+
+        return Json::ok(
+            ['id' => $id, 'po_number' => $poNumber],
+            "Purchase order $poNumber created.",
+            [],
+            '/purchase_order/po_view',
+            Json::CREATED
+        );
+    }
+
+    #[Route('/api/purchase-orders/{id}', name: 'api_purchase_order_update', methods: ['POST', 'PUT'], requirements: ['id' => '\d+'])]
+    public function jsonUpdate(Request $request, int $id): Response
+    {
+        $user = $this->requireUser($request);
+
+        if ($user instanceof Response) {
+            return Json::fail('Your session has ended. Sign in again to continue.', [], Json::UNAUTHENTICATED);
+        }
+
+        if (!$this->can($user)) {
+            return Json::fail('You do not have permission to do that.', [], Json::FORBIDDEN);
+        }
+
+        if ($this->tenant->isReadOnly()) {
+            return Json::fail('This shop is read-only right now, so nothing can be saved.', [], Json::FORBIDDEN);
+        }
+
+        $this->csrf->assert($request);
+
+        $order = $this->orders->find($id);
+
+        if ($order === null) {
+            return Json::fail('That purchase order no longer exists.', [], Json::NOT_FOUND);
+        }
+
+        if ((int) $order['status'] === PurchaseOrderRepository::RECEIVED) {
+            return Json::fail('This order has been received, so its lines can no longer be changed.', [], Json::CONFLICT);
+        }
+
+        $input = $this->body($request);
+        $poNumber = trim((string) ($input['po_number'] ?? ''));
+        $outletId = (int) ($input['outlet_id'] ?? 0);
+        $supplierId = (int) ($input['supplier_id'] ?? 0);
+
+        if ($poNumber === '' || $outletId <= 0 || $supplierId <= 0) {
+            return Json::fail('Enter the order number, the outlet and the supplier.', [], Json::INVALID);
+        }
+
+        if ($this->orders->poNumberTaken($poNumber, $id)) {
+            return Json::fail(
+                "Purchase Order Number : $poNumber is already existing in the system! Please try another one!",
+                ['po_number' => 'Taken'],
+                Json::CONFLICT
+            );
+        }
+
+        $supplier = $this->rowById($this->orders->suppliers(), $supplierId);
+        $outlet = $this->rowById($this->orders->outlets(), $outletId);
+
+        if ($supplier === null || $outlet === null) {
+            return Json::fail('Choose a supplier and an outlet that still exist.', [], Json::INVALID);
+        }
+
+        // Status may move between the two OPEN states only. Never to received —
+        // that is what the receive screen is for.
+        $status = (int) ($input['status'] ?? $order['status']);
+        $status = \in_array($status, [PurchaseOrderRepository::CREATED, PurchaseOrderRepository::SENT], true)
+            ? $status
+            : (int) $order['status'];
+
+        $header = $this->header($poNumber, $supplier, $outlet, $input, $user, false);
+        $header['status'] = $status;
+
+        $this->orders->updateHeader($id, $header);
+
+        // Existing lines: the ordered quantity only (legacy rule).
+        foreach ($this->orders->items($id) as $line) {
+            $key = 'qty_' . $line['id'];
+
+            if (array_key_exists($key, $input)) {
+                $this->orders->updateLineQty((int) $line['id'], (int) $input[$key]);
+            }
+        }
+
+        foreach ($this->lines($input) as $code => $qty) {
+            $this->orders->insertLine($id, (string) $code, $qty);
+        }
+
+        return Json::ok(['id' => $id], 'Purchase order updated.', [], '/purchase_order/po_view');
+    }
+
+    #[Route('/api/purchase-orders/{id}/receive', name: 'api_purchase_order_receive', methods: ['POST'], requirements: ['id' => '\d+'])]
+    public function jsonReceive(Request $request, int $id): Response
+    {
+        $user = $this->requireUser($request);
+
+        if ($user instanceof Response) {
+            return Json::fail('Your session has ended. Sign in again to continue.', [], Json::UNAUTHENTICATED);
+        }
+
+        if (!$this->can($user)) {
+            return Json::fail('You do not have permission to do that.', [], Json::FORBIDDEN);
+        }
+
+        if ($this->tenant->isReadOnly()) {
+            return Json::fail('This shop is read-only right now, so nothing can be saved.', [], Json::FORBIDDEN);
+        }
+
+        $this->csrf->assert($request);
+
+        $input = $this->body($request);
+        $lines = [];
+
+        foreach ($this->orders->items($id) as $item) {
+            $itemId = (int) $item['id'];
+            $qty = (float) ($input['qty_' . $itemId] ?? 0);
+
+            if ($qty <= 0) {
+                continue;
+            }
+
+            $cost = (float) ($input['cost_' . $itemId] ?? 0);
+            $price = (float) ($input['price_' . $itemId] ?? 0);
+
+            if ($cost <= 0) {
+                return Json::fail($this->translator->t('enter_cost_price', $user->locale), ['cost' => 'Required'], Json::INVALID);
+            }
+
+            if ($price <= 0) {
+                return Json::fail($this->translator->t('enter_sales_price', $user->locale), ['price' => 'Required'], Json::INVALID);
+            }
+
+            $lines[] = [
+                'id' => $itemId,
+                'qty' => $qty,
+                'cost' => $cost,
+                'price' => $price,
+                'wholesale' => isset($input['wholesale_' . $itemId]) ? (float) $input['wholesale_' . $itemId] : null,
+                'exp_date' => trim((string) ($input['exp_date_' . $itemId] ?? '')) ?: null,
+            ];
+        }
+
+        if ($lines === []) {
+            return Json::fail('Enter the quantity received for at least one line.', [], Json::INVALID);
+        }
+
+        $result = $this->orders->receive(
+            $id,
+            $lines,
+            (float) ($input['discount'] ?? 0),
+            (float) ($input['tax_percent'] ?? 0),
+            (float) ($input['return_change'] ?? 0),
+            $user->id
+        );
+
+        $order = $this->orders->find($id);
+
+        return Json::ok(
+            [
+                'completed' => $result['completed'],
+                'grand_total' => $result['grand_total'],
+                'payable_amount' => $result['payable'],
+                'payable_balance' => $result['balance'],
+                'po_number' => (string) ($order['po_number'] ?? ''),
+                'supplier_name' => (string) ($order['supplier_name'] ?? ''),
+            ],
+            $result['completed']
+                ? 'Successfully Received Item(s) from Supplier.'
+                : 'Items saved. The order stays open until every line has been received.'
+        );
+    }
+
+    #[Route('/api/purchase-orders/{id}/settle', name: 'api_purchase_order_settle', methods: ['POST'], requirements: ['id' => '\d+'])]
+    public function jsonSettle(Request $request, int $id): Response
+    {
+        $user = $this->requireUser($request);
+
+        if ($user instanceof Response) {
+            return Json::fail('Your session has ended. Sign in again to continue.', [], Json::UNAUTHENTICATED);
+        }
+
+        if (!$this->can($user)) {
+            return Json::fail('You do not have permission to do that.', [], Json::FORBIDDEN);
+        }
+
+        if ($this->tenant->isReadOnly()) {
+            return Json::fail('This shop is read-only right now, so nothing can be saved.', [], Json::FORBIDDEN);
+        }
+
+        $this->csrf->assert($request);
+
+        if (!$this->orders->ledgerReady()) {
+            return Json::fail('Supplier ledger is not available yet.', [], Json::UNAVAILABLE);
+        }
+
+        $input = $this->body($request);
+        $paymentDate = trim((string) ($input['payment_date'] ?? ''));
+        $paymentDate = $paymentDate === '' ? date('Y-m-d') : $paymentDate;
+
+        $stamp = strtotime($paymentDate);
+
+        if ($stamp === false || $paymentDate > date('Y-m-d')) {
+            return Json::fail('Choose a valid payment date.', ['payment_date' => 'Invalid'], Json::INVALID);
+        }
+
+        try {
+            $result = $this->orders->settle(
+                $id,
+                isset($input['payment_method_id']) && (int) $input['payment_method_id'] > 0 ? (int) $input['payment_method_id'] : null,
+                trim((string) ($input['note'] ?? '')),
+                $paymentDate,
+                $user->id
+            );
+        } catch (\RuntimeException $e) {
+            return Json::fail($e->getMessage(), [], Json::CONFLICT);
+        }
+
+        return Json::ok($result, $this->translator->t('supplier_payment_saved', $user->locale));
+    }
+
+    #[Route('/api/purchase-orders/{id}', name: 'api_purchase_order_delete', methods: ['DELETE'], requirements: ['id' => '\d+'])]
+    public function jsonDelete(Request $request, int $id): Response
+    {
+        $user = $this->requireUser($request);
+
+        if ($user instanceof Response) {
+            return Json::fail('Your session has ended. Sign in again to continue.', [], Json::UNAUTHENTICATED);
+        }
+
+        $order = $this->orders->find($id);
+
+        if ($order === null) {
+            return Json::fail('Purchase Order not found.', [], Json::NOT_FOUND);
+        }
+
+        if (!$this->mayDelete($user, (int) $order['status'])) {
+            return Json::fail('You do not have permission to delete this order.', [], Json::FORBIDDEN);
+        }
+
+        if ((int) $order['status'] === PurchaseOrderRepository::RECEIVED) {
+            // The legacy endpoint would happily delete a received order, leaving its
+            // stock on the shelf and its payable in the ledger. Refuse.
+            return Json::fail(
+                'This order has been received. Its stock and supplier balance are already recorded, so it cannot be deleted.',
+                [],
+                Json::CONFLICT
+            );
+        }
+
+        if ($this->tenant->isReadOnly()) {
+            return Json::fail('This shop is read-only right now, so nothing can be saved.', [], Json::FORBIDDEN);
+        }
+
+        $this->csrf->assert($request);
+
+        $this->orders->delete($id);
+
+        return Json::ok(null, 'Successfully Deleted Purchase Order : ' . (string) $order['po_number'], [], '/purchase_order/po_view');
+    }
+
+    /* ------------------------------------------------------------------ internals */
+
+    private function requireUser(Request $request): SessionUser|Response
+    {
+        $user = $this->session->user($request);
+
+        if ($user === null) {
+            return $this->redirect('/');
+        }
+
+        return $this->locale->apply($user, $request);
+    }
+
+    private function can(SessionUser $user): bool
+    {
+        return $this->permissions->can($user, 'purchase_order')
+            || $this->permissions->can($user, 'purchase_order.view');
+    }
+
+    /**
+     * Who may delete an open order — the legacy role rule, kept because it is the
+     * shop's control: a drafted order is the buyer's to cancel, a sent one needs a
+     * manager.
+     */
+    private function mayDelete(SessionUser $user, int $status): bool
+    {
+        $role = (int) $user->role;
+
+        return match ($status) {
+            // A draft is the manager's to cancel, and the owner may always do what
+            // a manager may (AGENTS §5: role 1 is full access). A sent order may be
+            // cancelled by any manager. Nobody deletes a received order.
+            PurchaseOrderRepository::CREATED => $role < 3,
+            PurchaseOrderRepository::SENT => $role < 3,
+            default => false,
+        };
+    }
+
+    /**
+     * Header row shared by create and update (snapshots included).
+     *
+     * @param  array<string,mixed> $supplier
+     * @param  array<string,mixed> $outlet
+     * @param  array<string,mixed> $input
+     * @return array<string,mixed>
+     */
+    private function header(string $poNumber, array $supplier, array $outlet, array $input, SessionUser $user, bool $creating): array
+    {
+        $note = trim((string) ($input['note'] ?? ''));
+        $poDate = trim((string) ($input['po_date'] ?? ''));
+        $poDate = preg_match('/^\d{4}-\d{2}-\d{2}$/', $poDate) === 1 ? $poDate : date('Y-m-d');
+
+        $header = [
+            'po_number' => $poNumber,
+            'supplier_id' => (int) $supplier['id'],
+            'supplier_name' => (string) $supplier['name'],
+            'supplier_email' => (string) ($supplier['email'] ?? ''),
+            'supplier_address' => (string) ($supplier['address'] ?? ''),
+            'supplier_tel' => (string) ($supplier['tel'] ?? ''),
+            'supplier_fax' => (string) ($supplier['fax'] ?? ''),
+            'outlet_id' => (int) $outlet['id'],
+            'outlet_name' => (string) $outlet['name'],
+            'outlet_address' => (string) ($outlet['address'] ?? ''),
+            'outlet_contact' => (string) ($outlet['contact_number'] ?? ''),
+            'note' => $note,
+            'updated_user_id' => $user->id,
+            'updated_datetime' => date('Y-m-d H:i:s'),
+        ];
+
+        if ($creating) {
+            $header += [
+                'discount_amount' => 0,
+                'discount_percentage' => '',
+                'subTotal' => 0,
+                'tax' => 0,
+                'grandTotal' => 0,
+                'supplier_tax' => 0,
+                'po_date' => $poDate,
+                'attachment_file' => '',
+                'created_user_id' => $user->id,
+                'created_datetime' => date('Y-m-d H:i:s'),
+                'received_user_id' => 0,
+                'received_datetime' => '0000-00-00 00:00:00',
+                'status' => PurchaseOrderRepository::SENT,
+                'sale_value' => 0,
+                'return_change' => 0,
+            ];
+        }
+
+        return $header;
+    }
+
+    /**
+     * New lines posted by the form: `code_1 …`, `qty_1 …`.
+     *
+     * @param  array<string,mixed> $input
+     * @return array<string,int>
+     */
+    private function lines(array $input): array
+    {
+        $out = [];
+
+        foreach ($input as $key => $value) {
+            if (!preg_match('/^code_(\d+)$/', (string) $key, $m)) {
+                continue;
+            }
+
+            $code = trim((string) $value);
+            $qty = (int) ($input['qty_' . $m[1]] ?? 0);
+
+            if ($code === '' || $qty <= 0) {
+                continue;
+            }
+
+            $out[$code] = ($out[$code] ?? 0) + $qty;
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param  list<array<string,mixed>> $rows
+     * @return array<string,mixed>|null
+     */
+    private function rowById(array $rows, int $id): ?array
+    {
+        foreach ($rows as $row) {
+            if ((int) $row['id'] === $id) {
+                return $row;
+            }
+        }
+
+        return null;
+    }
+
+    /** @return array<string,mixed> */
+    private function body(Request $request): array
+    {
+        $data = json_decode((string) $request->getContent(), true);
+
+        return \is_array($data) ? $data : $request->request->all();
+    }
+
+    /** @return array<string,mixed> */
+    private function shell(SessionUser $user, string $titleKey, string $token): array
+    {
+        $data = $this->payload->shell($user, $this->translator->t($titleKey, $user->locale), 'purchase_order', self::STRINGS);
+        $data['csrf'] = $token;
+        $data['pageJs'] = '/assets/js/pages/purchase-order.js';
+
+        return $data;
+    }
+
+    private function forbidden(): Response
+    {
+        return new Response('You do not have permission to view this page.', Response::HTTP_FORBIDDEN);
+    }
+}
