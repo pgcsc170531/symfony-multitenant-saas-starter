@@ -251,3 +251,7 @@ overlaps:
     ci3: '/expenses/expense_category_edit on :8090'
     symfony: '/expenses/expense_category_edit on :8091'
     reason: 'Complete on both sides — name, kind and status.'
+  - route: 'expenseorder/expense_report'
+    ci3: '/expenseorder/expense_report on :8090'
+    symfony: '/expenseorder/expense_report on :8091'
+    reason: 'Complete on both sides. It lists REFUNDS despite its name; the URL and columns are unchanged.'

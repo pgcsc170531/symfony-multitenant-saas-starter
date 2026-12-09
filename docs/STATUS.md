@@ -1370,6 +1370,14 @@ page scroll sideways.
 Still CodeIgniter: the expense **order** flow (`Expenseorder`), `expenses/expense_report`,
 `searchExpenses`, the printed expense slip and the Excel exports.
 
+**The refund report is Symfony's too** (`/expenseorder/expense_report`). Despite the
+name it lists **refunds** — `orders` with `status = 2` — one row per return with date,
+id, the cashier's remark, the amount and a print link, plus the range total. It is
+ported as it behaves, name and columns intact, so nobody "fixes" it into an expense
+report and loses the history the shop was reading. Outlet and a date range are filters;
+a branch operator is pinned to their own outlet. Verified with a live return: row
+`09-12-2026 09:26 AM · 43 · Customer changed mind · −1,500.00`, total −1,500.00.
+
 ---
 
 ## 3. Per-controller coverage (`AGENTS.md` §9)

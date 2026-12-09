@@ -307,6 +307,47 @@ final class ReturnRepository
         ];
     }
 
+    /**
+     * The refunds inside a date range — what the legacy screen calls an "expense
+     * report" (it lists `orders` with `status = 2`, the returns, and prints the
+     * cashier's remark for each).
+     *
+     * Ported as it behaves, name and all: the URL and the columns are the ones the
+     * shop already knows.
+     *
+     * @return array{rows:list<array<string,mixed>>,total:float}
+     */
+    public function refundReport(string $start, string $end, int $outletId, string $dateFormat): array
+    {
+        $where = "status = '2' AND ordered_datetime >= ? AND ordered_datetime <= ?";
+        $params = [$start . ' 00:00:00', $end . ' 23:59:59'];
+
+        if ($outletId > 0) {
+            $where .= ' AND outlet_id = ?';
+            $params[] = $outletId;
+        }
+
+        $rows = [];
+        $total = 0.0;
+
+        foreach ($this->db()->fetchAllAssociative(
+            'SELECT * FROM orders WHERE ' . $where . ' ORDER BY ordered_datetime DESC',
+            $params
+        ) as $order) {
+            $stamp = strtotime((string) $order['ordered_datetime']);
+            $total += (float) $order['subtotal'];
+
+            $rows[] = [
+                'id' => (int) $order['id'],
+                'datetime' => $stamp === false ? (string) $order['ordered_datetime'] : date($dateFormat . ' H:i A', $stamp),
+                'remark' => (string) $order['remark'],
+                'subtotal' => (float) $order['subtotal'],
+            ];
+        }
+
+        return ['rows' => $rows, 'total' => round($total, 2)];
+    }
+
     /** @param list<array<string,mixed>> $items */
     private function soldPrice(array $items, string $code): float
     {

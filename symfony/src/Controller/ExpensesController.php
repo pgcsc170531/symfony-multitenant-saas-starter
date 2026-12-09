@@ -6,6 +6,7 @@ use App\Http\AppPayload;
 use App\Http\Csrf;
 use App\Http\Json;
 use App\Repository\ExpenseRepository;
+use App\Repository\ReturnRepository;
 use App\Repository\SettingRepository;
 use App\Security\Ci3SessionBridge;
 use App\Security\Permissions;
@@ -43,6 +44,7 @@ final class ExpensesController extends AbstractController
         'add_expenses_category', 'edit_expenses_category', 'expenses_category_name',
         'expenses_kind', 'expenses_kind_hint', 'expenses_kind_running',
         'expenses_kind_overhead', 'active', 'inactive', 'this_month',
+        'start_date', 'end_date', 'get_report', 'all', 'view',
         'status', 'update', 'cancel', 'name', 'add',
     ];
 
@@ -50,6 +52,7 @@ final class ExpensesController extends AbstractController
         private readonly Ci3SessionBridge $session,
         private readonly AppPayload $payload,
         private readonly ExpenseRepository $expenses,
+        private readonly ReturnRepository $returns,
         private readonly SettingRepository $setting,
         private readonly Permissions $permissions,
         private readonly Csrf $csrf,
@@ -242,6 +245,59 @@ final class ExpensesController extends AbstractController
             'mode' => $category === null ? 'add' : 'edit',
             'category' => $category,
             'usage' => $category === null ? 0 : $this->expenses->categoryUsage((int) $category['id']),
+        ]);
+
+        return $this->csrf->attach($response, $token);
+    }
+
+    /**
+     * The refund report the legacy app files under `/expenseorder/expense_report`.
+     *
+     * Despite the name it lists REFUNDS (orders with `status = 2`), one row per
+     * return with the cashier's remark. The URL and the columns are kept exactly as
+     * the shop knows them.
+     */
+    #[Route('/expenseorder/expense_report', name: 'expenseorder_expense_report', methods: ['GET'])]
+    public function refundReport(Request $request): Response
+    {
+        $user = $this->requireUser($request);
+
+        if ($user instanceof Response) {
+            return $user;
+        }
+
+        if (!$this->permissions->can($user, 'expenses.view')) {
+            return $this->forbidden();
+        }
+
+        $start = $this->day((string) $request->query->get('start_date', ''));
+        $end = $this->day((string) $request->query->get('end_date', ''));
+        $outlet = (string) $request->query->get('outlet', '-');
+        $searched = $start !== null && $end !== null;
+
+        // A branch operator may only report on their own outlet.
+        $outletId = (int) $user->role === 1
+            ? ($outlet === '-' || $outlet === '' ? 0 : (int) $outlet)
+            : (int) $user->outlet;
+
+        $report = $searched
+            ? $this->returns->refundReport($start, $end, $outletId, (string) $this->setting->get('datetime_format', 'Y-m-d'))
+            : ['rows' => [], 'total' => 0.0];
+
+        $token = $this->csrf->token($request);
+        $data = $this->payload->shell($user, $this->translator->t('expenses', $user->locale), 'expenses', self::STRINGS);
+
+        $response = $this->render('expenses/report.html.twig', $data + [
+            'app_json' => json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            'rows' => $report['rows'],
+            'total' => $report['total'],
+            'currency' => $this->setting->currencySymbol(),
+            'outlets_list' => $this->expenses->outlets(),
+            'is_owner' => (int) $user->role === 1,
+            'searched' => $searched,
+            'start' => $start ?? '',
+            'end' => $end ?? '',
+            'outlet' => $outlet,
         ]);
 
         return $this->csrf->attach($response, $token);

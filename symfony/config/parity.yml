@@ -396,6 +396,7 @@ symfony:
   - /dailyreport/sales_slip
   - /dailyreport/view
   - /dashboard
+  - /expenseorder/expense_report
   - /expenses
   - /expenses/addNewExpenses
   - /expenses/editExpenses
