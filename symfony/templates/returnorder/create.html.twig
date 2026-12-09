@@ -1,0 +1,152 @@
+{% extends 'layout.html.twig' %}
+{% set t = strings %}
+
+{#
+  Create Return Order — port of `create_return.php`.
+
+  Retrieve the sale receipt first, then PICK ONLY the goods coming back: the
+  receipt's items are searchable but are not listed as a return by default, so a
+  customer bringing one item back never becomes a refund of the whole invoice.
+#}
+{% block content %}
+<div class="w-full" x-data="returnForm({{ { currency: currency }|json_encode|e('html_attr') }})">
+
+    <div class="mb-4">
+        <h1 class="text-2xl font-bold uppercase tracking-wide text-gray-900">{{ t.create_return_order }}</h1>
+    </div>
+
+    <!-- Receipt lookup -->
+    <div class="mb-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+        <label class="mb-1 block text-sm font-medium text-gray-700" for="receipt-id">{{ t.enter_receipt_id }}</label>
+        <div class="flex flex-col gap-2 sm:flex-row">
+            <input id="receipt-id" type="text" inputmode="numeric" x-model="saleId" @keydown.enter="retrieve()"
+                   autocomplete="off"
+                   class="w-full max-w-sm rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-gray-500 focus:outline-none" />
+            <button type="button" @click="retrieve()" :disabled="loading"
+                    class="rounded-lg bg-accent px-5 py-2.5 text-sm font-semibold text-white hover:bg-accent-dark disabled:opacity-50">
+                <span x-show="!loading">{{ t.search }}</span>
+                <span x-show="loading" x-cloak>{{ t.loading }}</span>
+            </button>
+        </div>
+    </div>
+
+    <template x-if="order">
+        <div class="space-y-4">
+
+            <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                    <div>
+                        <div class="text-xs font-medium uppercase tracking-wide text-gray-500">{{ t.customer }}</div>
+                        <div class="mt-1 text-sm font-semibold text-gray-900" x-text="order.customer_name"></div>
+                    </div>
+                    <div>
+                        <div class="text-xs font-medium uppercase tracking-wide text-gray-500">{{ t.outlets }}</div>
+                        <div class="mt-1 text-sm font-semibold text-gray-900" x-text="order.outlet_name"></div>
+                    </div>
+                    <div>
+                        <div class="text-xs font-medium uppercase tracking-wide text-gray-500">{{ t.grand_total }}</div>
+                        <div class="mt-1 text-sm font-bold text-gray-900" x-text="money(order.grandtotal)"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Pick the items coming back -->
+            <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+                <h2 class="text-sm font-semibold text-gray-900">{{ t.pick_return_items }}</h2>
+                <p class="mt-1 text-xs text-gray-500">{{ t.pick_return_items_help }}</p>
+
+                <div class="mt-3 max-w-md">
+                    <label class="mb-1 block text-xs font-medium text-gray-600" for="sold-search">{{ t.search_sold_items }}</label>
+                    <input id="sold-search" type="text" x-model="term" @focus="open = true" @keydown.escape="open = false"
+                           autocomplete="off" placeholder="{{ t.search_sold_items }}"
+                           class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-gray-500 focus:outline-none" />
+
+                    <div x-show="open" x-cloak @click.outside="open = false"
+                         class="mt-1 max-h-64 overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-sm">
+                        <template x-for="item in matches()" :key="item.product_code">
+                            <button type="button" @click="addItem(item)"
+                                    class="flex w-full items-center justify-between gap-2 border-b border-gray-100 px-3 py-2 text-left text-sm hover:bg-gray-50">
+                                <span>
+                                    <span class="font-medium text-gray-900" x-text="item.product_name"></span>
+                                    <span class="ms-2 text-xs text-gray-500" x-text="item.product_code"></span>
+                                </span>
+                                <span class="text-xs text-gray-500">
+                                    {{ t.sold }}: <span x-text="item.qty"></span>
+                                </span>
+                            </button>
+                        </template>
+                        <p x-show="matches().length === 0" class="px-3 py-3 text-xs text-gray-400">{{ t.no_match_found }}</p>
+                    </div>
+                </div>
+
+                <div class="mt-4 overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200 text-sm">
+                        <thead class="bg-gray-50 text-left text-xs font-medium uppercase tracking-wide text-gray-500">
+                            <tr>
+                                <th class="px-4 py-3">{{ t.product_code }}</th>
+                                <th class="px-4 py-3">{{ t.product_name }}</th>
+                                <th class="px-4 py-3 text-right">{{ t.sold }}</th>
+                                <th class="px-4 py-3 text-right">{{ t.price }}</th>
+                                <th class="px-4 py-3">{{ t.return_quantity }}</th>
+                                <th class="px-4 py-3">{{ t.condition }}</th>
+                                <th class="px-4 py-3"></th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-100">
+                            <template x-for="(item, index) in items" :key="item.product_code">
+                                <tr>
+                                    <td class="px-4 py-3 font-medium text-gray-900" x-text="item.product_code"></td>
+                                    <td class="px-4 py-3 text-gray-900" x-text="item.product_name"></td>
+                                    <td class="px-4 py-3 text-right text-gray-900" x-text="item.qty"></td>
+                                    <td class="px-4 py-3 text-right text-gray-900" x-text="money(item.price)"></td>
+                                    <td class="px-4 py-3">
+                                        <input type="number" min="0" :max="item.qty" x-model.number="item.return_qty"
+                                               class="w-24 rounded-lg border border-gray-300 px-2 py-1.5 text-sm focus:border-gray-500 focus:outline-none" />
+                                    </td>
+                                    <td class="px-4 py-3">
+                                        <select x-model="item.condition"
+                                                class="rounded-lg border border-gray-300 px-2 py-1.5 text-sm focus:border-gray-500 focus:outline-none">
+                                            <option value="1">{{ t.good }}</option>
+                                            <option value="2">{{ t.not_good }}</option>
+                                        </select>
+                                    </td>
+                                    <td class="px-4 py-3 text-right">
+                                        <button type="button" @click="removeItem(index)"
+                                                class="rounded px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50">{{ t.remove }}</button>
+                                    </td>
+                                </tr>
+                            </template>
+                            <tr x-show="items.length === 0">
+                                <td colspan="7" class="px-4 py-8 text-center text-gray-400">{{ t.pick_return_items_help }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+                <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+                    <div class="w-full sm:w-72">
+                        <label class="mb-1 block text-sm font-medium text-gray-700" for="return-remark">{{ t.remark }}</label>
+                        <textarea id="return-remark" rows="2" x-model="remark"
+                                  class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-gray-500 focus:outline-none"></textarea>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-xs font-medium uppercase tracking-wide text-gray-500">{{ t.refund_amount }}</div>
+                        <div class="text-2xl font-bold text-gray-900" x-text="money(refundTotal())"></div>
+                        <div class="mt-0.5 text-xs text-gray-500"><span x-text="items.length"></span> {{ t.total_items }}</div>
+                    </div>
+                </div>
+
+                <div class="mt-4 flex justify-end">
+                    <button type="button" @click="submit()" :disabled="saving"
+                            class="rounded-lg bg-accent px-6 py-3 text-sm font-semibold text-white hover:bg-accent-dark disabled:opacity-50">
+                        <span x-show="!saving">{{ t.submit }}</span>
+                        <span x-show="saving" x-cloak>{{ t.loading }}</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </template>
+</div>
+{% endblock %}

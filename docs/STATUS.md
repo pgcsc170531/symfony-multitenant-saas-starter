@@ -1253,6 +1253,57 @@ bill belongs on the till, where the cart is. Verified with two live holds: the r
 date, customer, reference, item count and the three amounts, the card totals them
 (₦7,500.00 for 3,000 + 4,500), and the screen is empty-but-clean when nothing is waiting.
 
+### 2.41 Customer returns: pick what came back, then refund it
+
+`/returnorder`, `/returnorder/create_return`, `/returnorder/get_invoice_json`,
+`/returnorder/confirmation` and `/returnorder/printReturn` are Symfony's, with
+`POST /api/return-orders`.
+
+A return starts from the **sale receipt**: the cashier types the receipt id, the receipt
+appears with its customer, outlet and total, and its lines become *searchable*. Only the
+lines the cashier picks are submitted — a customer bringing one item back must never
+become a refund of the whole invoice, which is exactly what the legacy screen was
+rewritten to guarantee. Each picked line carries a return quantity and a condition
+(**Good** goes back on the shelf, **Not Good** is recorded and dropped), plus a remark.
+
+A return is an `orders` row with `status = 2` and **negative** money, with one
+`return_items` row per unit, so every screen that already reads `orders` (Today's Sales'
+"returns" card, the P&L, the return report) keeps working untouched.
+
+**Three legacy defects fixed:**
+
+- the refund was whatever the browser posted as `refund_amt`/`refund_grand`. It is now
+  computed on the server from the receipt's own prices — the client only displays a
+  running total;
+- the outlet fell back to **id 2** when the operator had no outlet in their session, so a
+  return taken in one shop could move stock into another branch. The sale's own outlet is
+  used when the session has none;
+- the return's `subtotal`/`grandtotal` were written by the confirmation page **on GET**.
+  They are set once, inside the transaction that creates the return.
+
+The server also enforces what the old form only checked in the browser: a line may not
+exceed what that receipt sold (409 "You cannot return more than the receipt sold."), and
+a product that is not on the receipt is refused outright (409). Unknown receipt → 404,
+nothing picked → 422.
+
+Verified end to end: sale of 2 × 1,500 (stock 96 → 94) → return 1 unit, **Good**, "One
+came back" → confirmation shows `DEMO001 · 1 · ₦1,500.00 · Good · Grand Total
+₦1,500.00`; the database holds `orders` id 39 with `subtotal −1500`, `grandTotal −1500`,
+`status 2`, `refund_status 1`, remark kept, and `return_items` with price 1,500 (the
+**sold** price, not today's retail price as the legacy code wrote), qty 1, condition 1;
+stock 94 → 95. The 80 mm slip prints shop, address, telephone, date, customer, the lines
+with condition, total items, grand total and the remark, with the brand line in the
+footer only. Test rows removed afterwards; stock back to 96. 360/390/414 on all three
+screens: no page scroll sideways.
+
+**Known limit, kept as it was:** returns are not linked to the sale they came from by a
+column, so the same receipt can still be returned more than once. The per-form ceiling is
+what the data allows without a schema change; adding the link would need an additive
+migration and a decision about historical rows.
+
+The return **report** (`/returnorder/return_report`) and its Excel export are still
+CodeIgniter.
+
 ---
 
 ## 3. Per-controller coverage (`AGENTS.md` §9)

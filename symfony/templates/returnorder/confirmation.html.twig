@@ -1,0 +1,73 @@
+{% extends 'layout.html.twig' %}
+{% set t = strings %}
+
+{% block content %}
+<div class="w-full">
+    <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <h1 class="text-2xl font-bold uppercase tracking-wide text-gray-900">{{ t.return_order_confirmation }}</h1>
+        <div class="flex flex-wrap gap-2">
+            <a href="/returnorder/create_return"
+               class="rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50">{{ t.back }}</a>
+            <a href="/returnorder/printReturn?return_id={{ return_row.id }}" target="_blank" rel="noopener"
+               class="rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-white hover:bg-accent-dark">{{ t.print_return_order_receipt }}</a>
+        </div>
+    </div>
+
+    <div class="mb-4 grid grid-cols-1 gap-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:grid-cols-2">
+        <div>
+            <div class="text-xs font-medium uppercase tracking-wide text-gray-500">{{ t.customer }}</div>
+            <div class="mt-1 text-sm font-semibold text-gray-900">{{ return_row.customer_name }}</div>
+        </div>
+        <div>
+            <div class="text-xs font-medium uppercase tracking-wide text-gray-500">{{ t.outlets }}</div>
+            <div class="mt-1 text-sm font-semibold text-gray-900">{{ return_row.outlet_name }}</div>
+        </div>
+    </div>
+
+    <div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-gray-200 text-sm">
+                <thead class="bg-gray-50 text-left text-xs font-medium uppercase tracking-wide text-gray-500">
+                    <tr>
+                        <th class="px-4 py-3">{{ t.product_code }}</th>
+                        <th class="px-4 py-3">{{ t.product_name }}</th>
+                        <th class="px-4 py-3 text-right">{{ t.return_quantity }}</th>
+                        <th class="px-4 py-3 text-right">{{ t.price }}</th>
+                        <th class="px-4 py-3 text-right">{{ t.amount }}</th>
+                        <th class="px-4 py-3">{{ t.condition }}</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    {% for item in items %}
+                        <tr>
+                            <td class="px-4 py-3 font-medium text-gray-900">{{ item.product_code }}</td>
+                            <td class="px-4 py-3 text-gray-900">{{ item.product_name }}</td>
+                            <td class="px-4 py-3 text-right text-gray-900">{{ item.qty }}</td>
+                            <td class="px-4 py-3 text-right text-gray-900">{{ currency }} {{ item.price|number_format(2) }}</td>
+                            <td class="px-4 py-3 text-right font-semibold text-gray-900">{{ currency }} {{ (item.price * item.qty)|number_format(2) }}</td>
+                            <td class="px-4 py-3">
+                                {% if item.item_condition == 1 %}
+                                    <span class="rounded bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700">{{ t.good }}</span>
+                                {% else %}
+                                    <span class="rounded bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700">{{ t.not_good }}</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% else %}
+                        <tr>
+                            <td colspan="6" class="px-4 py-8 text-center text-gray-400">{{ t.no_match_found }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+                <tfoot class="bg-gray-50">
+                    <tr>
+                        <td colspan="4" class="px-4 py-3 text-right font-bold text-gray-900">{{ t.grand_total }}:</td>
+                        <td class="px-4 py-3 font-bold text-gray-900">{{ currency }} {{ (return_row.grandtotal * -1)|number_format(2) }}</td>
+                        <td></td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
