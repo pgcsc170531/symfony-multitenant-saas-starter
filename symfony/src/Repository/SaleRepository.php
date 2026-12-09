@@ -151,6 +151,455 @@ final class SaleRepository
         }
     }
 
+    /* ------------------------------------------------- today's sales (Sales screen) */
+
+    /**
+     * Today's orders, newest first — the rows of the Sales screen.
+     *
+     * A cashier (role >= 3) only ever sees what they rang up themselves; every
+     * other role sees the whole shop, and can narrow it to one outlet.
+     *
+     * The margin is the Profit & Loss definition — `grandtotal - tax - cost`, and
+     * `item_cost` is only ever summed for orders that are sales. A return order has
+     * no `order_items`, so it carries no margin. Roles without `sales.gross_margin`
+     * never receive the figure at all.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public function todayRows(string $start, string $end, int $outletId, string $search, int $userId, bool $ownOnly, bool $marginVisible, string $dateFormat): array
+    {
+        $where = 'o.ordered_datetime >= ? AND o.ordered_datetime <= ?';
+        $params = [$start, $end];
+
+        if ($ownOnly) {
+            $where .= ' AND o.created_user_id = ?';
+            $params[] = $userId;
+        }
+
+        if ($outletId > 0) {
+            $where .= ' AND o.outlet_id = ?';
+            $params[] = $outletId;
+        }
+
+        if ($search !== '') {
+            $where .= ' AND (o.id LIKE ? OR o.customer_name LIKE ?)';
+            $params[] = '%' . $search . '%';
+            $params[] = '%' . $search . '%';
+        }
+
+        $cost = $marginVisible
+            ? "COALESCE((SELECT SUM(oi.cost * oi.qty) FROM order_items oi
+                          WHERE oi.order_id = o.id AND oi.status = '1'), 0)"
+            : '0';
+
+        $rows = $this->db()->fetchAllAssociative(
+            'SELECT o.*, ' . $cost . ' AS item_cost
+               FROM orders o
+              WHERE ' . $where . '
+           ORDER BY o.id DESC',
+            $params
+        );
+
+        $out = [];
+
+        foreach ($rows as $row) {
+            $type = (string) $row['status'];
+            $stamp = strtotime((string) $row['ordered_datetime']);
+            $margin = null;
+            $marginPercent = null;
+
+            if ($marginVisible && $type === '1') {
+                $margin = round((float) $row['grandtotal'] - (float) $row['tax'] - (float) $row['item_cost'], 2);
+                $marginPercent = (float) $row['grandtotal'] > 0
+                    ? round(($margin / (float) $row['grandtotal']) * 100, 1)
+                    : 0;
+            }
+
+            $out[] = [
+                'id' => (int) $row['id'],
+                'datetime' => $stamp === false ? (string) $row['ordered_datetime'] : date($dateFormat . ' H:i A', $stamp),
+                'type_code' => $type,
+                'outlet_name' => (string) $row['outlet_name'],
+                'customer_name' => (string) $row['customer_name'],
+                'total_items' => (int) $row['total_items'],
+                'subtotal' => (float) $row['subtotal'],
+                'tax' => (float) $row['tax'],
+                'grandtotal' => (float) $row['grandtotal'],
+                'margin' => $margin,
+                'margin_percent' => $marginPercent,
+                'vt_status' => (string) ($row['vt_status'] ?? ''),
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * One card per outlet that took money today, with its count, its total and —
+     * for roles allowed it — the margin under that total.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public function outletCards(string $start, string $end, int $userId, bool $ownOnly, bool $marginVisible): array
+    {
+        $where = 'o.ordered_datetime >= ? AND o.ordered_datetime <= ?';
+        $params = [$start, $end];
+
+        if ($ownOnly) {
+            $where .= ' AND o.created_user_id = ?';
+            $params[] = $userId;
+        }
+
+        $cards = $this->db()->fetchAllAssociative(
+            'SELECT o.outlet_id, o.outlet_name, COUNT(*) AS cnt, SUM(o.grandtotal) AS total
+               FROM orders o
+              WHERE ' . $where . '
+           GROUP BY o.outlet_id
+           ORDER BY total DESC',
+            $params
+        );
+
+        $sales = [];
+        $costs = [];
+
+        if ($marginVisible) {
+            foreach ($this->db()->fetchAllAssociative(
+                "SELECT o.outlet_id, COALESCE(SUM(o.grandtotal), 0) AS sales, COALESCE(SUM(o.tax), 0) AS tax
+                   FROM orders o
+                  WHERE o.status = '1' AND " . $where . '
+               GROUP BY o.outlet_id',
+                $params
+            ) as $row) {
+                $sales[(int) $row['outlet_id']] = ['sales' => (float) $row['sales'], 'tax' => (float) $row['tax']];
+            }
+
+            foreach ($this->db()->fetchAllAssociative(
+                "SELECT o.outlet_id, COALESCE(SUM(oi.cost * oi.qty), 0) AS cost
+                   FROM orders o
+                   JOIN order_items oi ON oi.order_id = o.id AND oi.status = '1'
+                  WHERE o.status = '1' AND " . $where . '
+               GROUP BY o.outlet_id',
+                $params
+            ) as $row) {
+                $costs[(int) $row['outlet_id']] = (float) $row['cost'];
+            }
+        }
+
+        $out = [];
+
+        foreach ($cards as $card) {
+            $total = (float) $card['total'];
+
+            if ($total <= 0) {
+                continue;
+            }
+
+            $id = (int) $card['outlet_id'];
+            $outletSales = $sales[$id]['sales'] ?? 0.0;
+            $outletTax = $sales[$id]['tax'] ?? 0.0;
+            $outletCost = $costs[$id] ?? 0.0;
+            $margin = round($outletSales - $outletTax - $outletCost, 2);
+
+            $out[] = [
+                'id' => $id,
+                'name' => (string) $card['outlet_name'],
+                'count' => (int) $card['cnt'],
+                'total' => $total,
+                'tax' => $outletTax,
+                'sales' => $outletSales,
+                'margin' => $margin,
+                'margin_percent' => $outletSales > 0 ? round(($margin / $outletSales) * 100, 1) : 0,
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * The day's figures — a port of `Sales::_list_sales_totals()`.
+     *
+     * TWO DIFFERENT QUESTIONS, TWO DIFFERENT SETS OF FIGURES:
+     *
+     *   "Sales of today"        -> total, discount, debit, returns, margin
+     *                              (rows of `orders` dated today)
+     *   "Money received today"  -> cash, transfer, pos, collected
+     *                              (rows of `order_payments` RECORDED today)
+     *
+     * They are not supposed to be equal. A 2,600 balance settled today on an
+     * invoice from last month is money in today and no sale today. Mixing the two
+     * is what made the legacy screen look wrong.
+     *
+     * Debit is the residual of TODAY's sales: total − what was paid against those
+     * same sales. Method 6 rows are credit, never money received; deposit used (99)
+     * is a balance being consumed, also not new money.
+     *
+     * @return array<string,float|int>
+     */
+    public function dayTotals(string $start, string $end, int $outletId, int $userId, bool $ownOnly, bool $marginVisible): array
+    {
+        $t = [];
+        $ownOrders = $ownOnly ? ' AND created_user_id = ?' : '';
+        $ownJoined = $ownOnly ? ' AND o.created_user_id = ?' : '';
+        $outletOrders = $outletId > 0 ? ' AND outlet_id = ?' : '';
+        $outletJoined = $outletId > 0 ? ' AND o.outlet_id = ?' : '';
+
+        $ordersWhere = 'ordered_datetime >= ? AND ordered_datetime <= ?';
+        $ordersParams = [$start, $end];
+
+        if ($ownOnly) {
+            $ordersParams[] = $userId;
+        }
+
+        if ($outletId > 0) {
+            $ordersParams[] = $outletId;
+        }
+
+        $scope = $ordersWhere . $ownOrders . $outletOrders;
+
+        $t['discount'] = $this->sum(
+            "SELECT SUM(discount_total) FROM orders WHERE status = '1' AND " . $scope,
+            $ordersParams
+        );
+        $t['total_amount'] = $this->sum(
+            "SELECT SUM(grandtotal) FROM orders WHERE status = '1' AND " . $scope,
+            $ordersParams
+        );
+        // Positive value, exactly as the Sales Report shows it.
+        $t['returns'] = abs($this->sum(
+            "SELECT SUM(grandtotal) FROM orders WHERE status = '2' AND " . $scope,
+            $ordersParams
+        ));
+
+        $t['margin'] = 0.0;
+        $t['margin_percent'] = 0.0;
+
+        if ($marginVisible) {
+            $mSales = $this->sum(
+                "SELECT SUM(grandtotal) FROM orders WHERE status = '1' AND " . $scope,
+                $ordersParams
+            );
+            $mTax = $this->sum(
+                "SELECT SUM(tax) FROM orders WHERE status = '1' AND " . $scope,
+                $ordersParams
+            );
+            // The join clauses append outlet first, then the cashier, so its own
+            // parameter list is built in that order rather than reused.
+            $mCostParams = [$start, $end];
+
+            if ($outletId > 0) {
+                $mCostParams[] = $outletId;
+            }
+
+            if ($ownOnly) {
+                $mCostParams[] = $userId;
+            }
+
+            $mCost = $this->sum(
+                "SELECT SUM(oi.cost * oi.qty)
+                   FROM order_items oi
+                   JOIN orders o ON o.id = oi.order_id
+                  WHERE o.status = '1' AND oi.status = '1'
+                    AND o.ordered_datetime >= ? AND o.ordered_datetime <= ?"
+                    . $outletJoined . $ownJoined,
+                $mCostParams
+            );
+
+            $t['margin'] = round($mSales - $mTax - $mCost, 2);
+            $t['margin_percent'] = $mSales > 0 ? round(($t['margin'] / $mSales) * 100, 1) : 0;
+        }
+
+        // What was paid against TODAY'S sales — the other half of the debit figure.
+        $paidParams = [$start, $end];
+
+        if ($outletId > 0) {
+            $paidParams[] = $outletId;
+        }
+
+        if ($ownOnly) {
+            $paidParams[] = $userId;
+        }
+
+        $paidToday = $this->sum(
+            "SELECT SUM(op.payment_amount)
+               FROM order_payments op
+               JOIN orders o ON o.id = op.order_id
+              WHERE o.ordered_datetime >= ? AND o.ordered_datetime <= ?
+                AND o.status = '1'
+                AND op.payment_method_id <> '6'" . $outletJoined . $ownJoined,
+            $paidParams
+        );
+
+        $t['paid_on_todays_sales'] = $paidToday;
+        $t['debit'] = max(0, round($t['total_amount'] - $paidToday, 2));
+
+        // Money received today, by method — any sale, including old balances.
+        $payWhere = 'op.created_datetime >= ? AND op.created_datetime <= ? AND op.status = ?';
+        $payParams = [$start, $end, '1'];
+
+        if ($ownOnly) {
+            $payParams[] = $userId;
+        }
+
+        if ($outletId > 0) {
+            $payParams[] = $outletId;
+        }
+
+        $payFrom = $outletId > 0
+            ? 'order_payments op JOIN orders o ON o.id = op.order_id'
+            : 'order_payments op';
+        $payScope = $payWhere . ($ownOnly ? ' AND op.created_user_id = ?' : '')
+            . ($outletId > 0 ? ' AND o.outlet_id = ?' : '');
+
+        $byMethod = function (string $method) use ($payFrom, $payScope, $payParams): float {
+            return $this->sum(
+                'SELECT SUM(op.payment_amount) FROM ' . $payFrom
+                    . ' WHERE op.payment_method_id = ? AND ' . $payScope,
+                array_merge([$method], $payParams)
+            );
+        };
+
+        $t['cash'] = $byMethod('1');
+        $t['transfer'] = $byMethod('8');
+        $t['pos_amount'] = $byMethod('10');
+        $t['pos'] = $byMethod('11');
+        $t['deposit'] = $byMethod('99');
+
+        // Repayments taken through Receive Payment live in customer_ledger, NOT in
+        // order_payments. That money is in the drawer exactly like a sale payment,
+        // so without it the till looks short by what the customer just handed over.
+        $ledgerWhere = "entry_type = 'credit' AND created_datetime >= ? AND created_datetime <= ?";
+        $ledgerParams = [$start, $end];
+
+        if ($this->hasColumn('customer_ledger', 'deleted_at')) {
+            $ledgerWhere .= ' AND deleted_at IS NULL';
+        }
+
+        if ($ownOnly) {
+            $ledgerWhere .= ' AND created_user_id = ?';
+            $ledgerParams[] = $userId;
+        }
+
+        $ledgerOther = 0.0;
+
+        try {
+            $ledgerRows = $this->db()->fetchAllAssociative(
+                'SELECT payment_method_id, COALESCE(SUM(amount), 0) AS total
+                   FROM customer_ledger
+                  WHERE ' . $ledgerWhere . '
+               GROUP BY payment_method_id',
+                $ledgerParams
+            );
+        } catch (\Throwable) {
+            $ledgerRows = [];
+        }
+
+        foreach ($ledgerRows as $row) {
+            $method = (string) $row['payment_method_id'];
+            $amount = (float) $row['total'];
+
+            if ($method === '1') {
+                $t['cash'] += $amount;
+            } elseif ($method === '8') {
+                $t['transfer'] += $amount;
+            } elseif ($method === '10' || $method === '11') {
+                $t['pos_amount'] += $amount;
+            } else {
+                // A method we do not bucket by name is still money received today,
+                // so it must reach "collected" — never silently vanish from the till.
+                $ledgerOther += $amount;
+            }
+        }
+
+        // Repayments received today: money paid against a balance NOT created today.
+        // Two sources, because both exist in the data — customer_ledger credits (the
+        // supported path) and order_payments recorded today against an OLDER sale
+        // (the legacy per-invoice path). Already inside cash/transfer above; this is
+        // shown to answer "how much of today's money was old debt?".
+        $legacyParams = [$start, $end];
+
+        if ($ownOnly) {
+            $legacyParams[] = $userId;
+        }
+
+        if ($outletId > 0) {
+            $legacyParams[] = $outletId;
+        }
+
+        $legacyRepayment = $this->sum(
+            "SELECT SUM(op.payment_amount)
+               FROM order_payments op
+               JOIN orders o ON o.id = op.order_id
+              WHERE op.created_datetime >= ? AND op.created_datetime <= ? AND op.status = '1'
+                AND op.payment_method_id <> '6'
+                AND (o.ordered_datetime < ? OR o.ordered_datetime > ?)"
+                . ($ownOnly ? ' AND op.created_user_id = ?' : '')
+                . ($outletId > 0 ? ' AND o.outlet_id = ?' : ''),
+            array_merge([$start, $end, $start, $end], \array_slice($legacyParams, 2))
+        );
+
+        $t['repayment'] = round($this->ledgerRepayments($start, $end, $ownOnly ? $userId : null) + $legacyRepayment, 2);
+
+        // Money in, minus money paid back out. The return screen has no refund-method
+        // picker: a return is refunded across the counter, so it leaves the drawer.
+        $t['collected'] = round(
+            $t['cash'] + $t['transfer'] + $t['pos_amount'] + $t['pos'] + $ledgerOther - $t['returns'],
+            2
+        );
+
+        return $t;
+    }
+
+    /** Repayments received in a window — `Constant_model::repayments_received()`. */
+    public function ledgerRepayments(string $start, string $end, ?int $userId): float
+    {
+        $sql = "SELECT COALESCE(SUM(amount), 0) FROM customer_ledger
+                 WHERE entry_type = 'credit' AND created_datetime >= ? AND created_datetime <= ?";
+        $params = [$start, $end];
+
+        if ($this->hasColumn('customer_ledger', 'deleted_at')) {
+            $sql .= ' AND deleted_at IS NULL';
+        }
+
+        if ($userId !== null && $userId > 0) {
+            $sql .= ' AND created_user_id = ?';
+            $params[] = $userId;
+        }
+
+        try {
+            return round((float) $this->db()->fetchOne($sql, $params), 2);
+        } catch (\Throwable) {
+            return 0.0;
+        }
+    }
+
+    /** One scalar sum, 0 when the query returns nothing. */
+    private function sum(string $sql, array $params): float
+    {
+        try {
+            $value = $this->db()->fetchOne($sql, $params);
+        } catch (\Throwable) {
+            return 0.0;
+        }
+
+        return $value === null || $value === false ? 0.0 : (float) $value;
+    }
+
+    private function hasColumn(string $table, string $column): bool
+    {
+        $key = $table . '.' . $column;
+
+        if (!isset(self::$columnCache[$key])) {
+            try {
+                $this->db()->fetchOne('SELECT ' . $column . ' FROM ' . $table . ' LIMIT 1');
+                self::$columnCache[$key] = true;
+            } catch (\Throwable) {
+                self::$columnCache[$key] = false;
+            }
+        }
+
+        return self::$columnCache[$key];
+    }
+
     public function inventoryTotal(string $code, int $outletId): float
     {
         try {

@@ -1192,6 +1192,48 @@ afterwards; stock back to 96.
 **P5 is now complete except `inventory/exportinventory`** (the PHPExcel stock export),
 which stays with CI3 until the inventory slice is revisited.
 
+### 2.40 Today's sales: the screen the shop reads all day
+
+`/sales/list_sales` and `/sales/list_sales_json` are Symfony's — same URLs, and the
+screen draws itself from one JSON answer, so switching outlet or searching never
+reloads the page. **P6 has started.**
+
+The page is the outlet cards (one for the whole shop showing every outlet's total plus
+the per-outlet cards that took money today), the day's figures, and today's orders with
+date, sale id, type, outlet, customer, items, sub total, tax, grand total, gross margin
+and the print / edit / delete actions. A cashier only ever sees their own tills (role ≥
+3), and the gross margin column and cards are rendered only for roles granted
+`sales.gross_margin` — the same per-role gate as before.
+
+**The distinction the screen exists to make** — and the one the legacy screen got wrong
+before it was fixed there — is that *sales of today* and *money received today* are two
+different questions. A balance settled today on last month's invoice is money in today
+and no sale today. So:
+
+- **Sales of today** = rows of `orders` dated today: total, discount, debit, returns,
+  margin.
+- **Money received today** = rows of `order_payments` *recorded* today, by method, plus
+  the `customer_ledger` credits from Receive Payment (which never touch
+  `order_payments`), minus refunds paid out — because a return is refunded across the
+  counter and leaves the drawer.
+
+Debit is the residual of today's sales: `total − what was paid against those same sales`
+(method 6 is credit, never money received; deposit used is a balance being consumed, not
+new money). Margin keeps the Profit & Loss definition — `grandtotal − tax − cost`, sales
+only, since a return order has no `order_items`.
+
+Verified against the database with a real cash sale and a real credit sale: sale 2 ×
+1,500 (cost 1,000 each) → row `3,000.00`, margin `1,000.00 (33.3%)`, outlet card
+`₦3,000.00 / 1 order`; a second sale 1,500 with 500 paid → `total_amount 4,500`,
+`paid_on_todays_sales 3,500`, **`debit 1,000`**, `collected 3,000`, margin 1,500 (33.3%).
+Search, outlet filter (including an outlet id that does not exist → empty, not an error)
+and reset all answered correctly. Both test sales were then deleted, with their items and
+payments, and stock restored to 96. 360/390/414: no page scroll sideways, the table
+scrolls inside its own card.
+
+Still CodeIgniter through the fallback: deleting a sale, editing a completed sale,
+`sales/opened_bill`, and the Excel export — each reachable by its own URL.
+
 ---
 
 ## 3. Per-controller coverage (`AGENTS.md` §9)

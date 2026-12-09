@@ -221,8 +221,8 @@ ci3:
   sales/deletesuspended: screen
   sales/exportsales: screen
   sales/index: screen
-  sales/list_sales: screen
-  sales/list_sales_json: screen
+  sales/list_sales: retired
+  sales/list_sales_json: retired
   sales/opened_bill: screen
   setting/addoutlet: screen
   setting/addpaymentmethod: screen
@@ -417,6 +417,8 @@ symfony:
   - /purchase_order/return_viewpo
   - /purchase_order/viewpo
   - /reports/daily_stock
+  - /sales/list_sales
+  - /sales/list_sales_json
   - /setting/addsupplier
   - /setting/editsupplier
   - /setting/print_supplier_receipt
@@ -451,4 +453,6 @@ moved:
   setting/deletesupplier: '/api/suppliers/{id}'
   purchase_order/product_report_json: /api/purchase-orders/product-report
   setting/submit_supplier_payment: /api/supplier-payments
+  sales/list_sales: /sales/list_sales
+  sales/list_sales_json: /sales/list_sales_json
   purchase_order/get_po_json: /api/purchase-orders/lookup

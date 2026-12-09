@@ -46,6 +46,10 @@ moves:
   'purchase_order/product_report_json': '/api/purchase-orders/product-report'
   # P5c: the supplier statement and the payment that settles it.
   'setting/submit_supplier_payment': '/api/supplier-payments'
+  # P6a: today's sales. The list and its JSON are Symfony's; deleting, editing and
+  # the Excel export of one sale are still CI3's and stay reachable by URL.
+  'sales/list_sales': '/sales/list_sales'
+  'sales/list_sales_json': '/sales/list_sales_json'
   # P5d: returns of goods to the supplier.
   'purchase_order/insertReturnPO': '/api/purchase-orders/returns'
   'purchase_order/get_po_json': '/api/purchase-orders/lookup'
@@ -185,3 +189,7 @@ overlaps:
     ci3: '/purchase_order/exportPurchaseOrder on :8090'
     symfony: '/purchase_order/exportPurchaseOrder on :8091'
     reason: 'Complete on both sides — same A4 order document, same figures printed from the order itself.'
+  - route: 'sales/list_sales'
+    ci3: '/sales/list_sales on :8090'
+    symfony: '/sales/list_sales on :8091'
+    reason: 'Complete on both sides — same outlet cards, same rows, same two groups of figures.'

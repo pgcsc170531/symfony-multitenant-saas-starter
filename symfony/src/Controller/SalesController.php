@@ -1,0 +1,165 @@
+<?php
+
+namespace App\Controller;
+
+use App\Http\AppPayload;
+use App\Http\Csrf;
+use App\Http\Json;
+use App\Repository\SaleRepository;
+use App\Repository\SettingRepository;
+use App\Security\Ci3SessionBridge;
+use App\Security\Permissions;
+use App\Security\SessionUser;
+use App\Ui\LocaleOverride;
+use App\Ui\Translator;
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Routing\Attribute\Route;
+
+/**
+ * Today's Sales — the screen the shop reads all day.
+ *
+ * Same URLs as `Sales::list_sales()` / `Sales::list_sales_json()`. The shell and
+ * the first paint are Twig; the outlet cards, the rows and the money block arrive
+ * as JSON so changing outlet or searching never reloads the page.
+ *
+ * The single most important thing this screen teaches, and the one the legacy
+ * screen got wrong before it was fixed there: **"sales of today" and "money
+ * received today" are two different questions**. A balance settled today on last
+ * month's invoice is money in today and no sale today. Both are on the page, side
+ * by side, with a line saying so.
+ */
+final class SalesController extends AbstractController
+{
+    private const STRINGS = [
+        'today_sales', 'all_outlets', 'orders', 'collected_today', 'total_amount',
+        'discount', 'cash', 'pos_amount', 'transfer_bank', 'deposit_used',
+        'debit_unpaid', 'total_return', 'repayments_received', 'total_margin',
+        'gross_margin', 'sales_vs_money_note', 'search_sales', 'search', 'reset',
+        'export_to_excel', 'loading', 'date', 'sale_id', 'type', 'outlets',
+        'customer', 'items', 'sub_total', 'tax', 'grand_total', 'action',
+        'no_match_found', 'print', 'receipt', 'edit', 'delete', 'sale', 'return',
+        'show_value', 'hide_value', 'sale_edit_audit',
+    ];
+
+    public function __construct(
+        private readonly Ci3SessionBridge $session,
+        private readonly AppPayload $payload,
+        private readonly SaleRepository $sales,
+        private readonly SettingRepository $setting,
+        private readonly Permissions $permissions,
+        private readonly Csrf $csrf,
+        private readonly LocaleOverride $locale,
+        private readonly Translator $translator,
+    ) {
+    }
+
+    /* ------------------------------------------------------------------- screens */
+
+    #[Route('/sales/list_sales', name: 'sales_list', methods: ['GET'])]
+    public function listSales(Request $request): Response
+    {
+        $user = $this->requireUser($request);
+
+        if ($user instanceof Response) {
+            return $user;
+        }
+
+        if (!$this->can($user)) {
+            return $this->forbidden();
+        }
+
+        $token = $this->csrf->token($request);
+        $data = $this->payload->shell($user, $this->translator->t('today_sales', $user->locale), 'sales', self::STRINGS);
+        $data['csrf'] = $token;
+        $data['pageJs'] = '/assets/js/pages/sales.js';
+
+        $response = $this->render('sales/list.html.twig', $data + [
+            'app_json' => json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            'currency' => $this->setting->currencySymbol(),
+            'today' => date('l, F j, Y'),
+            'margin_visible' => $this->permissions->can($user, 'sales.gross_margin'),
+            // The legacy role rule, unchanged: a cashier may delete what they rang
+            // up, only the owner may edit a completed sale.
+            'can_delete' => (int) $user->role < 2,
+            'can_edit' => (int) $user->role === 1,
+        ]);
+
+        return $this->csrf->attach($response, $token);
+    }
+
+    /* ---------------------------------------------------------------------- JSON */
+
+    /**
+     * The outlet cards, today's rows and the day's figures, in one answer.
+     */
+    #[Route('/sales/list_sales_json', name: 'sales_list_json', methods: ['GET'])]
+    public function jsonList(Request $request): Response
+    {
+        $user = $this->requireUser($request);
+
+        if ($user instanceof Response) {
+            return Json::fail('Your session has ended. Sign in again to continue.', [], Json::UNAUTHENTICATED);
+        }
+
+        if (!$this->can($user)) {
+            return Json::fail('You do not have permission to do that.', [], Json::FORBIDDEN);
+        }
+
+        $outletId = (int) $request->query->get('outlet_id', '0');
+        $search = trim((string) $request->query->get('search', ''));
+
+        $start = date('Y-m-d 00:00:00');
+        $end = date('Y-m-d 23:59:59');
+        $dateFormat = (string) $this->setting->get('datetime_format', 'Y-m-d');
+        $marginVisible = $this->permissions->can($user, 'sales.gross_margin');
+        // A cashier only ever sees their own tills; AGENTS §5 keeps role < 3 as the
+        // manager line, exactly as the legacy screen did.
+        $ownOnly = (int) $user->role >= 3;
+
+        $cards = $this->sales->outletCards($start, $end, $user->id, $ownOnly, $marginVisible);
+        $grandTotal = 0.0;
+        $grandMargin = 0.0;
+        $grandMarginSales = 0.0;
+
+        foreach ($cards as $card) {
+            $grandTotal += $card['total'];
+            $grandMargin += $card['margin'];
+            $grandMarginSales += $marginVisible ? $card['total'] - $card['tax'] : 0.0;
+        }
+
+        return Json::ok([
+            'outlets' => $cards,
+            'grand_total_all' => round($grandTotal, 2),
+            'grand_margin' => round($grandMargin, 2),
+            'grand_margin_percent' => $grandMarginSales > 0 ? round(($grandMargin / $grandMarginSales) * 100, 1) : 0,
+            'margin_visible' => $marginVisible ? 1 : 0,
+            'rows' => $this->sales->todayRows($start, $end, $outletId, $search, $user->id, $ownOnly, $marginVisible, $dateFormat),
+            'totals' => $this->sales->dayTotals($start, $end, $outletId, $user->id, $ownOnly, $marginVisible),
+        ]);
+    }
+
+    /* ------------------------------------------------------------------ internals */
+
+    private function can(SessionUser $user): bool
+    {
+        return $this->permissions->can($user, 'sales.view') || $this->permissions->can($user, 'sales');
+    }
+
+    private function requireUser(Request $request): SessionUser|Response
+    {
+        $user = $this->session->user($request);
+
+        if ($user === null) {
+            return $this->redirect('/');
+        }
+
+        return $this->locale->apply($user, $request);
+    }
+
+    private function forbidden(): Response
+    {
+        return new Response('You do not have permission to view this page.', Response::HTTP_FORBIDDEN);
+    }
+}
