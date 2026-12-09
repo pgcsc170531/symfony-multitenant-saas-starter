@@ -1,0 +1,70 @@
+{% extends 'layout.html.twig' %}
+{% set t = strings %}
+
+{#
+  Opened Bills — port of `list_bills.php`.
+
+  The carts the till put aside. Nothing is written here: a bill is resumed or
+  discarded from the till itself, so this screen only says what is waiting and for
+  how much.
+#}
+{% block content %}
+<div class="w-full">
+    <div class="mb-4">
+        <h1 class="text-2xl font-bold uppercase tracking-wide text-gray-900">{{ t.opened_bill }}</h1>
+    </div>
+
+    {% if bills is not empty %}
+        <div class="mb-4">
+            <div class="inline-block rounded-xl bg-accent p-4 text-white shadow-sm">
+                <div class="text-xs font-medium uppercase tracking-wide text-white/80">{{ t.total_bill_amount }}</div>
+                <div class="mt-1 text-2xl font-bold">{{ currency }}{{ all_total|number_format(2) }}</div>
+            </div>
+        </div>
+    {% endif %}
+
+    <div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-gray-200 text-sm">
+                <thead class="bg-gray-50 text-left text-xs font-medium uppercase tracking-wide text-gray-500">
+                    <tr>
+                        <th class="px-4 py-3">{{ t.date }}</th>
+                        <th class="px-4 py-3">{{ t.customer }}</th>
+                        <th class="px-4 py-3">{{ t.ref_number }}</th>
+                        <th class="px-4 py-3 text-right">{{ t.items }}</th>
+                        <th class="px-4 py-3 text-right">{{ t.sub_total }}</th>
+                        <th class="px-4 py-3 text-right">{{ t.tax }}</th>
+                        <th class="px-4 py-3 text-right">{{ t.grand_total }}</th>
+                        <th class="px-4 py-3">{{ t.action }}</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    {% for bill in bills %}
+                        <tr>
+                            <td class="whitespace-nowrap px-4 py-3 text-gray-900">{{ bill.shown_date }}</td>
+                            <td class="px-4 py-3 text-gray-900">{{ bill.fullname ?: '—' }}</td>
+                            <td class="px-4 py-3 text-gray-900">{{ bill.ref_number }}</td>
+                            <td class="px-4 py-3 text-right text-gray-900">{{ bill.total_items }}</td>
+                            <td class="px-4 py-3 text-right text-gray-900">{{ bill.subtotal|number_format(2) }}</td>
+                            <td class="px-4 py-3 text-right text-gray-900">{{ bill.tax|number_format(2) }}</td>
+                            <td class="px-4 py-3 text-right font-semibold text-gray-900">{{ bill.grandtotal|number_format(2) }}</td>
+                            <td class="px-4 py-3">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <a href="/pos?suspend_id={{ bill.id }}"
+                                       class="rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-white hover:bg-accent-dark">{{ t.bring_to_pos }}</a>
+                                    <a href="/pos/view_hold?id={{ bill.id }}" target="_blank" rel="noopener"
+                                       class="rounded-md bg-gray-100 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-200">{{ t.view }}</a>
+                                </div>
+                            </td>
+                        </tr>
+                    {% else %}
+                        <tr>
+                            <td colspan="8" class="px-4 py-8 text-center text-gray-400">{{ t.no_match_found }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

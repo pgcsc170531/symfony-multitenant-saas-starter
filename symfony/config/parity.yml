@@ -223,7 +223,7 @@ ci3:
   sales/index: screen
   sales/list_sales: retired
   sales/list_sales_json: retired
-  sales/opened_bill: screen
+  sales/opened_bill: retired
   setting/addoutlet: screen
   setting/addpaymentmethod: screen
   setting/addsupplier: screen
@@ -421,6 +421,7 @@ symfony:
   - /sales/deleteSale
   - /sales/list_sales
   - /sales/list_sales_json
+  - /sales/opened_bill
   - /setting/addsupplier
   - /setting/editsupplier
   - /setting/print_supplier_receipt
@@ -457,4 +458,5 @@ moved:
   setting/submit_supplier_payment: /api/supplier-payments
   sales/list_sales: /sales/list_sales
   sales/list_sales_json: /sales/list_sales_json
+  sales/opened_bill: /sales/opened_bill
   purchase_order/get_po_json: /api/purchase-orders/lookup

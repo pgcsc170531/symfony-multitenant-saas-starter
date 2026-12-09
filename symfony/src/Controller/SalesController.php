@@ -5,6 +5,7 @@ namespace App\Controller;
 use App\Http\AppPayload;
 use App\Http\Csrf;
 use App\Http\Json;
+use App\Repository\HoldRepository;
 use App\Repository\SaleRepository;
 use App\Repository\SettingRepository;
 use App\Tenancy\TenantContext;
@@ -42,6 +43,10 @@ final class SalesController extends AbstractController
         'customer', 'items', 'sub_total', 'tax', 'grand_total', 'action',
         'no_match_found', 'print', 'receipt', 'edit', 'delete', 'sale', 'return',
         'show_value', 'hide_value', 'sale_edit_audit',
+
+        // opened bills
+        'opened_bill', 'ref_number', 'bring_to_pos', 'view', 'total_bill_amount',
+        'confirm_to_delete_bill', 'date_from', 'date_to',
     ];
 
     public function __construct(
@@ -54,6 +59,7 @@ final class SalesController extends AbstractController
         private readonly LocaleOverride $locale,
         private readonly Translator $translator,
         private readonly TenantContext $tenant,
+        private readonly HoldRepository $holds,
     ) {
     }
 
@@ -86,6 +92,55 @@ final class SalesController extends AbstractController
             // up, only the owner may edit a completed sale.
             'can_delete' => (int) $user->role < 2,
             'can_edit' => (int) $user->role === 1,
+        ]);
+
+        return $this->csrf->attach($response, $token);
+    }
+
+    /**
+     * Opened bills — the carts the till put aside, waiting to be brought back.
+     *
+     * Read-only here: a bill is resumed or discarded from the till itself (the
+     * `bring_to_pos` link reopens the POS with that cart), so this screen only has to
+     * say what is waiting and for how much.
+     */
+    #[Route('/sales/opened_bill', name: 'sales_opened_bill', methods: ['GET'])]
+    public function openedBills(Request $request): Response
+    {
+        $user = $this->requireUser($request);
+
+        if ($user instanceof Response) {
+            return $user;
+        }
+
+        if (!$this->permissions->can($user, 'sales.opened_bill')) {
+            return $this->forbidden();
+        }
+
+        // A branch operator sees their own outlet's bills; head office sees them all.
+        $bills = $this->holds->open((int) $user->outlet, (int) $user->role === 1);
+        $dateFormat = (string) $this->setting->get('datetime_format', 'Y-m-d');
+        $total = 0.0;
+
+        $presented = array_map(function (array $bill) use ($dateFormat, &$total): array {
+            $stamp = strtotime((string) $bill['created_datetime']);
+            $total += (float) $bill['grandtotal'];
+
+            return $bill + [
+                'shown_date' => $stamp === false ? (string) $bill['created_datetime'] : date($dateFormat . ' H:i A', $stamp),
+            ];
+        }, $bills);
+
+        $token = $this->csrf->token($request);
+        $data = $this->payload->shell($user, $this->translator->t('opened_bill', $user->locale), 'sales', self::STRINGS);
+        $data['csrf'] = $token;
+        $data['pageJs'] = '/assets/js/pages/sales.js';
+
+        $response = $this->render('sales/opened_bills.html.twig', $data + [
+            'app_json' => json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            'bills' => $presented,
+            'all_total' => round($total, 2),
+            'currency' => $this->setting->currencySymbol(),
         ]);
 
         return $this->csrf->attach($response, $token);

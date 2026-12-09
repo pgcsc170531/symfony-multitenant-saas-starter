@@ -1246,6 +1246,13 @@ Exercised: sale of 2 units (stock 96 → 94) → delete → stock 96, rows gone,
 deleted."`; deleting the same id again → `404`; a DELETE without the CSRF header → `403`
 and the sale untouched.
 
+**Opened bills** (`/sales/opened_bill`) are Symfony's too: the carts the till put aside,
+with the total waiting on them, and a link straight back to the till with that cart
+(`/pos?suspend_id=`) or to its hold slip. Read-only on purpose — resuming or discarding a
+bill belongs on the till, where the cart is. Verified with two live holds: the row shows
+date, customer, reference, item count and the three amounts, the card totals them
+(₦7,500.00 for 3,000 + 4,500), and the screen is empty-but-clean when nothing is waiting.
+
 ---
 
 ## 3. Per-controller coverage (`AGENTS.md` §9)

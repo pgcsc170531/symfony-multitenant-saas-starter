@@ -51,6 +51,7 @@ moves:
   'sales/list_sales': '/sales/list_sales'
   'sales/list_sales_json': '/sales/list_sales_json'
   'sales/deleteSale': '/api/sales/{id}'
+  'sales/opened_bill': '/sales/opened_bill'
   # P5d: returns of goods to the supplier.
   'purchase_order/insertReturnPO': '/api/purchase-orders/returns'
   'purchase_order/get_po_json': '/api/purchase-orders/lookup'
@@ -198,3 +199,7 @@ overlaps:
     ci3: '/sales/deleteSale?id= on :8090'
     symfony: '/sales/deleteSale?id= and DELETE /api/sales/{id} on :8091'
     reason: 'Both sides delete a sale whole; Symfony reverses the stock in the same transaction that removes the rows.'
+  - route: 'sales/opened_bill'
+    ci3: '/sales/opened_bill on :8090'
+    symfony: '/sales/opened_bill on :8091'
+    reason: 'Complete on both sides — same held bills, same total; resuming and discarding stay on the till.'
