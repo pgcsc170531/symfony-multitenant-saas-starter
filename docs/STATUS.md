@@ -1083,6 +1083,44 @@ own card.
 Still CodeIgniter and handed over by the fallback: the supplier ledger and its payment
 receipt, return purchase orders, and the PO print window.
 
+### 2.37 Supplier ledger: the statement, the payment, the slip
+
+`/setting/supplier_ledger` and `/setting/print_supplier_receipt` are Symfony's, with
+`POST /api/supplier-payments`.
+
+A purchase order says *what arrived*; the ledger says *what is still owed for it*.
+Receiving posts the debit, this screen settles it — in full or in part — and prints the
+receipt. Direction is the only rule the screen teaches: **debit** = goods in, unpaid
+(we owe more); **credit** = money out (we owe less). Outstanding =
+`SUM(debits) − SUM(credits)`, and the balance printed beside each row is the figure
+**frozen on that row** when it was written (`supplier_ledger.balance_after`), so an old
+statement never changes because something happened later.
+
+The page is one statement table plus the settle form beside it: amount (with a "pay
+full balance" shortcut that fills in exactly what is owed, never a negative), payment
+method, payment date (today by default, a **future date refused** — that is a typo, not
+a payment), and a note. Saving posts a **credit**, freezes the new balance, numbers the
+receipt `SPY<6 digits>` and shows the slip inline with a print link; the statement
+reloads behind it so the balance matches.
+
+The printed slip is the same 80 mm family as the sale receipt: shop name and logo,
+supplier and telephone, reference, the business date, amount, method, the frozen
+outstanding balance, note, prepared-by, and the single `Salepoint.ng | 08066620283`
+footer line — no software branding on the slip body (AGENTS §7.6).
+
+Verified end to end: receive a purchase order (₦1,000 debit, balance 1,000) → pay ₦400
+by Transfer with a note → statement shows `+1,000.00 → 1,000.00` then
+`−400.00 → 600.00`, cards read debit 1,000 / credit 400 / outstanding 600, the foot
+sums agree, the receipt prints `SPY000067 … Transfer … ₦600.00 … Part payment test …
+Prepared By Demo Admin`. Refusals: amount 0 → 422 "Please enter a valid amount.",
+negative → 422, no supplier → 422 "Please select a supplier.", future date → 422
+"Please enter a valid payment date." Test rows were deleted afterwards and stock
+returned to 96. 360/390/414: no page scroll sideways, the statement scrolls inside its
+card, the form stays one column.
+
+Still CodeIgniter and handed over by the fallback: return purchase orders and the PO
+print window.
+
 ---
 
 ## 3. Per-controller coverage (`AGENTS.md` §9)

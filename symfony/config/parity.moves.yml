@@ -44,6 +44,8 @@ moves:
   # P5b: the two purchase-order reports are read-only, so nothing of theirs
   # stays behind in CI3 once the screens render here.
   'purchase_order/product_report_json': '/api/purchase-orders/product-report'
+  # P5c: the supplier statement and the payment that settles it.
+  'setting/submit_supplier_payment': '/api/supplier-payments'
 
 # Overlaps kept ON PURPOSE while both apps are live.
 #
@@ -156,3 +158,11 @@ overlaps:
     ci3: '/purchase_order/product_report on :8090'
     symfony: '/purchase_order/product_report on :8091'
     reason: 'Complete on both sides; Symfony filters on the server so the totals match the rows.'
+  - route: 'setting/supplier_ledger'
+    ci3: '/setting/supplier_ledger on :8090'
+    symfony: '/setting/supplier_ledger on :8091'
+    reason: 'Complete on both sides — same statement, same frozen balances, same settle form.'
+  - route: 'setting/print_supplier_receipt'
+    ci3: '/setting/print_supplier_receipt on :8090'
+    symfony: '/setting/print_supplier_receipt on :8091'
+    reason: 'Complete on both sides; both print the balance frozen on that row.'

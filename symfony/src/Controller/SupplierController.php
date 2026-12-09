@@ -41,6 +41,17 @@ final class SupplierController extends AbstractController
         'suppliers_search_placeholder', 'search', 'reset', 'back', 'add', 'update',
         'delete_supplier', 'edit_supplier', 'cancel', 'loading', 'please_wait', 'showing', 'entries',
         'previous', 'next', 'page', 'of', 'no_match_found', 'save', 'close',
+
+        // the statement + the settle form
+        'supplier_ledger', 'outstanding_balance', 'payment_method', 'amount', 'note',
+        'date', 'debit', 'credit', 'balance', 'reference', 'pay_full_balance',
+        'payment_date', 'payment_date_help', 'ledger_help', 'print_small_receipt',
+        'supplier_ledger_not_ready', 'supplier_payment_saved', 'enter_valid_amount',
+        'enter_valid_payment_date', 'select_supplier', 'share', 'prepared_by',
+        'supplier_payment_failed', 'not_allowed',
+
+        // the printed slip
+        'print',
     ];
 
     public function __construct(
@@ -53,6 +64,7 @@ final class SupplierController extends AbstractController
         private readonly TenantContext $tenant,
         private readonly LocaleOverride $locale,
         private readonly Translator $translator,
+        private readonly string $assetDir,
     ) {
     }
 
@@ -153,6 +165,139 @@ final class SupplierController extends AbstractController
         return $this->csrf->attach($response, $token);
     }
 
+    /**
+     * One supplier's statement, plus the form that settles it.
+     *
+     * debit  = goods arrived and were not paid for -> we owe more
+     * credit = money paid to the supplier         -> we owe less
+     *
+     * The balance printed after each row is the figure FROZEN on that row when it
+     * was written (`supplier_ledger.balance_after`), so an old statement never
+     * changes because something happened later.
+     */
+    #[Route('/setting/supplier_ledger', name: 'setting_supplier_ledger', methods: ['GET'])]
+    public function ledger(Request $request): Response
+    {
+        $user = $this->requireUser($request);
+
+        if ($user instanceof Response) {
+            return $user;
+        }
+
+        if (!$this->permissions->can($user, 'settings.suppliers')) {
+            return $this->forbidden();
+        }
+
+        $id = (int) $request->query->get('id', '0');
+        $supplier = $id > 0 ? $this->suppliers->find($id) : null;
+
+        if ($supplier === null) {
+            // The list's rows link here directly, so a stale link must land
+            // somewhere useful rather than on an error page.
+            return $this->redirect('/setting/suppliers');
+        }
+
+        $dateFormat = (string) $this->setting->get('datetime_format', 'Y-m-d');
+
+        $entries = array_map(function (array $row) use ($dateFormat): array {
+            $shown = $this->suppliers->rowDate($row);
+            $row['shown_date'] = $shown;
+            $ts = strtotime($shown);
+            $row['shown_label'] = $ts === false ? $shown : date($dateFormat . ' H:i', $ts);
+
+            return $row;
+        }, $this->suppliers->entries($id));
+
+        $totalDebit = 0.0;
+        $totalCredit = 0.0;
+
+        foreach ($entries as $entry) {
+            if ((string) $entry['entry_type'] === 'debit') {
+                $totalDebit += (float) $entry['amount'];
+            } else {
+                $totalCredit += (float) $entry['amount'];
+            }
+        }
+
+        $balance = $this->suppliers->balance($id);
+        $ledgerReady = $this->suppliers->ledgerReady();
+        $token = $this->csrf->token($request);
+        $data = $this->shell($user, 'supplier_ledger', $token);
+
+        $response = $this->render('suppliers/ledger.html.twig', $data + [
+            'app_json' => json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            'supplier' => $supplier,
+            'entries' => $entries,
+            'balance' => $balance,
+            'total_debit' => round($totalDebit, 2),
+            'total_credit' => round($totalCredit, 2),
+            'ledger_ready' => $ledgerReady,
+            'payment_methods' => $this->suppliers->paymentMethods(),
+            'currency' => $this->setting->currencySymbol(),
+            'today' => date('Y-m-d'),
+            'dateformat' => $dateFormat,
+            'payment_date_ready' => $this->suppliers->paymentDateReady(),
+        ]);
+
+        return $this->csrf->attach($response, $token);
+    }
+
+    /**
+     * The printable supplier payment receipt (80 mm slip, same family as the sale
+     * receipt). The balance on it is `supplier_ledger.balance_after` — the figure
+     * frozen on THAT row — so a reprint can never show today's balance.
+     */
+    #[Route('/setting/print_supplier_receipt', name: 'setting_print_supplier_receipt', methods: ['GET'])]
+    public function printReceipt(Request $request): Response
+    {
+        $user = $this->requireUser($request);
+
+        if ($user instanceof Response) {
+            return $user;
+        }
+
+        if (!$this->permissions->can($user, 'settings.suppliers')) {
+            return $this->forbidden();
+        }
+
+        $id = (int) $request->query->get('id', '0');
+        $entry = $id > 0 ? $this->suppliers->entry($id) : null;
+
+        if ($entry === null) {
+            return $this->redirect('/setting/suppliers');
+        }
+
+        $locale = $user->locale;
+        $keys = [
+            'pay_supplier', 'suppliers', 'amount', 'payment_method', 'note', 'date',
+            'reference', 'outstanding_balance', 'back', 'print_small_receipt', 'share',
+            'prepared_by', 'telephone', 'print',
+        ];
+        $strings = [];
+
+        foreach ($keys as $key) {
+            $strings[$key] = $this->translator->t($key, $locale);
+        }
+
+        return $this->render('suppliers/receipt.html.twig', [
+            'brand' => 'Salepoint',
+            'locale' => $locale,
+            'dir' => $locale === 'arabic' ? 'rtl' : 'ltr',
+            'strings' => $strings,
+            'entry' => $entry,
+            'supplier' => $this->suppliers->find((int) $entry['supplier_id']),
+            'paid_by' => (string) ($entry['created_by_name'] ?? ''),
+            'shown_date' => $this->suppliers->rowDate($entry),
+            'shop' => [
+                'name' => (string) $this->setting->get('site_name', ''),
+                'logo' => (string) $this->setting->get('site_logo', ''),
+            ],
+            'currency' => $this->setting->currencySymbol(),
+            'dateformat' => (string) $this->setting->get('datetime_format', 'Y-m-d'),
+            'css_ver' => $this->cssVersion(),
+        ]);
+    }
+
     /* ---------------------------------------------------------------------- JSON */
 
     #[Route('/api/suppliers', name: 'api_suppliers_create', methods: ['POST'])]
@@ -199,6 +344,105 @@ final class SupplierController extends AbstractController
             'Successfully Added Supplier : ' . trim((string) $input['name']),
             [],
             '/setting/suppliers',
+            Json::CREATED
+        );
+    }
+
+    /**
+     * Record a supplier payment, partial or full. A payment is a CREDIT: it reduces
+     * what we owe. The row freezes the balance it produced, so the receipt can be
+     * reprinted years later and still show that day's figure.
+     *
+     * `created_datetime` is when the row was written (audit, always now);
+     * `payment_date` is when the money actually moved (an operator may be recording
+     * yesterday's payment today).
+     */
+    #[Route('/api/supplier-payments', name: 'api_supplier_payments_create', methods: ['POST'])]
+    public function jsonPayment(Request $request): Response
+    {
+        $user = $this->requireUser($request);
+
+        if ($user instanceof Response) {
+            return Json::fail('Your session has ended. Sign in again to continue.', [], Json::UNAUTHENTICATED);
+        }
+
+        if (!$this->permissions->can($user, 'settings.suppliers')) {
+            return Json::fail('You do not have permission to do that.', [], Json::FORBIDDEN);
+        }
+
+        if (!$this->suppliers->ledgerReady()) {
+            return Json::fail('This shop has no supplier ledger yet.', [], Json::CONFLICT);
+        }
+
+        if ($this->tenant->isReadOnly()) {
+            return Json::fail('This shop is read-only right now, so nothing can be saved.', [], Json::FORBIDDEN);
+        }
+
+        $this->csrf->assert($request);
+        $input = $this->body($request);
+
+        $supplierId = (int) ($input['supplier_id'] ?? 0);
+        $amount = trim((string) ($input['amount'] ?? ''));
+        $paymentDate = $this->paymentDate($input['payment_date'] ?? '');
+        $methodId = trim((string) ($input['payment_method_id'] ?? ''));
+        $note = trim((string) ($input['note'] ?? ''));
+
+        if ($supplierId <= 0) {
+            return Json::fail('Please select a supplier.', ['supplier_id' => 'Required'], Json::INVALID);
+        }
+
+        if (!is_numeric($amount) || (float) $amount <= 0) {
+            return Json::fail('Please enter a valid amount.', ['amount' => 'Invalid'], Json::INVALID);
+        }
+
+        if ($paymentDate === '') {
+            return Json::fail('Please enter a valid payment date.', ['payment_date' => 'Invalid'], Json::INVALID);
+        }
+
+        $supplier = $this->suppliers->find($supplierId);
+
+        if ($supplier === null) {
+            return Json::fail('That supplier no longer exists.', [], Json::NOT_FOUND);
+        }
+
+        $methodName = '';
+
+        if ($methodId !== '') {
+            foreach ($this->suppliers->paymentMethods() as $method) {
+                if ((string) $method['id'] === $methodId) {
+                    $methodName = (string) $method['name'];
+
+                    break;
+                }
+            }
+        }
+
+        $ledgerId = $this->suppliers->postEntry([
+            'supplier_id' => $supplierId,
+            'entry_type' => 'credit',
+            'amount' => round((float) $amount, 2),
+            'payment_method_id' => $methodId === '' ? null : (int) $methodId,
+            'payment_method_name' => $methodName,
+            'reference_id' => null,
+            'note' => $note,
+            'payment_date' => $paymentDate,
+            'created_user_id' => $user->id,
+            'created_datetime' => date('Y-m-d H:i:s'),
+        ]);
+
+        if ($ledgerId <= 0) {
+            return Json::fail('The payment could not be saved. Please try again.', [], Json::SERVER_ERROR);
+        }
+
+        // A receipt number the shop can quote back to the supplier.
+        $reference = 'SPY' . str_pad((string) $ledgerId, 6, '0', STR_PAD_LEFT);
+        $this->suppliers->updateLedgerReference($ledgerId, $reference);
+
+        return Json::ok(
+            ['receipt' => $this->suppliers->paymentReceipt($ledgerId)],
+            'Supplier payment saved.',
+            [],
+            null,
             Json::CREATED
         );
     }
@@ -312,6 +556,38 @@ final class SupplierController extends AbstractController
         }
 
         return null;
+    }
+
+    /**
+     * The business date of a payment as Y-m-d — today when the field was left blank.
+     * A future date is not a payment, it is a typo, so it comes back as `''` for the
+     * caller to reject rather than polluting the statement.
+     */
+    private function paymentDate(mixed $value): string
+    {
+        $raw = trim((string) $value);
+
+        if ($raw === '') {
+            return date('Y-m-d');
+        }
+
+        $ts = strtotime($raw);
+
+        if ($ts === false) {
+            return '';
+        }
+
+        $date = date('Y-m-d', $ts);
+
+        return $date > date('Y-m-d') ? '' : $date;
+    }
+
+    private function cssVersion(): string
+    {
+        $path = $this->assetDir . '/css/app.css';
+        $mtime = @filemtime($path);
+
+        return $mtime === false ? '0' : (string) $mtime;
     }
 
     /** `suppliers.tax` is a DOUBLE: a blank box is 0, never `''` (1366 otherwise). */

@@ -12,6 +12,78 @@
     const A = window.APP || {};
 
     document.addEventListener('alpine:init', function () {
+        /* ------------------------------------------------- the supplier statement */
+
+        // x-data="supplierLedger({supplierId, balance, currency, today})"
+        Alpine.data('supplierLedger', function (config) {
+            const cfg = config || {};
+            const currency = cfg.currency || '';
+
+            return {
+                amount: '',
+                methodId: '',
+                note: '',
+                // The money usually moves today, so today is the default answer.
+                payDate: cfg.today || '',
+                saving: false,
+                receipt: null,
+
+                get fullBalance() {
+                    const balance = Number(cfg.balance || 0);
+
+                    return (balance > 0 ? balance : 0).toFixed(2);
+                },
+
+                money(value) {
+                    return currency + ' ' + Number(value || 0).toFixed(2);
+                },
+
+                toast(message, kind) {
+                    const root = document.querySelector('[x-data^="shell"]');
+
+                    if (root) {
+                        try {
+                            Alpine.$data(root).toast(message, kind || 'ok');
+                        } catch (e) { /* the shell is not on this page in a print window */ }
+                    }
+                },
+
+                async submit() {
+                    if (this.saving) { return; }
+
+                    this.saving = true;
+
+                    try {
+                        const res = await window.App.requestEnvelope('/api/supplier-payments', {
+                            method: 'POST',
+                            headers: { 'X-CSRF-Token': (window.APP || {}).csrf || '' },
+                            body: {
+                                supplier_id: String(cfg.supplierId || 0),
+                                amount: this.amount,
+                                payment_method_id: this.methodId,
+                                payment_date: this.payDate,
+                                note: this.note
+                            }
+                        });
+
+                        this.receipt = (res.data && res.data.receipt) ? res.data.receipt : null;
+                        this.amount = '';
+                        this.note = '';
+                        this.toast(res.message || 'Saved.', 'ok');
+                    } catch (err) {
+                        this.toast(err.message || 'Error', 'error');
+                    }
+
+                    this.saving = false;
+                },
+
+                // Reload so the statement and the balance show the entry just posted.
+                finish() {
+                    window.location.reload();
+                }
+            };
+        });
+
         // The list uses x-data="supplierList()" so the delete handler has a home.
         Alpine.data('supplierList', function () {
             return {

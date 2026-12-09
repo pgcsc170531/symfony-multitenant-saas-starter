@@ -14,6 +14,9 @@ services:
     App\Controller\:
         resource: '../src/Controller/'
         tags: ['controller.service_arguments']
+        # A print window is not the shell, so it versions the stylesheet itself.
+        bind:
+            string $assetDir: '%kernel.project_dir%/public/assets'
 
     # The software's own mark. Never the client's business name (AGENTS.md §7.6).
     App\Http\AppPayload:

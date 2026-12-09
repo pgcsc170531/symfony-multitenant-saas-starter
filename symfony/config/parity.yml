@@ -252,7 +252,7 @@ ci3:
   setting/roles: screen
   setting/save_business_profile: screen
   setting/save_role: screen
-  setting/submit_supplier_payment: screen
+  setting/submit_supplier_payment: retired
   setting/supplier_ledger: screen
   setting/suppliers: screen
   setting/system_setting: screen
@@ -376,6 +376,7 @@ symfony:
   - /api/shell
   - /api/stock-take/apply
   - /api/stock-take/count
+  - /api/supplier-payments
   - /api/suppliers
   - '/api/suppliers/{id}'
   - '/api/suppliers/{id}'
@@ -412,6 +413,8 @@ symfony:
   - /reports/daily_stock
   - /setting/addsupplier
   - /setting/editsupplier
+  - /setting/print_supplier_receipt
+  - /setting/supplier_ledger
   - /setting/suppliers
   - /shell-demo
   - /stock_take
@@ -441,3 +444,4 @@ moved:
   setting/updatesupplier: '/api/suppliers/{id}'
   setting/deletesupplier: '/api/suppliers/{id}'
   purchase_order/product_report_json: /api/purchase-orders/product-report
+  setting/submit_supplier_payment: /api/supplier-payments

@@ -187,6 +187,195 @@ final class SupplierRepository
     }
 
     /** @param array<string,mixed> $data */
+    /* ----------------------------------------------------------------- ledger */
+
+    /**
+     * One supplier's statement, oldest first — the order the shop reads it in, and
+     * the only order in which a running balance makes sense.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public function entries(int $supplierId): array
+    {
+        if (!$this->ledgerReady()) {
+            return [];
+        }
+
+        return $this->db()->fetchAllAssociative(
+            'SELECT l.*, u.fullname AS created_by_name
+               FROM supplier_ledger l
+          LEFT JOIN users u ON u.id = l.created_user_id
+              WHERE l.supplier_id = ?
+           ORDER BY l.id ASC',
+            [$supplierId]
+        );
+    }
+
+    /**
+     * The date to SHOW for a ledger row: the business date the money moved when it
+     * was recorded (db_upgrade_036), otherwise the day the row was written.
+     *
+     * @param array<string,mixed> $row
+     */
+    public function rowDate(array $row): string
+    {
+        $paid = (string) ($row['payment_date'] ?? '');
+
+        if ($paid !== '' && $paid !== '0000-00-00') {
+            return $paid;
+        }
+
+        return (string) ($row['created_datetime'] ?? '');
+    }
+
+    /**
+     * Does this installation store the payment's business date yet?
+     */
+    public function paymentDateReady(): bool
+    {
+        try {
+            $this->db()->fetchOne('SELECT payment_date FROM supplier_ledger LIMIT 1');
+        } catch (\Throwable) {
+            return false;
+        }
+
+        return true;
+    }
+
+    /** What we still owe ONE supplier (negative = we overpaid them). */
+    public function balance(int $supplierId): float
+    {
+        if (!$this->ledgerReady()) {
+            return 0.0;
+        }
+
+        $value = $this->db()->fetchOne(
+            "SELECT COALESCE(SUM(CASE WHEN entry_type = 'debit' THEN amount ELSE -amount END), 0)
+               FROM supplier_ledger WHERE supplier_id = ?",
+            [$supplierId]
+        );
+
+        return round((float) $value, 2);
+    }
+
+    /** @return list<array<string,mixed>> the payment methods a payment may name */
+    public function paymentMethods(): array
+    {
+        return $this->db()->fetchAllAssociative(
+            "SELECT id, name FROM payment_method WHERE status = '1' ORDER BY name ASC"
+        );
+    }
+
+    /**
+     * THE funnel for every supplier ledger write: the row goes in, then the balance
+     * it produced is FROZEN onto it, so an old statement never changes because
+     * something happened later.
+     *
+     * @param array<string,mixed> $data
+     *
+     * @return int the new supplier_ledger.id, or 0 when it could not be written
+     */
+    public function postEntry(array $data): int
+    {
+        if (!$this->ledgerReady()) {
+            return 0;
+        }
+
+        $supplierId = (int) ($data['supplier_id'] ?? 0);
+
+        if ($supplierId <= 0) {
+            return 0;
+        }
+
+        if (!isset($data['entry_type']) || !\in_array($data['entry_type'], ['debit', 'credit'], true)) {
+            $data['entry_type'] = 'debit';
+        }
+
+        if (empty($data['created_datetime'])) {
+            $data['created_datetime'] = date('Y-m-d H:i:s');
+        }
+
+        // Not every installation has run db_upgrade_036 yet; drop the answer when
+        // the column is not there rather than failing the insert.
+        if (!empty($data['payment_date']) && !$this->paymentDateReady()) {
+            unset($data['payment_date']);
+        }
+
+        $db = $this->db();
+        $db->insert('supplier_ledger', $data);
+        $id = (int) $db->lastInsertId();
+
+        if ($id > 0) {
+            $db->update('supplier_ledger', ['balance_after' => $this->balance($supplierId)], ['id' => $id]);
+        }
+
+        return $id;
+    }
+
+    /**
+     * The receipt payload for a supplier payment — the exact shape the ledger screen
+     * and the printed slip consume, built from the ledger row itself so a payment
+     * taken at receive time and one taken here print identical slips.
+     *
+     * @return array<string,mixed>|null
+     */
+    public function paymentReceipt(int $ledgerId): ?array
+    {
+        $row = $this->entry($ledgerId);
+
+        if ($row === null) {
+            return null;
+        }
+
+        return [
+            'id' => (int) $row['id'],
+            'reference' => (string) $row['reference_id'],
+            'supplier_id' => (int) $row['supplier_id'],
+            'supplier_name' => (string) ($row['supplier_name'] ?? ''),
+            'amount_paid' => round((float) $row['amount'], 2),
+            'balance' => round((float) $row['balance_after'], 2),
+            'payment_method' => (string) $row['payment_method_name'],
+            'received_by' => (string) ($row['created_by_name'] ?? ''),
+            'payment_date' => substr($this->rowDate($row), 0, 10),
+            'datetime' => (string) $row['created_datetime'],
+            'receipt_url' => '/setting/print_supplier_receipt?id=' . (int) $row['id'],
+        ];
+    }
+
+    /**
+     * One ledger row with its supplier and the person who recorded it.
+     *
+     * @return array<string,mixed>|null
+     */
+    public function entry(int $ledgerId): ?array
+    {
+        if (!$this->ledgerReady()) {
+            return null;
+        }
+
+        $row = $this->db()->fetchAssociative(
+            'SELECT l.*, s.name AS supplier_name, u.fullname AS created_by_name
+               FROM supplier_ledger l
+          LEFT JOIN suppliers s ON s.id = l.supplier_id
+          LEFT JOIN users u ON u.id = l.created_user_id
+              WHERE l.id = ?
+              LIMIT 1',
+            [$ledgerId]
+        );
+
+        return $row === false ? null : $row;
+    }
+
+    /** Give a payment its receipt number (`SPY000123`) once the row exists. */
+    public function updateLedgerReference(int $ledgerId, string $reference): void
+    {
+        if ($ledgerId <= 0 || !$this->ledgerReady()) {
+            return;
+        }
+
+        $this->db()->update('supplier_ledger', ['reference_id' => $reference], ['id' => $ledgerId]);
+    }
+
     public function insert(array $data): int
     {
         $this->db()->insert('suppliers', $data);
