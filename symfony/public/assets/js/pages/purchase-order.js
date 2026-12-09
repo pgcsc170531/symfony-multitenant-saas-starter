@@ -153,6 +153,116 @@
             };
         });
 
+        /* --------------------------------------------------- return purchase orders */
+
+        // x-data="returnPoForm({currency})" — type the PO number, load its lines,
+        // choose what came back, submit. Nothing is written until submit succeeds.
+        Alpine.data('returnPoForm', function (config) {
+            const cfg = config || {};
+
+            return {
+                poNumber: '',
+                order: null,
+                items: [],
+                note: '',
+                loading: false,
+                saving: false,
+                currency: cfg.currency || '',
+
+                toast(message, kind) {
+                    const root = document.querySelector('[x-data^="shell"]');
+
+                    if (root) {
+                        try {
+                            Alpine.$data(root).toast(message, kind || 'ok');
+                        } catch (e) { /* no shell in this window */ }
+                    }
+                },
+
+                money(value) {
+                    return Number(value || 0).toLocaleString(undefined, {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2
+                    });
+                },
+
+                returnTotal() {
+                    return this.items.reduce(function (sum, item) {
+                        return sum + (Number(item.cost) || 0) * (Number(item.return_qty) || 0);
+                    }, 0);
+                },
+
+                async retrieve() {
+                    if (!this.poNumber.trim()) {
+                        this.toast(A.strings?.enter_po_number || 'Enter the PO number', 'error');
+                        return;
+                    }
+
+                    this.loading = true;
+
+                    try {
+                        const data = await window.App.request(
+                            '/api/purchase-orders/lookup?po_number=' + encodeURIComponent(this.poNumber.trim())
+                        );
+
+                        this.order = data;
+                        this.items = (data.items || []).map(function (item) {
+                            return {
+                                id: item.id,
+                                product_code: item.product_code,
+                                product_name: item.product_name,
+                                received_qty: Number(item.received_qty) || 0,
+                                cost: Number(item.cost) || 0,
+                                return_qty: 0
+                            };
+                        });
+                    } catch (err) {
+                        this.order = null;
+                        this.items = [];
+                        this.toast(err.message, 'error');
+                    }
+
+                    this.loading = false;
+                },
+
+                async submit() {
+                    if (!this.order) {
+                        this.toast(A.strings?.enter_po_number || 'Enter the PO number', 'error');
+                        return;
+                    }
+
+                    const chosen = this.items
+                        .filter(function (item) { return Number(item.return_qty) > 0; })
+                        .map(function (item) {
+                            return { code: item.product_code, qty: item.return_qty, cost: item.cost };
+                        });
+
+                    if (chosen.length === 0) {
+                        this.toast(A.strings?.enter_return_qty || 'Enter a return quantity', 'error');
+                        return;
+                    }
+
+                    this.saving = true;
+
+                    try {
+                        const res = await window.App.requestEnvelope('/api/purchase-orders/returns', {
+                            method: 'POST',
+                            headers: { 'X-CSRF-Token': (window.APP || {}).csrf || '' },
+                            body: { orig_po_id: this.order.id, note: this.note, items: chosen }
+                        });
+
+                        this.toast(res.message || 'Saved.', 'ok');
+                        window.setTimeout(function () {
+                            window.location.href = res.redirect || '/purchase_order/return_po_view';
+                        }, 900);
+                    } catch (err) {
+                        this.toast(err.message, 'error');
+                        this.saving = false;
+                    }
+                }
+            };
+        });
+
         /* --------------------------------------------------------------- reports */
 
         Alpine.data('poReport', function (config) {

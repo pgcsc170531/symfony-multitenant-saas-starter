@@ -1,0 +1,97 @@
+{% extends 'layout.html.twig' %}
+{% set t = strings %}
+
+{% block content %}
+<div class="w-full" x-data="returnPoForm({{ { currency: currency }|json_encode|e('html_attr') }})">
+
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h1 class="text-xl font-bold text-gray-900">{{ t.return_purchase_order }}</h1>
+        <a href="/purchase_order/return_po_view"
+           class="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">{{ t.back }}</a>
+    </div>
+
+    <!-- Find the order -->
+    <div class="mb-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+        <label class="mb-1 block text-sm font-medium text-gray-700" for="po-number">{{ t.enter_po_number }}</label>
+        <div class="flex flex-col gap-2 sm:flex-row">
+            <input id="po-number" type="text" x-model="poNumber" @keydown.enter="retrieve()"
+                   autocomplete="off"
+                   class="w-full max-w-sm rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-gray-500 focus:outline-none" />
+            <button type="button" @click="retrieve()" :disabled="loading"
+                    class="rounded-lg bg-accent px-5 py-2.5 text-sm font-semibold text-white hover:bg-accent-dark disabled:opacity-50">
+                <span x-show="!loading">{{ t.search }}</span>
+                <span x-show="loading" x-cloak>{{ t.loading }}</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- The order, once found -->
+    <div x-show="order" x-cloak class="mb-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div>
+                <div class="text-xs font-medium uppercase tracking-wide text-gray-500">{{ t.suppliers }}</div>
+                <div class="mt-1 text-sm font-semibold text-gray-900" x-text="order ? order.supplier_name : ''"></div>
+            </div>
+            <div>
+                <div class="text-xs font-medium uppercase tracking-wide text-gray-500">{{ t.outlets }}</div>
+                <div class="mt-1 text-sm font-semibold text-gray-900" x-text="order ? order.outlet_name : ''"></div>
+            </div>
+            <div>
+                <div class="text-xs font-medium uppercase tracking-wide text-gray-500">{{ t.purchase_order_number }}</div>
+                <div class="mt-1 text-sm font-semibold text-gray-900" x-text="order ? order.po_number : ''"></div>
+            </div>
+        </div>
+
+        <div class="mt-4 overflow-x-auto">
+            <table class="min-w-full divide-y divide-gray-200 text-sm">
+                <thead class="bg-gray-50 text-left text-xs font-medium uppercase tracking-wide text-gray-500">
+                    <tr>
+                        <th class="px-4 py-3">{{ t.product_code }}</th>
+                        <th class="px-4 py-3">{{ t.product_name }}</th>
+                        <th class="px-4 py-3 text-right">{{ t.received_quantity }}</th>
+                        <th class="px-4 py-3 text-right">{{ t.each_cost }}</th>
+                        <th class="px-4 py-3">{{ t.return_qty }}</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    <template x-for="item in items" :key="item.id">
+                        <tr>
+                            <td class="px-4 py-3 font-medium text-gray-900" x-text="item.product_code"></td>
+                            <td class="px-4 py-3 text-gray-900" x-text="item.product_name"></td>
+                            <td class="px-4 py-3 text-right text-gray-900" x-text="item.received_qty"></td>
+                            <td class="px-4 py-3 text-right">
+                                <input type="number" step="0.01" min="0" x-model.number="item.cost"
+                                       class="w-28 rounded-lg border border-gray-300 px-2 py-1.5 text-right text-sm focus:border-gray-500 focus:outline-none" />
+                            </td>
+                            <td class="px-4 py-3">
+                                <input type="number" min="0" :max="item.received_qty" x-model.number="item.return_qty"
+                                       class="w-24 rounded-lg border border-gray-300 px-2 py-1.5 text-sm focus:border-gray-500 focus:outline-none" />
+                            </td>
+                        </tr>
+                    </template>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="mt-4 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div class="w-full sm:w-72">
+                <label class="mb-1 block text-sm font-medium text-gray-700" for="return-note">{{ t.note }}</label>
+                <input id="return-note" type="text" maxlength="250" x-model="note"
+                       class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-gray-500 focus:outline-none" />
+            </div>
+            <div class="text-right">
+                <div class="text-xs font-medium uppercase tracking-wide text-gray-500">{{ t.return_po_amount }}</div>
+                <div class="text-2xl font-bold text-gray-900">{{ currency }} <span x-text="money(returnTotal())"></span></div>
+            </div>
+        </div>
+
+        <div class="mt-4 flex justify-end gap-2">
+            <button type="button" @click="submit()" :disabled="saving"
+                    class="rounded-lg bg-accent px-6 py-3 text-sm font-semibold text-white hover:bg-accent-dark disabled:opacity-50">
+                <span x-show="!saving">{{ t.submit }}</span>
+                <span x-show="saving" x-cloak>{{ t.loading }}</span>
+            </button>
+        </div>
+    </div>
+</div>
+{% endblock %}

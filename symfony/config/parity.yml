@@ -166,7 +166,7 @@ ci3:
   purchase_order/deletepoitem: screen
   purchase_order/editpo: screen
   purchase_order/exportpurchaseorder: screen
-  purchase_order/get_po_json: screen
+  purchase_order/get_po_json: retired
   purchase_order/index: screen
   purchase_order/insertnewpo: retired
   purchase_order/insertreturnpo: screen
@@ -361,9 +361,11 @@ symfony:
   - '/api/products/{id}'
   - '/api/products/{id}'
   - /api/purchase-orders
+  - /api/purchase-orders/lookup
   - /api/purchase-orders/product-report
   - /api/purchase-orders/products
   - /api/purchase-orders/report
+  - /api/purchase-orders/returns
   - '/api/purchase-orders/{id}'
   - '/api/purchase-orders/{id}'
   - '/api/purchase-orders/{id}/receive'
@@ -409,6 +411,9 @@ symfony:
   - /purchase_order/product_report
   - /purchase_order/receivepo
   - /purchase_order/report
+  - /purchase_order/return_po_view
+  - /purchase_order/return_purchase_order
+  - /purchase_order/return_viewpo
   - /purchase_order/viewpo
   - /reports/daily_stock
   - /setting/addsupplier
@@ -445,3 +450,4 @@ moved:
   setting/deletesupplier: '/api/suppliers/{id}'
   purchase_order/product_report_json: /api/purchase-orders/product-report
   setting/submit_supplier_payment: /api/supplier-payments
+  purchase_order/get_po_json: /api/purchase-orders/lookup

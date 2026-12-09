@@ -459,6 +459,273 @@ final class PurchaseOrderRepository
         ];
     }
 
+    /* ------------------------------------------------------ return purchase orders */
+
+    /**
+     * Purchase orders that can still be returned: something of theirs actually
+     * arrived (`received_qty > 0`). A return corrects goods that came in.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public function returnableOrders(): array
+    {
+        return $this->db()->fetchAllAssociative(
+            "SELECT po.id, po.po_number, po.supplier_name, po.outlet_name, po.po_date,
+                    po.outlet_id, po.supplier_id
+               FROM purchase_order po
+              WHERE EXISTS (SELECT 1 FROM purchase_order_items i
+                             WHERE i.po_id = po.id AND i.received_qty > 0)
+           ORDER BY po.id DESC"
+        );
+    }
+
+    /**
+     * One purchase order looked up by its NUMBER — what the return screen asks for
+     * when the operator types the slip's number.
+     *
+     * @return array<string,mixed>|null
+     */
+    public function findByPoNumber(string $poNumber): ?array
+    {
+        $row = $this->db()->fetchAssociative(
+            'SELECT * FROM purchase_order WHERE po_number = ? LIMIT 1',
+            [$poNumber]
+        );
+
+        return $row === false ? null : $row;
+    }
+
+    /** @return list<array<string,mixed>> one return order's lines */
+    public function returnItems(int $returnId): array
+    {
+        return $this->db()->fetchAllAssociative(
+            'SELECT rpi.*, p.name AS product_name
+               FROM return_purchase_order_items rpi
+          LEFT JOIN products p ON p.code = rpi.product_code
+              WHERE rpi.po_id = ?
+           ORDER BY rpi.id ASC',
+            [$returnId]
+        );
+    }
+
+    /** @return array<string,mixed>|null */
+    public function findReturn(int $id): ?array
+    {
+        $row = $this->db()->fetchAssociative('SELECT * FROM return_purchases WHERE id = ? LIMIT 1', [$id]);
+
+        return $row === false ? null : $row;
+    }
+
+    /** @return list<array<string,mixed>> */
+    public function returnPage(int $limit, int $offset): array
+    {
+        return $this->db()->fetchAllAssociative(
+            'SELECT * FROM return_purchases ORDER BY id DESC LIMIT ' . max(1, $limit) . ' OFFSET ' . max(0, $offset)
+        );
+    }
+
+    public function returnCount(): int
+    {
+        return (int) $this->db()->fetchOne('SELECT COUNT(*) FROM return_purchases');
+    }
+
+    /** The value of every return in scope, for the list footer (not just this page). */
+    public function returnTotal(): float
+    {
+        return round((float) $this->db()->fetchOne('SELECT COALESCE(SUM(grandTotal), 0) FROM return_purchases'), 2);
+    }
+
+    /**
+     * A return number that cannot collide: `R-<original>`, then `-2`, `-3`, …
+     */
+    public function nextReturnNumber(string $originalPoNumber): string
+    {
+        $base = 'R-' . $originalPoNumber;
+        $candidate = $base;
+        $suffix = 2;
+
+        while (false !== $this->db()->fetchOne(
+            'SELECT id FROM return_purchases WHERE po_number = ? LIMIT 1',
+            [$candidate]
+        )) {
+            $candidate = $base . '-' . $suffix;
+            ++$suffix;
+        }
+
+        return $candidate;
+    }
+
+    /**
+     * Record a return of goods to the supplier.
+     *
+     * What the legacy code did, kept exactly:
+     *   • the return header is a snapshot of the original order's supplier/outlet;
+     *   • each returned line is written with the cost the operator confirmed;
+     *   • that same cost is written back onto the ORIGINAL order line and onto the
+     *     product's purchase price — a return is how this shop corrects a cost;
+     *   • the goods leave stock off the oldest inventory row.
+     *
+     * What it did NOT do, and is fixed here:
+     *   • it never stored the return's value, so every row on the return list read
+     *     0.00 although the create screen had shown a total. `grandTotal` is now
+     *     Σ(qty × cost), with `subTotal` the same and no tax (a return of goods is
+     *     not taxed again).
+     *   • it subtracted without a floor, so returning more than the shelf held
+     *     pushed stock negative. That is refused instead (409).
+     *
+     * @param  array<string,mixed>                                   $order    the original order
+     * @param  list<array{code:string,qty:float,cost:float}>          $lines
+     * @return array{id:int,po_number:string,grand_total:float}
+     */
+    public function createReturn(array $order, array $lines, string $note, int $userId): array
+    {
+        $db = $this->db();
+        $supplier = $this->supplierRow((int) $order['supplier_id']);
+        $outlet = $this->outletRow((int) $order['outlet_id']);
+        $poNumber = $this->nextReturnNumber((string) $order['po_number']);
+
+        $total = 0.0;
+
+        foreach ($lines as $line) {
+            $total += $line['qty'] * $line['cost'];
+        }
+
+        $total = round($total, 2);
+
+        $db->beginTransaction();
+
+        try {
+            $db->insert('return_purchases', [
+                'po_number' => $poNumber,
+                'discount_amount' => 0,
+                'discount_percentage' => '',
+                'subTotal' => $total,
+                'tax' => 0,
+                'grandTotal' => $total,
+                'supplier_id' => (int) $order['supplier_id'],
+                'supplier_tax' => (float) ($supplier['tax'] ?? 0),
+                'supplier_name' => (string) ($supplier['name'] ?? $order['supplier_name']),
+                'supplier_email' => (string) ($supplier['email'] ?? ''),
+                'supplier_address' => (string) ($supplier['address'] ?? ''),
+                'supplier_tel' => (string) ($supplier['tel'] ?? ''),
+                'supplier_fax' => (string) ($supplier['fax'] ?? ''),
+                'outlet_id' => (int) $order['outlet_id'],
+                'outlet_name' => (string) ($outlet['name'] ?? $order['outlet_name']),
+                'outlet_address' => (string) ($outlet['address'] ?? ''),
+                'outlet_contact' => (string) ($outlet['contact_number'] ?? ''),
+                'po_date' => date('Y-m-d'),
+                'attachment_file' => '',
+                'note' => $note,
+                'created_user_id' => $userId,
+                'created_datetime' => date('Y-m-d H:i:s'),
+                'updated_user_id' => 0,
+                'updated_datetime' => '0000-00-00 00:00:00',
+                'received_user_id' => 0,
+                'received_datetime' => '0000-00-00 00:00:00',
+                'status' => self::SENT,
+                'return_change' => '0.00',
+            ]);
+
+            $returnId = (int) $db->lastInsertId();
+
+            foreach ($lines as $line) {
+                $db->insert('return_purchase_order_items', [
+                    'po_id' => $returnId,
+                    'product_code' => $line['code'],
+                    'ordered_qty' => (int) $line['qty'],
+                    'received_qty' => 0,
+                    'cost' => $line['cost'],
+                    'price' => 0,
+                ]);
+
+                // The legacy rule: a return states what the goods really cost, and
+                // that answer is written back to the order line and the product.
+                if ($line['cost'] > 0) {
+                    if ((int) $order['id'] > 0) {
+                        $db->update(
+                            'purchase_order_items',
+                            ['cost' => $line['cost']],
+                            ['po_id' => (int) $order['id'], 'product_code' => $line['code']]
+                        );
+                    }
+
+                    $db->update('products', ['purchase_price' => $line['cost']], ['code' => $line['code']]);
+                }
+
+                $this->reduceStock($db, $line['code'], (int) $order['outlet_id'], (float) $line['qty']);
+            }
+
+            $db->commit();
+        } catch (\Throwable $e) {
+            $db->rollBack();
+
+            throw $e;
+        }
+
+        return ['id' => $returnId, 'po_number' => $poNumber, 'grand_total' => $total];
+    }
+
+    /**
+     * Take goods OFF the shelf, oldest row first, draining each row rather than
+     * letting one go negative. The controller has already refused a quantity the
+     * outlet does not hold, so this cannot silently lose stock.
+     */
+    private function reduceStock(\Doctrine\DBAL\Connection $db, string $code, int $outletId, float $qty): void
+    {
+        $remaining = $qty;
+
+        $rows = $db->fetchAllAssociative(
+            'SELECT id, qty FROM inventory WHERE product_code = ? AND outlet_id = ? ORDER BY id ASC',
+            [$code, $outletId]
+        );
+
+        foreach ($rows as $row) {
+            if ($remaining <= 0) {
+                break;
+            }
+
+            $current = (float) $row['qty'];
+
+            if ($current <= 0) {
+                continue;
+            }
+
+            $take = min($current, $remaining);
+
+            $db->update('inventory', ['qty' => $current - $take], ['id' => (int) $row['id']]);
+
+            $remaining -= $take;
+        }
+    }
+
+    /** @return array<string,mixed> */
+    private function supplierRow(int $id): array
+    {
+        $row = $this->db()->fetchAssociative('SELECT * FROM suppliers WHERE id = ? LIMIT 1', [$id]);
+
+        return $row === false ? [] : $row;
+    }
+
+    /** @return array<string,mixed> */
+    private function outletRow(int $id): array
+    {
+        $row = $this->db()->fetchAssociative('SELECT * FROM outlets WHERE id = ? LIMIT 1', [$id]);
+
+        return $row === false ? [] : $row;
+    }
+
+    /**
+     * How many of a product this outlet actually holds — the ceiling a return may
+     * not exceed (a return of goods you do not have would leave stock negative).
+     */
+    public function availableAt(string $code, int $outletId): float
+    {
+        return (float) $this->db()->fetchOne(
+            'SELECT COALESCE(SUM(qty), 0) FROM inventory WHERE product_code = ? AND outlet_id = ?',
+            [$code, $outletId]
+        );
+    }
+
     /* ----------------------------------------------------------------- reports */
 
     /**

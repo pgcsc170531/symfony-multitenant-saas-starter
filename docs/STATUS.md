@@ -1121,6 +1121,55 @@ card, the form stays one column.
 Still CodeIgniter and handed over by the fallback: return purchase orders and the PO
 print window.
 
+### 2.38 Return purchase orders: goods going back to the supplier
+
+`/purchase_order/return_po_view`, `/purchase_order/return_purchase_order` and
+`/purchase_order/return_viewpo` are Symfony's, with `GET /api/purchase-orders/lookup`
+(find an order by number) and `POST /api/purchase-orders/returns`.
+
+The list is the register of everything already returned: number, supplier, date, value,
+status, view. The entry screen asks for **one thing first** — the purchase order number
+— then shows that order's lines with what was received and the cost, and lets the
+operator type the quantity coming back and correct the cost if the invoice was wrong.
+The return total updates as they type. The detail screen is the record of one return.
+
+The return number is derived, never invented: `R-<original>` and then `-2`, `-3` … on a
+collision, so the link back to the order is readable on paper.
+
+**Two legacy holes closed, one legacy rule kept:**
+
+- The legacy insert never stored the return's value — `subTotal`, `tax` and `grandTotal`
+  were written as `0.00` — so the list's "Return PO Amount" read 0.00 on every row even
+  though the create screen had shown a total. The value is now `Σ(qty × cost)`, with no
+  tax (goods going back are not taxed again). The detail screen shows the line values as
+  well.
+- The legacy code subtracted the quantity with no floor, so returning more than the
+  shelf held pushed stock **negative**. It is now refused: more than was received on the
+  order → 409 "You cannot return more of DEMO001 than was received on this order.";
+  more than the outlet holds → 409 naming how many there are. Stock is also taken off
+  oldest-first, draining each row, instead of letting one row go negative.
+- **Kept on purpose:** a return states what the goods actually cost, and that cost is
+  written back onto the original order line *and* onto the product's purchase price —
+  that is how this shop corrects a cost it got wrong. Only when a cost is supplied, and
+  never touching the order's own totals.
+
+Verified end to end: order `ZZRET1` (DEMO001 ×2, received at cost 1,000) → return 1 at
+cost 900 with a note → return list shows `R-ZZRET1 … 09-12-2026 … 900.00 … Success`,
+total 900.00; detail shows 1 × 900.00 = 900.00; `return_purchases` has
+`subTotal/grandTotal 900.00`, `tax 0.00`, `status 2`; the order line and the product both
+carry cost 900.00; stock fell 98 → 97. Guard exercised first with 3 units → 409. Unknown
+order number → 404, missing number → 422, POST with no order → 404. Test rows were then
+deleted and the price and stock restored (purchase price 1,000, stock 96).
+360/390/414 on all three screens: no page scroll sideways.
+
+**One button deliberately not ported:** the legacy return screen carried a per-line
+"Delete" that removed that line from the *original* purchase order — destroying its
+cost, its received quantity and its payable from what looks like a return screen, with
+only a `confirm()`. Returns never needed it; deleting a line belongs on the order itself,
+where Symfony already guards it. Everything else on the screen is unchanged.
+
+Still CodeIgniter and handed over by the fallback: the PO print window.
+
 ---
 
 ## 3. Per-controller coverage (`AGENTS.md` §9)

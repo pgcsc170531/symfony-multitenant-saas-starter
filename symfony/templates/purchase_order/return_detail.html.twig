@@ -1,0 +1,81 @@
+{% extends 'layout.html.twig' %}
+{% set t = strings %}
+
+{% block content %}
+<div class="w-full">
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h1 class="text-xl font-bold text-gray-900">{{ t.return_purchase_order }}</h1>
+        <a href="/purchase_order/return_po_view"
+           class="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">{{ t.back }}</a>
+    </div>
+
+    <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div>
+                <span class="text-xs font-medium uppercase tracking-wide text-gray-500">{{ t.return_po_number }}</span>
+                <div class="font-medium text-gray-900">{{ return.po_number }}</div>
+            </div>
+            <div>
+                <span class="text-xs font-medium uppercase tracking-wide text-gray-500">{{ t.outlets }}</span>
+                <div class="font-medium text-gray-900">{{ return.outlet_name }}</div>
+            </div>
+            <div>
+                <span class="text-xs font-medium uppercase tracking-wide text-gray-500">{{ t.suppliers }}</span>
+                <div class="font-medium text-gray-900">{{ return.supplier_name }}</div>
+            </div>
+            <div>
+                <span class="text-xs font-medium uppercase tracking-wide text-gray-500">{{ t.created_date }}</span>
+                <div class="font-medium text-gray-900">{{ shown_date }}</div>
+            </div>
+            <div class="sm:col-span-2">
+                <span class="text-xs font-medium uppercase tracking-wide text-gray-500">{{ t.note }}</span>
+                <div class="font-medium text-gray-900">{{ return.note }}</div>
+            </div>
+            <div>
+                <span class="text-xs font-medium uppercase tracking-wide text-gray-500">{{ t.status }}</span>
+                <div>
+                    <span class="mt-1 inline-flex rounded-full px-3 py-1 text-xs font-medium
+                        {{ return.status == 1 ? 'bg-gray-100 text-gray-700' : (return.status == 2 ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700') }}">
+                        {% if return.status == 1 %}{{ t.created }}{% elseif return.status == 2 %}{{ t.success_status }}{% else %}{{ t.received_instock }}{% endif %}
+                    </span>
+                </div>
+            </div>
+            <div>
+                <span class="text-xs font-medium uppercase tracking-wide text-gray-500">{{ t.return_po_amount }}</span>
+                <div class="text-xl font-bold text-gray-900">{{ currency }} {{ return.grandTotal|number_format(2) }}</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="mt-4 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-gray-200 text-sm">
+                <thead class="bg-gray-50 text-left text-xs font-medium uppercase tracking-wide text-gray-500">
+                    <tr>
+                        <th class="px-4 py-3">{{ t.product_code }}</th>
+                        <th class="px-4 py-3">{{ t.product_name }}</th>
+                        <th class="px-4 py-3 text-right">{{ t.return_qty }}</th>
+                        <th class="px-4 py-3 text-right">{{ t.each_cost }} ({{ currency }})</th>
+                        <th class="px-4 py-3 text-right">{{ t.total }} ({{ currency }})</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    {% for item in items %}
+                        <tr>
+                            <td class="px-4 py-3 font-medium text-gray-900">{{ item.product_code }}</td>
+                            <td class="px-4 py-3 text-gray-600">{{ item.product_name }}</td>
+                            <td class="px-4 py-3 text-right text-gray-900">{{ item.ordered_qty }}</td>
+                            <td class="px-4 py-3 text-right text-gray-900">{{ item.cost|number_format(2) }}</td>
+                            <td class="px-4 py-3 text-right font-medium text-gray-900">{{ (item.cost * item.ordered_qty)|number_format(2) }}</td>
+                        </tr>
+                    {% else %}
+                        <tr>
+                            <td colspan="5" class="px-4 py-8 text-center text-gray-400">{{ t.no_match_found }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

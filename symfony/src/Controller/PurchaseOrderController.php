@@ -51,6 +51,11 @@ final class PurchaseOrderController extends AbstractController
         'end_date', 'get_report', 'reset', 'purchase_product_report',
         'sales_price', 'last_received', 'total_sales_value', 'total_cost',
         'received_quantity', 'unit_cost', 'all',
+
+        // return purchase orders
+        'return_purchase_order', 'return_po_number', 'return_po_amount',
+        'add_return_po', 'enter_po_number', 'return_qty', 'enter_return_qty',
+        'success_status', 'delete',
     ];
 
     public function __construct(
@@ -331,6 +336,281 @@ final class PurchaseOrderController extends AbstractController
         ]);
 
         return $this->csrf->attach($response, $token);
+    }
+
+    /* ------------------------------------------------------ return purchase orders */
+
+    /**
+     * Every return already recorded. Same list as the legacy screen: number,
+     * supplier, date, value, status, view.
+     */
+    #[Route('/purchase_order/return_po_view', name: 'purchase_order_return_list', methods: ['GET'])]
+    public function returnList(Request $request): Response
+    {
+        $user = $this->requireUser($request);
+
+        if ($user instanceof Response) {
+            return $user;
+        }
+
+        if (!$this->canReturn($user)) {
+            return $this->forbidden();
+        }
+
+        $perPage = $this->setting->perPage();
+        $page = max(1, (int) $request->query->get('page', 1));
+        $rows = $this->orders->returnPage($perPage, ($page - 1) * $perPage);
+        $total = $this->orders->returnCount();
+        $dateFormat = (string) $this->setting->get('datetime_format', 'Y-m-d');
+
+        $presented = array_map(function (array $row) use ($dateFormat): array {
+            $stamp = strtotime((string) $row['po_date']);
+            $row['shown_date'] = $stamp === false ? (string) $row['po_date'] : date($dateFormat, $stamp);
+
+            return $row;
+        }, $rows);
+
+        $token = $this->csrf->token($request);
+        $data = $this->shell($user, 'return_purchase_order', $token);
+
+        $response = $this->render('purchase_order/return_list.html.twig', $data + [
+            'app_json' => json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            'rows' => $presented,
+            'page' => $page,
+            'page_count' => max(1, (int) ceil($total / $perPage)),
+            'total' => $total,
+            'grand_total' => $this->orders->returnTotal(),
+            'currency' => $this->setting->currencySymbol(),
+        ]);
+
+        return $this->csrf->attach($response, $token);
+    }
+
+    /**
+     * The return entry screen: type the purchase order number, pick what came back,
+     * correct the cost if it was wrong, submit.
+     */
+    #[Route('/purchase_order/return_purchase_order', name: 'purchase_order_return_create', methods: ['GET'])]
+    public function returnCreate(Request $request): Response
+    {
+        $user = $this->requireUser($request);
+
+        if ($user instanceof Response) {
+            return $user;
+        }
+
+        if (!$this->canReturn($user)) {
+            return $this->forbidden();
+        }
+
+        $token = $this->csrf->token($request);
+        $data = $this->shell($user, 'return_purchase_order', $token);
+
+        $response = $this->render('purchase_order/return_form.html.twig', $data + [
+            'app_json' => json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            'currency' => $this->setting->currencySymbol(),
+        ]);
+
+        return $this->csrf->attach($response, $token);
+    }
+
+    #[Route('/purchase_order/return_viewpo', name: 'purchase_order_return_detail', methods: ['GET'])]
+    public function returnDetail(Request $request): Response
+    {
+        $user = $this->requireUser($request);
+
+        if ($user instanceof Response) {
+            return $user;
+        }
+
+        if (!$this->canReturn($user)) {
+            return $this->forbidden();
+        }
+
+        $id = (int) $request->query->get('id', '0');
+        $return = $id > 0 ? $this->orders->findReturn($id) : null;
+
+        if ($return === null) {
+            return $this->redirect('/purchase_order/return_po_view');
+        }
+
+        $dateFormat = (string) $this->setting->get('datetime_format', 'Y-m-d');
+        $stamp = strtotime((string) $return['po_date']);
+        $shownDate = $stamp === false ? (string) $return['po_date'] : date($dateFormat, $stamp);
+
+        $token = $this->csrf->token($request);
+        $data = $this->shell($user, 'return_purchase_order', $token);
+
+        $response = $this->render('purchase_order/return_detail.html.twig', $data + [
+            'app_json' => json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            'return' => $return,
+            'items' => $this->orders->returnItems($id),
+            'shown_date' => $shownDate,
+            'currency' => $this->setting->currencySymbol(),
+        ]);
+
+        return $this->csrf->attach($response, $token);
+    }
+
+    /**
+     * The order behind a typed PO number, with its lines — what the return screen
+     * loads before it will accept anything.
+     */
+    #[Route('/api/purchase-orders/lookup', name: 'api_purchase_order_lookup', methods: ['GET'])]
+    public function jsonLookup(Request $request): Response
+    {
+        $user = $this->requireUser($request);
+
+        if ($user instanceof Response) {
+            return Json::fail('Your session has ended. Sign in again to continue.', [], Json::UNAUTHENTICATED);
+        }
+
+        if (!$this->canReturn($user)) {
+            return Json::fail('You do not have permission to do that.', [], Json::FORBIDDEN);
+        }
+
+        $number = trim((string) $request->query->get('po_number', ''));
+
+        if ($number === '') {
+            return Json::fail('Please enter the Purchase Order Number.', ['po_number' => 'Required'], Json::INVALID);
+        }
+
+        $order = $this->orders->findByPoNumber($number);
+
+        if ($order === null) {
+            return Json::fail('No purchase order has that number.', [], Json::NOT_FOUND);
+        }
+
+        $lines = [];
+
+        foreach ($this->orders->items((int) $order['id']) as $item) {
+            $lines[] = [
+                'id' => (int) $item['id'],
+                'product_code' => (string) $item['product_code'],
+                'product_name' => (string) ($item['product_name'] ?? ''),
+                'ordered_qty' => (float) $item['ordered_qty'],
+                'received_qty' => (float) $item['received_qty'],
+                'cost' => (float) $item['cost'],
+                'available' => $this->orders->availableAt((string) $item['product_code'], (int) $order['outlet_id']),
+            ];
+        }
+
+        if ($lines === []) {
+            return Json::fail('That purchase order has no items to return.', [], Json::CONFLICT);
+        }
+
+        return Json::ok([
+            'id' => (int) $order['id'],
+            'po_number' => (string) $order['po_number'],
+            'supplier_id' => (int) $order['supplier_id'],
+            'supplier_name' => (string) $order['supplier_name'],
+            'outlet_id' => (int) $order['outlet_id'],
+            'outlet_name' => (string) $order['outlet_name'],
+            'items' => $lines,
+        ]);
+    }
+
+    /**
+     * Record the return. A return states what came back and what it cost; that cost
+     * is what the original order line and the product's purchase price are corrected
+     * to (the legacy rule), and the goods leave stock.
+     */
+    #[Route('/api/purchase-orders/returns', name: 'api_purchase_order_returns_create', methods: ['POST'])]
+    public function jsonReturn(Request $request): Response
+    {
+        $user = $this->requireUser($request);
+
+        if ($user instanceof Response) {
+            return Json::fail('Your session has ended. Sign in again to continue.', [], Json::UNAUTHENTICATED);
+        }
+
+        if (!$this->canReturn($user)) {
+            return Json::fail('You do not have permission to do that.', [], Json::FORBIDDEN);
+        }
+
+        if ($this->tenant->isReadOnly()) {
+            return Json::fail('This shop is read-only right now, so nothing can be saved.', [], Json::FORBIDDEN);
+        }
+
+        $this->csrf->assert($request);
+        $input = $this->body($request);
+
+        $orderId = (int) ($input['orig_po_id'] ?? 0);
+        $order = $orderId > 0 ? $this->orders->find($orderId) : null;
+
+        if ($order === null) {
+            return Json::fail('That purchase order no longer exists.', [], Json::NOT_FOUND);
+        }
+
+        $note = trim((string) ($input['note'] ?? ''));
+        $submitted = $input['items'] ?? [];
+
+        if (!\is_array($submitted) || $submitted === []) {
+            return Json::fail('Enter the returned quantity for at least one line.', ['items' => 'Required'], Json::INVALID);
+        }
+
+        // What the order actually contains, so a return can never invent a product.
+        $known = [];
+
+        foreach ($this->orders->items($orderId) as $item) {
+            $known[(string) $item['product_code']] = $item;
+        }
+
+        $lines = [];
+        $outletId = (int) $order['outlet_id'];
+
+        foreach ($submitted as $row) {
+            if (!\is_array($row)) {
+                continue;
+            }
+
+            $code = (string) ($row['code'] ?? '');
+            $qty = (float) ($row['qty'] ?? 0);
+            $cost = (float) ($row['cost'] ?? 0);
+
+            if ($qty <= 0) {
+                continue;
+            }
+
+            if (!isset($known[$code])) {
+                return Json::fail('That product is not on this purchase order.', ['code' => $code], Json::CONFLICT);
+            }
+
+            if ($qty > (float) $known[$code]['received_qty']) {
+                return Json::fail(
+                    'You cannot return more of ' . $code . ' than was received on this order.',
+                    ['code' => $code],
+                    Json::CONFLICT
+                );
+            }
+
+            $available = $this->orders->availableAt($code, $outletId);
+
+            if ($qty > $available) {
+                return Json::fail(
+                    'Only ' . rtrim(rtrim(number_format($available, 2, '.', ''), '0'), '.') . ' of '
+                        . $code . ' is in stock, so it cannot all be returned.',
+                    ['code' => $code],
+                    Json::CONFLICT
+                );
+            }
+
+            $lines[] = ['code' => $code, 'qty' => $qty, 'cost' => $cost > 0 ? $cost : (float) $known[$code]['cost']];
+        }
+
+        if ($lines === []) {
+            return Json::fail('Enter the returned quantity for at least one line.', ['items' => 'Required'], Json::INVALID);
+        }
+
+        $result = $this->orders->createReturn($order, $lines, $note, $user->id);
+
+        return Json::ok(
+            $result,
+            'Successfully Created Return Purchase Order : ' . $result['po_number'],
+            [],
+            '/purchase_order/return_po_view',
+            Json::CREATED
+        );
     }
 
     /* ---------------------------------------------------------------------- JSON */
@@ -760,6 +1040,16 @@ final class PurchaseOrderController extends AbstractController
         }
 
         return $this->locale->apply($user, $request);
+    }
+
+    /**
+     * Who may work on returns. The legacy gate is `return_purchase_order`; a shop
+     * whose role map predates that key still gets in through the purchase-order
+     * permission rather than being locked out of its own goods.
+     */
+    private function canReturn(SessionUser $user): bool
+    {
+        return $this->permissions->can($user, 'return_purchase_order') || $this->can($user);
     }
 
     private function can(SessionUser $user): bool

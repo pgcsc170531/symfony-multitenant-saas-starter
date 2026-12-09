@@ -46,6 +46,9 @@ moves:
   'purchase_order/product_report_json': '/api/purchase-orders/product-report'
   # P5c: the supplier statement and the payment that settles it.
   'setting/submit_supplier_payment': '/api/supplier-payments'
+  # P5d: returns of goods to the supplier.
+  'purchase_order/insertReturnPO': '/api/purchase-orders/returns'
+  'purchase_order/get_po_json': '/api/purchase-orders/lookup'
 
 # Overlaps kept ON PURPOSE while both apps are live.
 #
@@ -166,3 +169,15 @@ overlaps:
     ci3: '/setting/print_supplier_receipt on :8090'
     symfony: '/setting/print_supplier_receipt on :8091'
     reason: 'Complete on both sides; both print the balance frozen on that row.'
+  - route: 'purchase_order/return_po_view'
+    ci3: '/purchase_order/return_po_view on :8090'
+    symfony: '/purchase_order/return_po_view on :8091'
+    reason: 'Complete on both sides — same columns, same status words; Symfony totals the whole list.'
+  - route: 'purchase_order/return_purchase_order'
+    ci3: '/purchase_order/return_purchase_order on :8090'
+    symfony: '/purchase_order/return_purchase_order on :8091'
+    reason: 'Complete on both sides; Symfony refuses a return larger than was received or larger than stock.'
+  - route: 'purchase_order/return_viewpo'
+    ci3: '/purchase_order/return_viewpo on :8090'
+    symfony: '/purchase_order/return_viewpo on :8091'
+    reason: 'Complete on both sides, and Symfony now shows the return value the legacy screen never stored.'
