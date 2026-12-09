@@ -7,6 +7,7 @@ use App\Http\Csrf;
 use App\Http\Json;
 use App\Repository\SaleRepository;
 use App\Repository\SettingRepository;
+use App\Tenancy\TenantContext;
 use App\Security\Ci3SessionBridge;
 use App\Security\Permissions;
 use App\Security\SessionUser;
@@ -52,6 +53,7 @@ final class SalesController extends AbstractController
         private readonly Csrf $csrf,
         private readonly LocaleOverride $locale,
         private readonly Translator $translator,
+        private readonly TenantContext $tenant,
     ) {
     }
 
@@ -138,6 +140,74 @@ final class SalesController extends AbstractController
             'rows' => $this->sales->todayRows($start, $end, $outletId, $search, $user->id, $ownOnly, $marginVisible, $dateFormat),
             'totals' => $this->sales->dayTotals($start, $end, $outletId, $user->id, $ownOnly, $marginVisible),
         ]);
+    }
+
+    /**
+     * Delete one sale (or one return) — the button on the list.
+     *
+     * Super admin only, exactly as before: deleting a sale reverses its stock and
+     * wipes its payment records. The legacy URL is kept as a GET for the links that
+     * already point at it (and any bookmark); the screen itself calls the JSON
+     * endpoint with a CSRF header.
+     */
+    #[Route('/sales/deleteSale', name: 'sales_delete_legacy', methods: ['GET'])]
+    public function deleteLegacy(Request $request): Response
+    {
+        $user = $this->requireUser($request);
+
+        if ($user instanceof Response) {
+            return $user;
+        }
+
+        if ((int) $user->role !== 1) {
+            return $this->forbidden();
+        }
+
+        $id = (int) $request->query->get('id', '0');
+        $result = $id > 0 ? $this->sales->deleteSale($id) : null;
+
+        if ($result === null) {
+            return $this->redirect('/sales/list_sales');
+        }
+
+        return $this->redirect('/sales/list_sales');
+    }
+
+    #[Route('/api/sales/{id}', name: 'api_sales_delete', methods: ['DELETE'], requirements: ['id' => '\d+'])]
+    public function jsonDelete(Request $request, int $id): Response
+    {
+        $user = $this->requireUser($request);
+
+        if ($user instanceof Response) {
+            return Json::fail('Your session has ended. Sign in again to continue.', [], Json::UNAUTHENTICATED);
+        }
+
+        if ((int) $user->role !== 1) {
+            return Json::fail('Only the owner may delete a sale.', [], Json::FORBIDDEN);
+        }
+
+        if ($this->tenant->isReadOnly()) {
+            return Json::fail('This shop is read-only right now, so nothing can be saved.', [], Json::FORBIDDEN);
+        }
+
+        $this->csrf->assert($request);
+
+        try {
+            $result = $this->sales->deleteSale($id);
+        } catch (\Throwable $e) {
+            return Json::fail('The sale could not be deleted. Please try again.', [], Json::SERVER_ERROR);
+        }
+
+        if ($result === null) {
+            return Json::fail('That sale no longer exists.', [], Json::NOT_FOUND);
+        }
+
+        return Json::ok(
+            ['id' => $id] + $result,
+            $result['type'] === '2' ? 'Return order deleted.' : 'Sale deleted.',
+            [],
+            '/sales/list_sales'
+        );
     }
 
     /* ------------------------------------------------------------------ internals */

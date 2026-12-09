@@ -108,10 +108,24 @@
                     window.location.href = '/pos/edit_sale?id=' + id;
                 },
 
-                deleteSale(id) {
+                // Deleting reverses the stock and wipes the sale's payments, so it
+                // goes through the JSON endpoint with the CSRF header and then
+                // reloads the figures — never a page navigation that looks like it
+                // might have worked.
+                async deleteSale(id) {
                     if (!window.confirm('Are you sure you want to delete this sale?')) { return; }
 
-                    window.location.href = '/sales/deleteSale?id=' + id;
+                    try {
+                        const res = await window.App.requestEnvelope('/api/sales/' + id, {
+                            method: 'DELETE',
+                            headers: { 'X-CSRF-Token': (window.APP || {}).csrf || '' }
+                        });
+
+                        this.toast(res.message || 'Deleted.', 'ok');
+                        await this.load();
+                    } catch (err) {
+                        this.toast(err.message, 'error');
+                    }
                 }
             };
         });

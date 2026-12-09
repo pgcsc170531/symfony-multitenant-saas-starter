@@ -50,6 +50,7 @@ moves:
   # the Excel export of one sale are still CI3's and stay reachable by URL.
   'sales/list_sales': '/sales/list_sales'
   'sales/list_sales_json': '/sales/list_sales_json'
+  'sales/deleteSale': '/api/sales/{id}'
   # P5d: returns of goods to the supplier.
   'purchase_order/insertReturnPO': '/api/purchase-orders/returns'
   'purchase_order/get_po_json': '/api/purchase-orders/lookup'
@@ -193,3 +194,7 @@ overlaps:
     ci3: '/sales/list_sales on :8090'
     symfony: '/sales/list_sales on :8091'
     reason: 'Complete on both sides — same outlet cards, same rows, same two groups of figures.'
+  - route: 'sales/deleteSale'
+    ci3: '/sales/deleteSale?id= on :8090'
+    symfony: '/sales/deleteSale?id= and DELETE /api/sales/{id} on :8091'
+    reason: 'Both sides delete a sale whole; Symfony reverses the stock in the same transaction that removes the rows.'

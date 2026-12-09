@@ -370,6 +370,7 @@ symfony:
   - '/api/purchase-orders/{id}'
   - '/api/purchase-orders/{id}/receive'
   - '/api/purchase-orders/{id}/settle'
+  - '/api/sales/{id}'
   - /api/sets
   - /api/sets/lookup
   - /api/sets/products
@@ -417,6 +418,7 @@ symfony:
   - /purchase_order/return_viewpo
   - /purchase_order/viewpo
   - /reports/daily_stock
+  - /sales/deleteSale
   - /sales/list_sales
   - /sales/list_sales_json
   - /setting/addsupplier

@@ -1234,6 +1234,18 @@ scrolls inside its own card.
 Still CodeIgniter through the fallback: deleting a sale, editing a completed sale,
 `sales/opened_bill`, and the Excel export — each reachable by its own URL.
 
+**Deleting a sale moved too** (`GET /sales/deleteSale?id=` + `DELETE /api/sales/{id}`).
+Super admin only, as before: a sale gives its quantities back to the shelf, a return
+takes back only what it had put back (`item_condition = 1`), and the sale's items and
+payment rows go with it. **One difference that matters:** the legacy code deleted the
+`orders` row first and then walked the items, so a failure halfway left a deleted sale
+with its stock still deducted. The whole thing is one transaction now — the sale and its
+stock either both go or neither does. The screen calls the JSON endpoint with the CSRF
+header; the old GET URL still answers for any link or bookmark that already points at it.
+Exercised: sale of 2 units (stock 96 → 94) → delete → stock 96, rows gone, `200 "Sale
+deleted."`; deleting the same id again → `404`; a DELETE without the CSRF header → `403`
+and the sale untouched.
+
 ---
 
 ## 3. Per-controller coverage (`AGENTS.md` §9)

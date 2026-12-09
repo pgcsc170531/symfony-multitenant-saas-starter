@@ -622,6 +622,138 @@ final class SaleRepository
      *
      * @throws SaleRefused when a business rule refuses the sale
      */
+    /**
+     * Delete a sale (or a return) whole — a port of `Sales::deleteSale()`.
+     *
+     * The legacy code deleted the order FIRST and then walked its items; a failure
+     * halfway left a deleted sale with its stock still deducted. This does the same
+     * work in one transaction, so either the sale and its stock both go, or nothing
+     * does.
+     *
+     * A sale gives its quantities back to the shelf (oldest row first); a return
+     * takes back only what it had put back (`item_condition = 1`), the same rule the
+     * legacy loop used.
+     *
+     * @return array{type:string,items:int}|null null when the order does not exist
+     */
+    public function deleteSale(int $orderId): ?array
+    {
+        $order = $this->order($orderId);
+
+        if ($order === null) {
+            return null;
+        }
+
+        $type = (string) $order['status'];
+        $outletId = (int) $order['outlet_id'];
+        $db = $this->db();
+        $count = 0;
+
+        $db->beginTransaction();
+
+        try {
+            if ($type === '1') {
+                $items = $db->fetchAllAssociative(
+                    'SELECT product_code, qty FROM order_items WHERE order_id = ?',
+                    [$orderId]
+                );
+
+                foreach ($items as $item) {
+                    $this->addBack((string) $item['product_code'], $outletId, (float) $item['qty']);
+                }
+
+                $count = \count($items);
+
+                $db->delete('order_items', ['order_id' => $orderId]);
+                $db->delete('order_payments', ['order_id' => $orderId]);
+            } elseif ($type === '2') {
+                $items = $db->fetchAllAssociative(
+                    'SELECT product_code, qty, item_condition FROM return_items WHERE order_id = ?',
+                    [$orderId]
+                );
+
+                foreach ($items as $item) {
+                    if ((string) $item['item_condition'] === '1') {
+                        $this->takeBack((string) $item['product_code'], $outletId, (float) $item['qty']);
+                    }
+                }
+
+                $count = \count($items);
+
+                $db->delete('return_items', ['order_id' => $orderId]);
+            }
+
+            $db->delete('orders', ['id' => $orderId]);
+
+            $db->commit();
+        } catch (\Throwable $e) {
+            $db->rollBack();
+
+            throw $e;
+        }
+
+        return ['type' => $type, 'items' => $count];
+    }
+
+    /** Put quantities back on the shelf, oldest inventory row first. */
+    private function addBack(string $code, int $outletId, float $qty): void
+    {
+        $row = $this->db()->fetchAssociative(
+            'SELECT id, qty FROM inventory WHERE product_code = ? AND outlet_id = ? ORDER BY id ASC LIMIT 1',
+            [$code, $outletId]
+        );
+
+        if ($row === false) {
+            // No row at all: create one that is NOT NULL-complete (the legacy insert
+            // named only three columns here and failed with error 1364).
+            $this->db()->insert('inventory', [
+                'product_code' => $code,
+                'outlet_id' => $outletId,
+                'qty' => $qty,
+                'new_qty' => $qty,
+                'new_qty_date' => date('Y-m-d H:i:s'),
+                'updatetime' => date('Y-m-d H:i:s'),
+            ]);
+
+            return;
+        }
+
+        $this->db()->update(
+            'inventory',
+            ['qty' => (float) $row['qty'] + $qty],
+            ['id' => (int) $row['id']]
+        );
+    }
+
+    /** Take quantities back off the shelf, draining the oldest rows first. */
+    private function takeBack(string $code, int $outletId, float $qty): void
+    {
+        $remaining = $qty;
+
+        $rows = $this->db()->fetchAllAssociative(
+            'SELECT id, qty FROM inventory WHERE product_code = ? AND outlet_id = ? ORDER BY id ASC',
+            [$code, $outletId]
+        );
+
+        foreach ($rows as $row) {
+            if ($remaining <= 0) {
+                break;
+            }
+
+            $current = (float) $row['qty'];
+
+            if ($current <= 0) {
+                continue;
+            }
+
+            $take = min($current, $remaining);
+
+            $this->db()->update('inventory', ['qty' => $current - $take], ['id' => (int) $row['id']]);
+
+            $remaining -= $take;
+        }
+    }
+
     public function store(Sale $sale, array $ctx): int
     {
         $customerId = (string) $ctx['customer_id'];
