@@ -1328,6 +1328,48 @@ afterwards; stock back to 96. 360/390/414: no page scroll sideways.
 
 Still CodeIgniter: the return report's Excel export (`returnorder/exportReturnReport`).
 
+### 2.43 Expenses: what the shop spent, and on what
+
+`/expenses/view`, `/expenses/addNewExpenses`, `/expenses/editExpenses`,
+`/expenses/expense_category`, `/expenses/expense_category_add`,
+`/expenses/expense_category_edit` and `/expenses/view_json` are Symfony's, with
+`POST /api/expenses`, `POST|PUT|DELETE /api/expenses/{id}` and
+`POST|PUT /api/expense-categories[/{id}]`.
+
+The screen answers the three questions a shopkeeper actually asks — what did I spend
+**today**, **this month**, and **in total** — and then breaks it down by category with a
+card per category that carries money. A card is a filter: clicking it narrows the table
+and the figures to that category, clicking it again clears it.
+
+**The cards and the rows share ONE filter.** The legacy screen rebuilt the same WHERE
+clause by hand three times (rows, cards, three sums), so a new filter could — and did —
+drift between them. Here the conditions are written once and rendered against either
+`expenses` or a joined `expenses e`, so a summary figure, a card and a row can never
+disagree. A cashier (role > 1) is pinned to their own outlet, unchanged.
+
+Deleting sets the row aside (`status = 0`) rather than erasing it — the dashboard's
+expense card is built from these rows, and an audit trail is worth more than a hard
+delete. An expense with no number typed gets the legacy `EXP-0001` format from
+`MAX(id) + 1`.
+
+Categories carry a **kind** (overhead vs running cost — the running-cost ones belong on
+the daily sheet, and the screen says so), a status, and now also **how many expenses each
+one carries**, so nobody disables a category that real spending points at. A duplicate
+name is refused (409), a blank one 422.
+
+Verified end to end: create (category Chicken, ₦2,500, "Generator diesel for the week")
+→ number `EXP-0001`, all three figures ₦2,500.00, card `Chicken ₦2,500.00`, row shows
+number/category/outlet/date/amount; edit → form pre-filled, saved back; category card
+clicked → table filtered to that category; delete → row gone and the three figures back
+to ₦0.00; `expenses` row left at `status = 0` (soft delete). Category create → appears in
+the list; duplicate → `409 "That category already exists."`; blank → `422`; an expense
+with no category → `422 "Please select Expenses Category!"`. Test rows were deleted
+afterwards (40 categories, 0 expenses) and 360/390/414 checked on all four screens: no
+page scroll sideways.
+
+Still CodeIgniter: the expense **order** flow (`Expenseorder`), `expenses/expense_report`,
+`searchExpenses`, the printed expense slip and the Excel exports.
+
 ---
 
 ## 3. Per-controller coverage (`AGENTS.md` §9)

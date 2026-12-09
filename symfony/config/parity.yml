@@ -76,7 +76,7 @@ ci3:
   expenses/updateexpensecategory: screen
   expenses/updateexpenses: screen
   expenses/view: screen
-  expenses/view_json: screen
+  expenses/view_json: retired
   gift_card/add_gift_card: screen
   gift_card/deletegiftcard: screen
   gift_card/index: screen
@@ -341,6 +341,11 @@ symfony:
   - '/api/customers/{id}'
   - /api/dashboard
   - /api/dashboard/notifications
+  - /api/expense-categories
+  - '/api/expense-categories/{id}'
+  - /api/expenses
+  - '/api/expenses/{id}'
+  - '/api/expenses/{id}'
   - /api/health
   - /api/inventory
   - /api/inventory/adjust
@@ -391,6 +396,14 @@ symfony:
   - /dailyreport/sales_slip
   - /dailyreport/view
   - /dashboard
+  - /expenses
+  - /expenses/addNewExpenses
+  - /expenses/editExpenses
+  - /expenses/expense_category
+  - /expenses/expense_category_add
+  - /expenses/expense_category_edit
+  - /expenses/view
+  - /expenses/view_json
   - /health
   - /inventory
   - /inventory/searchInventory
@@ -469,4 +482,5 @@ moved:
   sales/list_sales_json: /sales/list_sales_json
   sales/opened_bill: /sales/opened_bill
   returnorder/return_report_json: /returnorder/return_report_json
+  expenses/view_json: /expenses/view_json
   purchase_order/get_po_json: /api/purchase-orders/lookup

@@ -1,0 +1,63 @@
+{% extends 'layout.html.twig' %}
+{% set t = strings %}
+
+{% block content %}
+<div class="w-full" x-data="expenseCategoryForm({{ {
+    mode: mode,
+    id: category ? category.id : 0,
+    initial: {
+        name: category ? category.name : '',
+        kind: category ? category.kind : 'overhead',
+        status: category ? category.status : '1'
+    }
+}|json_encode|e('html_attr') }})">
+
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h1 class="text-2xl font-bold uppercase tracking-wide text-gray-900">{{ mode == 'add' ? t.add_expenses_category : t.edit_expenses_category }}</h1>
+        <a href="/expenses/expense_category"
+           class="rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50">{{ t.back }}</a>
+    </div>
+
+    <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+                <label class="mb-1 block text-sm font-medium text-gray-700" for="cat-name">{{ t.expenses_category_name }} <span class="text-red-500">*</span></label>
+                <input id="cat-name" type="text" maxlength="200" x-model="name"
+                       class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-gray-500 focus:outline-none" />
+            </div>
+            <div>
+                <label class="mb-1 block text-sm font-medium text-gray-700" for="cat-kind">{{ t.expenses_kind }}</label>
+                <select id="cat-kind" x-model="kind"
+                        class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-gray-500 focus:outline-none">
+                    <option value="overhead">{{ t.expenses_kind_overhead }}</option>
+                    <option value="running">{{ t.expenses_kind_running }}</option>
+                </select>
+                <p class="mt-1 text-[11px] text-gray-400">{{ t.expenses_kind_hint }}</p>
+            </div>
+            {% if mode == 'edit' %}
+                <div>
+                    <label class="mb-1 block text-sm font-medium text-gray-700" for="cat-status">{{ t.status }}</label>
+                    <select id="cat-status" x-model="status"
+                            class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-gray-500 focus:outline-none">
+                        <option value="1">{{ t.active }}</option>
+                        <option value="0">{{ t.inactive }}</option>
+                    </select>
+                    {% if usage > 0 %}
+                        <p class="mt-1 text-[11px] text-amber-600">{{ usage }} {{ t.expenses }}</p>
+                    {% endif %}
+                </div>
+            {% endif %}
+        </div>
+
+        <div class="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-end">
+            <a href="/expenses/expense_category"
+               class="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-center text-sm font-medium text-gray-700 hover:bg-gray-50 sm:w-auto">{{ t.cancel }}</a>
+            <button type="button" @click="submit()" :disabled="saving"
+                    class="w-full rounded-lg bg-accent px-6 py-2.5 text-sm font-semibold text-white hover:bg-accent-dark disabled:opacity-50 sm:w-auto">
+                <span x-show="!saving">{{ mode == 'add' ? t.add : t.update }}</span>
+                <span x-show="saving" x-cloak>{{ t.loading }}</span>
+            </button>
+        </div>
+    </div>
+</div>
+{% endblock %}

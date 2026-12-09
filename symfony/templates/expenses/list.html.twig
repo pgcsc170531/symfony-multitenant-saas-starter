@@ -1,0 +1,153 @@
+{% extends 'layout.html.twig' %}
+{% set t = strings %}
+
+{#
+  Expenses — port of `expenses_list.php`.
+
+  Three figures (today, this month, everything), the category cards, and the rows.
+  The cards and the rows share ONE filter, so they always agree.
+#}
+{% block content %}
+<div class="w-full" x-data="expenseList({{ {
+    currency: currency,
+    isOwner: is_owner,
+    ownOutlet: own_outlet,
+    canEdit: can_edit,
+    canDelete: can_delete,
+    labels: { confirm_delete: t.expenses_delete_confirm }
+}|json_encode|e('html_attr') }})" x-init="load()">
+
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h1 class="text-2xl font-bold uppercase tracking-wide text-gray-900">{{ t.expenses }}</h1>
+        <div class="flex flex-wrap gap-2">
+            <a href="/expenses/expense_category"
+               class="rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50">{{ t.expenses_category }}</a>
+            {% if can_add %}
+                <a href="/expenses/addNewExpenses"
+                   class="rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-white hover:bg-accent-dark">+ {{ t.add_new_expenses }}</a>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="mb-4 grid grid-cols-2 gap-4 sm:grid-cols-3">
+        <div class="rounded-xl bg-accent p-4 text-white shadow-sm">
+            <div class="text-xs font-medium uppercase tracking-wide text-white/80">{{ t.date }}</div>
+            <div class="mt-1 text-2xl font-bold" x-text="money(summary.today)"></div>
+        </div>
+        <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+            <div class="text-xs font-medium uppercase tracking-wide text-gray-500">{{ t.this_month }}</div>
+            <div class="mt-1 text-2xl font-bold text-gray-900" x-text="money(summary.month)"></div>
+        </div>
+        <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+            <div class="text-xs font-medium uppercase tracking-wide text-gray-500">{{ t.total }}</div>
+            <div class="mt-1 text-2xl font-bold text-gray-900" x-text="money(summary.total)"></div>
+        </div>
+    </div>
+
+    <div class="mb-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+        <h2 class="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">{{ t.expenses_category }}</h2>
+        <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            <template x-for="card in categories" :key="card.id">
+                <button type="button" @click="pickCategory(card.id)"
+                        :class="String(category) === String(card.id) ? 'ring-2 ring-gray-900' : 'ring-1 ring-gray-200'"
+                        class="rounded-lg bg-white p-3 text-left shadow-sm transition hover:shadow">
+                    <div class="truncate text-sm font-medium text-gray-700" x-text="card.name"></div>
+                    <div class="mt-1 text-xl font-bold text-gray-900" x-text="money(card.total)"></div>
+                </button>
+            </template>
+            <div x-show="!loading && categories.length === 0" class="col-span-full py-4 text-center text-sm text-gray-400">{{ t.no_match_found }}</div>
+        </div>
+    </div>
+
+    <!-- Filters -->
+    <div class="mb-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-5">
+            <div>
+                <label class="mb-1 block text-xs font-medium text-gray-600" for="ex-number">{{ t.expenses_number }}</label>
+                <input id="ex-number" type="text" x-model="number" @keydown.enter="search()"
+                       class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-gray-500 focus:outline-none" />
+            </div>
+            <div>
+                <label class="mb-1 block text-xs font-medium text-gray-600" for="ex-category">{{ t.expenses_category }}</label>
+                <select id="ex-category" x-model="category"
+                        class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-gray-500 focus:outline-none">
+                    <option value="-">{{ t.all_category }}</option>
+                    {% for cat in categories %}
+                        <option value="{{ cat.id }}">{{ cat.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label class="mb-1 block text-xs font-medium text-gray-600" for="ex-outlet">{{ t.outlets }}</label>
+                <select id="ex-outlet" x-model="outlet"
+                        class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-gray-500 focus:outline-none">
+                    {% if is_owner %}<option value="-">{{ t.all_outlets }}</option>{% endif %}
+                    {% for row in outlets_list %}
+                        <option value="{{ row.id }}">{{ row.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label class="mb-1 block text-xs font-medium text-gray-600" for="ex-start">{{ t.date_from }}</label>
+                <input id="ex-start" type="date" x-model="start"
+                       class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-gray-500 focus:outline-none" />
+            </div>
+            <div>
+                <label class="mb-1 block text-xs font-medium text-gray-600" for="ex-end">{{ t.date_to }}</label>
+                <div class="flex gap-2">
+                    <input id="ex-end" type="date" x-model="end"
+                           class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-gray-500 focus:outline-none" />
+                    <button type="button" @click="search()"
+                            class="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-dark">{{ t.search }}</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Rows -->
+    <div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div x-show="loading" class="px-4 py-10 text-center text-gray-400">{{ t.loading }}</div>
+
+        <div x-show="!loading" x-cloak class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-gray-200 text-sm">
+                <thead class="bg-gray-50 text-left text-xs font-medium uppercase tracking-wide text-gray-500">
+                    <tr>
+                        <th class="px-4 py-3">{{ t.expenses_number }}</th>
+                        <th class="px-4 py-3">{{ t.expenses_category }}</th>
+                        <th class="px-4 py-3">{{ t.outlets }}</th>
+                        <th class="px-4 py-3">{{ t.date }}</th>
+                        <th class="px-4 py-3 text-right">{{ t.amount }}</th>
+                        <th class="px-4 py-3">{{ t.action }}</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    <template x-for="row in rows" :key="row.id">
+                        <tr>
+                            <td class="px-4 py-3 font-medium text-gray-900" x-text="row.number"></td>
+                            <td class="px-4 py-3 text-gray-900" x-text="row.category"></td>
+                            <td class="px-4 py-3 text-gray-900" x-text="row.outlet"></td>
+                            <td class="px-4 py-3 text-gray-900" x-text="row.date"></td>
+                            <td class="px-4 py-3 text-right font-semibold text-gray-900" x-text="money(row.amount)"></td>
+                            <td class="px-4 py-3">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    {% if can_edit %}
+                                        <a :href="'/expenses/editExpenses?id=' + row.id"
+                                           class="rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-white hover:bg-accent-dark">{{ t.edit }}</a>
+                                    {% endif %}
+                                    {% if can_delete %}
+                                        <button type="button" @click="remove(row.id)"
+                                                class="rounded-md bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-500">{{ t.delete }}</button>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                    </template>
+                    <tr x-show="!loading && rows.length === 0">
+                        <td colspan="6" class="px-4 py-8 text-center text-gray-400">{{ t.no_match_found }}</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

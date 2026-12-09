@@ -1,0 +1,95 @@
+{% extends 'layout.html.twig' %}
+{% set t = strings %}
+
+{% block content %}
+<div class="w-full" x-data="expenseForm({{ {
+    mode: mode,
+    id: expense ? expense.id : 0,
+    currency: currency,
+    nextNumber: next_number,
+    canDelete: can_delete,
+    labels: { confirm_delete: t.expenses_delete_confirm },
+    initial: {
+        number: expense ? expense.expenses_number : next_number,
+        category: expense ? expense.expense_category : '',
+        amount: expense ? expense.amount : '',
+        outlet: expense ? expense.outlet_id : own_outlet,
+        date: expense ? expense.date : today,
+        reason: expense ? expense.reason : ''
+    }
+}|json_encode|e('html_attr') }})">
+
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h1 class="text-2xl font-bold uppercase tracking-wide text-gray-900">{{ mode == 'add' ? t.add_new_expenses : t.edit_expenses }}</h1>
+        <a href="/expenses/view"
+           class="rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50">{{ t.back }}</a>
+    </div>
+
+    <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+
+            <div>
+                <label class="mb-1 block text-sm font-medium text-gray-700" for="ex-number">{{ t.expenses_number }}</label>
+                <input id="ex-number" type="text" x-model="form.number"
+                       class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-gray-500 focus:outline-none" />
+            </div>
+
+            <div>
+                <label class="mb-1 block text-sm font-medium text-gray-700" for="ex-category">{{ t.expenses_category }} <span class="text-red-500">*</span></label>
+                <select id="ex-category" x-model="form.category"
+                        class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-gray-500 focus:outline-none">
+                    <option value="">{{ t.expenses_category_placeholder }}</option>
+                    {% for cat in categories %}
+                        <option value="{{ cat.id }}">{{ cat.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div>
+                <label class="mb-1 block text-sm font-medium text-gray-700" for="ex-amount">{{ t.amount }} <span class="text-red-500">*</span></label>
+                <input id="ex-amount" type="number" step="0.01" min="0" inputmode="decimal" x-model="form.amount"
+                       class="w-full rounded-lg border border-gray-300 px-3 py-2 text-right text-sm focus:border-gray-500 focus:outline-none" />
+            </div>
+
+            <div>
+                <label class="mb-1 block text-sm font-medium text-gray-700" for="ex-outlet">{{ t.outlets }} <span class="text-red-500">*</span></label>
+                <select id="ex-outlet" x-model="form.outlet"
+                        class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-gray-500 focus:outline-none">
+                    <option value="">{{ t.choose_outlet }}</option>
+                    {% for row in outlets_list %}
+                        <option value="{{ row.id }}">{{ row.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div>
+                <label class="mb-1 block text-sm font-medium text-gray-700" for="ex-date">{{ t.date }} <span class="text-red-500">*</span></label>
+                <input id="ex-date" type="date" x-model="form.date"
+                       class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-gray-500 focus:outline-none" />
+            </div>
+
+            <div>
+                <label class="mb-1 block text-sm font-medium text-gray-700" for="ex-reason">{{ t.expenses_description }}</label>
+                <input id="ex-reason" type="text" maxlength="250" x-model="form.reason"
+                       class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-gray-500 focus:outline-none" />
+            </div>
+        </div>
+
+        <p class="mt-4 text-[11px] text-gray-400">{{ t.file }} ({{ t.less_than }} 2MB)</p>
+
+        <div class="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-end">
+            <a href="/expenses/view"
+               class="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-center text-sm font-medium text-gray-700 hover:bg-gray-50 sm:w-auto">{{ t.back }}</a>
+            {% if can_delete %}
+                <button type="button" @click="remove()"
+                        class="w-full rounded-lg bg-red-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-red-500 sm:w-auto">{{ t.delete }}</button>
+            {% endif %}
+            <button type="button" @click="submit()" :disabled="saving"
+                    class="w-full rounded-lg bg-accent px-6 py-2.5 text-sm font-semibold text-white hover:bg-accent-dark disabled:opacity-50 sm:w-auto">
+                <span x-show="!saving">{{ mode == 'add' ? t.expenses_save_another : t.update }}</span>
+                <span x-show="saving" x-cloak>{{ t.loading }}</span>
+            </button>
+        </div>
+    </div>
+</div>
+{% endblock %}
