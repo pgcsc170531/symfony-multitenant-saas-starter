@@ -181,3 +181,7 @@ overlaps:
     ci3: '/purchase_order/return_viewpo on :8090'
     symfony: '/purchase_order/return_viewpo on :8091'
     reason: 'Complete on both sides, and Symfony now shows the return value the legacy screen never stored.'
+  - route: 'purchase_order/exportPurchaseOrder'
+    ci3: '/purchase_order/exportPurchaseOrder on :8090'
+    symfony: '/purchase_order/exportPurchaseOrder on :8091'
+    reason: 'Complete on both sides — same A4 order document, same figures printed from the order itself.'

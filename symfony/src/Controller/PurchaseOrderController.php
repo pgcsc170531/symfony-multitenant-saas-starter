@@ -69,6 +69,7 @@ final class PurchaseOrderController extends AbstractController
         private readonly TenantContext $tenant,
         private readonly LocaleOverride $locale,
         private readonly Translator $translator,
+        private readonly string $assetDir,
     ) {
     }
 
@@ -336,6 +337,97 @@ final class PurchaseOrderController extends AbstractController
         ]);
 
         return $this->csrf->attach($response, $token);
+    }
+
+    /**
+     * The printable purchase order (A4, opened in its own window and printed) — the
+     * same document the legacy `po_print.php` draws: shop name and status, the
+     * supplier block, the ship-to block, the lines with cost and price, then the
+     * money block and the signature lines.
+     *
+     * A printed order is a promise, so it reads the order's own stored figures.
+     */
+    #[Route('/purchase_order/exportPurchaseOrder', name: 'purchase_order_print', methods: ['GET'])]
+    public function printOrder(Request $request): Response
+    {
+        $user = $this->requireUser($request);
+
+        if ($user instanceof Response) {
+            return $user;
+        }
+
+        if (!$this->can($user)) {
+            return $this->forbidden();
+        }
+
+        $id = (int) $request->query->get('id', '0');
+        $order = $id > 0 ? $this->orders->find($id) : null;
+
+        if ($order === null) {
+            return $this->redirect('/purchase_order/po_view');
+        }
+
+        $items = $this->orders->items($id);
+        $dateFormat = (string) $this->setting->get('datetime_format', 'Y-m-d');
+        $stamp = strtotime((string) $order['po_date']);
+        $shownDate = $stamp === false ? (string) $order['po_date'] : date($dateFormat, $stamp);
+
+        // Sales value is what the goods are worth at the shop's own prices; the
+        // margin is that minus what the order costs. Printed, not recomputed later.
+        $salesValue = 0.0;
+
+        foreach ($items as $item) {
+            $salesValue += (float) $item['received_qty'] * (float) $item['price'];
+        }
+
+        $keys = [
+            'purchase_order_received', 'suppliers', 'purchase_order_number',
+            'created_date', 'ship_to', 'note', 'telephone', 'fax', 'email',
+            'product_code', 'product_name', 'ordered_quantity', 'received_quantity',
+            'each_cost', 'each_price', 'discount_amount', 'total', 'tax',
+            'totat_payable', 'sales_value', 'gross_margin', 'received_by',
+            'authorized_by', 'signature', 'print', 'outlets', 'created',
+            'sent_to_supplier', 'received_from_supplier',
+        ];
+        $strings = [];
+
+        foreach ($keys as $key) {
+            $strings[$key] = $this->translator->t($key, $user->locale);
+        }
+
+        $receivedBy = '';
+
+        if ((int) $order['received_user_id'] > 0) {
+            $name = $this->tenant->db()->fetchOne(
+                'SELECT fullname FROM users WHERE id = ? LIMIT 1',
+                [(int) $order['received_user_id']]
+            );
+            $receivedBy = $name === false ? '' : (string) $name;
+        }
+
+        $supplierTax = $this->tenant->db()->fetchOne(
+            'SELECT tax FROM suppliers WHERE id = ? LIMIT 1',
+            [(int) $order['supplier_id']]
+        );
+
+        return $this->render('purchase_order/print.html.twig', [
+            'brand' => 'Salepoint',
+            'locale' => $user->locale,
+            'dir' => $user->locale === 'arabic' ? 'rtl' : 'ltr',
+            'strings' => $strings,
+            'order' => $order,
+            'items' => $items,
+            'shown_date' => $shownDate,
+            'received_by' => $receivedBy,
+            'supplier_tax' => $supplierTax === false ? 0.0 : (float) $supplierTax,
+            'sales_value' => round($salesValue, 2),
+            'shop' => [
+                'name' => (string) $this->setting->get('site_name', ''),
+                'logo' => (string) $this->setting->get('site_logo', ''),
+            ],
+            'currency' => $this->setting->currencySymbol(),
+            'css_ver' => $this->cssVersion(),
+        ]);
     }
 
     /* ------------------------------------------------------ return purchase orders */
@@ -1210,6 +1302,13 @@ final class PurchaseOrderController extends AbstractController
         $data['pageJs'] = '/assets/js/pages/purchase-order.js';
 
         return $data;
+    }
+
+    private function cssVersion(): string
+    {
+        $mtime = @filemtime($this->assetDir . '/css/app.css');
+
+        return $mtime === false ? '0' : (string) $mtime;
     }
 
     private function forbidden(): Response

@@ -22,6 +22,8 @@
             <a href="/purchase_order/editpo?id={{ order.id }}"
                class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-medium text-gray-700 hover:bg-gray-50">{{ t.edit }}</a>
             {% endif %}
+            <a href="/purchase_order/exportPurchaseOrder?id={{ order.id }}" target="_blank" rel="noopener"
+               class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-medium text-gray-700 hover:bg-gray-50">{{ t.print_purchase_order }}</a>
             <a href="/purchase_order/po_view"
                class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-medium text-gray-700 hover:bg-gray-50">{{ t.back }}</a>
         </div>

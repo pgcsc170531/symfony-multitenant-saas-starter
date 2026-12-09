@@ -407,6 +407,7 @@ symfony:
   - /purchase_order
   - /purchase_order/create_purchase_order
   - /purchase_order/editpo
+  - /purchase_order/exportPurchaseOrder
   - /purchase_order/po_view
   - /purchase_order/product_report
   - /purchase_order/receivepo

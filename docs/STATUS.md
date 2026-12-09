@@ -1170,6 +1170,28 @@ where Symfony already guards it. Everything else on the screen is unchanged.
 
 Still CodeIgniter and handed over by the fallback: the PO print window.
 
+### 2.39 The printed purchase order: the A4 sheet the supplier signs
+
+`/purchase_order/exportPurchaseOrder?id=` is Symfony's — the button on the order screen
+opens it in its own window and it prints on load, exactly as the legacy `po_print.php`
+did.
+
+The sheet is the order, not a summary of it: shop name and the order's status badge, the
+supplier block (name, address, email, telephone, fax), the ship-to block taken from the
+outlet, the note when there is one, the lines with ordered quantity, received quantity,
+each cost and each price, then the money block — discount, total, tax at the supplier's
+own percentage, total payable, sales value and gross margin — and the three signature
+lines, with `Received By` filled from the user who actually received the goods.
+
+Every figure is the order's own stored one, so a reprinted order from last year still
+shows last year's prices. Verified on a received order (3 × 1,000 cost, 1,500 price,
+₦50 discount, 5% tax): total 2,802.50, tax 147.50, payable 2,950.00, sales value
+4,500.00, gross margin 1,550.00 — each matching the database. Test order removed
+afterwards; stock back to 96.
+
+**P5 is now complete except `inventory/exportinventory`** (the PHPExcel stock export),
+which stays with CI3 until the inventory slice is revisited.
+
 ---
 
 ## 3. Per-controller coverage (`AGENTS.md` §9)
