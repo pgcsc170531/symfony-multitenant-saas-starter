@@ -1013,6 +1013,37 @@ supplier before it can buy anything.
 
 360/390/414 on the list, the create form and the receive desk: no horizontal scroll.
 
+### 2.35 Suppliers: the register the buying side depends on
+
+`/setting/suppliers`, `/setting/addsupplier` and `/setting/editsupplier` are
+Symfony's, with `POST /api/suppliers` and `POST|DELETE /api/suppliers/{id}`.
+
+The screen is the one the shop reads before ordering: what it owes in total, how many
+suppliers it has and how many are active, which account is the largest, and when it
+last paid anyone — then a row per supplier with its balance and one of four honest
+states: **we owe**, **settled**, **paid ahead**, or **no account yet**. That last one
+matters: a supplier with no ledger rows is not "0.00 owed", it is a supplier nothing
+has ever been bought from, and the two read very differently to a shopkeeper.
+
+Every figure is the ledger's, unchanged: balance = debits (goods received) − credits
+(payments made). Verified on demo data — two suppliers listed, both "no account yet",
+total payable ₦0.00 "Settled", last payment ₦75,000.00 from the existing history.
+
+**One legacy hole closed.** `deleteSupplier()` removed the row and asked nothing, which
+would orphan every purchase order and every ledger entry pointing at that id. Delete is
+now refused with a reason while the supplier has orders or a non-zero balance, and the
+button is not even offered on the edit screen when it would be refused. Exercised:
+create → update (tax 5 → 10) → create a purchase order against them → delete → **409
+"has 1 purchase order(s)"** → delete the order → delete the supplier → 200 → 404.
+Bad email → 422, missing telephone → 422.
+
+Also verified: add → list shows the new row; edit pre-fills every field including tax
+and status; 360/390/414 on all three screens, no horizontal scroll.
+
+The supplier **ledger** (`/setting/supplier_ledger`, payment posting, printed receipt)
+is still CodeIgniter and is handed over by the fallback — that is the next slice, with
+the two PO reports and return purchase orders.
+
 ---
 
 ## 3. Per-controller coverage (`AGENTS.md` §9)

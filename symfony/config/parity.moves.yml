@@ -37,6 +37,10 @@ moves:
   'purchase_order/receiveitemspo': '/api/purchase-orders/{id}/receive'
   'purchase_order/settlereceivedpo': '/api/purchase-orders/{id}/settle'
   'purchase_order/deletepo': '/api/purchase-orders/{id}'
+  # P5: suppliers — the three writes moved to JSON.
+  'setting/insertsupplier': '/api/suppliers'
+  'setting/updatesupplier': '/api/suppliers/{id}'
+  'setting/deletesupplier': '/api/suppliers/{id}'
 
 # Overlaps kept ON PURPOSE while both apps are live.
 #
@@ -129,3 +133,15 @@ overlaps:
     ci3: '/purchase_order/receivepo on :8090'
     symfony: '/purchase_order/receivepo on :8091'
     reason: 'Complete on both sides; Symfony pre-fills cost/price from the product master.'
+  - route: 'setting/suppliers'
+    ci3: '/setting/suppliers on :8090'
+    symfony: '/setting/suppliers on :8091'
+    reason: 'Complete on both sides — same four cards, same table, same payable states.'
+  - route: 'setting/addsupplier'
+    ci3: '/setting/addsupplier on :8090'
+    symfony: '/setting/addsupplier on :8091'
+    reason: 'Complete on both sides; Symfony validates the email address too.'
+  - route: 'setting/editsupplier'
+    ci3: '/setting/editsupplier on :8090'
+    symfony: '/setting/editsupplier on :8091'
+    reason: 'Complete on both sides; delete is offered only when it is safe.'

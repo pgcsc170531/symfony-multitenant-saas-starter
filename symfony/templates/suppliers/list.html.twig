@@ -1,0 +1,180 @@
+{% extends 'layout.html.twig' %}
+
+{#
+  Supplier register — port of `suppliers_list.php`.
+
+  The four cards answer, in order: what the shop owes in total, how many suppliers
+  it has (and how many are active), which account is the largest, and when it last
+  paid anyone. The table then gives each supplier's own balance, its state — "we
+  owe", "settled", "paid ahead", or "no account yet" — and the three things you can
+  do with it: pay, open the ledger, edit.
+
+  "No account yet" is not the same as 0.00: it means no purchase order was ever
+  received from them, so there is nothing to settle.
+#}
+{% block content %}
+<div class="w-full" x-data="supplierList()">
+    <div class="mb-6 flex flex-wrap items-end justify-between gap-3">
+        <div>
+            <p class="text-xs font-semibold uppercase tracking-widest text-gray-400">{{ tenant.name }}</p>
+            <h1 class="mt-1 text-2xl font-semibold text-gray-900">{{ t.suppliers }}</h1>
+            <p class="mt-1 text-sm text-gray-500">{{ t.suppliers_page_hint }}</p>
+        </div>
+        {% if can_add %}
+        <a href="/setting/addsupplier"
+           class="inline-flex min-h-[44px] items-center rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-dark">
+            + {{ t.add_supplier }}
+        </a>
+        {% endif %}
+    </div>
+
+    <div class="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+            <p class="text-xs font-medium uppercase tracking-wide text-gray-500">{{ t.payable_total }}</p>
+            <p class="mt-2 text-2xl font-bold {% if overview.payable > 0 %}text-amber-700{% else %}text-emerald-700{% endif %}">
+                {{ currency }} {{ overview.payable|number_format(2, '.', ',') }}
+            </p>
+            <p class="mt-1 text-xs text-gray-500">
+                {% if overview.owing_suppliers == 1 %}{{ overview.owing_suppliers }} {{ t.supplier }}
+                {% elseif overview.owing_suppliers > 1 %}{{ overview.owing_suppliers }} {{ t.suppliers }}
+                {% else %}{{ t.payable_settled }}{% endif %}
+            </p>
+            {% if overview.advances > 0 %}
+            <p class="mt-1 text-xs text-sky-700">
+                {{ t.paid_ahead }}: {{ currency }} {{ overview.advances|number_format(2, '.', ',') }}
+                ({{ overview.advanced_suppliers }})
+            </p>
+            {% endif %}
+        </div>
+
+        <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+            <p class="text-xs font-medium uppercase tracking-wide text-gray-500">{{ t.suppliers }}</p>
+            <p class="mt-2 text-2xl font-bold text-gray-900">{{ overview.suppliers_total }}</p>
+            <p class="mt-1 text-xs text-gray-500">
+                <span class="font-medium text-emerald-700">{{ overview.suppliers_active }}</span> {{ t.active }}
+                &middot;
+                <span class="font-medium text-gray-500">{{ overview.suppliers_inactive }}</span> {{ t.inactive }}
+            </p>
+        </div>
+
+        <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+            <p class="text-xs font-medium uppercase tracking-wide text-gray-500">{{ t.supplier_highest_balance }}</p>
+            <p class="mt-2 text-2xl font-bold {% if overview.highest_amount > 0 %}text-amber-700{% else %}text-gray-400{% endif %}">
+                {{ currency }} {{ overview.highest_amount|number_format(2, '.', ',') }}
+            </p>
+            <p class="mt-1 truncate text-xs text-gray-500" title="{{ overview.highest_name }}">
+                {{ overview.highest_name is not empty ? overview.highest_name : t.supplier_highest_none }}
+            </p>
+        </div>
+
+        <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+            <p class="text-xs font-medium uppercase tracking-wide text-gray-500">{{ t.supplier_last_payment }}</p>
+            {% if overview.last_payment %}
+            <p class="mt-2 text-2xl font-bold text-gray-900">{{ currency }} {{ overview.last_payment.amount|number_format(2, '.', ',') }}</p>
+            <p class="mt-1 truncate text-xs text-gray-500" title="{{ overview.last_payment.supplier_name }}">
+                {{ overview.last_payment.supplier_name }}
+                &middot; {{ overview.last_payment.created_datetime }}
+            </p>
+            {% else %}
+            <p class="mt-2 text-2xl font-bold text-gray-400">&mdash;</p>
+            <p class="mt-1 text-xs text-gray-500">{{ t.supplier_last_payment_none }}</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <form method="get" action="/setting/suppliers" class="mb-4 flex flex-wrap items-center gap-2">
+        <input type="search" name="q" value="{{ search }}" autocomplete="off"
+               placeholder="{{ t.suppliers_search_placeholder }}"
+               class="min-h-[44px] w-full max-w-sm rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+        <button type="submit"
+                class="inline-flex min-h-[44px] items-center rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-dark">{{ t.search }}</button>
+        {% if search is not empty %}
+        <a href="/setting/suppliers"
+           class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-medium text-gray-700 hover:bg-gray-50">{{ t.reset }}</a>
+        {% endif %}
+    </form>
+
+    <div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div class="overflow-x-auto">
+            <table class="min-w-[760px] w-full divide-y divide-gray-200 text-sm">
+                <thead class="bg-gray-50 text-left">
+                    <tr>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.suppliers }}</th>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.telephone }}</th>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.status }}</th>
+                        <th class="px-4 py-3 text-right font-medium text-gray-600">{{ t.payable }}</th>
+                        <th class="px-4 py-3 text-right font-medium text-gray-600">{{ t.action }}</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    {% for s in rows %}
+                    <tr class="hover:bg-gray-50">
+                        <td class="px-4 py-3">
+                            <p class="font-medium text-gray-900">{{ s.name }}</p>
+                            {% if s.email is not empty %}<p class="text-xs text-gray-500">{{ s.email }}</p>{% endif %}
+                        </td>
+                        <td class="px-4 py-3 text-gray-600">
+                            <p>{{ s.tel is not empty ? s.tel : '-' }}</p>
+                            {% if s.fax is not empty %}<p class="text-xs text-gray-400">{{ t.fax }}: {{ s.fax }}</p>{% endif %}
+                        </td>
+                        <td class="px-4 py-3">
+                            {% if s.status == '1' %}
+                            <span class="rounded bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700">{{ t.active }}</span>
+                            {% else %}
+                            <span class="rounded bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700">{{ t.inactive }}</span>
+                            {% endif %}
+                        </td>
+                        <td class="px-4 py-3 text-right">
+                            {% if not s.has_account %}
+                            <span class="font-semibold text-gray-500">{{ currency }} 0.00</span>
+                            <p class="mt-1"><span class="inline-block rounded-full border border-gray-200 bg-gray-50 px-2 py-0.5 text-[11px] font-medium text-gray-500">{{ t.supplier_no_account }}</span></p>
+                            {% elseif s.balance > 0 %}
+                            <a href="/setting/supplier_ledger?id={{ s.id }}" class="font-semibold text-amber-700 hover:underline">{{ currency }} {{ s.balance|number_format(2, '.', ',') }}</a>
+                            <p class="mt-1"><span class="inline-block rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700">{{ t.we_owe }}</span></p>
+                            {% elseif s.balance < 0 %}
+                            <a href="/setting/supplier_ledger?id={{ s.id }}" class="font-semibold text-sky-700 hover:underline">{{ currency }} {{ s.balance|number_format(2, '.', ',') }}</a>
+                            <p class="mt-1"><span class="inline-block rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-medium text-sky-700">{{ t.paid_ahead }}</span></p>
+                            {% else %}
+                            <a href="/setting/supplier_ledger?id={{ s.id }}" class="font-semibold text-emerald-700 hover:underline">{{ currency }} 0.00</a>
+                            <p class="mt-1"><span class="inline-block rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">{{ t.settled }}</span></p>
+                            {% endif %}
+                        </td>
+                        <td class="px-4 py-3">
+                            <div class="flex flex-wrap items-center justify-end gap-2">
+                                {% if s.balance > 0 %}
+                                <a href="/setting/supplier_ledger?id={{ s.id }}#pay"
+                                   class="inline-flex min-h-[36px] items-center rounded-md bg-accent px-3 text-sm font-medium text-white hover:bg-accent-dark">{{ t.pay_supplier }}</a>
+                                {% endif %}
+                                <a href="/setting/supplier_ledger?id={{ s.id }}"
+                                   class="inline-flex min-h-[36px] items-center rounded-md border border-gray-300 bg-white px-3 text-sm font-medium text-gray-700 hover:bg-gray-50">{{ t.ledger }}</a>
+                                <a href="/setting/editsupplier?id={{ s.id }}"
+                                   class="inline-flex min-h-[36px] items-center rounded-md border border-gray-300 bg-white px-3 text-sm font-medium text-gray-700 hover:bg-gray-50">{{ t.edit }}</a>
+                                {% if can_delete %}
+                                <button type="button" data-supplier-delete="{{ s.id }}" data-supplier-name="{{ s.name|e('js') }}"
+                                        class="inline-flex min-h-[36px] items-center rounded-md border border-red-200 bg-white px-3 text-sm font-medium text-red-600 hover:bg-red-50">{{ t.delete }}</button>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="5" class="px-4 py-6 text-center text-gray-400">{{ t.no_match_found }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 px-4 py-3">
+            <p class="text-xs text-gray-500">{{ t.showing }} {{ rows|length }} / {{ total }} {{ t.entries }}</p>
+            <div class="flex items-center gap-2">
+                <a href="/setting/suppliers?page={{ page - 1 }}{% if search is not empty %}&q={{ search|url_encode }}{% endif %}"
+                   class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50 {% if page <= 1 %}pointer-events-none opacity-40{% endif %}">{{ t.previous }}</a>
+                <span class="text-sm font-semibold text-gray-700">{{ t.page }} {{ page }} {{ t.of }} {{ page_count }}</span>
+                <a href="/setting/suppliers?page={{ page + 1 }}{% if search is not empty %}&q={{ search|url_encode }}{% endif %}"
+                   class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50 {% if page >= page_count %}pointer-events-none opacity-40{% endif %}">{{ t.next }}</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
