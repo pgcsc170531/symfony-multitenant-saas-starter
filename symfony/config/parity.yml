@@ -95,7 +95,7 @@ ci3:
   inventory/view: screen
   inventory/view_detail: screen
   is/index: screen
-  langswitch/switchlanguage: platform
+  langswitch/switchlanguage: retired
   notification/feed: screen
   notification/generate: screen
   notification/index: screen
@@ -417,6 +417,7 @@ symfony:
   - /inventory/searchInventory
   - /inventory/view
   - /inventory/view_detail
+  - '/langSwitch/switchLanguage/{language}'
   - /pos
   - /pos/view_hold
   - /pos/view_invoice
@@ -469,6 +470,7 @@ moved:
   auth/login: /auth/login
   auth/logout: /auth/logout
   auth/get_client_ip: /auth/get_client_ip
+  langswitch/switchlanguage: '/langSwitch/switchLanguage/{language}'
   dashboard/index: /dashboard
   customers/view: /customers/view
   pos/insertsale: /api/pos/sale

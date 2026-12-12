@@ -21,6 +21,9 @@ moves:
   'auth/login': '/auth/login'
   'auth/logout': '/auth/logout'
   'auth/get_client_ip': '/auth/get_client_ip'
+  # F0.2: the language switch moved. It writes `site_lang` through the same
+  # single session writer, and works before sign-in.
+  'langswitch/switchlanguage': '/langSwitch/switchLanguage/{language}'
   'dashboard/index': '/dashboard'
   'customers/view': '/customers/view'
   # P3a: the sale WRITE moved; the till screen itself is still CI3's.

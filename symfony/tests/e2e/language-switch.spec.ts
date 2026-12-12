@@ -1,31 +1,53 @@
 import { test, expect } from '@playwright/test';
-import { goto, login, landlordLogin } from './helpers';
+import { goto, login } from './helpers';
 
 /**
- * F0.2 — Language switch URL  (wave 0)
- * Depends on: F0.1
- * Legacy: application/controllers/LangSwitch.php
+ * F0.2 — Language switch URL.
  *
- * Every case is fixme until the feature is built. Remove fixme with the commit
- * that makes the case pass; a spec that stays fixme for a shipped screen is a lie.
+ * The choice is stored in the CI3 session (`site_lang`), so it must survive the
+ * next request and must not sign anybody out. These cases cover the anonymous
+ * login screen and a signed-in operator.
  */
 test.describe('F0.2 Language switch URL', () => {
-  test.fixme("switching to french keeps the operator signed in", async ({ page }) => {
-    await login(page);
-    await goto(page, "/dashboard");
-    // TODO: assert this behaviour once the screen exists.
-    await expect(page.locator('body')).toBeVisible();
-  });
-  test.fixme("switching to arabic renders dir=rtl", async ({ page }) => {
-    await login(page);
-    await goto(page, "/dashboard");
-    // TODO: assert this behaviour once the screen exists.
-    await expect(page.locator('body')).toBeVisible();
-  });
-  test.fixme("an unknown language is refused", async ({ page }) => {
-    await login(page);
-    await goto(page, "/dashboard");
-    // TODO: assert this behaviour once the screen exists.
-    await expect(page.locator('body')).toBeVisible();
-  });
+    test('the login screen switches to French', async ({ page }) => {
+        await page.context().clearCookies();
+        await goto(page, '/auth');
+
+        await page.getByRole('link', { name: 'Français' }).click();
+
+        await expect(page).toHaveURL(/\/auth$/);
+        await expect(page.getByRole('button', { name: /Connexion/i })).toBeVisible();
+        await expect(page.locator('input[name="email"]')).toBeVisible();
+    });
+
+    test('switching to Arabic renders right to left', async ({ page }) => {
+        await page.context().clearCookies();
+        await goto(page, '/auth');
+
+        await page.getByRole('link', { name: 'العربية' }).click();
+
+        await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+        await expect(page.getByRole('button', { name: /تسجيل الدخول/ })).toBeVisible();
+    });
+
+    test('an unknown language falls back to English', async ({ page }) => {
+        await page.context().clearCookies();
+        await goto(page, '/auth');
+
+        await page.goto('/langSwitch/switchLanguage/klingon');
+
+        await expect(page).toHaveURL(/\/auth$/);
+        await expect(page.getByRole('button', { name: /^Login$/ })).toBeVisible();
+    });
+
+    test('switching language keeps the operator signed in', async ({ page }) => {
+        await login(page);
+
+        await page.getByRole('button', { name: /EN|FR|AR/ }).click();
+        await page.getByRole('link', { name: 'Français' }).click();
+
+        await expect(page).toHaveURL(/\/dashboard/);
+        await expect(page.getByRole('button', { name: /FR/ })).toBeVisible();
+        await expect(page.getByRole('heading', { name: /Tableau de bord|Dashboard/i })).toBeVisible();
+    });
 });

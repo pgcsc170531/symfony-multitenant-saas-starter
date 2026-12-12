@@ -19,9 +19,10 @@
                 {{ locale|slice(0,2)|upper }}
             </button>
             <div x-show="open" x-cloak @click.outside="open = false" class="absolute end-0 z-30 mt-1 w-32 rounded-lg border border-gray-200 bg-white py-1 shadow-lg">
-                <a href="?lang=english" class="block px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-100">English</a>
-                <a href="?lang=french" class="block px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-100">Fran&ccedil;ais</a>
-                <a href="?lang=arabic" class="block px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-100">&#1575;&#1604;&#1593;&#1585;&#1576;&#1610;&#1577;</a>
+                {# The session switch, not `?lang=` — the choice must survive the next page. #}
+                <a href="/langSwitch/switchLanguage/english" class="block px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-100">English</a>
+                <a href="/langSwitch/switchLanguage/french" class="block px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-100">Fran&ccedil;ais</a>
+                <a href="/langSwitch/switchLanguage/arabic" class="block px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-100">&#1575;&#1604;&#1593;&#1585;&#1576;&#1610;&#1577;</a>
             </div>
         </div>
 

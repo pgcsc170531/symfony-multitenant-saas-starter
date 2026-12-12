@@ -112,6 +112,47 @@ final class LegacySessionWriter
         }
     }
 
+    /**
+     * Set the active language on the current session.
+     *
+     * The language switch runs before anyone is signed in (it is on the login
+     * screen), so a visitor with no row gets an anonymous one. An existing row
+     * keeps its user keys: the operator stays signed in and only `site_lang`
+     * changes, exactly as CI3's `set_userdata('site_lang', …)` did.
+     *
+     * @return string|null a new session id when a row had to be created (the
+     *                     caller must set the cookie), null when updated in place
+     */
+    public function setLocale(Request $request, string $locale): ?string
+    {
+        $id = $this->bridge->id($request);
+        $created = $id === '';
+
+        if ($created) {
+            $id = bin2hex(random_bytes(20));
+        }
+
+        $data = $this->bridge->data($request);
+        $data['__ci_last_regenerate'] = time();
+        $data['site_lang'] = $locale;
+
+        try {
+            $this->tenant->db()->executeStatement(
+                'INSERT INTO ci_sessions (id, ip_address, timestamp, data)
+                 VALUES (?, ?, ?, ?)
+                 ON DUPLICATE KEY UPDATE data = VALUES(data), timestamp = VALUES(timestamp)',
+                [$id, (string) ($request->getClientIp() ?? '0.0.0.0'), time(), self::encode($data)]
+            );
+        } catch (\Throwable) {
+            throw new Refusal(
+                'The session store is unavailable, so the language was not changed. Try again in a moment.',
+                Json::UNAVAILABLE
+            );
+        }
+
+        return $created ? $id : null;
+    }
+
     public function cookie(string $id, Request $request): Cookie
     {
         return Cookie::create(
