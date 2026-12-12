@@ -1,3 +1,77 @@
-{# F1.4 — Payment methods · /setting/addpaymentmethod · legacy view: payment_method_add.php #}
-{# STATUS: scaffold only. Extend layout.html.twig, render the first page in Twig,
-   then wire the Alpine component in assets/js/pages/payment-methods.js. #}
+{% extends 'layout.html.twig' %}
+
+{#
+  Add / edit payment method — shared form, port of `payment_method_add.php` and
+  `payment_method_edit.php`. Name is required in both; the status selector exists
+  on the edit screen only, as in the legacy.
+
+  Delete is offered to the super admin, and taken away (with the reason in words)
+  when the method is already written into a sale, a payment or a ledger — the
+  server refuses it in that case whatever the browser sends.
+#}
+{% block content %}
+<div class="w-full" x-data="paymentMethodForm()">
+    <div class="mb-6 flex flex-wrap items-end justify-between gap-3">
+        <div>
+            <p class="text-xs font-semibold uppercase tracking-widest text-gray-400">{{ tenant.name }}</p>
+            <h1 class="mt-1 text-2xl font-semibold text-gray-900">
+                {% if mode == 'add' %}{{ t.add_payment_method }}{% else %}{{ t.edit_payment_method }}{% endif %}
+            </h1>
+        </div>
+        {% if can_delete and usage == 0 %}
+            <button type="button" @click="remove()"
+                    class="inline-flex min-h-[44px] items-center rounded-lg bg-red-600 px-4 text-sm font-semibold text-white hover:bg-red-500">
+                {{ t.delete_payment_method }}
+            </button>
+        {% endif %}
+    </div>
+
+    {% if usage > 0 %}
+        <p class="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            {{ t.pm_in_use|replace({':count': usage}) }}
+        </p>
+    {% endif %}
+
+    <div class="max-w-xl rounded-xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
+        <form x-ref="form" @submit.prevent="submit()" @input="error = ''" class="space-y-4">
+            <input type="hidden" name="id" value="{{ method ? method.id : 0 }}">
+
+            <div>
+                <label for="name" class="mb-1 block text-sm font-medium text-gray-700">
+                    {{ t.payment_method_name }} <span class="text-red-500">*</span>
+                </label>
+                <input id="name" name="name" type="text" maxlength="255" autocomplete="off"
+                       value="{{ method ? method.name : '' }}"
+                       class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+            </div>
+
+            {% if mode == 'edit' %}
+                <div>
+                    <label for="status" class="mb-1 block text-sm font-medium text-gray-700">{{ t.status }}</label>
+                    <select id="status" name="status"
+                            class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                        <option value="1" {% if method.status == 1 %}selected{% endif %}>{{ t.active }}</option>
+                        <option value="0" {% if method.status != 1 %}selected{% endif %}>{{ t.inactive }}</option>
+                    </select>
+                </div>
+            {% endif %}
+
+            <p x-show="error" x-cloak data-testid="method-error"
+               class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+               x-text="error"></p>
+
+            <div class="flex flex-wrap items-center gap-3 pt-2">
+                <button type="submit" :disabled="saving"
+                        class="inline-flex min-h-[44px] items-center rounded-lg bg-accent px-5 text-sm font-semibold text-white hover:bg-accent-dark disabled:opacity-60">
+                    <span x-show="!saving">{{ t.save }}</span>
+                    <span x-show="saving" x-cloak>{{ t.please_wait }}</span>
+                </button>
+                <a href="/setting/payment_methods"
+                   class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 px-4 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                    {{ t.back }}
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

@@ -225,29 +225,29 @@ ci3:
   sales/list_sales_json: retired
   sales/opened_bill: retired
   setting/addoutlet: retired
-  setting/addpaymentmethod: screen
+  setting/addpaymentmethod: retired
   setting/addsupplier: screen
   setting/adduser: retired
   setting/business_profile: screen
   setting/changepassword: screen
   setting/delete_role: retired
   setting/deleteoutlet: retired
-  setting/deletepaymentmethod: screen
+  setting/deletepaymentmethod: retired
   setting/deletesupplier: retired
   setting/deleteuser: retired
   setting/editor: screen
   setting/editoutlet: retired
-  setting/editpaymentmethod: screen
+  setting/editpaymentmethod: retired
   setting/editsupplier: screen
   setting/edituser: retired
   setting/encryptpassword: screen
   setting/index: screen
   setting/insertoutlet: retired
-  setting/insertpaymentmethod: screen
+  setting/insertpaymentmethod: retired
   setting/insertsupplier: retired
   setting/insertuser: retired
   setting/outlets: retired
-  setting/payment_methods: screen
+  setting/payment_methods: retired
   setting/print_supplier_receipt: screen
   setting/roles: retired
   setting/save_business_profile: screen
@@ -258,7 +258,7 @@ ci3:
   setting/system_setting: screen
   setting/updateoutlet: retired
   setting/updatepassword: screen
-  setting/updatepaymentmethod: screen
+  setting/updatepaymentmethod: retired
   setting/updatesitesetting: screen
   setting/updatesupplier: retired
   setting/updateuser: retired
@@ -352,6 +352,9 @@ symfony:
   - /api/outlets
   - '/api/outlets/{id}'
   - '/api/outlets/{id}'
+  - /api/payment-methods
+  - '/api/payment-methods/{id}'
+  - '/api/payment-methods/{id}'
   - /api/pos/customers
   - /api/pos/hold
   - /api/pos/hold
@@ -465,12 +468,15 @@ symfony:
   - /sales/list_sales_json
   - /sales/opened_bill
   - /setting/addoutlet
+  - /setting/addpaymentmethod
   - /setting/addsupplier
   - /setting/adduser
   - /setting/editoutlet
+  - /setting/editpaymentmethod
   - /setting/editsupplier
   - /setting/edituser
   - /setting/outlets
+  - /setting/payment_methods
   - /setting/print_supplier_receipt
   - /setting/roles
   - /setting/supplier_ledger
@@ -507,6 +513,12 @@ moved:
   setting/roles: /setting/roles
   setting/save_role: /api/roles
   setting/delete_role: '/api/roles/{id}'
+  setting/payment_methods: /setting/payment_methods
+  setting/addpaymentmethod: /setting/addpaymentmethod
+  setting/editpaymentmethod: /setting/editpaymentmethod
+  setting/insertpaymentmethod: /api/payment-methods
+  setting/updatepaymentmethod: '/api/payment-methods/{id}'
+  setting/deletepaymentmethod: '/api/payment-methods/{id}'
   dashboard/index: /dashboard
   customers/view: /customers/view
   pos/insertsale: /api/pos/sale

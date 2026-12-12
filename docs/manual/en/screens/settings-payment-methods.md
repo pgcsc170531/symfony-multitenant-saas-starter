@@ -30,10 +30,17 @@ Use it for a real channel you use (for example mobile money). Give it a name sta
 say out loud. New methods appear on the POS payment list and get their own bucket in
 the payment mix.
 
+Two methods cannot share a name: the receipts print the name only, so "Cash" twice
+would be indistinguishable. The screen refuses the second one.
+
 ## Removing one
 
-A method with sales attached cannot be removed without losing what those sales were
-paid with. Disable rather than delete where possible.
+A method that a sale, a payment or a ledger row already uses cannot be deleted. The
+screen says how many records use it and takes the **Delete** button away — open the
+method and set **Status** to *Inactive* instead. An inactive method disappears from
+the POS payment list but keeps explaining the payments already recorded with it.
+
+A method nothing has used yet can be deleted, and its row goes with it.
 
 ## Common mistakes
 

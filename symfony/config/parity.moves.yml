@@ -47,6 +47,13 @@ moves:
   'setting/roles': '/setting/roles'
   'setting/save_role': '/api/roles'
   'setting/delete_role': '/api/roles/{id}'
+  # F1.4: payment methods.
+  'setting/payment_methods': '/setting/payment_methods'
+  'setting/addpaymentmethod': '/setting/addpaymentmethod'
+  'setting/editpaymentmethod': '/setting/editpaymentmethod'
+  'setting/insertpaymentmethod': '/api/payment-methods'
+  'setting/updatepaymentmethod': '/api/payment-methods/{id}'
+  'setting/deletepaymentmethod': '/api/payment-methods/{id}'
   'dashboard/index': '/dashboard'
   'customers/view': '/customers/view'
   # P3a: the sale WRITE moved; the till screen itself is still CI3's.

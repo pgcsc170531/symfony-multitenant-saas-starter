@@ -599,6 +599,15 @@ please_add_product: "Veuillez d'abord ajouter un produit pour effectuer un paiem
 please_fillup: 'Veuillez remplir les informations ci-dessous'
 please_update_inven: "Veuillez mettre à jour l'inventaire ou passer un bon de commande au fournisseur !"
 please_wait: 'Veuillez patienter...'
+pm_add_failed: "Impossible d'enregistrer le mode de paiement."
+pm_added: 'Mode de paiement ajouté : :name.'
+pm_delete_failed: 'Impossible de supprimer le mode de paiement.'
+pm_deleted: 'Mode de paiement supprimé : :name.'
+pm_enter_name: 'Saisissez le nom du mode de paiement.'
+pm_in_use: 'Ce mode de paiement est déjà utilisé par :count enregistrement(s) — ventes, paiements ou grands livres. Désactivez-le au lieu de le supprimer.'
+pm_name_taken: 'Un mode de paiement nommé :name existe déjà.'
+pm_update_failed: 'Impossible de mettre à jour le mode de paiement.'
+pm_updated: 'Mode de paiement mis à jour : :name.'
 pnl: 'Profit & Perte'
 pnl_formula: 'Bénéfice net = Prix de vente - Coût - Taxe - Dépenses'
 pnl_report: 'Rapport profit & perte'
