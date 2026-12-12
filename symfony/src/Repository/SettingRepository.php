@@ -118,4 +118,105 @@ final class SettingRepository
     {
         return number_format((float) $amount, 2, '.', ',');
     }
+
+    /* -------------------------------------------------- business profile (F1.5) */
+
+    /** @return array<int,string> the timezone list, as the profile select shows it */
+    public function timezones(): array
+    {
+        try {
+            $rows = $this->db()->fetchFirstColumn('SELECT timezone FROM timezones ORDER BY timezone ASC');
+        } catch (\Throwable) {
+            return [(string) $this->get('timezone', 'UTC')];
+        }
+
+        return array_values(array_filter(array_map('strval', $rows)));
+    }
+
+    /** @return array<int,array{iso:string,name:string,symbol:string}> */
+    public function currencies(): array
+    {
+        try {
+            $rows = $this->db()->fetchAllAssociative('SELECT iso, name, symbol FROM currency ORDER BY iso ASC');
+        } catch (\Throwable) {
+            return [];
+        }
+
+        $out = [];
+
+        foreach ($rows as $row) {
+            $iso = (string) ($row['iso'] ?? '');
+
+            if ($iso === '') {
+                continue;
+            }
+
+            $out[] = [
+                'iso' => $iso,
+                'name' => (string) ($row['name'] ?? $iso),
+                'symbol' => (string) ($row['symbol'] ?? ''),
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * The accounts the POS may treat as the walk-in customer.
+     *
+     * @return array<int,array{id:int,fullname:string}>
+     */
+    public function customers(): array
+    {
+        try {
+            $rows = $this->db()->fetchAllAssociative('SELECT id, fullname FROM customers ORDER BY id ASC');
+        } catch (\Throwable) {
+            return [];
+        }
+
+        $out = [];
+
+        foreach ($rows as $row) {
+            $out[] = ['id' => (int) $row['id'], 'fullname' => (string) $row['fullname']];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Write the profile columns this build knows how to edit.
+     *
+     * Every column is checked against the ROW we read (`has()`), because installs
+     * differ: a shop that never ran `db_upgrade_045` has no
+     * `dashboard_values_hidden`, and a shop that DID enable the online store has
+     * `ecommerce_*` columns this screen does not show — those are left exactly as
+     * they are, so editing the profile never silently switches the shop off.
+     *
+     * @param array<string,mixed> $values
+     * @return array<int,string> the columns actually written
+     */
+    public function writeProfile(array $values): array
+    {
+        $existing = array_keys($this->row());
+        $write = [];
+
+        foreach ($values as $column => $value) {
+            if (\in_array($column, $existing, true)) {
+                $write[$column] = $value;
+            }
+        }
+
+        if ($write === []) {
+            return [];
+        }
+
+        $this->db()->update('site_setting', $write, ['id' => 1]);
+
+        // The row we cached is now stale; a later read in this request (the
+        // redirect response renders nothing, but a retry would) must see the
+        // truth.
+        $this->row = null;
+
+        return array_keys($write);
+    }
 }

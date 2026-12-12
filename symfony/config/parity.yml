@@ -228,7 +228,7 @@ ci3:
   setting/addpaymentmethod: retired
   setting/addsupplier: screen
   setting/adduser: retired
-  setting/business_profile: screen
+  setting/business_profile: retired
   setting/changepassword: screen
   setting/delete_role: retired
   setting/deleteoutlet: retired
@@ -250,12 +250,12 @@ ci3:
   setting/payment_methods: retired
   setting/print_supplier_receipt: screen
   setting/roles: retired
-  setting/save_business_profile: screen
+  setting/save_business_profile: retired
   setting/save_role: retired
   setting/submit_supplier_payment: retired
   setting/supplier_ledger: screen
   setting/suppliers: screen
-  setting/system_setting: screen
+  setting/system_setting: retired
   setting/updateoutlet: retired
   setting/updatepassword: screen
   setting/updatepaymentmethod: retired
@@ -335,6 +335,7 @@ ci3:
 symfony:
   - /
   - /_session
+  - /api/business-profile
   - /api/customers
   - /api/customers
   - '/api/customers/{id}'
@@ -471,6 +472,7 @@ symfony:
   - /setting/addpaymentmethod
   - /setting/addsupplier
   - /setting/adduser
+  - /setting/business_profile
   - /setting/editoutlet
   - /setting/editpaymentmethod
   - /setting/editsupplier
@@ -481,6 +483,7 @@ symfony:
   - /setting/roles
   - /setting/supplier_ledger
   - /setting/suppliers
+  - /setting/system_setting
   - /setting/users
   - /shell-demo
   - /stock_take
@@ -519,6 +522,9 @@ moved:
   setting/insertpaymentmethod: /api/payment-methods
   setting/updatepaymentmethod: '/api/payment-methods/{id}'
   setting/deletepaymentmethod: '/api/payment-methods/{id}'
+  setting/business_profile: /setting/business_profile
+  setting/save_business_profile: /api/business-profile
+  setting/system_setting: /setting/system_setting
   dashboard/index: /dashboard
   customers/view: /customers/view
   pos/insertsale: /api/pos/sale

@@ -61,6 +61,17 @@ final class DashboardController extends AbstractController
 
         $user = $this->locale->apply($user, $request);
 
+        // F1.5 — first run. Until the business profile has been saved once, the
+        // figures below describe a shop that has not told us what it sells, so a
+        // role 1/2 operator is sent to finish the profile first (AGENTS.md §7.4).
+        // Only this screen redirects: a global guard would trap every URL,
+        // including the profile itself.
+        if ($user->role <= 2
+            && $this->setting->has('setup_completed')
+            && (string) $this->setting->get('setup_completed', '1') !== '1') {
+            return $this->redirect('/setting/business_profile');
+        }
+
         $token = $this->csrf->token($request);
         $data = $this->payload->shell($user, 'dashboard', 'dashboard', self::STRINGS);
 

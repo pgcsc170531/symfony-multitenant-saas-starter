@@ -33,6 +33,15 @@ services:
         arguments:
             $translationDir: '%kernel.project_dir%/translations'
 
+    # Where a business profile logo upload lands. Production sets SP_LOGO_DIR to
+    # the app root's assets/img/logo (nginx serves /assets from there); dev falls
+    # back to this application's public/assets/img/logo, which `php -S` serves.
+    App\Ui\LogoStore:
+        arguments:
+            $projectDir: '%kernel.project_dir%'
+            $legacyRoot: '%env(default::SP_LEGACY_ROOT)%'
+            $overrideDir: '%env(default::SP_LOGO_DIR)%'
+
     # Migration tooling: reads the CI3 source through a read-only mount.
     # Never used at request time.
     App\Command\I18nImportCommand:

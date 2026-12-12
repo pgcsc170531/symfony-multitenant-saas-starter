@@ -1,3 +1,279 @@
-{# F1.5 — Business profile and system settings · /setting/business_profile · legacy view: business_profile.php #}
-{# STATUS: scaffold only. Extend layout.html.twig, render the first page in Twig,
-   then wire the Alpine component in assets/js/pages/business-profile.js. #}
+{% extends 'layout.html.twig' %}
+
+{#
+  Business profile — port of `business_profile.php` (which also absorbed the old
+  `system_setting` screen).
+
+  One form, four cards: the business, its preferences, the POS display, and the
+  system settings. The same fields, the same whitelists and the same fallbacks
+  the legacy used, so an existing shop sees exactly what it had.
+
+  Two things the legacy could not do and this screen does:
+    • a first run says so at the top and finishes on the dashboard;
+    • a logo that fails to upload says WHY (format, size, permissions) instead of
+      reporting success while nothing changed.
+#}
+{% block content %}
+<div class="w-full" x-data="businessProfile({{ {
+        colour: profile.primary_color,
+        firstRun: first_run,
+        finishLabel: t.bp_finish_setup,
+        saveLabel: t.save
+     }|json_encode|e('html_attr') }})">
+
+    <div class="mb-6 flex flex-wrap items-end justify-between gap-3">
+        <div>
+            <p class="text-xs font-semibold uppercase tracking-widest text-gray-400">{{ tenant.name }}</p>
+            <h1 class="mt-1 text-2xl font-semibold text-gray-900">{{ t.business_profile }}</h1>
+        </div>
+        <button type="button" @click="submit()" :disabled="saving"
+                class="inline-flex min-h-[44px] items-center rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-dark disabled:opacity-60">
+            <span x-text="saving ? {{ t.please_wait|json_encode }} : (firstRun ? finishLabel : saveLabel)"></span>
+        </button>
+    </div>
+
+    <div x-show="firstRun" x-cloak data-testid="first-run"
+         class="mb-6 rounded-xl border border-accent-soft bg-accent-soft/40 p-4">
+        <h2 class="text-base font-semibold text-gray-900">{{ t.bp_wizard_title }}</h2>
+        <p class="mt-1 text-sm text-gray-700">{{ t.bp_wizard_hint }}</p>
+    </div>
+
+    <p x-show="error" x-cloak data-testid="profile-error"
+       class="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+       x-text="error"></p>
+
+    <form x-ref="form" @submit.prevent="submit()" @input="error = ''" enctype="multipart/form-data" class="space-y-6">
+
+        {# ---------------------------------------------------- the business #}
+        <section class="rounded-xl border border-gray-200 bg-white shadow-sm">
+            <div class="border-b border-gray-100 px-5 py-4">
+                <h2 class="text-base font-semibold text-gray-900">{{ t.business_information }}</h2>
+                <p class="text-xs text-gray-500">{{ t.business_information_hint }}</p>
+            </div>
+
+            <div class="grid grid-cols-1 gap-4 p-5 md:grid-cols-2">
+                <div class="md:col-span-2">
+                    <label for="site_name" class="mb-1 block text-sm font-medium text-gray-700">
+                        {{ t.business_name }} <span class="text-red-500">*</span>
+                    </label>
+                    <input id="site_name" name="site_name" type="text" maxlength="499" autocomplete="off"
+                           value="{{ profile.site_name }}"
+                           class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                </div>
+
+                <div>
+                    <label for="owner_name" class="mb-1 block text-sm font-medium text-gray-700">{{ t.owner_name }}</label>
+                    <input id="owner_name" name="owner_name" type="text" maxlength="255" autocomplete="off"
+                           value="{{ profile.owner_name }}"
+                           class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                </div>
+
+                <div>
+                    <label for="business_phone" class="mb-1 block text-sm font-medium text-gray-700">{{ t.business_phone }}</label>
+                    <input id="business_phone" name="business_phone" type="text" maxlength="50" autocomplete="off"
+                           value="{{ profile.business_phone }}"
+                           class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                </div>
+
+                <div class="md:col-span-2">
+                    <label for="business_address" class="mb-1 block text-sm font-medium text-gray-700">{{ t.business_address }}</label>
+                    <input id="business_address" name="business_address" type="text" maxlength="255" autocomplete="off"
+                           value="{{ profile.business_address }}"
+                           class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                </div>
+
+                <div>
+                    <label for="business_type" class="mb-1 block text-sm font-medium text-gray-700">{{ t.business_type }}</label>
+                    <select id="business_type" name="business_type"
+                            class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                        {% for value, label in business_types %}
+                            <option value="{{ value }}" {% if profile.business_type == value %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <label for="default_language" class="mb-1 block text-sm font-medium text-gray-700">{{ t.default_language }}</label>
+                    <select id="default_language" name="default_language"
+                            class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                        <option value="english" {% if profile.default_language == 'english' %}selected{% endif %}>English</option>
+                        <option value="french" {% if profile.default_language == 'french' %}selected{% endif %}>Français</option>
+                        <option value="arabic" {% if profile.default_language == 'arabic' %}selected{% endif %}>العربية</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="price_model" class="mb-1 block text-sm font-medium text-gray-700">{{ t.price_model }}</label>
+                    <select id="price_model" name="price_model"
+                            class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                        {% for value, label in price_models %}
+                            <option value="{{ value }}" {% if profile.price_model == value %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <label for="primary_color" class="mb-1 block text-sm font-medium text-gray-700">{{ t.primary_color }}</label>
+                    <div class="flex items-center gap-2">
+                        <input id="primary_color" name="primary_color" type="text" maxlength="7" x-model="colour"
+                               class="min-h-[44px] w-32 rounded-lg border border-gray-300 px-3 font-mono text-base uppercase focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                        <input type="color" x-model="colour" aria-label="{{ t.primary_color }}"
+                               class="h-11 w-14 cursor-pointer rounded-lg border border-gray-300 bg-white p-1">
+                        <span class="h-9 w-9 rounded-full border border-gray-200" :style="'background:' + colour"></span>
+                    </div>
+                    <p class="mt-1 text-xs text-gray-500">{{ t.primary_color_hint }}</p>
+                </div>
+
+                <div class="md:col-span-2">
+                    <label for="logo" class="mb-1 block text-sm font-medium text-gray-700">{{ t.logo }}</label>
+                    <div class="flex flex-wrap items-center gap-3">
+                        <img src="{{ logo_url }}" alt="" data-testid="logo-preview"
+                             class="h-14 w-14 rounded-lg border border-gray-200 bg-white object-contain p-1">
+                        <input id="logo" name="logo" type="file" accept=".jpg,.jpeg,.png"
+                               class="min-h-[44px] w-full max-w-sm rounded-lg border border-gray-300 px-3 py-2 text-sm file:me-3 file:rounded-md file:border-0 file:bg-gray-100 file:px-3 file:py-1.5 file:text-sm">
+                    </div>
+                    <p class="mt-1 text-xs text-gray-500">JPG, PNG — max 5 MB.</p>
+                </div>
+            </div>
+        </section>
+
+        {# ------------------------------------------------ business preferences #}
+        <section class="rounded-xl border border-gray-200 bg-white shadow-sm">
+            <div class="border-b border-gray-100 px-5 py-4">
+                <h2 class="text-base font-semibold text-gray-900">{{ t.business_preferences }}</h2>
+                <p class="text-xs text-gray-500">{{ t.business_preferences_hint }}</p>
+            </div>
+
+            <div class="grid grid-cols-1 gap-4 p-5 md:grid-cols-2">
+                {% set switches = [
+                    { name: 'expiry_tracking', label: t.expiry_tracking, value: profile.expiry_tracking, hint: '' },
+                    { name: 'auto_product_code', label: t.auto_product_code, value: profile.auto_product_code, hint: '' },
+                    { name: 'show_percentage', label: t.show_percentage, value: profile.show_percentage, hint: '' },
+                    { name: 'discount_enabled', label: t.discount_enabled, value: profile.discount_enabled, hint: t.discount_enabled_hint },
+                    { name: 'dashboard_values_hidden', label: t.dashboard_values_hidden, value: profile.dashboard_values_hidden, hint: t.dashboard_values_hidden_hint },
+                    { name: 'collection_sale', label: t.collection_sale, value: profile.collection_sale, hint: '' },
+                    { name: 'restaurant_mode', label: t.restaurant_mode, value: profile.restaurant_mode, hint: '' },
+                    { name: 'display_keyboard', label: t.pos_display_keyboard, value: profile.display_keyboard, hint: '' }
+                ] %}
+
+                {% for field in switches %}
+                    <div>
+                        <label for="{{ field.name }}" class="mb-1 block text-sm font-medium text-gray-700">{{ field.label }}</label>
+                        <select id="{{ field.name }}" name="{{ field.name }}"
+                                class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                            <option value="1" {% if field.value == '1' %}selected{% endif %}>{{ t.yes }}</option>
+                            <option value="0" {% if field.value != '1' %}selected{% endif %}>{{ t.no }}</option>
+                        </select>
+                        {% if field.hint is not empty %}
+                            <p class="mt-1 text-xs text-gray-500">{{ field.hint }}</p>
+                        {% endif %}
+                    </div>
+                {% endfor %}
+
+                <div>
+                    <label for="low_stock_threshold" class="mb-1 block text-sm font-medium text-gray-700">{{ t.low_stock_threshold }}</label>
+                    <input id="low_stock_threshold" name="low_stock_threshold" type="number" min="0" step="1"
+                           value="{{ profile.low_stock_threshold }}"
+                           class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                </div>
+            </div>
+        </section>
+
+        {# ------------------------------------------------------ POS display #}
+        <section class="rounded-xl border border-gray-200 bg-white shadow-sm">
+            <div class="border-b border-gray-100 px-5 py-4">
+                <h2 class="text-base font-semibold text-gray-900">{{ t.pos_display_settings }}</h2>
+                <p class="text-xs text-gray-500">{{ t.pos_display_settings_hint }}</p>
+            </div>
+
+            <div class="grid grid-cols-1 gap-4 p-5 md:grid-cols-2">
+                <div>
+                    <label for="display_product" class="mb-1 block text-sm font-medium text-gray-700">{{ t.pos_display_product }}</label>
+                    <select id="display_product" name="display_product"
+                            class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                        <option value="1" {% if profile.display_product == '1' %}selected{% endif %}>{{ t.name }}</option>
+                        <option value="2" {% if profile.display_product == '2' %}selected{% endif %}>{{ t.photo }}</option>
+                        <option value="3" {% if profile.display_product == '3' %}selected{% endif %}>{{ t.both }}</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="default_customer_id" class="mb-1 block text-sm font-medium text-gray-700">{{ t.pos_default_customer }}</label>
+                    <select id="default_customer_id" name="default_customer_id"
+                            class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                        <option value="0" {% if profile.default_customer_id == '0' %}selected{% endif %}>—</option>
+                        {% for customer in customers %}
+                            <option value="{{ customer.id }}" {% if profile.default_customer_id == customer.id %}selected{% endif %}>{{ customer.fullname }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+        </section>
+
+        {# -------------------------------------------------- system settings #}
+        <section class="rounded-xl border border-gray-200 bg-white shadow-sm">
+            <div class="border-b border-gray-100 px-5 py-4">
+                <h2 class="text-base font-semibold text-gray-900">{{ t.system_setting }}</h2>
+                <p class="text-xs text-gray-500">{{ t.system_settings_hint }}</p>
+            </div>
+
+            <div class="grid grid-cols-1 gap-4 p-5 md:grid-cols-2">
+                <div>
+                    <label for="timezone" class="mb-1 block text-sm font-medium text-gray-700">{{ t.system_timezone }}</label>
+                    <select id="timezone" name="timezone"
+                            class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                        {% for zone in timezones %}
+                            <option value="{{ zone }}" {% if profile.timezone == zone %}selected{% endif %}>{{ zone }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <label for="pagination" class="mb-1 block text-sm font-medium text-gray-700">{{ t.pagination_per_page }}</label>
+                    <select id="pagination" name="pagination"
+                            class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                        {% for option in pagination_options %}
+                            <option value="{{ option }}" {% if profile.pagination == option %}selected{% endif %}>{{ option }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <label for="tax" class="mb-1 block text-sm font-medium text-gray-700">{{ t.tax }} (%)</label>
+                    <input id="tax" name="tax" type="text" inputmode="decimal" value="{{ profile.tax }}"
+                           class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                </div>
+
+                <div>
+                    <label for="currency" class="mb-1 block text-sm font-medium text-gray-700">{{ t.currency }}</label>
+                    <select id="currency" name="currency"
+                            class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                        {% for money in currencies %}
+                            <option value="{{ money.iso }}" {% if profile.currency == money.iso %}selected{% endif %}>
+                                {{ money.symbol is not empty ? money.symbol ~ ' — ' ~ money.name : money.name }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <label for="datetime_format" class="mb-1 block text-sm font-medium text-gray-700">{{ t.system_date_format }}</label>
+                    <select id="datetime_format" name="datetime_format"
+                            class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                        {% for value, label in date_formats %}
+                            <option value="{{ value }}" {% if profile.datetime_format == value %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+        </section>
+
+        <div class="flex flex-wrap items-center gap-3 pb-6">
+            <button type="submit" :disabled="saving"
+                    class="inline-flex min-h-[44px] items-center rounded-lg bg-accent px-5 text-sm font-semibold text-white hover:bg-accent-dark disabled:opacity-60">
+                <span x-text="saving ? {{ t.please_wait|json_encode }} : (firstRun ? finishLabel : saveLabel)"></span>
+            </button>
+        </div>
+    </form>
+</div>
+{% endblock %}

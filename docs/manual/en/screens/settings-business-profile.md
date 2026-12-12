@@ -10,6 +10,23 @@ summary: The business identity and the switches that change how the whole system
 The one screen that decides what the software does. Everything here affects every
 user, so it is restricted to admins.
 
+## The first run
+
+A brand-new shop lands here instead of the dashboard. The page says so at the top,
+and its button reads **Finish setup** rather than **Save**: pressing it stores the
+profile and drops you on the dashboard. Nothing else is blocked — the menu works
+throughout, so you can still add products or users first if you prefer.
+
+Once the profile has been saved, the page behaves like a normal settings screen and
+saves you back onto itself.
+
+## The accent colour
+
+One colour, used for the rail highlight, primary buttons and links; everything else
+stays neutral grey. It is stored with the business, so each shop can have its own
+— and a value that is not a proper `#RRGGBB` colour is refused rather than saved,
+because a broken colour would break every control on every page.
+
 ## Identity
 
 | Field | Where it shows |
@@ -19,9 +36,14 @@ user, so it is restricted to admins.
 | **Owner name, phone, address** | Printed documents |
 | **Currency, tax** | Every amount and tax column |
 
-**Logo:** JPG, PNG or JPEG under 5 MB. It replaces the shop logo immediately (the
-file is versioned so browsers cannot show a stale copy). A normal save returns you
-to this page so you can see the result.
+**Logo:** JPG, PNG or JPEG under 5 MB. Choosing a file replaces the shop logo when
+you save; leaving the file box empty keeps the current logo exactly as it is. An
+upload that is not an image, or is too large, is refused with the reason (nothing
+is half-saved).
+
+> The software's own icons (the tab icon, the installed-app icon) are generated
+> separately and are never taken from the logo you upload here — and this screen
+> never touches them.
 
 ## Switches that change behaviour
 

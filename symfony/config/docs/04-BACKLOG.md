@@ -4,7 +4,7 @@
 before `application/` and `system/` can be deleted. It supersedes the "not started" rows in
 `00-PLAN.md` §10; the phase names there still describe the gates.
 
-**State:** 38 features. **F0.1, F0.2, F0.3, F1.1, F1.2, F1.3 and F1.4 are built** (2026-12-13); the other 31 are scaffolded. A scaffold is
+**State:** 38 features. **F0.1, F0.2, F0.3, F1.1, F1.2, F1.3, F1.4 and F1.5 are built** (2026-12-13); the other 30 are scaffolded. A scaffold is
 **not** a port: the controller and repository stubs register **no routes**, so the legacy app still
 owns every remaining URL and `config/parity.yml` stays truthful.
 
@@ -173,7 +173,7 @@ Update the **State** column as each feature moves. States: `scaffold` → `build
 | 1 | F1.2 users | built 2026-12-12 |
 | 1 | F1.3 roles | built 2026-12-12 |
 | 1 | F1.4 payment methods | built 2026-12-13 |
-| 1 | F1.5 business profile | scaffold |
+| 1 | F1.5 business profile | built 2026-12-13 |
 | 1 | F1.6 change password | scaffold |
 | 2 | F2.1 ledger receive payment | scaffold |
 | 2 | F2.2 customer history | scaffold |

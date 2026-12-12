@@ -4,28 +4,399 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Http\AppPayload;
+use App\Http\Csrf;
+use App\Http\Json;
+use App\Repository\SettingRepository;
+use App\Security\Ci3SessionBridge;
+use App\Security\LegacySessionWriter;
+use App\Security\Permissions;
+use App\Security\SessionUser;
+use App\Ui\LocaleOverride;
+use App\Ui\LogoStore;
+use App\Ui\Translator;
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Routing\Attribute\Route;
+
 /**
- * F1.5 — Business profile and system settings  (wave 1)
+ * F1.5 — business profile, system settings and the first-run wizard.
  *
- * Legacy: application/controllers/Setting.php :: business_profile, save_business_profile, system_setting
- * Depends on: F0.1
+ * Port of `Setting::business_profile()`, `Setting::save_business_profile()` and
+ * `Setting::system_setting()` (which was only ever a redirect to this screen).
  *
- * STATUS: scaffold only. NO route is registered, so this class cannot serve a
- * request and route parity is unchanged. Build it in this order:
- *   1. Repository queries ported verbatim from the legacy model.
- *   2. One route at a time, at the LEGACY path; JSON envelope on every write.
- *   3. Template (shell + first page) and the Alpine page in assets/js/pages/.
- *   4. Playwright spec: tests/e2e/business-profile.spec.ts (remove the fixme as each case passes).
+ * Same fields, same whitelists, same fallbacks (a malformed colour falls back to
+ * the brand green instead of being written), same "role 1 or 2" gate, same
+ * `assets/img/logo/logo.jpg` upload with the 5 MB ceiling.
  *
- * Target routes:
- *   GET /setting/system_setting -> legacy redirect to business_profile
- *   POST /api/business-profile -> save()
- *
- * Target screens:
- *   GET /setting/business_profile  (business_profile.php)
- *
- * Definition of done: config/docs/01-CONVENTIONS.md section 12.
+ * Three deliberate differences, all on the feature page:
+ *   • only the columns this screen shows are written, so an install with the
+ *     online store or the offline POS enabled keeps those settings untouched;
+ *   • the logo upload reports WHY it failed (format, size, permissions) instead
+ *     of the legacy's silent 500 KB rejection;
+ *   • the first run is enforced: until `setup_completed` is 1, the dashboard sends
+ *     a role 1/2 operator here (AGENTS.md §7.4).
  */
-final class BusinessProfileController
+final class BusinessProfileController extends AbstractController
 {
+    private const BUSINESS_TYPES = [
+        'general_merchant', 'pharmacy', 'wholesale_distributor',
+        'restaurant_food', 'fashion_boutique', 'building_materials',
+    ];
+
+    private const PRICE_MODELS = ['purchase_retail', 'purchase_retail_adjust', 'purchase_wholesale_retail'];
+
+    private const PAGINATION = ['10', '20', '50', '100'];
+
+    private const DATE_FORMATS = [
+        'Y-m-d' => 'yyyy-mm-dd', 'Y.m.d' => 'yyyy.mm.dd', 'Y/m/d' => 'yyyy/mm/dd',
+        'm-d-Y' => 'mm-dd-yyyy', 'm.d.Y' => 'mm.dd.yyyy', 'm/d/Y' => 'mm/dd/yyyy',
+        'd-m-Y' => 'dd-mm-yyyy', 'd.m.Y' => 'dd.mm.yyyy', 'd/m/Y' => 'dd/mm/yyyy',
+    ];
+
+    private const STRINGS = [
+        'business_profile', 'business_name', 'owner_name', 'business_phone',
+        'business_address', 'business_type', 'default_language', 'price_model',
+        'primary_color', 'primary_color_hint', 'logo', 'browse',
+        'business_information', 'business_information_hint', 'business_preferences',
+        'business_preferences_hint', 'expiry_tracking', 'auto_product_code',
+        'show_percentage', 'discount_enabled', 'discount_enabled_hint',
+        'dashboard_values_hidden', 'dashboard_values_hidden_hint',
+        'low_stock_threshold', 'collection_sale', 'restaurant_mode',
+        'pos_display_settings', 'pos_display_settings_hint', 'pos_display_product',
+        'pos_display_keyboard', 'pos_default_customer', 'name', 'photo', 'both',
+        'yes', 'no', 'system_setting', 'system_settings_hint', 'system_timezone',
+        'pagination_per_page', 'tax', 'currency', 'system_date_format', 'save',
+        'please_wait', 'business_profile_saved', 'err_forbidden', 'err_session',
+        // business types, price models
+        'general_merchant', 'pharmacy', 'wholesale_distributor', 'restaurant_food',
+        'fashion_boutique', 'building_materials',
+        'price_purchase_retail', 'price_purchase_retail_adjust', 'price_purchase_wholesale_retail',
+        // first-run wizard + refusals
+        'bp_wizard_title', 'bp_wizard_hint', 'bp_finish_setup', 'bp_enter_name',
+        'bp_tax_numeric', 'bp_save_failed', 'bp_logo_invalid', 'bp_logo_too_large',
+        'bp_logo_failed',
+    ];
+
+    public function __construct(
+        private readonly Ci3SessionBridge $session,
+        private readonly AppPayload $payload,
+        private readonly SettingRepository $setting,
+        private readonly Permissions $permissions,
+        private readonly Csrf $csrf,
+        private readonly LocaleOverride $locale,
+        private readonly Translator $translator,
+        private readonly LogoStore $logo,
+        private readonly LegacySessionWriter $sessions,
+    ) {
+    }
+
+    /* ------------------------------------------------------------------ screen */
+
+    #[Route('/setting/business_profile', name: 'setting_business_profile', methods: ['GET'])]
+    public function index(Request $request): Response
+    {
+        $user = $this->requireUser($request);
+
+        if ($user instanceof Response) {
+            return $user;
+        }
+
+        $gate = $this->gate($user);
+
+        if ($gate !== null) {
+            return $gate;
+        }
+
+        $locale = $user->locale;
+        $row = $this->setting->row();
+
+        $token = $this->csrf->token($request);
+        $data = $this->payload->shell($user, 'business_profile', 'business_profile', self::STRINGS);
+        $app = $data + [
+            'csrf' => $token,
+            'pageJs' => '/assets/js/pages/business-profile.js',
+        ];
+
+        $response = $this->render('setting/business_profile.html.twig', $app + [
+            'app_json' => json_encode($app, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            'profile' => [
+                'site_name' => (string) ($row['site_name'] ?? ''),
+                'owner_name' => (string) ($row['owner_name'] ?? ''),
+                'business_phone' => (string) ($row['business_phone'] ?? ''),
+                'business_address' => (string) ($row['business_address'] ?? ''),
+                'business_type' => (string) ($row['business_type'] ?? 'general_merchant'),
+                'default_language' => (string) ($row['default_language'] ?? 'english'),
+                'price_model' => (string) ($row['price_model'] ?? 'purchase_retail'),
+                'primary_color' => (string) ($row['primary_color'] ?? '#0F766E'),
+                'expiry_tracking' => (string) ($row['expiry_tracking'] ?? '0'),
+                'auto_product_code' => (string) ($row['auto_product_code'] ?? '0'),
+                'show_percentage' => (string) ($row['show_percentage'] ?? '1'),
+                'discount_enabled' => (string) ($row['discount_enabled'] ?? '1'),
+                'dashboard_values_hidden' => (string) ($row['dashboard_values_hidden'] ?? '1'),
+                'low_stock_threshold' => (string) ($row['low_stock_threshold'] ?? '5'),
+                'collection_sale' => (string) ($row['collection_sale'] ?? '0'),
+                'restaurant_mode' => (string) ($row['restaurant_mode'] ?? '0'),
+                'display_product' => (string) ($row['display_product'] ?? '1'),
+                'display_keyboard' => (string) ($row['display_keyboard'] ?? '1'),
+                'default_customer_id' => (string) ($row['default_customer_id'] ?? '0'),
+                'timezone' => (string) ($row['timezone'] ?? ''),
+                'pagination' => (string) ($row['pagination'] ?? '10'),
+                'tax' => (string) ($row['tax'] ?? '0'),
+                'currency' => (string) ($row['currency'] ?? ''),
+                'datetime_format' => (string) ($row['datetime_format'] ?? 'Y-m-d'),
+                'site_logo' => (string) ($row['site_logo'] ?? ''),
+            ],
+            'first_run' => !$this->setupCompleted(),
+            'logo_url' => $this->logo->url((string) ($row['site_logo'] ?? '')),
+            'business_types' => $this->types($locale),
+            'price_models' => [
+                'purchase_retail' => $this->translator->t('price_purchase_retail', $locale),
+                'purchase_retail_adjust' => $this->translator->t('price_purchase_retail_adjust', $locale),
+                'purchase_wholesale_retail' => $this->translator->t('price_purchase_wholesale_retail', $locale),
+            ],
+            'timezones' => $this->setting->timezones(),
+            'currencies' => $this->setting->currencies(),
+            'customers' => $this->setting->customers(),
+            'pagination_options' => self::PAGINATION,
+            'date_formats' => self::DATE_FORMATS,
+        ]);
+
+        return $this->csrf->attach($response, $token);
+    }
+
+    /**
+     * The legacy `system_setting` screen was merged into this one long ago; the
+     * URL is kept and redirected so old bookmarks and menu entries still land
+     * somewhere sensible.
+     */
+    #[Route('/setting/system_setting', name: 'setting_system_setting', methods: ['GET'])]
+    public function systemSetting(Request $request): Response
+    {
+        $user = $this->requireUser($request);
+
+        if ($user instanceof Response) {
+            return $user;
+        }
+
+        if (!$this->permissions->can($user, 'settings.system') && !$this->permissions->can($user, 'settings.business_profile')) {
+            return $this->forbidden();
+        }
+
+        return $this->redirect('/setting/business_profile');
+    }
+
+    /* -------------------------------------------------------------------- write */
+
+    #[Route('/api/business-profile', name: 'api_business_profile_save', methods: ['POST'])]
+    public function save(Request $request): JsonResponse
+    {
+        $user = $this->session->user($request);
+
+        if ($user === null) {
+            return Json::fail($this->translator->t('err_session', 'english'), [], Json::UNAUTHENTICATED);
+        }
+
+        if (!$this->permissions->can($user, 'settings.business_profile')) {
+            return Json::fail($this->translator->t('err_forbidden', $user->locale), [], Json::FORBIDDEN);
+        }
+
+        if ($user->role !== 1 && $user->role !== 2) {
+            return Json::fail($this->translator->t('err_forbidden', $user->locale), [], Json::FORBIDDEN);
+        }
+
+        $this->csrf->assert($request);
+
+        $locale = $user->locale;
+        $input = $this->body($request);
+
+        $siteName = trim(strip_tags((string) ($input['site_name'] ?? '')));
+
+        if ($siteName === '') {
+            return Json::fail($this->translator->t('bp_enter_name', $locale), [], Json::BAD_REQUEST);
+        }
+
+        $tax = trim((string) ($input['tax'] ?? '0'));
+
+        if ($tax !== '' && !is_numeric($tax)) {
+            return Json::fail($this->translator->t('bp_tax_numeric', $locale), [], Json::BAD_REQUEST);
+        }
+
+        $firstRun = !$this->setupCompleted();
+        $logoName = null;
+        $file = $request->files->get('logo');
+
+        if ($file !== null) {
+            try {
+                $logoName = $this->logo->store($file);
+            } catch (\RuntimeException $e) {
+                $key = match (true) {
+                    str_contains($e->getMessage(), 'format') => 'bp_logo_invalid',
+                    str_contains($e->getMessage(), 'too large') => 'bp_logo_too_large',
+                    default => 'bp_logo_failed',
+                };
+
+                return Json::fail($this->translator->t($key, $locale), [], Json::BAD_REQUEST);
+            }
+        }
+
+        $values = [
+            'site_name' => $siteName,
+            'owner_name' => trim(strip_tags((string) ($input['owner_name'] ?? ''))),
+            'business_phone' => trim(strip_tags((string) ($input['business_phone'] ?? ''))),
+            'business_address' => trim(strip_tags((string) ($input['business_address'] ?? ''))),
+            'business_type' => $this->whitelist((string) ($input['business_type'] ?? ''), self::BUSINESS_TYPES, 'general_merchant'),
+            'default_language' => $this->whitelist((string) ($input['default_language'] ?? ''), Translator::SUPPORTED, 'english'),
+            'price_model' => $this->whitelist((string) ($input['price_model'] ?? ''), self::PRICE_MODELS, 'purchase_retail'),
+            'primary_color' => $this->colour((string) ($input['primary_color'] ?? '')),
+            'expiry_tracking' => $this->flag($input['expiry_tracking'] ?? '0'),
+            'auto_product_code' => $this->flag($input['auto_product_code'] ?? '0'),
+            'show_percentage' => $this->flag($input['show_percentage'] ?? '1'),
+            'discount_enabled' => $this->flag($input['discount_enabled'] ?? '1'),
+            'dashboard_values_hidden' => $this->flag($input['dashboard_values_hidden'] ?? '1', '1'),
+            'collection_sale' => $this->flag($input['collection_sale'] ?? '0'),
+            'restaurant_mode' => $this->flag($input['restaurant_mode'] ?? '0'),
+            'low_stock_threshold' => $this->threshold((string) ($input['low_stock_threshold'] ?? '')),
+            'display_product' => $this->whitelist((string) ($input['display_product'] ?? ''), ['1', '2', '3'], '1'),
+            'display_keyboard' => $this->flag($input['display_keyboard'] ?? '1'),
+            'default_customer_id' => (int) ($input['default_customer_id'] ?? 0),
+            'timezone' => trim(strip_tags((string) ($input['timezone'] ?? ''))),
+            'pagination' => $this->whitelist((string) ($input['pagination'] ?? ''), self::PAGINATION, '10'),
+            'tax' => $tax === '' ? '0' : $tax,
+            'currency' => trim(strip_tags((string) ($input['currency'] ?? ''))),
+            'datetime_format' => $this->whitelist(
+                (string) ($input['datetime_format'] ?? ''),
+                array_keys(self::DATE_FORMATS),
+                'Y-m-d'
+            ),
+            'setup_completed' => 1,
+            'updated_user_id' => $user->id,
+            'updated_datetime' => date('Y-m-d H:i:s'),
+        ];
+
+        if ($logoName !== null) {
+            $values['site_logo'] = $logoName;
+        }
+
+        try {
+            $this->setting->writeProfile($values);
+        } catch (\Throwable) {
+            return Json::fail($this->translator->t('bp_save_failed', $locale), [], Json::SERVER_ERROR);
+        }
+
+        $response = Json::ok(
+            ['first_run' => $firstRun],
+            $this->translator->t('business_profile_saved', $locale),
+            [],
+            $firstRun ? '/dashboard' : '/setting/business_profile'
+        );
+
+        // The default language is the shop's language from now on, so it goes
+        // through the one session writer (never a second store).
+        if ((string) $values['default_language'] !== $user->locale) {
+            $newId = $this->sessions->setLocale($request, (string) $values['default_language']);
+
+            if ($newId !== null) {
+                $response->headers->setCookie($this->sessions->cookie($newId, $request));
+            }
+        }
+
+        return $response;
+    }
+
+    /* ------------------------------------------------------------------ helpers */
+
+    private function setupCompleted(): bool
+    {
+        if (!$this->setting->has('setup_completed')) {
+            return true;   // install from before the column existed
+        }
+
+        return (string) $this->setting->get('setup_completed', '0') === '1';
+    }
+
+    private function requireUser(Request $request): SessionUser|Response
+    {
+        $user = $this->session->user($request);
+
+        if ($user === null) {
+            return $this->redirect('/');
+        }
+
+        return $this->locale->apply($user, $request);
+    }
+
+    /** Permission and role gate shared by the screen and the write. */
+    private function gate(SessionUser $user): ?Response
+    {
+        if (!$this->permissions->can($user, 'settings.business_profile')) {
+            return $this->forbidden();
+        }
+
+        if ($user->role !== 1 && $user->role !== 2) {
+            return $this->redirect('/dashboard');
+        }
+
+        return null;
+    }
+
+    private function forbidden(): Response
+    {
+        return new Response('You do not have permission to view this page.', Response::HTTP_FORBIDDEN);
+    }
+
+    /** @return array<string,mixed> JSON body, or the multipart form fields */
+    private function body(Request $request): array
+    {
+        $data = json_decode((string) $request->getContent(), true);
+
+        if (\is_array($data) && $data !== []) {
+            return $data;
+        }
+
+        return $request->request->all();
+    }
+
+    /** @param array<int,string> $allowed */
+    private function whitelist(string $value, array $allowed, string $fallback): string
+    {
+        return \in_array($value, $allowed, true) ? $value : $fallback;
+    }
+
+    /** Checkbox / select semantics: anything but an explicit on is off. */
+    private function flag(mixed $value, string $on = '1'): string
+    {
+        $value = (string) $value;
+
+        return \in_array($value, ['1', 'yes', 'on', 'true'], true) ? $on : '0';
+    }
+
+    /** A malformed colour would break every control on every page. */
+    private function colour(string $value): string
+    {
+        if (preg_match('/^#[0-9a-fA-F]{6}$/', $value) !== 1) {
+            return '#0F766E';
+        }
+
+        return strtoupper($value);
+    }
+
+    private function threshold(string $value): int
+    {
+        return ctype_digit($value) ? (int) $value : 5;
+    }
+
+    /** @return array<string,string> value => translated label */
+    private function types(string $locale): array
+    {
+        $out = [];
+
+        foreach (self::BUSINESS_TYPES as $type) {
+            $out[$type] = $this->translator->t($type, $locale);
+        }
+
+        return $out;
+    }
 }

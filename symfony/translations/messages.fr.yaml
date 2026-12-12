@@ -67,6 +67,15 @@ bill_number: 'Numéro de facture'
 billed_to: 'Facturé à'
 billing_and_plan: 'Abonnement et facturation'
 both: 'Les deux'
+bp_enter_name: "Saisissez le nom de votre entreprise."
+bp_finish_setup: 'Terminer la configuration'
+bp_logo_failed: "Impossible d'enregistrer le logo. Vérifiez que assets/img/logo est accessible en écriture."
+bp_logo_invalid: 'Format de logo invalide. Choisissez un fichier JPG, PNG ou JPEG.'
+bp_logo_too_large: 'Le logo est trop volumineux. Utilisez une image de moins de 5 Mo.'
+bp_save_failed: "Impossible d'enregistrer le profil de l'entreprise."
+bp_tax_numeric: 'La taxe doit être un nombre.'
+bp_wizard_hint: "Indiquez ce que vous vendez et comment vous fixez vos prix. Tout se modifie ensuite dans Paramètres → Profil de l'entreprise."
+bp_wizard_title: 'Bienvenue — terminez la configuration de votre entreprise'
 branches_unreachable: 'Impossible de joindre les bases des succursales :'
 bring_to_pos: 'Ouvrir en caisse'
 browse: Parcourir

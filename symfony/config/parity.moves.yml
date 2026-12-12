@@ -54,6 +54,10 @@ moves:
   'setting/insertpaymentmethod': '/api/payment-methods'
   'setting/updatepaymentmethod': '/api/payment-methods/{id}'
   'setting/deletepaymentmethod': '/api/payment-methods/{id}'
+  # F1.5: business profile (which absorbed system_setting long ago).
+  'setting/business_profile': '/setting/business_profile'
+  'setting/save_business_profile': '/api/business-profile'
+  'setting/system_setting': '/setting/system_setting'
   'dashboard/index': '/dashboard'
   'customers/view': '/customers/view'
   # P3a: the sale WRITE moved; the till screen itself is still CI3's.
