@@ -4,6 +4,7 @@
 account_balance: 'Solde du compte'
 account_read_only: 'Ce compte est en lecture seule'
 account_settled: 'Compte soldé'
+account_statement: 'Relevé de compte'
 action: Action
 active: Actif
 add: Ajouter
@@ -26,9 +27,11 @@ add_to_list: 'Ajouter à la liste'
 add_to_return_item_list: 'Ajouter à la liste des retours'
 added_to_account: 'Ajouté au solde dû par le client'
 address: Adresse
+adjust_price: 'Ajuster le prix'
 adjust_price_down: 'Montant à soustraire du prix'
 adjust_price_up: 'Montant à ajouter au prix'
 adjust_qty: 'Ajouter quantité (ajoutée au stock actuel)'
+adjust_stock: 'Ajuster le stock'
 all: Tous
 all_category: 'Toutes les catégories'
 all_outlets: 'Tous les points de vente'
@@ -41,6 +44,7 @@ amount_to_pay: 'Montant à payer'
 amount_you_paid: 'Montant payé'
 apply: Appliquer
 apply_confirm: "Êtes-vous sûr d'avoir terminé le comptage ? Cela appliquera officiellement TOUS LES ÉCARTS à l'inventaire réel."
+apply_discount: 'Appliquer une remise'
 approved_by: 'Approuvé par'
 are_you_confirm_return: 'Confirmez-vous la création du bon de retour ?'
 authorized_by: 'Autorisé par'
@@ -147,6 +151,7 @@ customer_delete_in_credit: 'Ce client détient %s en crédit sur son compte. Rem
 customer_delete_is_default: "Il s'agit du client de passage utilisé par défaut par la caisse. Il ne peut pas être supprimé."
 customer_delete_outstanding: 'Ce client doit encore %s. Encaissez ce montant ou passez-le en perte avant de le supprimer — sinon la dette reste dans les registres mais disparaît du rapport des soldes.'
 customer_email: 'E-mail du client'
+customer_history: 'Historique du client'
 customer_mobile: 'Mobile du client'
 customer_name: 'Nom du client'
 customer_report: 'Rapport client'
@@ -219,6 +224,7 @@ edit_po_before_sent: 'Modifier le bon avant envoi au fournisseur'
 edit_product: 'Modifier le produit'
 edit_product_category: 'Modifier la catégorie'
 edit_role: 'Modifier le rôle'
+edit_sale: 'Modifier la vente'
 edit_supplier: 'Modifier le fournisseur'
 edit_user: "Modifier l'utilisateur"
 edited: Modifié
@@ -249,6 +255,7 @@ err_unreachable: 'Le serveur est injoignable, donc rien n’a été enregistré.
 exp_date: "Date d'expiration"
 expected_qty: 'Qté attendue'
 expense_details: 'Détail des dépenses'
+expense_order: 'Bon de dépense'
 expenses: Dépenses
 expenses_category: 'Catégorie de dépenses'
 expenses_category_name: 'Nom de la catégorie de dépenses'
@@ -316,6 +323,7 @@ help_search_placeholder: 'Rechercher dans le manuel…'
 hide_value: 'Masquer la valeur'
 history: Historique
 hold: 'Mettre en attente'
+hold_bill: 'Mettre la facture en attente'
 hold_ref_number: "N° de référence de l'attente"
 i_have_paid: "J'ai payé"
 image: Image
@@ -370,6 +378,7 @@ low_stock_threshold_hint: "Les produits à ce niveau ou en dessous apparaissent 
 low_stock_warning: 'Alerte stock faible'
 make_payment: 'Effectuer un paiement'
 make_payment_for_sale: 'Paiement pour la vente n°'
+manage_categories: 'Gérer les catégories'
 margin: Marge
 margin_percent: 'Marge %'
 mark_all_read: 'Tout marquer comme lu'
@@ -746,6 +755,14 @@ returns_today: "Retours aujourd'hui"
 revenue: Revenus
 role: Rôle
 role_unknown: 'Rôle inconnu'
+role_delete_failed: 'Impossible de supprimer le rôle.'
+role_deleted: 'Rôle supprimé : :name.'
+role_enter_name: 'Saisissez un nom pour le rôle.'
+role_in_use: 'Ce rôle est encore attribué à :count utilisateur(s). Réaffectez-les avant de le supprimer.'
+role_not_found: "Ce rôle n'existe plus."
+role_save_failed: "Impossible d'enregistrer le rôle."
+role_saved: 'Rôle enregistré : :name.'
+role_system_locked: 'Les rôles intégrés ne peuvent pas être supprimés.'
 roles: Rôles
 running_cost: 'Coût de fonctionnement'
 running_cost_by_category: 'Coût de fonctionnement par catégorie'
@@ -830,6 +847,7 @@ shop_address: 'Adresse du magasin'
 shop_benefit_nocall: "Pas besoin d'appeler"
 shop_benefit_order: 'Commandez depuis chez vous'
 shop_benefit_stock: 'Vérifiez la disponibilité instantanément'
+shop_orders: 'Commandes boutique'
 shortfall: Manquant
 show_more_products: 'Afficher plus de produits'
 show_percentage: 'Pourcentage (calcul auto du prix de détail)'

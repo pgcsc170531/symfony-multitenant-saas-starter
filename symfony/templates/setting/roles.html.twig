@@ -1,3 +1,172 @@
-{# F1.3 — Roles and permissions · /setting/roles · legacy view: roles.php #}
-{# STATUS: scaffold only. Extend layout.html.twig, render the first page in Twig,
-   then wire the Alpine component in assets/js/pages/roles.js. #}
+{% extends 'layout.html.twig' %}
+
+{#
+  Roles and permissions — port of `roles.php`.
+
+  The list is server-rendered (it prints, and it reads before Alpine boots). The
+  editor is one modal: name, description, and the permission matrix — one row per
+  module, one column per action kind, with the module's special operations in the
+  last column, exactly the grid the legacy drew.
+
+  A ticked box posts its canonical key; the server folds aliases and refuses any
+  key the catalogue does not know, so this screen cannot invent a permission.
+#}
+{% block content %}
+<div class="w-full" x-data="rolesPage({{ { deleteConfirm: t.delete_role }|json_encode|e('html_attr') }})">
+
+    <div class="mb-6 flex flex-wrap items-end justify-between gap-3">
+        <div>
+            <p class="text-xs font-semibold uppercase tracking-widest text-gray-400">{{ tenant.name }}</p>
+            <h1 class="mt-1 text-2xl font-semibold text-gray-900">{{ t.roles }}</h1>
+        </div>
+        <button type="button" @click="openCreate()"
+                class="inline-flex min-h-[44px] items-center rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-dark">
+            + {{ t.add_role }}
+        </button>
+    </div>
+
+    <div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-gray-200 text-sm">
+                <thead class="bg-gray-50 text-start">
+                    <tr>
+                        <th class="px-4 py-3 text-start font-medium text-gray-600">{{ t.name }}</th>
+                        <th class="px-4 py-3 text-start font-medium text-gray-600">{{ t.description }}</th>
+                        <th class="px-4 py-3 text-start font-medium text-gray-600">{{ t.permissions }}</th>
+                        <th class="px-4 py-3 text-start font-medium text-gray-600">{{ t.users_using_role }}</th>
+                        <th class="px-4 py-3 text-start font-medium text-gray-600">{{ t.action }}</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    {% for role in roles %}
+                        <tr data-testid="role-row" data-role="{{ role.name }}">
+                            <td class="px-4 py-3 font-medium text-gray-900">{{ role.name }}</td>
+                            <td class="px-4 py-3 text-gray-700">{{ role.description is not empty ? role.description : '—' }}</td>
+                            <td class="px-4 py-3 text-gray-700">{{ role.permissions|length }}</td>
+                            <td class="px-4 py-3 text-gray-700">{{ role.user_count }}</td>
+                            <td class="px-4 py-3">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <button type="button"
+                                            @click="openEdit({{ role.id }}, {{ role.name|json_encode }}, {{ role.description|json_encode }}, {{ role.permissions|json_encode }}, {{ role.user_count }})"
+                                            class="inline-flex min-h-[36px] items-center rounded-md bg-accent px-3 text-sm font-medium text-white hover:bg-accent-dark">
+                                        {{ t.edit_role }}
+                                    </button>
+                                    {% if role.is_system != 1 %}
+                                        <button type="button" @click="remove({{ role.id }}, {{ role.name|json_encode }})"
+                                                class="inline-flex min-h-[36px] items-center rounded-md bg-red-50 px-3 text-sm font-medium text-red-700 hover:bg-red-100">
+                                            {{ t.delete_role }}
+                                        </button>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                    {% else %}
+                        <tr>
+                            <td colspan="5" class="px-4 py-8 text-center text-gray-400">{{ t.no_match_found }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    {# ---- editor ------------------------------------------------------------ #}
+    <div x-show="open" x-cloak class="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4">
+        <div class="absolute inset-0 bg-black/40" @click="close()"></div>
+
+        <div class="relative flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-xl bg-white shadow-xl sm:rounded-xl">
+            <div class="flex items-center justify-between border-b border-gray-200 px-4 py-3">
+                <h2 class="text-lg font-semibold text-gray-900"
+                    x-text="editingId ? {{ t.edit_role|json_encode }} : {{ t.add_role|json_encode }}"></h2>
+                <button type="button" @click="close()"
+                        class="inline-flex h-9 w-9 items-center justify-center rounded-md text-gray-500 hover:bg-gray-100"
+                        aria-label="{{ t.close }}">&times;</button>
+            </div>
+
+            <div class="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+                <p x-show="error" x-cloak data-testid="role-error"
+                   class="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+                   x-text="error"></p>
+
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                        <label for="role-name" class="mb-1 block text-sm font-medium text-gray-700">
+                            {{ t.name }} <span class="text-red-500">*</span>
+                        </label>
+                        <input id="role-name" type="text" x-model="form.name" maxlength="100" autocomplete="off"
+                               class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                    </div>
+                    <div>
+                        <label for="role-description" class="mb-1 block text-sm font-medium text-gray-700">{{ t.description }}</label>
+                        <input id="role-description" type="text" x-model="form.description" maxlength="255" autocomplete="off"
+                               class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                    </div>
+                </div>
+
+                <p x-show="editingId" x-cloak class="mt-3 text-sm text-amber-700"
+                   x-text="usersUsing + ' — ' + {{ t.users_using_role|json_encode }}"></p>
+
+                <h3 class="mt-5 text-sm font-semibold text-gray-900">{{ t.permission_matrix }}</h3>
+                <p class="mb-3 text-xs text-gray-500">{{ t.permission_matrix_hint }}</p>
+
+                <div class="overflow-x-auto rounded-lg border border-gray-200">
+                    <table class="min-w-[640px] w-full divide-y divide-gray-200 text-sm">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-3 py-2 text-start font-medium text-gray-600">{{ t.name }}</th>
+                                <th class="px-3 py-2 text-center font-medium text-gray-600">{{ column_labels.view }}</th>
+                                <th class="px-3 py-2 text-center font-medium text-gray-600">{{ column_labels.add }}</th>
+                                <th class="px-3 py-2 text-center font-medium text-gray-600">{{ column_labels.edit }}</th>
+                                <th class="px-3 py-2 text-center font-medium text-gray-600">{{ column_labels.delete }}</th>
+                                <th class="px-3 py-2 text-start font-medium text-gray-600">{{ column_labels.special }}</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-100">
+                            {% for row in matrix %}
+                                <tr data-testid="matrix-row" data-module="{{ row.key }}">
+                                    <td class="px-3 py-2 align-top font-medium text-gray-800">{{ row.label }}</td>
+                                    {% for column in ['view', 'add', 'edit', 'delete'] %}
+                                        <td class="px-3 py-2 text-center align-top">
+                                            {% for action in row[column] %}
+                                                <label class="inline-flex items-center" title="{{ action.label }}">
+                                                    <input type="checkbox" value="{{ action.key }}" x-model="form.permissions"
+                                                           class="h-4 w-4 rounded border-gray-300 text-accent focus:ring-accent-soft">
+                                                </label>
+                                            {% else %}
+                                                <span class="text-gray-300">&mdash;</span>
+                                            {% endfor %}
+                                        </td>
+                                    {% endfor %}
+                                    <td class="px-3 py-2 align-top">
+                                        {% for action in row.special %}
+                                            <label class="me-3 inline-flex items-center gap-1 text-xs text-gray-700">
+                                                <input type="checkbox" value="{{ action.key }}" x-model="form.permissions"
+                                                       class="h-4 w-4 rounded border-gray-300 text-accent focus:ring-accent-soft">
+                                                <span>{{ action.label }}</span>
+                                            </label>
+                                        {% else %}
+                                            <span class="text-gray-300">&mdash;</span>
+                                        {% endfor %}
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-end gap-3 border-t border-gray-200 px-4 py-3">
+                <button type="button" @click="close()"
+                        class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 px-4 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                    {{ t.cancel }}
+                </button>
+                <button type="button" @click="save()" :disabled="saving" data-testid="role-save"
+                        class="inline-flex min-h-[44px] items-center rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-dark disabled:opacity-60">
+                    <span x-show="!saving">{{ t.save }}</span>
+                    <span x-show="saving" x-cloak>{{ t.please_wait }}</span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

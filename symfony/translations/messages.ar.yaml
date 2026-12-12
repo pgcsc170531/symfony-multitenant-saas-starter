@@ -4,6 +4,7 @@
 account_balance: 'رصيد الحساب'
 account_read_only: 'هذا الحساب للقراءة فقط'
 account_settled: 'تمت تسوية الحساب'
+account_statement: 'كشف الحساب'
 action: إجراء
 active: نشط
 add: إضافة
@@ -26,9 +27,11 @@ add_to_list: 'إضافة إلى القائمة'
 add_to_return_item_list: 'إضافة إلى قائمة العناصر المُرجعة'
 added_to_account: 'أضيف إلى المبلغ المستحق على العميل'
 address: العنوان
+adjust_price: 'تعديل السعر'
 adjust_price_down: 'المبلغ المخصوم من السعر'
 adjust_price_up: 'المبلغ المضاف إلى السعر'
 adjust_qty: 'إضافة كمية (تضاف إلى المخزون الحالي)'
+adjust_stock: 'تعديل المخزون'
 all: الكل
 all_category: 'كل الفئات'
 all_outlets: 'كل نقاط البيع'
@@ -41,6 +44,7 @@ amount_to_pay: 'المبلغ المطلوب دفعه'
 amount_you_paid: 'المبلغ الذي دفعته'
 apply: تطبيق
 apply_confirm: 'هل أنت متأكد من انتهاء العد؟ سيتم تطبيق جميع الفروقات رسميًا على المخزون الفعلي.'
+apply_discount: 'تطبيق خصم'
 approved_by: 'اعتمد بواسطة'
 are_you_confirm_return: 'هل تؤكد إنشاء أمر الإرجاع؟'
 authorized_by: 'المعتمد من'
@@ -147,6 +151,7 @@ customer_delete_in_credit: 'لهذا العميل رصيد دائن قدره %s.
 customer_delete_is_default: 'هذا هو العميل الافتراضي الذي تستخدمه نقطة البيع. لا يمكن حذفه.'
 customer_delete_outstanding: 'لا يزال هذا العميل مدينًا بمبلغ %s. حصّل المبلغ أو اشطبه قبل حذفه — وإلا بقي الدين في السجلات واختفى من تقرير الأرصدة.'
 customer_email: 'البريد الإلكتروني للعميل'
+customer_history: 'سجل العميل'
 customer_mobile: 'هاتف العميل'
 customer_name: 'اسم العميل'
 customer_report: 'تقرير العملاء'
@@ -219,6 +224,7 @@ edit_po_before_sent: 'تعديل أمر الشراء قبل إرساله للم�
 edit_product: 'تعديل المنتج'
 edit_product_category: 'تعديل فئة المنتج'
 edit_role: 'تعديل الدور'
+edit_sale: 'تعديل الفاتورة'
 edit_supplier: 'تعديل المورد'
 edit_user: 'تعديل المستخدم'
 edited: 'تم التعديل'
@@ -249,6 +255,7 @@ err_unreachable: 'تعذّر الوصول إلى الخادم، ولم يتم ح
 exp_date: 'تاريخ الانتهاء'
 expected_qty: 'الكمية المتوقعة'
 expense_details: 'تفاصيل المصروفات'
+expense_order: 'أمر مصروف'
 expenses: المصروفات
 expenses_category: 'فئة المصروفات'
 expenses_category_name: 'اسم فئة المصروفات'
@@ -316,6 +323,7 @@ help_search_placeholder: 'ابحث في الدليل…'
 hide_value: 'إخفاء القيمة'
 history: السجل
 hold: تعليق
+hold_bill: 'تعليق الفاتورة'
 hold_ref_number: 'الرقم المرجعي للتعليق'
 i_have_paid: 'لقد دفعت'
 image: الصورة
@@ -370,6 +378,7 @@ low_stock_threshold_hint: 'المنتجات بهذا الحد أو أقل تظه
 low_stock_warning: 'تحذير مخزون منخفض'
 make_payment: 'إجراء الدفع'
 make_payment_for_sale: 'دفع لفاتورة البيع رقم'
+manage_categories: 'إدارة الفئات'
 margin: الهامش
 margin_percent: 'الهامش %'
 mark_all_read: 'تعليم الكل كمقروء'
@@ -746,6 +755,14 @@ returns_today: 'المرتجعات اليوم'
 revenue: الإيرادات
 role: الدور
 role_unknown: 'دور غير معروف'
+role_delete_failed: 'تعذر حذف الدور.'
+role_deleted: 'تم حذف الدور: :name.'
+role_enter_name: 'أدخل اسمًا للدور.'
+role_in_use: 'لا يزال هذا الدور مسندًا إلى :count مستخدم. انقلهم إلى دور آخر قبل حذفه.'
+role_not_found: 'هذا الدور لم يعد موجودًا.'
+role_save_failed: 'تعذر حفظ الدور.'
+role_saved: 'تم حفظ الدور: :name.'
+role_system_locked: 'لا يمكن حذف الأدوار المدمجة.'
 roles: الأدوار
 running_cost: 'تكلفة التشغيل'
 running_cost_by_category: 'تكلفة التشغيل حسب الفئة'
@@ -830,6 +847,7 @@ shop_address: 'عنوان المتجر'
 shop_benefit_nocall: 'لا حاجة للاتصال'
 shop_benefit_order: 'اطلب من المنزل'
 shop_benefit_stock: 'تحقق من التوفر فورًا'
+shop_orders: 'طلبات المتجر'
 shortfall: الناقص
 show_more_products: 'عرض المزيد من المنتجات'
 show_percentage: 'النسبة المئوية (حساب سعر التجزئة تلقائياً)'

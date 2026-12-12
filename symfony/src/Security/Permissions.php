@@ -67,18 +67,33 @@ final class Permissions
     }
 
     /**
-     * Variants of a key, because the legacy catalogue contains both canonical
-     * and older spellings of the same permission.
+     * Variants of a key, because the catalogue contains both canonical and older
+     * spellings of the same permission — and the Roles screen normalises a role
+     * to canonical keys on save, so a check that still asks for the flat name
+     * (`payment_methods`) must keep matching the stored `settings.payment_methods`.
+     *
+     * This is the same expansion `Constant_model::permission_key_variants()` does
+     * in the legacy app, driven by the shared alias table, so both applications
+     * answer the same question the same way for the same role.
      *
      * @return array<int,string>
      */
     public static function variants(string $permission): array
     {
-        $keys = [$permission];
+        $aliases = PermissionCatalogue::aliases();
+        $canonical = $aliases[$permission] ?? $permission;
+
+        $keys = [$permission, $canonical];
+
+        foreach ($aliases as $legacy => $target) {
+            if ($target === $canonical) {
+                $keys[] = $legacy;
+            }
+        }
 
         // `settings.users` <-> `users`, `customers.add` <-> `add_customer`
-        if (str_contains($permission, '.')) {
-            [$module, $action] = explode('.', $permission, 2);
+        if (str_contains($canonical, '.')) {
+            [$module, $action] = explode('.', $canonical, 2);
             $keys[] = $action;
             $keys[] = $action . '_' . $module;
             $keys[] = $module . '_' . $action;

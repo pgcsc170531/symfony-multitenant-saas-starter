@@ -4,6 +4,7 @@
 account_balance: 'Account Balance'
 account_read_only: 'This account is read-only'
 account_settled: 'Account settled'
+account_statement: 'Account Statement'
 action: Action
 active: Active
 add: Add
@@ -26,9 +27,11 @@ add_to_list: 'Add to List'
 add_to_return_item_list: 'Add to Return Item(s) List'
 added_to_account: 'Added to customer outstanding'
 address: Address
+adjust_price: 'Adjust Price'
 adjust_price_down: 'Amount to subtract from the price'
 adjust_price_up: 'Amount to add to the price'
 adjust_qty: 'Add Quantity (added to current stock)'
+adjust_stock: 'Adjust Stock'
 all: All
 all_category: 'All Category'
 all_outlets: 'All Outlets'
@@ -41,6 +44,7 @@ amount_to_pay: 'Amount to pay'
 amount_you_paid: 'Amount you paid'
 apply: Apply
 apply_confirm: 'Are you sure you have finished counting? This will officially APPLY ALL VARIANCES to the Live Inventory.'
+apply_discount: 'Apply Discount'
 approved_by: 'Approved By'
 are_you_confirm_return: 'Are you confirm to create Return Order?'
 authorized_by: 'Authorized By'
@@ -147,6 +151,7 @@ customer_delete_in_credit: 'This customer holds %s in credit on their account. P
 customer_delete_is_default: 'This is the walk-in customer the POS uses by default. It cannot be deleted.'
 customer_delete_outstanding: 'This customer still owes %s. Collect it, or write it off, before deleting them — otherwise the debt stays in the records but disappears from the balance report.'
 customer_email: 'Customer Email'
+customer_history: 'Customer History'
 customer_mobile: 'Customer Mobile'
 customer_name: 'Customer Name'
 customer_report: 'Customer Report'
@@ -219,6 +224,7 @@ edit_po_before_sent: 'Edit Purchase Order before Send To Supplier'
 edit_product: 'Edit Product'
 edit_product_category: 'Edit Product Category'
 edit_role: 'Edit Role'
+edit_sale: 'Edit Sale'
 edit_supplier: 'Edit Supplier'
 edit_user: 'Edit User'
 edited: Edited
@@ -249,6 +255,7 @@ err_unreachable: 'The server could not be reached, so nothing was saved. Check y
 exp_date: 'Expiry Date'
 expected_qty: 'Expected Qty'
 expense_details: 'Expense Details'
+expense_order: 'Expense Order'
 expenses: Expenses
 expenses_category: 'Expenses Category'
 expenses_category_name: 'Expense Category Name'
@@ -316,6 +323,7 @@ help_search_placeholder: 'Search the manual…'
 hide_value: 'Hide value'
 history: History
 hold: Hold
+hold_bill: 'Hold Bill'
 hold_ref_number: 'Hold Bill Ref. Number'
 i_have_paid: 'I have paid'
 image: Image
@@ -370,6 +378,7 @@ low_stock_threshold_hint: 'Products at or below this quantity show up under Low 
 low_stock_warning: 'Low Stock Warning'
 make_payment: 'Make Payment'
 make_payment_for_sale: 'Make Payment for Sale Id'
+manage_categories: 'Manage Categories'
 margin: Margin
 margin_percent: 'Margin %'
 mark_all_read: 'Mark All Read'
@@ -746,6 +755,14 @@ returns_today: 'Returns today'
 revenue: Revenue
 role: Role
 role_unknown: 'Unknown role'
+role_delete_failed: 'Could not delete the role.'
+role_deleted: 'Role deleted: :name.'
+role_enter_name: 'Enter a name for the role.'
+role_in_use: 'This role is still assigned to :count user(s). Move them to another role before deleting it.'
+role_not_found: 'That role no longer exists.'
+role_save_failed: 'Could not save the role.'
+role_saved: 'Role saved: :name.'
+role_system_locked: 'Built-in roles cannot be deleted.'
 roles: Roles
 running_cost: 'Running Cost'
 running_cost_by_category: 'Running cost by category'
@@ -830,6 +847,7 @@ shop_address: 'Shop Address'
 shop_benefit_nocall: 'No phone calls needed'
 shop_benefit_order: 'Order from home'
 shop_benefit_stock: 'Check availability instantly'
+shop_orders: 'Shop Orders'
 shortfall: Missing
 show_more_products: 'Show more products'
 show_percentage: 'Percentage (auto retail calc)'

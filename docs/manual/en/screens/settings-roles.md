@@ -43,6 +43,16 @@ every write, so hiding a button is never the only protection.
 1. Look at **Users** on the role first — it shows how many people you are changing.
 2. Change one module at a time.
 3. Ask the affected user to reload; permissions apply on the next page load.
+
+## Deleting a role
+
+- The five built-in roles (Super Admin, Admin, Manager, Staff, Shipper) have no
+  **Delete** button: the software itself relies on them.
+- A role that still has users on it cannot be deleted either — the screen refuses
+  and tells you how many accounts are on it. Move those users to another role
+  first, then delete it. Deleting a role that people still use would leave them
+  with no permissions at all.
+- When you delete an unused role, its ticked permissions go with it.
 4. For a destructive permission, remove it rather than trusting people with it.
 
 ## Common mistakes

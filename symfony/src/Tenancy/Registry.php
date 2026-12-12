@@ -171,7 +171,12 @@ final class Registry
             'port' => (int) $this->dbPort,
             'driver' => 'pdo_mysql',
             'charset' => 'utf8mb4',
-            'serverVersion' => '10.11-MariaDB',
+            // DBAL 4 only accepts its own platform-version spelling. The
+            // MariaDB banner ("10.11.20-MariaDB-ubu2204") is NOT valid, and an
+            // invalid value makes createSchemaManager() throw — every
+            // tableExists() then returns false through the caller's catch, which
+            // silently disabled the permission map (F1.3 found this).
+            'serverVersion' => 'mariadb-10.11.20',
         ];
     }
 }

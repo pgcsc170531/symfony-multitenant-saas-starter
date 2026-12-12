@@ -230,7 +230,7 @@ ci3:
   setting/adduser: retired
   setting/business_profile: screen
   setting/changepassword: screen
-  setting/delete_role: screen
+  setting/delete_role: retired
   setting/deleteoutlet: retired
   setting/deletepaymentmethod: screen
   setting/deletesupplier: retired
@@ -249,9 +249,9 @@ ci3:
   setting/outlets: retired
   setting/payment_methods: screen
   setting/print_supplier_receipt: screen
-  setting/roles: screen
+  setting/roles: retired
   setting/save_business_profile: screen
-  setting/save_role: screen
+  setting/save_role: retired
   setting/submit_supplier_payment: retired
   setting/supplier_ledger: screen
   setting/suppliers: screen
@@ -380,6 +380,9 @@ symfony:
   - '/api/purchase-orders/{id}/receive'
   - '/api/purchase-orders/{id}/settle'
   - /api/return-orders
+  - /api/roles
+  - '/api/roles/{id}'
+  - '/api/roles/{id}'
   - '/api/sales/{id}'
   - /api/session
   - /api/sets
@@ -469,6 +472,7 @@ symfony:
   - /setting/edituser
   - /setting/outlets
   - /setting/print_supplier_receipt
+  - /setting/roles
   - /setting/supplier_ledger
   - /setting/suppliers
   - /setting/users
@@ -500,6 +504,9 @@ moved:
   setting/insertuser: /api/users
   setting/updateuser: '/api/users/{id}'
   setting/deleteuser: '/api/users/{id}'
+  setting/roles: /setting/roles
+  setting/save_role: /api/roles
+  setting/delete_role: '/api/roles/{id}'
   dashboard/index: /dashboard
   customers/view: /customers/view
   pos/insertsale: /api/pos/sale
