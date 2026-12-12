@@ -356,6 +356,12 @@ list_products: 'Liste des produits'
 loading: Chargement…
 logged_in_today: "Connectés aujourd'hui"
 login: Connexion
+login_account_suspended: 'Votre compte est suspendu ! Veuillez contacter l administrateur !'
+login_email_not_found: "Cette adresse e-mail n'existe pas dans le système !"
+login_enter_password: 'Veuillez saisir votre mot de passe !'
+login_enter_username: "Veuillez saisir votre nom d'utilisateur !"
+login_invalid_password: 'Mot de passe invalide !'
+login_successful: 'Connexion réussie'
 logo: Logo
 logout: Déconnexion
 low_stock: 'Stock faible'

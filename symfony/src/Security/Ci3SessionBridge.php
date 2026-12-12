@@ -29,27 +29,7 @@ final class Ci3SessionBridge
 
     public function user(Request $request): ?SessionUser
     {
-        $sessionId = $this->sessionId($request);
-
-        if ($sessionId === '') {
-            return null;
-        }
-
-        try {
-            $row = $this->tenant->db()->fetchAssociative(
-                'SELECT data FROM ci_sessions WHERE id = ? AND timestamp >= ?',
-                [$sessionId, time() - 43200]
-            );
-        } catch (\Throwable) {
-            // Table missing (a fresh tenant) or a broken connection: not signed in.
-            return null;
-        }
-
-        if ($row === false || empty($row['data'])) {
-            return null;
-        }
-
-        $data = self::parseCi3($row['data']);
+        $data = $this->data($request);
 
         $userId = (int) ($data['user_id'] ?? 0);
         if ($userId <= 0) {
@@ -64,9 +44,48 @@ final class Ci3SessionBridge
             (int) ($data['user_role'] ?? ($profile['role_id'] ?? 0)),
             (int) ($data['user_outlet'] ?? ($profile['outlet_id'] ?? 0)),
             (string) ($profile['fullname'] ?? ($data['user_email'] ?? '')),
-            self::locale((string) ($data['site_lang'] ?? 'english')),
-            (string) ($data['sessionid'] ?? $sessionId),
+            self::localeName((string) ($data['site_lang'] ?? 'english')),
+            (string) ($data['sessionid'] ?? $this->id($request)),
         );
+    }
+
+    /**
+     * The parsed session values, whether or not anybody is signed in.
+     *
+     * The login page needs `site_lang` from the anonymous session LangSwitch
+     * writes, so the row is exposed without requiring a user_id.
+     *
+     * @return array<string,mixed>
+     */
+    public function data(Request $request): array
+    {
+        $sessionId = $this->id($request);
+
+        if ($sessionId === '') {
+            return [];
+        }
+
+        try {
+            $row = $this->tenant->db()->fetchAssociative(
+                'SELECT data FROM ci_sessions WHERE id = ? AND timestamp >= ?',
+                [$sessionId, time() - 43200]
+            );
+        } catch (\Throwable) {
+            // Table missing (a fresh tenant) or a broken connection: not signed in.
+            return [];
+        }
+
+        if ($row === false || empty($row['data'])) {
+            return [];
+        }
+
+        return self::parseCi3((string) $row['data']);
+    }
+
+    /** The active language of the current session (anonymous sessions included). */
+    public function locale(Request $request): string
+    {
+        return self::localeName((string) ($this->data($request)['site_lang'] ?? 'english'));
     }
 
     /**
@@ -77,7 +96,7 @@ final class Ci3SessionBridge
      * `ci_session`. Both are tried, tenant name first, because reading the wrong
      * cookie would silently sign everybody out.
      */
-    private function sessionId(Request $request): string
+    public function id(Request $request): string
     {
         $names = [];
 
@@ -148,7 +167,7 @@ final class Ci3SessionBridge
         return $out;
     }
 
-    private static function locale(string $ci3): string
+    private static function localeName(string $ci3): string
     {
         return match ($ci3) {
             'french' => 'french',

@@ -1,11 +1,11 @@
 generated_by: 'bin/console app:parity:scan'
 note: 'One owner per route during the migration. Regenerate, never hand-edit.'
 ci3:
-  auth/admin: screen
-  auth/get_client_ip: screen
-  auth/index: screen
-  auth/login: screen
-  auth/logout: screen
+  auth/admin: retired
+  auth/get_client_ip: retired
+  auth/index: retired
+  auth/login: retired
+  auth/logout: retired
   billing/webhook: platform
   customers/addcustomer: screen
   customers/customer_history: screen
@@ -378,6 +378,7 @@ symfony:
   - '/api/purchase-orders/{id}/settle'
   - /api/return-orders
   - '/api/sales/{id}'
+  - /api/session
   - /api/sets
   - /api/sets/lookup
   - /api/sets/products
@@ -390,6 +391,12 @@ symfony:
   - /api/suppliers
   - '/api/suppliers/{id}'
   - '/api/suppliers/{id}'
+  - /auth
+  - /auth/admin
+  - /auth/get_client_ip
+  - /auth/index
+  - /auth/login
+  - /auth/logout
   - /customers/view
   - /dailyreport
   - /dailyreport/compile
@@ -457,6 +464,11 @@ symfony:
   - /stock_take/view_report
   - '/{path}'
 moved:
+  auth/index: /auth
+  auth/admin: /auth/admin
+  auth/login: /auth/login
+  auth/logout: /auth/logout
+  auth/get_client_ip: /auth/get_client_ip
   dashboard/index: /dashboard
   customers/view: /customers/view
   pos/insertsale: /api/pos/sale

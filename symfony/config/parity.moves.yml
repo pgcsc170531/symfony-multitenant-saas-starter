@@ -13,6 +13,14 @@
 # owner", not "deleted".
 
 moves:
+  # F0.1: the login door moved. Symfony writes CI3's session format exactly once
+  # at login/logout (LegacySessionWriter, decision D13), so the screens still
+  # served by CI3 see the same signed-in operator.
+  'auth/index': '/auth'
+  'auth/admin': '/auth/admin'
+  'auth/login': '/auth/login'
+  'auth/logout': '/auth/logout'
+  'auth/get_client_ip': '/auth/get_client_ip'
   'dashboard/index': '/dashboard'
   'customers/view': '/customers/view'
   # P3a: the sale WRITE moved; the till screen itself is still CI3's.

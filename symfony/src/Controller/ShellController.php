@@ -44,9 +44,7 @@ final class ShellController extends AbstractController
      * login screen when they are not. Without this the whole app dead-ends on a 404
      * the moment a session expires.
      *
-     * The login screen is still CodeIgniter's, so the redirect goes to its URL and
-     * the legacy fallback forwards it. When login moves here, only this one line
-     * changes.
+     * Since F0.1 the login screen is Symfony's, so this is one redirect, not two.
      */
     #[Route('/', name: 'root', methods: ['GET'])]
     public function root(Request $request): Response
@@ -54,7 +52,7 @@ final class ShellController extends AbstractController
         $user = $this->session->user($request);
 
         if ($user === null) {
-            return $this->redirect('/auth/login');
+            return $this->redirect('/auth');
         }
 
         return $this->redirect('/dashboard');
@@ -72,7 +70,7 @@ final class ShellController extends AbstractController
             $user = $this->previewUser();
 
             if ($user === null) {
-                return $this->redirect('/auth/login_form');
+                return $this->redirect('/auth');
             }
         }
 

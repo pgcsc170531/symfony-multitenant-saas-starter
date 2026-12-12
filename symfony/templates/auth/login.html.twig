@@ -1,3 +1,87 @@
-{# F0.1 — Authentication and session · /auth/login · legacy view: login.php #}
-{# STATUS: scaffold only. Extend layout.html.twig, render the first page in Twig,
-   then wire the Alpine component in assets/js/pages/auth.js. #}
+{% set t = strings %}
+<!DOCTYPE html>
+<html lang="{{ locale|slice(0,2) }}" dir="{{ dir }}"
+      style="{% for name, value in themeVars %}{{ name }}: {{ value }}; {% endfor %}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>{{ brand }}</title>
+
+    {# The app mark, never the client's logo. #}
+    <link rel="icon" href="/assets/img/logo/favicon.ico" sizes="32x32">
+    <link rel="icon" href="/assets/img/logo/favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="/assets/img/logo/favicon.png" type="image/png" sizes="64x64">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+
+    <link rel="stylesheet" href="/assets/css/app.css?v={{ css_ver }}">
+    <meta name="csrf-token" content="{{ csrf }}">
+    <style>[x-cloak]{display:none!important}</style>
+
+    <script>window.APP = {{ app_json|raw }};</script>
+    <script defer src="/assets/js/api.js?v={{ js_ver }}"></script>
+    <script defer src="/assets/js/pages/auth.js?v={{ js_ver }}"></script>
+    <script defer src="/assets/js/alpine.min.js?v={{ alpine_ver }}"></script>
+</head>
+
+{# Standalone screen: no rail, no shell, no tenant logo. #}
+<body class="min-h-screen bg-gray-50 text-gray-800 antialiased">
+<div class="flex min-h-screen flex-col">
+    <div class="flex items-center justify-end px-6 pt-6">
+        {# LanguageSwitch is still CI3's URL; the fallback forwards it in dev and CI3
+           serves it on the same host in production. #}
+        <div class="flex items-center gap-1 rounded-lg border border-gray-200 bg-white p-1 text-sm shadow-sm">
+            <a href="/langSwitch/switchLanguage/english"
+               class="rounded px-3 py-1.5 {{ locale == 'english' ? 'bg-accent text-white' : 'text-gray-600 hover:bg-gray-100' }}">English</a>
+            <a href="/langSwitch/switchLanguage/french"
+               class="rounded px-3 py-1.5 {{ locale == 'french' ? 'bg-accent text-white' : 'text-gray-600 hover:bg-gray-100' }}">Français</a>
+            <a href="/langSwitch/switchLanguage/arabic"
+               class="rounded px-3 py-1.5 {{ locale == 'arabic' ? 'bg-accent text-white' : 'text-gray-600 hover:bg-gray-100' }}">العربية</a>
+        </div>
+    </div>
+
+    <div class="flex flex-1 items-center justify-center px-4 py-10">
+        <div class="w-full max-w-md">
+            <div class="rounded-xl border border-gray-200 bg-white p-8 shadow-sm">
+                <div class="mb-8 text-center">
+                    <h1 class="text-xl font-semibold text-gray-900">{{ site_name }}</h1>
+                    <p class="mt-1 text-sm text-gray-500">{{ t.point_of_sales }}</p>
+                </div>
+
+                <div x-data="loginForm()">
+                    <form method="post" action="/auth/login" @submit.prevent="submit()" class="space-y-4">
+                        <div>
+                            <label for="email" class="mb-1 block text-sm font-medium text-gray-700">{{ t.email }}</label>
+                            <input id="email" type="email" name="email" x-model="email" autofocus
+                                   autocomplete="username" required
+                                   class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-gray-500 focus:outline-none focus:ring-1 focus:ring-gray-400">
+                        </div>
+                        <div>
+                            <label for="password" class="mb-1 block text-sm font-medium text-gray-700">{{ t.password }}</label>
+                            <input id="password" type="password" name="password" x-model="password" required
+                                   autocomplete="current-password"
+                                   class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-gray-500 focus:outline-none focus:ring-1 focus:ring-gray-400">
+                        </div>
+
+                        <p x-cloak x-show="error" x-text="error" data-testid="login-error" role="alert"
+                           class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"></p>
+
+                        <button type="submit" :disabled="loading"
+                                class="w-full rounded-lg bg-accent px-4 py-2.5 text-sm font-medium text-white transition hover:bg-accent-dark disabled:opacity-60">
+                            <span x-show="!loading">{{ t.login }}</span>
+                            <span x-cloak x-show="loading">{{ t.please_wait }}</span>
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <p class="mt-6 text-center text-xs text-gray-400">
+                <span class="inline-flex items-center gap-1.5">
+                    <img src="/assets/img/logo/favicon.svg" alt="" class="h-4 w-4">
+                    Powered by {{ brand }}.ng | 08066620283
+                </span>
+            </p>
+        </div>
+    </div>
+</div>
+</body>
+</html>

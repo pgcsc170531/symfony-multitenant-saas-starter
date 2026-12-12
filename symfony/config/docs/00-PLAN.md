@@ -159,6 +159,7 @@ A phase that fails a gate does not proceed. That is the whole safety model — n
 | D10 | **First paint is server-rendered**; JSON refreshes the body | 2026-12-08 | Copied from the Edus source (`tenant/finance/ledger.html.twig`): one round trip, no layout shift, works with JS off. Supersedes the "shell then fetch rows" wording in `01` §3 |
 | D11 | **CSRF = double submit**, no session | 2026-12-08 | The Symfony app owns no session until login moves (D6). A token cookie + `X-CSRF-Token` header refuses a cross-site post without needing one |
 | D12 | A refusal is **an `App\Http\Refusal`** | 2026-12-08 | The generic "you do not have permission" for a 403 sent operators to their admin when the real cause was a stale token. Written-for-the-operator exceptions now survive the listener |
+| D13 | **Login moves before the cut-over, through one CI3-format writer** | 2026-12-12 | CI3 still owns most screens, so the sign-in it must see has to be written in its own format. `LegacySessionWriter` is the ONLY Symfony writer to `ci_sessions`, and only at login/logout; the bridge stays read-only. A fresh session id on login is the one deliberate improvement (CI3 reuses the anonymous id). Proven by `tests/Security/LegacySessionWriterTest.php` (bytes match a real CI3 row) and the cross-app Playwright case |
 
 # 10. Status board (update at the end of every phase)
 

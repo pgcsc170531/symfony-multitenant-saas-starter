@@ -356,6 +356,12 @@ list_products: 'List Products'
 loading: Loading…
 logged_in_today: 'Logged In Today'
 login: Login
+login_account_suspended: 'Your account is suspended! Please contact to Administrator!'
+login_email_not_found: 'Email Address do not exist at the system!'
+login_enter_password: 'Please enter your password!'
+login_enter_username: 'Please enter your username!'
+login_invalid_password: 'Invalid Password!'
+login_successful: 'Login successful'
 logo: Logo
 logout: Logout
 low_stock: 'Low Stock'
