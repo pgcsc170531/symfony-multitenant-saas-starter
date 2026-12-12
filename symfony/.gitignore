@@ -6,3 +6,10 @@
 .env.*.local
 .phpunit.cache/
 composer.phar
+
+# Playwright (tests/e2e specs are committed; runs are not).
+/node_modules/
+/test-results/
+/playwright-report/
+/test-results/
+/playwright/.cache/

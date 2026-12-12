@@ -14,6 +14,7 @@ They are **inside this repo** at `config/docs/` so the rules travel with the cod
 | `config/docs/01-CONVENTIONS.md` | **the contract**: JSON envelope, Alpine shells, Tailwind/theme, i18n, tenancy in code, permissions, money/stock/ledger services, printing, definition of done |
 | `config/docs/02-DOMAIN-MAP.md` | the inventory: 32 controllers, 369 routes, 112 views, 65 tables — where each one goes, and what must be ported **identically** |
 | `config/docs/03-TENANCY-DATA-CUTOVER.md` | tenant resolution, DBAL-first schema policy, the session bridge, cut-over and rollback |
+| `config/docs/04-BACKLOG.md` | **the ordered remaining work**: 38 features in dependency waves, with one scaffold page each under `config/docs/backlog/` |
 | `config/docs/AGENTS-ci3-legacy.md` | the legacy app's own rules — read only to understand old behaviour (naming, multi-branch DB writes, i18n, printing) |
 
 ## Non-negotiable rules (from the plan; do not re-litigate)
@@ -86,7 +87,15 @@ php bin/console app:i18n:import           # legacy packs -> translations/*.yaml 
 php bin/console app:i18n:check --strict   # fails when the code asks for a key no pack defines
 php bin/console app:parity:scan           # writes config/parity.yml from the code
 php bin/console app:parity:scan --check   # fails when config/parity.yml is stale (use in CI)
+php bin/scaffold-backlog.php              # creates missing backlog skeletons (never overwrites)
+npm run test:e2e                          # Playwright specs under tests/e2e (fixme until built)
 ```
+
+**The backlog is executable documentation.** `config/docs/04-BACKLOG.md` is the build order;
+every feature has a scaffold page, a controller/repository stub with its target routes, the
+templates, the Alpine page and a Playwright spec whose cases are `test.fixme`. A stub registers
+**no route**, so scaffolding never changes parity. Remove `fixme` in the commit that makes the
+case pass.
 
 **Styling is compiled, never loaded from a CDN.** No `<script src="…tailwindcss…">`, no third-party
 host on the critical path. Add classes normally, then run `./bin/build-css` and commit
