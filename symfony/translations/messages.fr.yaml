@@ -152,6 +152,7 @@ currency: Devise
 current: Actuel
 current_balance: 'Solde actuel'
 current_inventory_qty: 'Quantité actuelle en stock'
+current_password: 'Mot de passe actuel'
 current_qty: 'Qté actuelle'
 custom_range: Période
 customer: Client
@@ -700,6 +701,13 @@ purchase_order_status: 'Statut du bon de commande'
 purchase_orders_created: 'Bons de commande créés'
 purchase_price: "Prix d'achat"
 purchase_product_report: 'Rapport des produits reçus'
+pw_enter_confirm: 'Saisissez la confirmation du mot de passe.'
+pw_enter_current: 'Saisissez votre mot de passe actuel.'
+pw_enter_new: 'Saisissez le nouveau mot de passe.'
+pw_mismatch: 'Le nouveau mot de passe et sa confirmation doivent être identiques !'
+pw_update_failed: 'Impossible de mettre à jour le mot de passe.'
+pw_updated: 'Mot de passe mis à jour pour :name.'
+pw_wrong_current: "Ce n'est pas votre mot de passe actuel."
 qty: Qté
 qty_min_half: 'La quantité doit être au moins 0,5.'
 qty_return: 'Qté à retourner'

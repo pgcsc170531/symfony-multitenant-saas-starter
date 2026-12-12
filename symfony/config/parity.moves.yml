@@ -58,6 +58,10 @@ moves:
   'setting/business_profile': '/setting/business_profile'
   'setting/save_business_profile': '/api/business-profile'
   'setting/system_setting': '/setting/system_setting'
+  # F1.6: change password. `/setting/change_password` (the top bar's link) is an
+  # alias this app serves itself; CI3 never had that spelling.
+  'setting/changepassword': '/setting/changepassword'
+  'setting/updatepassword': '/api/password'
   'dashboard/index': '/dashboard'
   'customers/view': '/customers/view'
   # P3a: the sale WRITE moved; the till screen itself is still CI3's.

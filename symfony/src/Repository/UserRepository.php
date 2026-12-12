@@ -107,6 +107,18 @@ final class UserRepository
     }
 
     /**
+     * The stored hash of one account, for the "current password" check on the
+     * change-password screen. `find()` deliberately does not carry it: a list row
+     * has no business holding a credential.
+     */
+    public function passwordHash(int $id): ?string
+    {
+        $hash = $this->db()->fetchOne('SELECT password FROM users WHERE id = ? LIMIT 1', [$id]);
+
+        return \is_string($hash) && $hash !== '' ? $hash : null;
+    }
+
+    /**
      * The outlet choices for the form: role 1 gets every active outlet, anyone
      * else gets only their own (even if it is marked inactive, as the legacy).
      *

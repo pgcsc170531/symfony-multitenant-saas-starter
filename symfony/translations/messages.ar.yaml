@@ -152,6 +152,7 @@ currency: العملة
 current: الحالي
 current_balance: 'الرصيد الحالي'
 current_inventory_qty: 'الكمية الحالية في المخزون'
+current_password: 'كلمة المرور الحالية'
 current_qty: 'الكمية الحالية'
 custom_range: الفترة
 customer: العميل
@@ -700,6 +701,13 @@ purchase_order_status: 'حالة أمر الشراء'
 purchase_orders_created: 'أوامر الشراء المنشأة'
 purchase_price: 'سعر الشراء'
 purchase_product_report: 'تقرير المنتجات المستلمة'
+pw_enter_confirm: 'أدخل تأكيد كلمة المرور.'
+pw_enter_current: 'أدخل كلمة المرور الحالية.'
+pw_enter_new: 'أدخل كلمة المرور الجديدة.'
+pw_mismatch: 'يجب أن تتطابق كلمة المرور الجديدة مع تأكيدها!'
+pw_update_failed: 'تعذر تحديث كلمة المرور.'
+pw_updated: 'تم تحديث كلمة المرور لـ :name.'
+pw_wrong_current: 'كلمة المرور الحالية غير صحيحة.'
 qty: الكمية
 qty_min_half: 'يجب أن تكون الكمية 0.5 على الأقل.'
 qty_return: 'كمية الإرجاع'

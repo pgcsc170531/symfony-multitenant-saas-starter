@@ -152,6 +152,7 @@ currency: Currency
 current: Current
 current_balance: 'Current Balance'
 current_inventory_qty: 'Current Inventory Quantity'
+current_password: 'Current Password'
 current_qty: 'Current Qty'
 custom_range: Range
 customer: Customer
@@ -700,6 +701,13 @@ purchase_order_status: 'Purchase Order Status'
 purchase_orders_created: 'Purchase Orders Created'
 purchase_price: 'Purchase Price'
 purchase_product_report: 'Purchase Product Report'
+pw_enter_confirm: 'Please enter the Confirm Password!'
+pw_enter_current: 'Please enter your current password.'
+pw_enter_new: 'Please enter your New Password!'
+pw_mismatch: 'New Password & Confirm Password must be the same!'
+pw_update_failed: 'Failed to update password.'
+pw_updated: 'Successfully updated the password for :name.'
+pw_wrong_current: 'That is not your current password.'
 qty: Qty
 qty_min_half: 'Quantity must be at least 0.5.'
 qty_return: 'Qty Return'
