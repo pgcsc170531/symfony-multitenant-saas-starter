@@ -1,3 +1,130 @@
-{# F2.1 — Customer ledger: receive payment · /debit/repayment_list · legacy view: repayment_list.php #}
-{# STATUS: scaffold only. Extend layout.html.twig, render the first page in Twig,
-   then wire the Alpine component in assets/js/pages/debit.js. #}
+{% extends 'layout.html.twig' %}
+
+{#
+  Deposit history — port of `payment_search.php`. Filters by customer / receipt
+  reference and by a date range; the total under the table is the sum of what the
+  filters returned, not of the page.
+#}
+{% block content %}
+<div class="w-full" x-data="depositList()">
+    <div class="mb-6 flex flex-wrap items-end justify-between gap-3">
+        <div>
+            <p class="text-xs font-semibold uppercase tracking-widest text-gray-400">{{ tenant.name }}</p>
+            <h1 class="mt-1 text-2xl font-semibold text-gray-900">{{ t.repayment_list }}</h1>
+        </div>
+        <a href="/debit/receive_payment"
+           class="inline-flex min-h-[44px] items-center rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-dark">
+            + {{ t.receive_payment }}
+        </a>
+    </div>
+
+    <form method="get" action="/debit/repayment_list"
+          class="mb-5 grid grid-cols-1 gap-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:grid-cols-4">
+        <div class="sm:col-span-2">
+            <label for="q" class="mb-1 block text-xs font-medium text-gray-600">{{ t.customer_name }}</label>
+            <input id="q" name="q" type="search" value="{{ term }}" autocomplete="off"
+                   class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+        </div>
+        <div>
+            <label for="from" class="mb-1 block text-xs font-medium text-gray-600">{{ t.date_from }}</label>
+            <input id="from" name="from" type="date" value="{{ from }}"
+                   class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+        </div>
+        <div>
+            <label for="to" class="mb-1 block text-xs font-medium text-gray-600">{{ t.date_to }}</label>
+            <input id="to" name="to" type="date" value="{{ to }}"
+                   class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+        </div>
+        <div class="flex items-end gap-2 sm:col-span-4">
+            <button type="submit"
+                    class="inline-flex min-h-[44px] items-center rounded-lg bg-accent px-5 text-sm font-semibold text-white hover:bg-accent-dark">
+                {{ t.search }}
+            </button>
+            <a href="/debit/repayment_list"
+               class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 px-4 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                {{ t.cancel }}
+            </a>
+        </div>
+    </form>
+
+    <div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div class="overflow-x-auto">
+            <table class="min-w-[720px] w-full divide-y divide-gray-200 text-sm">
+                <thead class="bg-gray-50 text-start">
+                    <tr>
+                        <th class="px-4 py-3 text-start font-medium text-gray-600">{{ t.date }}</th>
+                        <th class="px-4 py-3 text-start font-medium text-gray-600">{{ t.customer_name }}</th>
+                        <th class="px-4 py-3 text-start font-medium text-gray-600">{{ t.received_by }}</th>
+                        <th class="px-4 py-3 text-start font-medium text-gray-600">{{ t.payment_method }}</th>
+                        <th class="px-4 py-3 text-end font-medium text-gray-600">{{ t.payment_amount }}</th>
+                        <th class="px-4 py-3 text-end font-medium text-gray-600">{{ t.action }}</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    {% for row in rows %}
+                        <tr data-testid="deposit-row" data-id="{{ row.id }}">
+                            <td class="px-4 py-3 text-gray-700">{{ row.created_datetime }}</td>
+                            <td class="px-4 py-3 font-medium text-gray-900">
+                                {{ row.customer_name is not empty ? row.customer_name : '—' }}
+                            </td>
+                            <td class="px-4 py-3 text-gray-700">{{ row.received_by is not empty ? row.received_by : '—' }}</td>
+                            <td class="px-4 py-3 text-gray-700">{{ row.payment_method_name is not empty ? row.payment_method_name : '—' }}</td>
+                            <td class="px-4 py-3 text-end font-semibold text-gray-900">{{ currency }} {{ row.amount|number_format(2) }}</td>
+                            <td class="px-4 py-3">
+                                <div class="flex flex-wrap items-center justify-end gap-2">
+                                    <a href="/debit/print_receipt?id={{ row.id }}" target="_blank" rel="noopener"
+                                       class="inline-flex min-h-[36px] items-center rounded-md bg-gray-100 px-3 text-sm font-medium text-gray-700 hover:bg-gray-200">
+                                        {{ t.print }}
+                                    </a>
+                                    {% if can_reverse %}
+                                        <button type="button" @click="reverse({{ row.id }})"
+                                                class="inline-flex min-h-[36px] items-center rounded-md bg-red-50 px-3 text-sm font-medium text-red-700 hover:bg-red-100">
+                                            {{ t.delete }}
+                                        </button>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                    {% else %}
+                        <tr>
+                            <td colspan="6" class="px-4 py-8 text-center text-gray-400">{{ t.no_match_found }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+                {% if total > 0 %}
+                    <tfoot class="bg-gray-50">
+                        <tr>
+                            <td colspan="4" class="px-4 py-3 text-end font-semibold text-gray-700">{{ t.total }}</td>
+                            <td class="px-4 py-3 text-end font-bold text-gray-900">{{ currency }} {{ sum|number_format(2) }}</td>
+                            <td></td>
+                        </tr>
+                    </tfoot>
+                {% endif %}
+            </table>
+        </div>
+
+        {% if total > 0 %}
+            {% set first = (page - 1) * per_page + 1 %}
+            {% set last = min(page * per_page, total) %}
+            <div class="flex flex-col items-center justify-between gap-2 border-t border-gray-200 px-4 py-3 text-sm text-gray-600 sm:flex-row">
+                <span>{{ t.showing }} {{ first }}–{{ last }} / {{ total }} {{ t.entries }}</span>
+                <div class="flex items-center gap-2">
+                    {% if page > 1 %}
+                        <a href="?q={{ term|url_encode }}&from={{ from }}&to={{ to }}&page={{ page - 1 }}"
+                           class="rounded-md border border-gray-200 px-3 py-1.5 hover:bg-gray-50">{{ t.previous }}</a>
+                    {% else %}
+                        <span class="rounded-md border border-gray-100 px-3 py-1.5 text-gray-300">{{ t.previous }}</span>
+                    {% endif %}
+                    <span>{{ t.page }} {{ page }} {{ t.of }} {{ page_count }}</span>
+                    {% if page < page_count %}
+                        <a href="?q={{ term|url_encode }}&from={{ from }}&to={{ to }}&page={{ page + 1 }}"
+                           class="rounded-md border border-gray-200 px-3 py-1.5 hover:bg-gray-50">{{ t.next }}</a>
+                    {% else %}
+                        <span class="rounded-md border border-gray-100 px-3 py-1.5 text-gray-300">{{ t.next }}</span>
+                    {% endif %}
+                </div>
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

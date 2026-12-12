@@ -368,6 +368,20 @@ last_update: 'Dernière mise à jour'
 ledger: 'Grand livre'
 ledger_help: 'Les débits sont les ventes à crédit, les crédits sont les paiements reçus.'
 less_than: 'Inférieur à'
+lg_already_reversed: "Ce reçu n'a pas été annulé, il n'y a donc rien à rétablir."
+lg_customer_not_found: "Ce client n'existe plus."
+lg_delete_failed: "Impossible d'annuler le reçu."
+lg_deleted: "Reçu annulé. L'écriture reste dans le grand livre, marquée comme annulée."
+lg_enter_amount: 'Saisissez un montant supérieur à zéro.'
+lg_enter_customer: "Sélectionnez d'abord un client."
+lg_payment_not_found: "Ce reçu n'existe plus, ou il est déjà annulé."
+lg_receive_failed: "Impossible d'enregistrer le paiement. Rien n'a été sauvegardé."
+lg_received: 'Paiement reçu de :name.'
+lg_restore_failed: 'Impossible de rétablir le reçu.'
+lg_restore_ok: 'Reçu rétabli : le montant compte de nouveau dans le solde.'
+lg_restored: 'Rétabli'
+lg_update_failed: 'Impossible de mettre à jour le reçu.'
+lg_updated: 'Reçu mis à jour.'
 lines: Lignes
 list_gift_card: 'Liste des cartes cadeaux'
 list_products: 'Liste des produits'
@@ -779,6 +793,7 @@ returned_items: 'Articles retournés'
 returns: Retours
 returns_today: "Retours aujourd'hui"
 revenue: Revenus
+reversed: Annulé
 role: Rôle
 role_unknown: 'Rôle inconnu'
 role_delete_failed: 'Impossible de supprimer le rôle.'

@@ -25,9 +25,11 @@ A receipt opens showing:
 
 - customer name and the amount paid **now**,
 - the **balance still owed** after this payment,
-- date and time, who received it, and the method.
+- the receipt number (`RCP` and six digits), date and time, who received it, and
+  the method.
 
-Give the customer the receipt. It reprints exactly the same figures later.
+Give the customer the receipt. It reprints exactly the same figures later — the
+balance printed is the one recorded at that moment, never today's.
 
 ## What the balance means
 
@@ -57,7 +59,14 @@ outstanding, which reads as "we owe them".
 | Action | Permission |
 |---|---|
 | Receive a payment | `debit.receive_payment` |
-| Edit or void a receipt | **Super admin only** |
+| Edit a receipt | **Super admin only** |
+| Reverse a receipt | **Super admin only** |
+| Put a reversed receipt back | **Super admin only** |
+
+Reversing does not delete anything: the entry stays in the ledger marked as
+reversed, it stops counting in the balance, and the slip prints `Reversed` on it.
+Putting it back restores the money **and** writes the restoration (date and who
+did it) next to the original note. Both moves are visible on the receipt.
 
 ## Related
 

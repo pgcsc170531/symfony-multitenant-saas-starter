@@ -38,22 +38,22 @@ ci3:
   dashboard/notifications: screen
   dashboard/out_of_stock: screen
   dashboard/top_performing: screen
-  debit/customer_balance_ajax: screen
+  debit/customer_balance_ajax: retired
   debit/deletepayment: screen
-  debit/deposit_today: screen
+  debit/deposit_today: retired
   debit/exportdebit: screen
-  debit/index: screen
-  debit/make_payment: screen
-  debit/print_receipt: screen
-  debit/receive_payment: screen
-  debit/repayment_list: screen
-  debit/repayment_today: screen
-  debit/search_customer_ajax: screen
+  debit/index: retired
+  debit/make_payment: retired
+  debit/print_receipt: retired
+  debit/receive_payment: retired
+  debit/repayment_list: retired
+  debit/repayment_today: retired
+  debit/search_customer_ajax: retired
   debit/searchdebit: screen
-  debit/soft_delete_ledger_payment: screen
-  debit/submit_ledger_payment: screen
+  debit/soft_delete_ledger_payment: retired
+  debit/submit_ledger_payment: retired
   debit/submitdebitpayment: screen
-  debit/update_ledger_payment: screen
+  debit/update_ledger_payment: retired
   debit/view: screen
   expenseorder/confirmation: screen
   expenseorder/create_expense: screen
@@ -340,8 +340,10 @@ symfony:
   - /api/customers
   - '/api/customers/{id}'
   - '/api/customers/{id}'
+  - '/api/customers/{id}/balance'
   - /api/dashboard
   - /api/dashboard/notifications
+  - /api/debit/customers
   - /api/expense-categories
   - '/api/expense-categories/{id}'
   - /api/expenses
@@ -350,6 +352,10 @@ symfony:
   - /api/health
   - /api/inventory
   - /api/inventory/adjust
+  - /api/ledger/payments
+  - '/api/ledger/payments/{id}'
+  - '/api/ledger/payments/{id}'
+  - '/api/ledger/payments/{id}/restore'
   - /api/outlets
   - '/api/outlets/{id}'
   - '/api/outlets/{id}'
@@ -417,6 +423,13 @@ symfony:
   - /dailyreport/sales_slip
   - /dailyreport/view
   - /dashboard
+  - /debit
+  - /debit/deposit_today
+  - /debit/make_payment
+  - /debit/print_receipt
+  - /debit/receive_payment
+  - /debit/repayment_list
+  - /debit/repayment_today
   - /expenseorder/expense_report
   - /expenses
   - /expenses/addNewExpenses
@@ -530,6 +543,18 @@ moved:
   setting/system_setting: /setting/system_setting
   setting/changepassword: /setting/changepassword
   setting/updatepassword: /api/password
+  debit/receive_payment: /debit/receive_payment
+  debit/search_customer_ajax: /api/debit/customers
+  debit/customer_balance_ajax: '/api/customers/{id}/balance'
+  debit/submit_ledger_payment: /api/ledger/payments
+  debit/update_ledger_payment: '/api/ledger/payments/{id}'
+  debit/soft_delete_ledger_payment: '/api/ledger/payments/{id}'
+  debit/print_receipt: /debit/print_receipt
+  debit/deposit_today: /debit/deposit_today
+  debit/repayment_today: /debit/repayment_today
+  debit/repayment_list: /debit/repayment_list
+  debit/make_payment: /debit/make_payment
+  debit/index: /debit
   dashboard/index: /dashboard
   customers/view: /customers/view
   pos/insertsale: /api/pos/sale

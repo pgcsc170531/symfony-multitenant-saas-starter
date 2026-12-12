@@ -58,6 +58,21 @@ final class PaymentMethodRepository
         return (int) $this->db()->fetchOne('SELECT COUNT(*) FROM payment_method');
     }
 
+    /**
+     * Every method, oldest first — the order the legacy `getDataAll('payment_method',
+     * 'id', 'ASC')` produced for the Receive Payment picker. Inactive methods are
+     * included on purpose: a shop may still be taking a deposit into a method it has
+     * since retired, and the receipt has to be able to name it.
+     *
+     * @return array<int,array<string,mixed>>
+     */
+    public function all(): array
+    {
+        return $this->db()->fetchAllAssociative(
+            'SELECT id, name, status FROM payment_method ORDER BY id ASC'
+        );
+    }
+
     /** @return array<string,mixed>|null */
     public function find(int $id): ?array
     {

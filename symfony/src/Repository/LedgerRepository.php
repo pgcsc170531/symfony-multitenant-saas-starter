@@ -199,4 +199,205 @@ final class LedgerRepository
     {
         return max(0.0, -1 * $this->balance($customerId));
     }
+
+    /* ------------------------------------------------- screens and receipts (F2.1) */
+
+    private const CREDIT_SELECT = 'SELECT l.id, l.customer_id, l.amount, l.payment_method_id,
+                                          l.payment_method_name, l.reference_id, l.note,
+                                          l.created_user_id, l.created_datetime,
+                                          l.updated_datetime, l.deleted_at,
+                                          c.fullname AS customer_name,
+                                          u.fullname AS received_by
+                                     FROM customer_ledger l
+                                LEFT JOIN customers c ON c.id = l.customer_id
+                                LEFT JOIN users u ON u.id = l.created_user_id';
+
+    /**
+     * One ledger entry, whatever its type — the receipt and the edit screen both
+     * need it exactly as stored.
+     *
+     * @return array<string,mixed>|null
+     */
+    public function find(int $id): ?array
+    {
+        $row = $this->db()->fetchAssociative(
+            'SELECT l.*, c.fullname AS customer_name, u.fullname AS received_by
+               FROM customer_ledger l
+          LEFT JOIN customers c ON c.id = l.customer_id
+          LEFT JOIN users u ON u.id = l.created_user_id
+              WHERE l.id = ?',
+            [$id]
+        );
+
+        return $row === false ? null : $row;
+    }
+
+    /**
+     * Today's deposits — what the shop has taken in on account, newest first.
+     * Soft-deleted rows are left out: a reversed receipt is not money.
+     *
+     * @return array<int,array<string,mixed>>
+     */
+    public function creditsOn(string $date, int $limit, int $offset): array
+    {
+        return $this->db()->fetchAllAssociative(
+            self::CREDIT_SELECT
+            . " WHERE l.entry_type = 'credit' AND l.deleted_at IS NULL"
+            . ' AND DATE(l.created_datetime) = ?'
+            . ' ORDER BY l.id DESC LIMIT ' . max(1, $limit) . ' OFFSET ' . max(0, $offset),
+            [$date]
+        );
+    }
+
+    public function creditsOnCount(string $date): int
+    {
+        return (int) $this->db()->fetchOne(
+            "SELECT COUNT(*) FROM customer_ledger
+              WHERE entry_type = 'credit' AND deleted_at IS NULL AND DATE(created_datetime) = ?",
+            [$date]
+        );
+    }
+
+    /** Money taken on account today, for the summary line above the list. */
+    public function creditsOnTotal(string $date): float
+    {
+        return (float) $this->db()->fetchOne(
+            "SELECT COALESCE(SUM(amount), 0) FROM customer_ledger
+              WHERE entry_type = 'credit' AND deleted_at IS NULL AND DATE(created_datetime) = ?",
+            [$date]
+        );
+    }
+
+    /**
+     * The searchable deposit list: customer name (or receipt reference), and an
+     * optional date range. Both filters are optional and additive — an empty
+     * search is the whole history.
+     *
+     * @return array<int,array<string,mixed>>
+     */
+    public function creditsPage(?string $term, ?string $from, ?string $to, int $limit, int $offset): array
+    {
+        [$where, $params] = $this->creditsFilter($term, $from, $to);
+
+        return $this->db()->fetchAllAssociative(
+            self::CREDIT_SELECT . ' WHERE ' . implode(' AND ', $where)
+            . ' ORDER BY l.id DESC LIMIT ' . max(1, $limit) . ' OFFSET ' . max(0, $offset),
+            $params
+        );
+    }
+
+    public function creditsCount(?string $term, ?string $from, ?string $to): int
+    {
+        [$where, $params] = $this->creditsFilter($term, $from, $to);
+
+        return (int) $this->db()->fetchOne(
+            'SELECT COUNT(*) FROM customer_ledger l LEFT JOIN customers c ON c.id = l.customer_id'
+            . ' WHERE ' . implode(' AND ', $where),
+            $params
+        );
+    }
+
+    public function creditsSum(?string $term, ?string $from, ?string $to): float
+    {
+        [$where, $params] = $this->creditsFilter($term, $from, $to);
+
+        return (float) $this->db()->fetchOne(
+            'SELECT COALESCE(SUM(l.amount), 0) FROM customer_ledger l'
+            . ' LEFT JOIN customers c ON c.id = l.customer_id'
+            . ' WHERE ' . implode(' AND ', $where),
+            $params
+        );
+    }
+
+    /**
+     * @return array{0:array<int,string>,1:array<int,mixed>}
+     */
+    private function creditsFilter(?string $term, ?string $from, ?string $to): array
+    {
+        $where = ["l.entry_type = 'credit'", 'l.deleted_at IS NULL'];
+        $params = [];
+
+        if ($term !== null && trim($term) !== '') {
+            $where[] = '(c.fullname LIKE ? OR l.reference_id LIKE ?)';
+            $like = '%' . trim($term) . '%';
+            $params[] = $like;
+            $params[] = $like;
+        }
+
+        if ($from !== null && $from !== '') {
+            $where[] = 'DATE(l.created_datetime) >= ?';
+            $params[] = $from;
+        }
+
+        if ($to !== null && $to !== '') {
+            $where[] = 'DATE(l.created_datetime) <= ?';
+            $params[] = $to;
+        }
+
+        return [$where, $params];
+    }
+
+    /**
+     * Edit amount / method / note of a receipt. The balance the receipt printed is
+     * NOT rewritten: it is the figure the customer was handed at the time.
+     *
+     * @param array<string,mixed> $data
+     */
+    public function updatePayment(int $id, array $data): void
+    {
+        $this->db()->update('customer_ledger', $data, ['id' => $id]);
+    }
+
+    /** Reverse a receipt without destroying it: the row keeps who reversed it and when. */
+    public function softDelete(int $id, int $userId): void
+    {
+        $this->db()->update('customer_ledger', [
+            'deleted_at' => date('Y-m-d H:i:s'),
+            'updated_user_id' => $userId,
+            'updated_datetime' => date('Y-m-d H:i:s'),
+        ], ['id' => $id]);
+    }
+
+    /**
+     * Put a reversed receipt back. Additive to the legacy (which could only delete):
+     * the audit columns keep BOTH the reversal and the restoration.
+     */
+    public function restore(int $id, int $userId, string $note): void
+    {
+        $this->db()->update('customer_ledger', [
+            'deleted_at' => null,
+            'updated_user_id' => $userId,
+            'updated_datetime' => date('Y-m-d H:i:s'),
+            'note' => $note,
+        ], ['id' => $id]);
+    }
+
+    /**
+     * Customers for the picker: name, phone, and what they owe, so the cashier
+     * never takes an amount blind.
+     *
+     * @return array<int,array<string,mixed>>
+     */
+    public function searchCustomers(string $term, int $limit = 20): array
+    {
+        $sql = 'SELECT id, fullname, mobile FROM customers';
+        $params = [];
+
+        if (trim($term) !== '') {
+            $sql .= ' WHERE fullname LIKE ? OR mobile LIKE ?';
+            $like = '%' . trim($term) . '%';
+            $params[] = $like;
+            $params[] = $like;
+        }
+
+        $sql .= ' ORDER BY fullname ASC LIMIT ' . max(1, $limit);
+
+        $rows = $this->db()->fetchAllAssociative($sql, $params);
+
+        foreach ($rows as $index => $row) {
+            $rows[$index]['balance'] = $this->balance((int) $row['id']);
+        }
+
+        return $rows;
+    }
 }

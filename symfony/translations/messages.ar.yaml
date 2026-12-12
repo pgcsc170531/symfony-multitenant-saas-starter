@@ -368,6 +368,20 @@ last_update: 'آخر تحديث'
 ledger: 'دفتر الأستاذ'
 ledger_help: 'المدينات هي مبيعات بالأجل، والدائنات هي دفعات مستلمة.'
 less_than: 'أقل من'
+lg_already_reversed: 'هذا الإيصال غير ملغى، لذا لا يوجد ما يُستعاد.'
+lg_customer_not_found: 'هذا العميل لم يعد موجودًا.'
+lg_delete_failed: 'تعذر إلغاء الإيصال.'
+lg_deleted: 'تم إلغاء الإيصال. يبقى القيد في دفتر الأستاذ موسومًا كملغى.'
+lg_enter_amount: 'أدخل مبلغًا أكبر من صفر.'
+lg_enter_customer: 'اختر عميلًا أولاً.'
+lg_payment_not_found: 'هذا الإيصال لم يعد موجودًا أو أنه ملغى بالفعل.'
+lg_receive_failed: 'تعذر تسجيل الدفعة. لم يتم حفظ أي شيء.'
+lg_received: 'تم استلام دفعة من :name.'
+lg_restore_failed: 'تعذر استعادة الإيصال.'
+lg_restore_ok: 'تمت استعادة الإيصال: المبلغ يُحتسب في الرصيد مجددًا.'
+lg_restored: 'أُعيد'
+lg_update_failed: 'تعذر تحديث الإيصال.'
+lg_updated: 'تم تحديث الإيصال.'
 lines: البنود
 list_gift_card: 'قائمة بطاقات الهدايا'
 list_products: 'قائمة المنتجات'
@@ -779,6 +793,7 @@ returned_items: 'الأصناف المرتجعة'
 returns: المرتجعات
 returns_today: 'المرتجعات اليوم'
 revenue: الإيرادات
+reversed: ملغى
 role: الدور
 role_unknown: 'دور غير معروف'
 role_delete_failed: 'تعذر حذف الدور.'

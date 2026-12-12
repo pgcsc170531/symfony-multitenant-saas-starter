@@ -368,6 +368,20 @@ last_update: 'Last Update'
 ledger: Ledger
 ledger_help: 'Debits are credit sales, credits are payments received.'
 less_than: 'Less than'
+lg_already_reversed: 'This receipt is not reversed, so there is nothing to restore.'
+lg_customer_not_found: 'That customer no longer exists.'
+lg_delete_failed: 'Could not reverse the receipt.'
+lg_deleted: 'Receipt reversed. The entry stays in the ledger, marked as reversed.'
+lg_enter_amount: 'Enter an amount greater than zero.'
+lg_enter_customer: 'Select a customer first.'
+lg_payment_not_found: 'That receipt no longer exists, or it is already reversed.'
+lg_receive_failed: 'Could not record the payment. Nothing was saved.'
+lg_received: 'Payment received from :name.'
+lg_restore_failed: 'Could not restore the receipt.'
+lg_restore_ok: 'Receipt restored: the money counts in the balance again.'
+lg_restored: 'Restored'
+lg_update_failed: 'Could not update the receipt.'
+lg_updated: 'Receipt updated.'
 lines: Lines
 list_gift_card: 'List Gift Card'
 list_products: 'List Products'
@@ -779,6 +793,7 @@ returned_items: 'Returned Items'
 returns: Returns
 returns_today: 'Returns today'
 revenue: Revenue
+reversed: Reversed
 role: Role
 role_unknown: 'Unknown role'
 role_delete_failed: 'Could not delete the role.'

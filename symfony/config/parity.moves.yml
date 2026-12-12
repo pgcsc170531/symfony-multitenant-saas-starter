@@ -62,6 +62,21 @@ moves:
   # alias this app serves itself; CI3 never had that spelling.
   'setting/changepassword': '/setting/changepassword'
   'setting/updatepassword': '/api/password'
+  # F2.1: the customer ledger. The old per-invoice payment
+  # (`debit/submitdebitpayment`) posts a LEDGER credit now, so both apps write the
+  # same kind of row.
+  'debit/receive_payment': '/debit/receive_payment'
+  'debit/search_customer_ajax': '/api/debit/customers'
+  'debit/customer_balance_ajax': '/api/customers/{id}/balance'
+  'debit/submit_ledger_payment': '/api/ledger/payments'
+  'debit/update_ledger_payment': '/api/ledger/payments/{id}'
+  'debit/soft_delete_ledger_payment': '/api/ledger/payments/{id}'
+  'debit/print_receipt': '/debit/print_receipt'
+  'debit/deposit_today': '/debit/deposit_today'
+  'debit/repayment_today': '/debit/repayment_today'
+  'debit/repayment_list': '/debit/repayment_list'
+  'debit/make_payment': '/debit/make_payment'
+  'debit/index': '/debit'
   'dashboard/index': '/dashboard'
   'customers/view': '/customers/view'
   # P3a: the sale WRITE moved; the till screen itself is still CI3's.

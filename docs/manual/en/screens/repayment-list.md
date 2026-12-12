@@ -16,11 +16,11 @@ The money customers paid against their balances. It is the record behind the
 |---|---|
 | Date / time | When the money was recorded. |
 | Customer | Who paid. |
-| Description | The note typed when the payment was taken, or **Payment received** when none was given. |
+| Description | The receipt number (`RCP000123`) and the note typed when the payment was taken. |
 | Method | Cash, transfer, card… |
 | Received by | The staff member who took it. |
 | Amount | How much. |
-| Receipt | Opens the printable receipt for that payment (from the customer's statement). |
+| Print | Opens the printable receipt for that payment. |
 
 The **total** at the bottom is the repayment money for the period — this is *not*
 sales money, which is why it is reported separately from the Sales Report.
@@ -28,17 +28,19 @@ sales money, which is why it is reported separately from the Sales Report.
 ## Filters
 
 - Today (default) or a date range.
-- The range is remembered in this browser, so returning to the screen shows the
-  last thing you looked at.
+- The filters sit in the address bar, so a bookmark or a link you send to the
+  accountant opens exactly the same range.
 
 ## Editing or voiding
 
-Only the **super admin** sees Edit and Delete here, and only the super admin can
-call the endpoints behind them. Delete is a **soft delete**: the row remains,
-marked, for the audit trail.
+Only the **super admin** sees the Delete button here, and only the super admin can
+call the endpoints behind it. Delete is a **soft delete**: the row stays in the
+ledger, marked as reversed, and stops counting in the customer's balance. A
+reversed receipt can be put back — the restoration is written on the same row, so
+the receipt shows both moves.
 
-> Void a payment when it was recorded by mistake. Do not "correct" it by recording a
-> second negative payment — that leaves two wrong rows instead of one.
+> Reverse a payment when it was recorded by mistake. Do not "correct" it by
+> recording a second negative payment — that leaves two wrong rows instead of one.
 
 ## Common mistakes
 
