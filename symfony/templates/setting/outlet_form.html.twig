@@ -1,3 +1,75 @@
-{# F1.1 — Outlets · /setting/addoutlet · legacy view: outlet_add.php #}
-{# STATUS: scaffold only. Extend layout.html.twig, render the first page in Twig,
-   then wire the Alpine component in assets/js/pages/outlets.js. #}
+{% extends 'layout.html.twig' %}
+
+{#
+  Add / edit outlet — shared form, port of `outlet_add.php` / `outlet_edit.php`.
+  The fields, the required rules and the required sentences are the legacy ones.
+#}
+{% block content %}
+<div class="w-full" x-data="outletForm()">
+    <div class="mb-6 flex flex-wrap items-end justify-between gap-3">
+        <div>
+            <p class="text-xs font-semibold uppercase tracking-widest text-gray-400">{{ tenant.name }}</p>
+            <h1 class="mt-1 text-2xl font-semibold text-gray-900">
+                {% if mode == 'add' %}{{ t.add_new_outlet }}{% else %}{{ t.edit_outlet }}{% endif %}
+            </h1>
+        </div>
+        {% if can_delete %}
+            <button type="button" @click="remove()"
+                    class="inline-flex min-h-[44px] items-center rounded-lg bg-red-600 px-4 text-sm font-semibold text-white hover:bg-red-500">
+                {{ t.delete_outlet }}
+            </button>
+        {% endif %}
+    </div>
+
+    <div class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
+        <form x-ref="form" @submit.prevent="submit()" @input="error = ''" class="space-y-4">
+            <input type="hidden" name="id" value="{{ outlet ? outlet.id : 0 }}">
+
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                    <label for="outlet_name" class="mb-1 block text-sm font-medium text-gray-700">
+                        {{ t.outlet_name }} <span class="text-red-500">*</span>
+                    </label>
+                    <input id="outlet_name" name="outlet_name" type="text" maxlength="499"
+                           value="{{ outlet ? outlet.name : '' }}"
+                           class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-gray-500 focus:outline-none">
+                </div>
+                <div>
+                    <label for="outlet_contact" class="mb-1 block text-sm font-medium text-gray-700">
+                        {{ t.contact_number }} <span class="text-red-500">*</span>
+                    </label>
+                    <input id="outlet_contact" name="outlet_contact" type="text" maxlength="30"
+                           value="{{ outlet ? outlet.contact_number : '' }}"
+                           class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-gray-500 focus:outline-none">
+                </div>
+            </div>
+
+            <div>
+                <label for="outlet_address" class="mb-1 block text-sm font-medium text-gray-700">
+                    {{ t.address }} <span class="text-red-500">*</span>
+                </label>
+                <textarea id="outlet_address" name="outlet_address" rows="4"
+                          class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-gray-500 focus:outline-none">{{ outlet ? outlet.address : '' }}</textarea>
+            </div>
+
+            <div>
+                <label for="receipt_footer" class="mb-1 block text-sm font-medium text-gray-700">{{ t.receipt_footer }}</label>
+                <textarea id="receipt_footer" name="receipt_footer" rows="3"
+                          class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-gray-500 focus:outline-none">{{ outlet ? outlet.receipt_footer : '' }}</textarea>
+            </div>
+
+            <p x-cloak x-show="error" x-text="error" data-testid="outlet-error" role="alert"
+               class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"></p>
+
+            <div class="flex items-center justify-between pt-2">
+                <a href="/setting/outlets" class="text-sm text-gray-500 hover:text-gray-700">&larr; {{ t.back }}</a>
+                <button type="submit" :disabled="saving"
+                        class="inline-flex min-h-[44px] items-center rounded-lg bg-accent px-5 text-sm font-semibold text-white hover:bg-accent-dark disabled:opacity-50">
+                    <span x-show="!saving">{% if mode == 'add' %}{{ t.add }}{% else %}{{ t.update }}{% endif %}</span>
+                    <span x-cloak x-show="saving">{{ t.please_wait }}</span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

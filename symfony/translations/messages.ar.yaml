@@ -512,7 +512,16 @@ other: أخرى
 others: أخرى
 out_of_stock: 'نفد من المخزون'
 outlet: الفرع
+outlet_add_failed: 'تعذّر إضافة نقطة البيع.'
+outlet_added: 'تمت إضافة نقطة البيع الجديدة: :name.'
+outlet_delete_failed: 'تعذّر حذف نقطة البيع.'
+outlet_deleted: 'تم حذف نقطة البيع: :name.'
+outlet_enter_address: 'يرجى إدخال عنوان نقطة البيع!'
+outlet_enter_contact: 'يرجى إدخال رقم الاتصال لنقطة البيع!'
+outlet_enter_name: 'يرجى إدخال اسم نقطة البيع!'
 outlet_name: 'اسم نقطة البيع'
+outlet_update_failed: 'تعذّر تحديث نقطة البيع.'
+outlet_updated: 'تم تحديث نقطة البيع: :name.'
 outlets: 'نقاط البيع'
 outstanding_amount_due: 'مستحق — مبلغ مطلوب'
 outstanding_balance: 'المبلغ المستحق'

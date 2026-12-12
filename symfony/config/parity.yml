@@ -224,29 +224,29 @@ ci3:
   sales/list_sales: retired
   sales/list_sales_json: retired
   sales/opened_bill: retired
-  setting/addoutlet: screen
+  setting/addoutlet: retired
   setting/addpaymentmethod: screen
   setting/addsupplier: screen
   setting/adduser: screen
   setting/business_profile: screen
   setting/changepassword: screen
   setting/delete_role: screen
-  setting/deleteoutlet: screen
+  setting/deleteoutlet: retired
   setting/deletepaymentmethod: screen
   setting/deletesupplier: retired
   setting/deleteuser: screen
   setting/editor: screen
-  setting/editoutlet: screen
+  setting/editoutlet: retired
   setting/editpaymentmethod: screen
   setting/editsupplier: screen
   setting/edituser: screen
   setting/encryptpassword: screen
   setting/index: screen
-  setting/insertoutlet: screen
+  setting/insertoutlet: retired
   setting/insertpaymentmethod: screen
   setting/insertsupplier: retired
   setting/insertuser: screen
-  setting/outlets: screen
+  setting/outlets: retired
   setting/payment_methods: screen
   setting/print_supplier_receipt: screen
   setting/roles: screen
@@ -256,7 +256,7 @@ ci3:
   setting/supplier_ledger: screen
   setting/suppliers: screen
   setting/system_setting: screen
-  setting/updateoutlet: screen
+  setting/updateoutlet: retired
   setting/updatepassword: screen
   setting/updatepaymentmethod: screen
   setting/updatesitesetting: screen
@@ -349,6 +349,9 @@ symfony:
   - /api/health
   - /api/inventory
   - /api/inventory/adjust
+  - /api/outlets
+  - '/api/outlets/{id}'
+  - '/api/outlets/{id}'
   - /api/pos/customers
   - /api/pos/hold
   - /api/pos/hold
@@ -455,8 +458,11 @@ symfony:
   - /sales/list_sales
   - /sales/list_sales_json
   - /sales/opened_bill
+  - /setting/addoutlet
   - /setting/addsupplier
+  - /setting/editoutlet
   - /setting/editsupplier
+  - /setting/outlets
   - /setting/print_supplier_receipt
   - /setting/supplier_ledger
   - /setting/suppliers
@@ -476,6 +482,12 @@ moved:
   help/index: /help
   help/page: '/help/{slug}'
   help/_remap: /help
+  setting/outlets: /setting/outlets
+  setting/addoutlet: /setting/addoutlet
+  setting/editoutlet: /setting/editoutlet
+  setting/insertoutlet: /api/outlets
+  setting/updateoutlet: '/api/outlets/{id}'
+  setting/deleteoutlet: '/api/outlets/{id}'
   dashboard/index: /dashboard
   customers/view: /customers/view
   pos/insertsale: /api/pos/sale

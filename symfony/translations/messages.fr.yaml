@@ -512,7 +512,16 @@ other: Autre
 others: Autres
 out_of_stock: 'Rupture de stock'
 outlet: 'Point de vente'
+outlet_add_failed: "Échec de l'ajout du point de vente."
+outlet_added: 'Nouveau point de vente ajouté : :name.'
+outlet_delete_failed: 'Échec de la suppression du point de vente.'
+outlet_deleted: 'Point de vente supprimé : :name.'
+outlet_enter_address: "Veuillez saisir l'adresse du point de vente !"
+outlet_enter_contact: 'Veuillez saisir le contact du point de vente !'
+outlet_enter_name: 'Veuillez saisir le nom du point de vente !'
 outlet_name: 'Nom du point de vente'
+outlet_update_failed: 'Échec de la mise à jour du point de vente.'
+outlet_updated: 'Point de vente mis à jour : :name.'
 outlets: 'Points de vente'
 outstanding_amount_due: 'Restant dû — montant à payer'
 outstanding_balance: 'Solde dû'

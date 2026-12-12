@@ -28,6 +28,13 @@ moves:
   'help/index': '/help'
   'help/page': '/help/{slug}'
   'help/_remap': '/help'
+  # F1.1: outlets. Same screens, writes under /api/outlets.
+  'setting/outlets': '/setting/outlets'
+  'setting/addoutlet': '/setting/addoutlet'
+  'setting/editoutlet': '/setting/editoutlet'
+  'setting/insertoutlet': '/api/outlets'
+  'setting/updateoutlet': '/api/outlets/{id}'
+  'setting/deleteoutlet': '/api/outlets/{id}'
   'dashboard/index': '/dashboard'
   'customers/view': '/customers/view'
   # P3a: the sale WRITE moved; the till screen itself is still CI3's.

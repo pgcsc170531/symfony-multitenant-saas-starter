@@ -512,7 +512,16 @@ other: Other
 others: Others
 out_of_stock: 'Out of Stock'
 outlet: Outlet
+outlet_add_failed: 'Failed to add outlet.'
+outlet_added: 'Successfully added New Outlet : :name.'
+outlet_delete_failed: 'Failed to delete outlet.'
+outlet_deleted: 'Successfully Deleted Outlet : :name.'
+outlet_enter_address: 'Please enter your Outlet Address!'
+outlet_enter_contact: 'Please enter your Outlet Contact!'
+outlet_enter_name: 'Please enter your Outlet Name!'
 outlet_name: 'Outlet Name'
+outlet_update_failed: 'Failed to update outlet.'
+outlet_updated: 'Successfully updated Outlet : :name.'
 outlets: Outlets
 outstanding_amount_due: 'Outstanding — amount due'
 outstanding_balance: Outstanding
