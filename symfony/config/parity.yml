@@ -82,9 +82,9 @@ ci3:
   gift_card/index: screen
   gift_card/insertgiftcard: screen
   gift_card/list_gift_card: screen
-  help/_remap: platform
-  help/index: platform
-  help/page: platform
+  help/_remap: retired
+  help/index: retired
+  help/page: retired
   home/index: platform
   inventory/ajax_search: screen
   inventory/exp_date: screen
@@ -413,6 +413,8 @@ symfony:
   - /expenses/view
   - /expenses/view_json
   - /health
+  - /help
+  - '/help/{slug}'
   - /inventory
   - /inventory/searchInventory
   - /inventory/view
@@ -471,6 +473,9 @@ moved:
   auth/logout: /auth/logout
   auth/get_client_ip: /auth/get_client_ip
   langswitch/switchlanguage: '/langSwitch/switchLanguage/{language}'
+  help/index: /help
+  help/page: '/help/{slug}'
+  help/_remap: /help
   dashboard/index: /dashboard
   customers/view: /customers/view
   pos/insertsale: /api/pos/sale

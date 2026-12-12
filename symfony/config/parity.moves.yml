@@ -24,6 +24,10 @@ moves:
   # F0.2: the language switch moved. It writes `site_lang` through the same
   # single session writer, and works before sign-in.
   'langswitch/switchlanguage': '/langSwitch/switchLanguage/{language}'
+  # F0.3: the manual moved. Content stays exactly where it was (docs/manual).
+  'help/index': '/help'
+  'help/page': '/help/{slug}'
+  'help/_remap': '/help'
   'dashboard/index': '/dashboard'
   'customers/view': '/customers/view'
   # P3a: the sale WRITE moved; the till screen itself is still CI3's.

@@ -42,7 +42,7 @@
             </div>
             <a href="/pos{% if user.role == 1 %}?outlet=0{% endif %}"
                class="hidden whitespace-nowrap rounded-md bg-gray-800 px-2 py-1 text-[11px] font-medium text-white hover:bg-gray-700 sm:inline-block sm:px-3 sm:py-1.5 sm:text-xs">{{ t.choose_outlet }}</a>
-            <a href="/help" class="whitespace-nowrap rounded-md bg-gray-800 px-2 py-1 text-[11px] font-medium text-white hover:bg-gray-700 sm:px-3 sm:py-1.5 sm:text-xs">?</a>
+            <a href="/help?from={{ app.request.pathinfo|url_encode }}" class="whitespace-nowrap rounded-md bg-gray-800 px-2 py-1 text-[11px] font-medium text-white hover:bg-gray-700 sm:px-3 sm:py-1.5 sm:text-xs">?</a>
             <a href="/auth/logout" class="whitespace-nowrap rounded-md bg-gray-800 px-2 py-1 text-[11px] font-medium text-white hover:bg-gray-700 sm:px-3 sm:py-1.5 sm:text-xs">{{ t.logout }}</a>
         </div>
     </nav>

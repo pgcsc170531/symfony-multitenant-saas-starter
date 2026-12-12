@@ -1,3 +1,5 @@
-{# F0.3 — In-app manual and help · /help · legacy view: help.php #}
-{# STATUS: scaffold only. Extend layout.html.twig, render the first page in Twig,
-   then wire the Alpine component in assets/js/pages/help.js. #}
+{% extends 'layout.html.twig' %}
+
+{% block content %}
+    {% include 'help/_body.html.twig' %}
+{% endblock %}
