@@ -13,6 +13,8 @@
        uses instead of a ~450 KB JIT compiler. `bin/build-css` regenerates it after a
        template change; the mtime is the cache key. #}
     <link rel="stylesheet" href="/assets/css/app.css?v={{ css_ver }}">
+    <meta name="csrf-token" content="{{ csrf|default('') }}">
+    <style>[x-cloak]{display:none!important}</style>
 
     <script>window.APP = {{ app_json|raw }};</script>
     <script defer src="/assets/js/api.js?v={{ js_ver }}"></script>

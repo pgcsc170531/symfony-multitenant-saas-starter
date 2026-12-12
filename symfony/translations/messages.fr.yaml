@@ -949,6 +949,24 @@ update_system_setting: 'Mettre à jour les paramètres'
 update_title: 'Mise a jour logicielle'
 use_deposit: "Utiliser l'avoir"
 used: Utilisée
+user_add_failed: "Échec de l'ajout de l'utilisateur."
+user_added: "Nouveau compte utilisateur ajouté avec l e-mail : :email."
+user_choose_outlet: 'Veuillez choisir un point de vente pour cet utilisateur.'
+user_choose_role: "Veuillez choisir le rôle de l'utilisateur !"
+user_delete_failed: "Échec de la suppression de l'utilisateur."
+user_deleted: 'Utilisateur supprimé : :name.'
+user_email_taken: "L'adresse e-mail : :email est déjà enregistrée ! Essayez une autre adresse."
+user_email_taken_update: "L'adresse e-mail mise à jour existe déjà dans le système !"
+user_enter_confirm: 'Veuillez saisir la confirmation du mot de passe !'
+user_enter_email: "Veuillez saisir l'adresse e-mail !"
+user_enter_fullname: 'Veuillez saisir le nom complet !'
+user_enter_password: 'Veuillez saisir le mot de passe !'
+user_invalid_email: 'Adresse e-mail invalide !'
+user_password_mismatch: 'Le mot de passe et sa confirmation doivent être identiques !'
+user_role_forbidden: 'Vous ne pouvez pas modifier un compte Super Admin.'
+user_role_restricted: 'Vous ne pouvez pas attribuer le rôle Super Admin.'
+user_update_failed: "Échec de la mise à jour de l'utilisateur."
+user_updated: "Les informations de l'utilisateur ont été mises à jour."
 users: Utilisateurs
 users_using_role: Utilisateurs
 value: Valeur

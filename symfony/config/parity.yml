@@ -227,25 +227,25 @@ ci3:
   setting/addoutlet: retired
   setting/addpaymentmethod: screen
   setting/addsupplier: screen
-  setting/adduser: screen
+  setting/adduser: retired
   setting/business_profile: screen
   setting/changepassword: screen
   setting/delete_role: screen
   setting/deleteoutlet: retired
   setting/deletepaymentmethod: screen
   setting/deletesupplier: retired
-  setting/deleteuser: screen
+  setting/deleteuser: retired
   setting/editor: screen
   setting/editoutlet: retired
   setting/editpaymentmethod: screen
   setting/editsupplier: screen
-  setting/edituser: screen
+  setting/edituser: retired
   setting/encryptpassword: screen
   setting/index: screen
   setting/insertoutlet: retired
   setting/insertpaymentmethod: screen
   setting/insertsupplier: retired
-  setting/insertuser: screen
+  setting/insertuser: retired
   setting/outlets: retired
   setting/payment_methods: screen
   setting/print_supplier_receipt: screen
@@ -261,8 +261,8 @@ ci3:
   setting/updatepaymentmethod: screen
   setting/updatesitesetting: screen
   setting/updatesupplier: retired
-  setting/updateuser: screen
-  setting/users: screen
+  setting/updateuser: retired
+  setting/users: retired
   shop/attempt_login: platform
   shop/catalog_json: platform
   shop/change_password: platform
@@ -394,6 +394,9 @@ symfony:
   - /api/suppliers
   - '/api/suppliers/{id}'
   - '/api/suppliers/{id}'
+  - /api/users
+  - '/api/users/{id}'
+  - '/api/users/{id}'
   - /auth
   - /auth/admin
   - /auth/get_client_ip
@@ -460,12 +463,15 @@ symfony:
   - /sales/opened_bill
   - /setting/addoutlet
   - /setting/addsupplier
+  - /setting/adduser
   - /setting/editoutlet
   - /setting/editsupplier
+  - /setting/edituser
   - /setting/outlets
   - /setting/print_supplier_receipt
   - /setting/supplier_ledger
   - /setting/suppliers
+  - /setting/users
   - /shell-demo
   - /stock_take
   - /stock_take/count_interface
@@ -488,6 +494,12 @@ moved:
   setting/insertoutlet: /api/outlets
   setting/updateoutlet: '/api/outlets/{id}'
   setting/deleteoutlet: '/api/outlets/{id}'
+  setting/users: /setting/users
+  setting/adduser: /setting/adduser
+  setting/edituser: /setting/edituser
+  setting/insertuser: /api/users
+  setting/updateuser: '/api/users/{id}'
+  setting/deleteuser: '/api/users/{id}'
   dashboard/index: /dashboard
   customers/view: /customers/view
   pos/insertsale: /api/pos/sale

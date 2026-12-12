@@ -1,3 +1,120 @@
-{# F1.2 — Users and staff · /setting/adduser · legacy view: add_user.php #}
-{# STATUS: scaffold only. Extend layout.html.twig, render the first page in Twig,
-   then wire the Alpine component in assets/js/pages/users.js. #}
+{% extends 'layout.html.twig' %}
+
+{#
+  Add / edit user — port of `add_user.php` / `edit_user.php`.
+
+  Password fields exist only when adding: changing someone else's password is
+  the separate Change Password screen. Status is shown to a role 1/2 operator,
+  as the legacy form did.
+#}
+{% block content %}
+<div class="w-full" x-data="userForm()">
+    <div class="mb-6 flex flex-wrap items-end justify-between gap-3">
+        <div>
+            <p class="text-xs font-semibold uppercase tracking-widest text-gray-400">{{ tenant.name }}</p>
+            <h1 class="mt-1 text-2xl font-semibold text-gray-900">
+                {% if mode == 'add' %}{{ t.add_new_user }}{% else %}{{ t.edit_user }}{% endif %}
+            </h1>
+        </div>
+        {% if can_delete %}
+            <button type="button" @click="remove()"
+                    class="inline-flex min-h-[44px] items-center rounded-lg bg-red-600 px-4 text-sm font-semibold text-white hover:bg-red-500">
+                {{ t.delete_user }}
+            </button>
+        {% endif %}
+    </div>
+
+    <div class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
+        <form x-ref="form" @submit.prevent="submit()" @input="error = ''" class="space-y-4">
+            <input type="hidden" name="id" value="{{ target ? target.id : 0 }}">
+
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                    <label for="fullname" class="mb-1 block text-sm font-medium text-gray-700">
+                        {{ t.full_name }} <span class="text-red-500">*</span>
+                    </label>
+                    <input id="fullname" name="fullname" type="text" maxlength="499"
+                           value="{{ target ? target.fullname : '' }}"
+                           class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-gray-500 focus:outline-none">
+                </div>
+                <div>
+                    <label for="email" class="mb-1 block text-sm font-medium text-gray-700">
+                        {{ t.email }} <span class="text-red-500">*</span>
+                    </label>
+                    <input id="email" name="email" type="email" maxlength="255"
+                           value="{{ target ? target.email : '' }}"
+                           class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-gray-500 focus:outline-none">
+                </div>
+
+                {% if mode == 'add' %}
+                    <div>
+                        <label for="password" class="mb-1 block text-sm font-medium text-gray-700">
+                            {{ t.password }} <span class="text-red-500">*</span>
+                        </label>
+                        <input id="password" name="password" type="password" autocomplete="new-password"
+                               class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-gray-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label for="conpassword" class="mb-1 block text-sm font-medium text-gray-700">
+                            {{ t.confirm_password }} <span class="text-red-500">*</span>
+                        </label>
+                        <input id="conpassword" name="conpassword" type="password" autocomplete="new-password"
+                               class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-gray-500 focus:outline-none">
+                    </div>
+                {% endif %}
+
+                <div>
+                    <label for="role" class="mb-1 block text-sm font-medium text-gray-700">
+                        {{ t.role }} <span class="text-red-500">*</span>
+                    </label>
+                    <select id="role" name="role" x-model="role" x-init="role = $el.value"
+                            class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-gray-500 focus:outline-none">
+                        <option value="">{{ t.choose_role }}</option>
+                        {% for r in roles %}
+                            <option value="{{ r.id }}" {{ target and target.role_id == r.id ? 'selected' : '' }}>{{ r.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div x-show="role !== '1'" x-cloak>
+                    <label for="outlet" class="mb-1 block text-sm font-medium text-gray-700">
+                        {{ t.outlets }} <span class="text-red-500">*</span>
+                    </label>
+                    <select id="outlet" name="outlet"
+                            class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-gray-500 focus:outline-none">
+                        <option value="">{{ t.choose_outlet }}</option>
+                        {% for o in outlets %}
+                            <option value="{{ o.id }}" {{ target and target.outlet_id == o.id ? 'selected' : '' }}>{{ o.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                {% if mode == 'edit' and show_status %}
+                    <div>
+                        <label for="status" class="mb-1 block text-sm font-medium text-gray-700">{{ t.status }}</label>
+                        <select id="status" name="status"
+                                class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-gray-500 focus:outline-none">
+                            <option value="1" {{ target and target.status == 1 ? 'selected' : '' }}>{{ t.active }}</option>
+                            <option value="0" {{ target and target.status == 0 ? 'selected' : '' }}>{{ t.inactive }}</option>
+                        </select>
+                    </div>
+                {% endif %}
+            </div>
+
+            <p x-cloak x-show="error" x-text="error" data-testid="user-error" role="alert"
+               class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"></p>
+
+            <div class="flex flex-wrap items-center gap-3 pt-2">
+                <button type="submit" :disabled="saving"
+                        class="inline-flex min-h-[44px] items-center rounded-lg bg-accent px-5 text-sm font-semibold text-white hover:bg-accent-dark disabled:opacity-50">
+                    <span x-show="!saving">{% if mode == 'add' %}{{ t.add }}{% else %}{{ t.update }}{% endif %}</span>
+                    <span x-cloak x-show="saving">{{ t.please_wait }}</span>
+                </button>
+                <a href="/setting/users" class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 px-5 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                    &larr; {{ t.back }}
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

@@ -35,6 +35,13 @@ moves:
   'setting/insertoutlet': '/api/outlets'
   'setting/updateoutlet': '/api/outlets/{id}'
   'setting/deleteoutlet': '/api/outlets/{id}'
+  # F1.2: users and staff.
+  'setting/users': '/setting/users'
+  'setting/adduser': '/setting/adduser'
+  'setting/edituser': '/setting/edituser'
+  'setting/insertuser': '/api/users'
+  'setting/updateuser': '/api/users/{id}'
+  'setting/deleteuser': '/api/users/{id}'
   'dashboard/index': '/dashboard'
   'customers/view': '/customers/view'
   # P3a: the sale WRITE moved; the till screen itself is still CI3's.

@@ -1,3 +1,102 @@
-{# F1.2 — Users and staff · /setting/users · legacy view: users_list.php #}
-{# STATUS: scaffold only. Extend layout.html.twig, render the first page in Twig,
-   then wire the Alpine component in assets/js/pages/users.js. #}
+{% extends 'layout.html.twig' %}
+
+{#
+  Users and staff — port of `users_list.php`.
+
+  The legacy list scoping is kept in the query (role 2: their outlet; role 3:
+  only themselves). The action column offers Change Password and Edit; Delete
+  lives on the edit screen and is a Super Admin action.
+#}
+{% block content %}
+<div class="w-full">
+    <div class="mb-6 flex flex-wrap items-end justify-between gap-3">
+        <div>
+            <p class="text-xs font-semibold uppercase tracking-widest text-gray-400">{{ tenant.name }}</p>
+            <h1 class="mt-1 text-2xl font-semibold text-gray-900">{{ t.users }}</h1>
+        </div>
+        {% if can_add %}
+            <a href="/setting/adduser"
+               class="inline-flex min-h-[44px] items-center rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-dark">
+                + {{ t.add_new_user }}
+            </a>
+        {% endif %}
+    </div>
+
+    <div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-gray-200 text-sm">
+                <thead class="bg-gray-50 text-start">
+                    <tr>
+                        <th class="px-4 py-3 text-start font-medium text-gray-600">{{ t.full_name }}</th>
+                        <th class="px-4 py-3 text-start font-medium text-gray-600">{{ t.email }}</th>
+                        <th class="px-4 py-3 text-start font-medium text-gray-600">{{ t.role }}</th>
+                        <th class="px-4 py-3 text-start font-medium text-gray-600">{{ t.outlets }}</th>
+                        <th class="px-4 py-3 text-start font-medium text-gray-600">{{ t.status }}</th>
+                        <th class="px-4 py-3 text-start font-medium text-gray-600">{{ t.action }}</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    {% for row in rows %}
+                        <tr>
+                            <td class="px-4 py-3 font-medium text-gray-900">{{ row.fullname }}</td>
+                            <td class="px-4 py-3 text-gray-700">{{ row.email }}</td>
+                            <td class="px-4 py-3 {{ row.role_name is not empty ? 'text-gray-700' : 'italic text-gray-400' }}">
+                                {% if row.role_name is not empty %}
+                                    {{ row.role_name }}
+                                {% else %}
+                                    {{ t.role_unknown }} (#{{ row.role_id }})
+                                {% endif %}
+                            </td>
+                            <td class="px-4 py-3 text-gray-700">{{ row.outlet_name is not empty ? row.outlet_name : '—' }}</td>
+                            <td class="px-4 py-3">
+                                {% if row.status == 1 %}
+                                    <span class="rounded bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700">{{ t.active }}</span>
+                                {% else %}
+                                    <span class="rounded bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700">{{ t.inactive }}</span>
+                                {% endif %}
+                            </td>
+                            <td class="px-4 py-3">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <a href="/setting/changepassword?id={{ row.id }}"
+                                       class="inline-flex min-h-[36px] items-center rounded-md bg-gray-100 px-3 text-sm font-medium text-gray-700 hover:bg-gray-200">
+                                        {{ t.change_password }}
+                                    </a>
+                                    <a href="/setting/edituser?id={{ row.id }}"
+                                       class="inline-flex min-h-[36px] items-center rounded-md bg-accent px-3 text-sm font-medium text-white hover:bg-accent-dark">
+                                        {{ t.edit }}
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                    {% else %}
+                        <tr>
+                            <td colspan="6" class="px-4 py-8 text-center text-gray-400">{{ t.no_match_found }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if total > 0 %}
+            {% set from = (page - 1) * per_page + 1 %}
+            {% set to = min(page * per_page, total) %}
+            <div class="flex flex-col items-center justify-between gap-2 border-t border-gray-200 px-4 py-3 text-sm text-gray-600 sm:flex-row">
+                <span>{{ t.showing }} {{ from }}–{{ to }} / {{ total }} {{ t.entries }}</span>
+                <div class="flex items-center gap-2">
+                    {% if page > 1 %}
+                        <a href="?page={{ page - 1 }}" class="rounded-md border border-gray-200 px-3 py-1.5 hover:bg-gray-50">{{ t.previous }}</a>
+                    {% else %}
+                        <span class="rounded-md border border-gray-100 px-3 py-1.5 text-gray-300">{{ t.previous }}</span>
+                    {% endif %}
+                    <span>{{ t.page }} {{ page }} {{ t.of }} {{ page_count }}</span>
+                    {% if page < page_count %}
+                        <a href="?page={{ page + 1 }}" class="rounded-md border border-gray-200 px-3 py-1.5 hover:bg-gray-50">{{ t.next }}</a>
+                    {% else %}
+                        <span class="rounded-md border border-gray-100 px-3 py-1.5 text-gray-300">{{ t.next }}</span>
+                    {% endif %}
+                </div>
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
