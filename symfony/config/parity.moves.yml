@@ -106,6 +106,15 @@ moves:
   # (`product_code > 0` on a VARCHAR compares as 0).
   'reports/product_movement': '/reports/product_movement'
   'reports/product_movement_json': '/api/reports/product-movement'
+  # F3.1: profit and loss. `/pnl` loaded the dashboard in CI3; it lands on the
+  # report here, which is what the menu item means. The two JSON actions are one
+  # endpoint each, and the export is the shared workbook writer.
+  'pnl/index': '/pnl'
+  'pnl/pnl_report': '/pnl/pnl_report'
+  'pnl/pnl_graph_view': '/pnl/pnl_graph_view'
+  'pnl/pnl_report_json': '/api/pnl/report'
+  'pnl/pnl_graph_json': '/api/pnl/graph'
+  'pnl/exportpnlreport': '/api/pnl/export'
   # P3a: the sale WRITE moved; the till screen itself is still CI3's.
   'pos/insertsale': '/api/pos/sale'
   # P3c/P3d: the daily report is Symfony's — compiled from the same snapshot and

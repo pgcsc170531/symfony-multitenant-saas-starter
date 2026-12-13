@@ -1,3 +1,186 @@
-{# F3.1 — Profit and loss · /pnl/pnl_report · legacy view: pnl_report.php #}
-{# STATUS: scaffold only. Extend layout.html.twig, render the first page in Twig,
-   then wire the Alpine component in assets/js/pages/pnl.js. #}
+{% extends 'layout.html.twig' %}
+
+{#
+  Profit and loss — F3.1, port of `pnl_report.php`.
+
+  The four figures are server-rendered from the same repository call that fills the
+  table, so a card can never disagree with the column beneath it. The table itself
+  is loaded from `/api/pnl/report`, which returns every sale AND every return (as a
+  negative line): a P&L that ignores refunds overstates the month.
+#}
+{% block content %}
+<div class="flex w-full flex-col md:min-h-[calc(100dvh-8.5rem)]"
+     x-data="pnlReport({{ {
+        from: from,
+        to: to,
+        outlet: outlet_id,
+        currency: currency,
+        totals: totals,
+        strings: {
+            sale: t.sale,
+            return: t.return_order,
+            noMatch: t.no_records,
+            error: t.no_records
+        }
+     }|json_encode|e('html_attr') }})"
+     x-init="init()">
+
+    <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <div>
+            <p class="text-xs font-semibold uppercase tracking-widest text-gray-400">{{ tenant.name }}</p>
+            <h1 class="mt-0.5 text-xl font-bold text-gray-900 sm:text-2xl">{{ t.pnl_report }}</h1>
+            <p class="mt-0.5 text-xs text-gray-500" data-testid="pnl-range">
+                <span x-text="from"></span> → <span x-text="to"></span>
+            </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 print:hidden">
+            <a :href="exportUrl()" data-testid="pnl-export"
+               class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50">
+                {{ t.export }}
+            </a>
+            <button type="button" @click="window.print()"
+                    class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50">
+                {{ t.print }}
+            </button>
+        </div>
+    </div>
+
+    {# A kitchen's margin means something else; say so instead of quietly printing a
+       number that misleads. The figures themselves are unchanged. #}
+    {% if restaurant_mode %}
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm text-gray-700 shadow-sm print:hidden">
+        <span>{{ t.pnl_restaurant_note }}</span>
+        <a href="/restaurant/report" class="rounded-lg bg-accent px-3 py-1.5 font-semibold text-white hover:bg-accent-dark">{{ t.running_cost_report }}</a>
+    </div>
+    {% endif %}
+
+    <form method="get" action="/pnl/pnl_report" @submit.prevent="apply()"
+          class="mb-4 rounded-xl border border-gray-200 bg-white p-3 shadow-sm print:hidden">
+        <div class="flex flex-wrap items-end gap-2">
+            <div class="min-w-[170px] flex-1">
+                <label class="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-gray-500" for="pnl-outlet">{{ t.outlet }}</label>
+                <select id="pnl-outlet" x-model.number="outlet"
+                        class="min-h-[44px] w-full rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-900 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                    {% if can_see_all_outlets %}
+                        <option value="0">{{ t.all_outlets }}</option>
+                    {% endif %}
+                    {% for o in outlets %}
+                        <option value="{{ o.id }}">{{ o.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="w-[150px]">
+                <label class="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-gray-500" for="pnl-from">{{ t.start_date }}</label>
+                <input id="pnl-from" type="date" x-model="from"
+                       class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-sm text-gray-900 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+            </div>
+
+            <div class="w-[150px]">
+                <label class="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-gray-500" for="pnl-to">{{ t.end_date }}</label>
+                <input id="pnl-to" type="date" x-model="to"
+                       class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-sm text-gray-900 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+            </div>
+
+            <button type="submit" :disabled="loading"
+                    class="inline-flex min-h-[44px] items-center rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-dark disabled:opacity-60">
+                {{ t.get_report }}
+            </button>
+
+            <div class="ms-auto flex flex-wrap items-center gap-1.5 text-xs">
+                <button type="button" @click="range('month')" class="rounded-md bg-gray-100 px-2.5 py-1.5 font-medium text-gray-700 hover:bg-gray-200">{{ t.this_month }}</button>
+                <button type="button" @click="range('lastmonth')" class="rounded-md bg-gray-100 px-2.5 py-1.5 font-medium text-gray-700 hover:bg-gray-200">{{ t.last_month }}</button>
+                <button type="button" @click="range('30')" class="rounded-md bg-gray-100 px-2.5 py-1.5 font-medium text-gray-700 hover:bg-gray-200">{{ t.last_30_days }}</button>
+                <button type="button" @click="range('year')" class="rounded-md bg-gray-100 px-2.5 py-1.5 font-medium text-gray-700 hover:bg-gray-200">YTD</button>
+            </div>
+        </div>
+    </form>
+
+    {# ---- the four figures the shop actually asks about ---- #}
+    <div class="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+        <div class="rounded-xl border border-gray-200 bg-white p-3 shadow-sm">
+            <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500">{{ t.total_sales }}</p>
+            <p data-testid="pnl-sales" class="mt-1 text-xl font-semibold text-gray-900">{{ currency }} {{ totals.grand|number_format(2) }}</p>
+            <p class="mt-0.5 text-[11px] text-gray-500">{{ t.tax }}: {{ currency }} {{ totals.tax|number_format(2) }}</p>
+        </div>
+
+        <div class="rounded-xl border border-gray-200 bg-white p-3 shadow-sm">
+            <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500">{{ t.gross_profit }}</p>
+            <p data-testid="pnl-margin" class="mt-1 text-xl font-semibold {{ totals.margin < 0 ? 'text-red-700' : 'text-gray-900' }}">
+                {{ currency }} {{ totals.margin|number_format(2) }}
+            </p>
+            <p class="mt-0.5 text-[11px] text-gray-500">{{ totals.margin_percent|number_format(1) }}% · {{ t.cost }}: {{ currency }} {{ totals.cost|number_format(2) }}</p>
+        </div>
+
+        <div class="rounded-xl border border-gray-200 bg-white p-3 shadow-sm">
+            <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500">{{ t.expenses }}</p>
+            <p data-testid="pnl-expenses" class="mt-1 text-xl font-semibold text-gray-900">{{ currency }} {{ totals.expenses|number_format(2) }}</p>
+            <p class="mt-0.5 text-[11px] text-gray-500">{{ t.cost }} + {{ t.expenses|lower }}</p>
+        </div>
+
+        <div class="rounded-xl border border-gray-200 bg-white p-3 shadow-sm">
+            <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500">{{ t.net_profit }}</p>
+            <p data-testid="pnl-net" class="mt-1 text-xl font-semibold {{ totals.net < 0 ? 'text-red-700' : 'text-emerald-700' }}">{{ currency }} {{ totals.net|number_format(2) }}</p>
+            <p class="mt-0.5 text-[11px] text-gray-500">{{ t.margin }} − {{ t.expenses|lower }}</p>
+        </div>
+    </div>
+
+    {# ---- every sale and every return ---- #}
+    <section class="flex min-h-[200px] flex-1 flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div class="flex items-center justify-between gap-2 border-b border-gray-200 px-3 py-2">
+            <h2 class="text-sm font-semibold text-gray-900">{{ t.pnl_report }}</h2>
+            <span class="text-[11px] text-gray-500" x-text="rows.length"></span>
+        </div>
+        <div class="min-h-0 flex-1 overflow-auto">
+            <table class="w-full text-sm">
+                <thead class="sticky top-0 z-10 bg-gray-50 text-[11px] uppercase tracking-wide text-gray-500">
+                    <tr>
+                        <th class="px-2.5 py-2 text-start font-semibold">{{ t.date_time }}</th>
+                        <th class="px-2.5 py-2 text-start font-semibold">{{ t.sale_id }}</th>
+                        <th class="px-2.5 py-2 text-start font-semibold">{{ t.payment_method }}</th>
+                        <th class="px-2.5 py-2 text-end font-semibold">{{ t.grand_total }}</th>
+                        <th class="px-2.5 py-2 text-end font-semibold">{{ t.cost }}</th>
+                        <th class="px-2.5 py-2 text-end font-semibold">{{ t.tax }}</th>
+                        <th class="px-2.5 py-2 text-end font-semibold">{{ t.margin }}</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    <template x-for="(row, i) in rows" :key="'r' + i">
+                        <tr data-testid="pnl-row">
+                            <td class="whitespace-nowrap px-2.5 py-2 text-gray-700" x-text="row.datetime"></td>
+                            <td class="px-2.5 py-2 text-gray-700">
+                                <span class="font-medium text-gray-900" x-text="'#' + row.id"></span>
+                                <span class="ms-1 rounded px-1.5 py-0.5 text-[11px] font-semibold"
+                                      :class="row.type === 'return' ? 'bg-red-50 text-red-700' : 'bg-gray-100 text-gray-600'"
+                                      x-text="row.type === 'return' ? intro.return : intro.sale"></span>
+                                <span class="block text-[11px] text-gray-400" x-text="row.outlet"></span>
+                            </td>
+                            <td class="px-2.5 py-2 text-gray-600" x-text="row.payment"></td>
+                            <td class="whitespace-nowrap px-2.5 py-2 text-end text-gray-700" x-text="money(row.grandtotal)"></td>
+                            <td class="whitespace-nowrap px-2.5 py-2 text-end text-gray-700" x-text="money(row.cost)"></td>
+                            <td class="whitespace-nowrap px-2.5 py-2 text-end text-gray-700" x-text="money(row.tax)"></td>
+                            <td class="whitespace-nowrap px-2.5 py-2 text-end font-medium"
+                                :class="row.margin < 0 ? 'text-red-700' : 'text-gray-900'">
+                                <span x-text="money(row.margin)"></span>
+                                <span class="ms-1 text-[11px] text-gray-400" x-text="row.margin_percent + '%'"></span>
+                            </td>
+                        </tr>
+                    </template>
+                    <tr x-show="!loading && rows.length === 0">
+                        <td colspan="7" class="px-3 py-6 text-center text-sm text-gray-400" x-text="intro.noMatch"></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 border-t border-gray-200 bg-white px-3 py-2 text-xs">
+            <span class="text-gray-500">{{ t.total }}</span>
+            <span class="flex flex-wrap items-center gap-3 font-semibold text-gray-900">
+                <span x-text="money(totals.grand)"></span>
+                <span x-text="money(totals.cost)"></span>
+                <span x-text="money(totals.tax)"></span>
+                <span :class="totals.margin < 0 ? 'text-red-700' : 'text-emerald-700'" x-text="money(totals.margin)"></span>
+            </span>
+        </div>
+    </section>
+</div>
+{% endblock %}

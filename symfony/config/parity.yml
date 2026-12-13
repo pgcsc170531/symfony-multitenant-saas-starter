@@ -102,12 +102,12 @@ ci3:
   notification/mark_all_read: screen
   notification/mark_read: screen
   notification/unread_count: screen
-  pnl/exportpnlreport: screen
-  pnl/index: screen
-  pnl/pnl_graph_json: screen
-  pnl/pnl_graph_view: screen
-  pnl/pnl_report: screen
-  pnl/pnl_report_json: screen
+  pnl/exportpnlreport: retired
+  pnl/index: retired
+  pnl/pnl_graph_json: retired
+  pnl/pnl_graph_view: retired
+  pnl/pnl_report: retired
+  pnl/pnl_report_json: retired
   pos/addnewcustomer: screen
   pos/deposit: screen
   pos/device_ping: screen
@@ -370,6 +370,9 @@ symfony:
   - /api/payment-methods
   - '/api/payment-methods/{id}'
   - '/api/payment-methods/{id}'
+  - /api/pnl/export
+  - /api/pnl/graph
+  - /api/pnl/report
   - /api/pos/customers
   - /api/pos/hold
   - /api/pos/hold
@@ -466,6 +469,9 @@ symfony:
   - /inventory/view
   - /inventory/view_detail
   - '/langSwitch/switchLanguage/{language}'
+  - /pnl
+  - /pnl/pnl_graph_view
+  - /pnl/pnl_report
   - /pos
   - /pos/view_hold
   - /pos/view_invoice
@@ -592,6 +598,12 @@ moved:
   customers/exportcustomerhistory: '/api/customers/{id}/history/export'
   reports/product_movement: /reports/product_movement
   reports/product_movement_json: /api/reports/product-movement
+  pnl/index: /pnl
+  pnl/pnl_report: /pnl/pnl_report
+  pnl/pnl_graph_view: /pnl/pnl_graph_view
+  pnl/pnl_report_json: /api/pnl/report
+  pnl/pnl_graph_json: /api/pnl/graph
+  pnl/exportpnlreport: /api/pnl/export
   pos/insertsale: /api/pos/sale
   dailyreport/index: /dailyreport
   dailyreport/compile: /dailyreport/compile

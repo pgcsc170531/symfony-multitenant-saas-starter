@@ -1,3 +1,140 @@
-{# F3.1 — Profit and loss · /pnl/pnl_graph_view · legacy view: pnl.php #}
-{# STATUS: scaffold only. Extend layout.html.twig, render the first page in Twig,
-   then wire the Alpine component in assets/js/pages/pnl.js. #}
+{% extends 'layout.html.twig' %}
+
+{#
+  Profit and loss, twelve months — F3.1, port of `pnl.php` (`Pnl::pnl_graph_view`).
+
+  The legacy drew this with Highcharts. It is drawn here with plain bars: twelve
+  values per outlet, one scale for all of them, a sign colour (emerald above the
+  line, red below) and the numbers in a table underneath. No chart library, so the
+  screen works offline, on a phone, and in the printed page.
+
+  Everything is server-rendered; the outlet filter is a plain GET form, which means
+  the URL is shareable and the back button behaves.
+#}
+{% block content %}
+<div class="w-full">
+
+    <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <div>
+            <p class="text-xs font-semibold uppercase tracking-widest text-gray-400">{{ tenant.name }}</p>
+            <h1 class="mt-0.5 text-xl font-bold text-gray-900 sm:text-2xl">{{ t.pnl }}</h1>
+            <p class="mt-0.5 text-xs text-gray-500">{{ t.monthly_pnl_by_outlets }} · {{ t.last_12_months }}</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 print:hidden">
+            <a href="/pnl/pnl_report"
+               class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50">
+                {{ t.pnl_report }}
+            </a>
+            <button type="button" onclick="window.print()"
+                    class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50">
+                {{ t.print }}
+            </button>
+        </div>
+    </div>
+
+    <form method="get" action="/pnl/pnl_graph_view" class="mb-4 rounded-xl border border-gray-200 bg-white p-3 shadow-sm print:hidden">
+        <div class="flex flex-wrap items-end gap-2">
+            <div class="min-w-[200px] flex-1">
+                <label class="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-gray-500" for="pnl-g-outlet">{{ t.outlet }}</label>
+                <select id="pnl-g-outlet" name="outlet" onchange="this.form.submit()"
+                        class="min-h-[44px] w-full rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-900 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                    {% if can_see_all_outlets %}
+                        <option value="0" {{ outlet_id == 0 ? 'selected' : '' }}>{{ t.all_outlets }}</option>
+                    {% endif %}
+                    {% for o in outlets %}
+                        <option value="{{ o.id }}" {{ outlet_id == o.id ? 'selected' : '' }}>{{ o.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <button type="submit" class="inline-flex min-h-[44px] items-center rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-dark">{{ t.get_report }}</button>
+            <span class="ms-auto text-xs text-gray-500">{{ single_outlet }}</span>
+        </div>
+    </form>
+
+    {# ---- twelve-month totals ---- #}
+    <div class="mb-4 grid grid-cols-2 gap-3 md:grid-cols-3">
+        <div class="rounded-xl border border-gray-200 bg-white p-3 shadow-sm">
+            <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500">{{ t.revenue }}</p>
+            <p data-testid="graph-revenue" class="mt-1 text-xl font-semibold text-gray-900">{{ currency }} {{ graph.summary.revenue|number_format(2) }}</p>
+            <p class="mt-0.5 text-[11px] text-gray-500">{{ t.last_12_months }}</p>
+        </div>
+        <div class="rounded-xl border border-gray-200 bg-white p-3 shadow-sm">
+            <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500">{{ t.expenses }}</p>
+            <p data-testid="graph-expenses" class="mt-1 text-xl font-semibold text-gray-900">{{ currency }} {{ graph.summary.expenses|number_format(2) }}</p>
+            <p class="mt-0.5 text-[11px] text-gray-500">{{ t.expenses }}</p>
+        </div>
+        <div class="rounded-xl border border-gray-200 bg-white p-3 shadow-sm">
+            <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500">{{ t.net_profit }}</p>
+            <p data-testid="graph-net" class="mt-1 text-xl font-semibold {{ graph.summary.net_profit < 0 ? 'text-red-700' : 'text-emerald-700' }}">{{ currency }} {{ graph.summary.net_profit|number_format(2) }}</p>
+            <p class="mt-0.5 text-[11px] text-gray-500">{{ t.profit_amount }}</p>
+        </div>
+    </div>
+
+    {# ---- one row of bars per outlet ---- #}
+    <div class="mb-4 space-y-3">
+        {% for serie in graph.series %}
+            <div class="rounded-xl border border-gray-200 bg-white p-3 shadow-sm">
+                <div class="mb-2 flex items-center justify-between gap-2">
+                    <h2 class="text-sm font-semibold text-gray-900">{{ serie.name }}</h2>
+                    <span class="text-[11px] text-gray-500">{{ t.net_profit }}</span>
+                </div>
+                <div class="flex h-32 items-end gap-1">
+                    {% for i, value in serie.data %}
+                        {% set height = scale > 0 ? (value|abs / scale * 100) : 0 %}
+                        <div class="flex h-full flex-1 flex-col justify-end" title="{{ graph.labels[i] }}: {{ currency }} {{ value|number_format(2) }}">
+                            <div class="w-full rounded-t {{ value < 0 ? 'bg-red-400' : 'bg-emerald-500' }}"
+                                 style="height: {{ height < 2 and value != 0 ? 2 : height }}%"></div>
+                        </div>
+                    {% endfor %}
+                </div>
+                <div class="mt-1 flex gap-1">
+                    {% for label in graph.labels %}
+                        <span class="flex-1 truncate text-center text-[10px] text-gray-400">{{ label }}</span>
+                    {% endfor %}
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+
+    {# ---- the same numbers, so the bars can be read exactly ---- #}
+    <div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div class="border-b border-gray-200 px-3 py-2">
+            <h2 class="text-sm font-semibold text-gray-900">{{ t.monthly_pnl_by_outlets }}</h2>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="min-w-[640px] w-full text-sm">
+                <thead class="bg-gray-50 text-[11px] uppercase tracking-wide text-gray-500">
+                    <tr>
+                        <th class="px-3 py-2 text-start font-semibold">{{ t.period }}</th>
+                        <th class="px-3 py-2 text-end font-semibold">{{ t.revenue }}</th>
+                        <th class="px-3 py-2 text-end font-semibold">{{ t.expenses }}</th>
+                        <th class="px-3 py-2 text-end font-semibold">{{ t.net_profit }}</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    {% for i, label in graph.labels %}
+                        {% set revenue = 0 %}
+                        {% set spend = 0 %}
+                        {% set net = 0 %}
+                        {% for serie in graph.revenue_series %}
+                            {% set revenue = revenue + serie.data[i] %}
+                        {% endfor %}
+                        {% for serie in graph.series %}
+                            {% set net = net + serie.data[i] %}
+                        {% endfor %}
+                        {% for serie in graph.expense_series %}
+                            {% set spend = spend + serie.data[i] %}
+                        {% endfor %}
+                        <tr data-testid="graph-month">
+                            <td class="px-3 py-2 text-gray-700">{{ label }}</td>
+                            <td class="px-3 py-2 text-end text-gray-700">{{ currency }} {{ revenue|number_format(2) }}</td>
+                            <td class="px-3 py-2 text-end text-gray-700">{{ currency }} {{ spend|number_format(2) }}</td>
+                            <td class="px-3 py-2 text-end font-medium {{ net < 0 ? 'text-red-700' : 'text-gray-900' }}">{{ currency }} {{ net|number_format(2) }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
