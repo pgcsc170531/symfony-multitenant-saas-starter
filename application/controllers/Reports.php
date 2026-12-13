@@ -1822,11 +1822,55 @@ class Reports extends CI_Controller
         $data['lang_start_date'] 				= $this->lang->line('start_date');
         $data['lang_end_date'] 					= $this->lang->line('end_date');
         $data['lang_get_report'] 				= $this->lang->line('get_report');
-        
+
+        // The report's own labels (F3.3 layout).
+        $data['lang_product_movement'] 			= $this->lang->line('product_movement');
+        $data['lang_product'] 					= $this->lang->line('product');
+        $data['lang_product_name'] 				= $this->lang->line('product_name');
+        $data['lang_product_description'] 		= $this->lang->line('product_description');
+        $data['lang_customer'] 					= $this->lang->line('customer');
+        $data['lang_all_customers'] 			= $this->lang->line('all_customers');
+        $data['lang_sale_out'] 					= $this->lang->line('sale_out');
+        $data['lang_stock_in'] 					= $this->lang->line('stock_in');
+        $data['lang_gross_profit'] 				= $this->lang->line('gross_profit');
+        $data['lang_by_product'] 				= $this->lang->line('by_product');
+        $data['lang_units'] 					= $this->lang->line('units');
+        $data['lang_net'] 						= $this->lang->line('net');
+        $data['lang_margin'] 					= $this->lang->line('margin');
+        $data['lang_cost_amount'] 				= $this->lang->line('cost_amount');
+        $data['lang_sale_amount'] 				= $this->lang->line('sale_amount');
+        $data['lang_sale_price'] 				= $this->lang->line('sale_price');
+        $data['lang_cost_price'] 				= $this->lang->line('cost_price');
+        $data['lang_current_qty'] 				= $this->lang->line('current_qty');
+        $data['lang_ordered_date'] 				= $this->lang->line('ordered_date');
+        $data['lang_qty'] 						= $this->lang->line('qty');
+        $data['lang_total'] 					= $this->lang->line('total');
+        $data['lang_no_match_found'] 			= $this->lang->line('no_match_found');
+        $data['lang_custom_range'] 				= $this->lang->line('custom_range');
+        $data['lang_today'] 					= $this->lang->line('today');
+        $data['lang_last_7_days'] 				= $this->lang->line('last_7_days');
+        $data['lang_last_30_days'] 				= $this->lang->line('last_30_days');
+        $data['lang_this_month'] 				= $this->lang->line('this_month');
+        $data['lang_last_month'] 				= $this->lang->line('last_month');
+        $data['lang_export'] 					= $this->lang->line('export');
+        $data['lang_print'] 					= $this->lang->line('print');
+
         $this->load->view("product_movement_list", $data);
 	}
 
     // AJAX: product movement (sale out + stock in) as JSON.
+    //
+    // F3.3 — the three things that made this report return nothing are gone:
+    //
+    //   1. `AND oi.product_code > 0` compared a VARCHAR with a number, so with
+    //      alphanumeric codes ('DEMO001') MySQL read 0 and filtered EVERY row out.
+    //   2. `AND o.customer_id > 0` (added whenever no customer was chosen) hid
+    //      every walk-in sale — most counter sales — from a stock report.
+    //   3. The dates, product code and customer id were concatenated straight into
+    //      the SQL. They are bound parameters now.
+    //
+    // The totals are computed from the same rows the tables render, so a card can
+    // never disagree with the list under it.
     public function product_movement_json()
     {
         $this->load->helper('api');
@@ -1842,121 +1886,209 @@ class Reports extends CI_Controller
 
         if (empty($url_start)) $url_start = date('Y-m-d');
         if (empty($url_end))   $url_end   = date('Y-m-d');
-        if (empty($url_paid_by)) $url_paid_by = '-';
-        if (empty($url_customer)) $url_customer = '-';
 
         $start_dtm = date('Y-m-d', strtotime($url_start)).' 00:00:00';
         $end_dtm   = date('Y-m-d', strtotime($url_end)).' 23:59:59';
 
-        if ($url_paid_by == '-') {
-            $paid_sort = ' AND oi.product_code > 0 ';
-            $purchase_paid_sort = ' AND product_code > 0 ';
-        } else {
-            $paid_sort = " AND oi.product_code = '$url_paid_by' ";
-            $purchase_paid_sort = " AND product_code = '$url_paid_by' ";
+        // A backwards range is a typo, not an empty report.
+        if ($start_dtm > $end_dtm) {
+            $swap = $start_dtm;
+            $start_dtm = date('Y-m-d', strtotime($end_dtm)).' 00:00:00';
+            $end_dtm = date('Y-m-d', strtotime($swap)).' 23:59:59';
         }
 
-        if ($url_customer == '-') {
-            $customer_sort = ' AND o.customer_id > 0 ';
-        } elseif ($url_customer != '') {
-            $customer_sort = " AND o.customer_id = '$url_customer' ";
-        } else {
-            $customer_sort = '';
-        }
+        $code = trim((string) $url_paid_by);
+        $filter_code = ($code === '' || $code === '-') ? null : $code;
+        $filter_customer = ($url_customer === null || $url_customer === '' || $url_customer === '-')
+            ? 0
+            : max(0, (int) $url_customer);
 
         $siteSettingData = $this->Constant_model->getDataOneColumn('site_setting', 'id', '1');
         $site_dateformat = $siteSettingData[0]->datetime_format;
 
         // ---- Sale Out ----
+        $sale_sql = "SELECT oi.id, oi.order_id, oi.created_datetime, oi.product_code, oi.product_name,"
+            . " oi.qty, oi.cost, oi.price, o.customer_name, o.customer_mobile"
+            . " FROM order_items oi"
+            . " LEFT JOIN orders o ON o.id = oi.order_id"
+            . " WHERE oi.created_datetime >= ? AND oi.created_datetime <= ?";
+        $sale_params = array($start_dtm, $end_dtm);
+
+        if ($filter_code !== null) {
+            $sale_sql .= " AND oi.product_code = ?";
+            $sale_params[] = $filter_code;
+        }
+
+        if ($filter_customer > 0) {
+            $sale_sql .= " AND o.customer_id = ?";
+            $sale_params[] = $filter_customer;
+        }
+
+        $sale_sql .= " ORDER BY oi.created_datetime ASC, oi.id ASC";
+
         $sale_rows = array();
         $sale_out = 0;
         $total_cost_amount = 0;
         $total_sale_amount = 0;
+        $by_product = array();
 
-        $orderResult = $this->db->query("SELECT oi.*, o.customer_name, o.customer_mobile FROM order_items oi LEFT JOIN orders o ON oi.order_id = o.id WHERE oi.created_datetime >= '$start_dtm' AND oi.created_datetime <= '$end_dtm' $paid_sort $customer_sort ORDER BY oi.order_id");
-        $orderData   = $orderResult->result();
-        for ($od = 0; $od < count($orderData); ++$od) {
-            $order_dtm = date("$site_dateformat H:i A", strtotime($orderData[$od]->created_datetime));
-            $Product_name = $orderData[$od]->product_name;
-            $Product_code = $orderData[$od]->product_code;
-            $cost_price = $orderData[$od]->cost;
-            $sale_price = $orderData[$od]->price;
-            $qty = $orderData[$od]->qty;
-            $customer_name = !empty($orderData[$od]->customer_name) ? $orderData[$od]->customer_name : 'Walk-in Customer';
-            $customer_mobile = !empty($orderData[$od]->customer_mobile) ? $orderData[$od]->customer_mobile : '';
+        $orderData = $this->db->query($sale_sql, $sale_params)->result();
+
+        foreach ($orderData as $row) {
+            $qty = (float) $row->qty;
+            $cost_price = (float) $row->cost;
+            $sale_price = (float) $row->price;
             $cost_amount = $qty * $cost_price;
             $sale_amount = $qty * $sale_price;
+            $margin = $sale_amount - $cost_amount;
+
             $sale_out += $qty;
             $total_cost_amount += $cost_amount;
             $total_sale_amount += $sale_amount;
 
             $sale_rows[] = array(
-                'date'        => $order_dtm,
-                'customer'    => $customer_name,
-                'mobile'      => $customer_mobile,
-                'product'     => $Product_name,
-                'code'        => $Product_code,
-                'qty'         => number_format($qty, 0),
-                'cost_price'  => number_format($cost_price, 2),
-                'sale_price'  => number_format($sale_price, 2),
-                'cost_amount' => number_format($cost_amount, 2),
-                'sale_amount' => number_format($sale_amount, 2),
+                'id'          => (int) $row->id,
+                'order_id'    => (int) $row->order_id,
+                'date'        => date("$site_dateformat H:i", strtotime($row->created_datetime)),
+                'customer'    => !empty($row->customer_name) ? $row->customer_name : $this->lang->line('walk_in_customer_name'),
+                'mobile'      => (string) $row->customer_mobile,
+                'product'     => $row->product_name,
+                'code'        => (string) $row->product_code,
+                'qty'         => $qty,
+                'cost_price'  => $cost_price,
+                'sale_price'  => $sale_price,
+                'cost_amount' => $cost_amount,
+                'sale_amount' => $sale_amount,
+                'margin'      => $margin,
             );
+
+            $key = (string) $row->product_code;
+
+            if (!isset($by_product[$key])) {
+                $by_product[$key] = array(
+                    'code' => $key, 'product' => (string) $row->product_name,
+                    'in_qty' => 0.0, 'out_qty' => 0.0,
+                    'cost_amount' => 0.0, 'sale_amount' => 0.0, 'margin' => 0.0,
+                );
+            }
+
+            $by_product[$key]['out_qty'] += $qty;
+            $by_product[$key]['cost_amount'] += $cost_amount;
+            $by_product[$key]['sale_amount'] += $sale_amount;
+            $by_product[$key]['margin'] += $margin;
         }
+
         unset($orderData);
-        unset($orderResult);
 
         // ---- Stock In ----
+        // `purchase_items_report` is a KEYLESS log table: no id column, so it is
+        // ordered by its timestamp alone. It is also absent on installs that never
+        // received a purchase, and a missing table would exit the request — hence
+        // the table_exists() guard rather than a try/catch.
+        $stock_sql = "SELECT created_datetime, product_code, name, received_qty, cost, price"
+            . " FROM purchase_items_report WHERE created_datetime >= ? AND created_datetime <= ?";
+        $stock_params = array($start_dtm, $end_dtm);
+
+        if ($filter_code !== null) {
+            $stock_sql .= " AND product_code = ?";
+            $stock_params[] = $filter_code;
+        }
+
+        $stock_sql .= " ORDER BY created_datetime ASC";
+
         $stock_rows = array();
         $stock_in = 0;
-        $orderResult = $this->db->query("SELECT * FROM purchase_items_report WHERE created_datetime >= '$start_dtm' AND created_datetime <= '$end_dtm' $purchase_paid_sort ");
-        $orderData   = $orderResult->result();
-        for ($od = 0; $od < count($orderData); ++$od) {
-            $order_dtm = date("$site_dateformat H:i A", strtotime($orderData[$od]->created_datetime));
-            $Product_name = $orderData[$od]->name;
-            $Product_code = $orderData[$od]->product_code;
-            $cost_price = $orderData[$od]->cost;
-            $sale_price = $orderData[$od]->price;
-            $qty = $orderData[$od]->received_qty;
+
+        $stockData = $this->db->table_exists('purchase_items_report')
+            ? $this->db->query($stock_sql, $stock_params)->result()
+            : array();
+
+        foreach ($stockData as $index => $row) {
+            $qty = (float) $row->received_qty;
+            $cost_price = (float) $row->cost;
+            $cost_amount = $qty * $cost_price;
             $stock_in += $qty;
 
             $stock_rows[] = array(
-                'date'        => $order_dtm,
-                'product'     => $Product_name,
-                'code'        => $Product_code,
-                'qty'         => number_format($qty, 0),
-                'cost_price'  => number_format($cost_price, 2),
-                'sale_price'  => number_format($sale_price, 2),
-                'cost_amount' => number_format($qty * $cost_price, 2),
+                'id'          => $index + 1,
+                'date'        => date("$site_dateformat H:i", strtotime($row->created_datetime)),
+                'product'     => $row->name,
+                'code'        => (string) $row->product_code,
+                'qty'         => $qty,
+                'cost_price'  => $cost_price,
+                'sale_price'  => (float) $row->price,
+                'cost_amount' => $cost_amount,
             );
-        }
-        unset($orderData);
-        unset($orderResult);
 
-        // Current qty in stock (sum of inventory qty > 0).
-        $qty_in = 0;
-        $orderResult = $this->db->query("SELECT SUM(qty) AS total_qty FROM inventory WHERE qty > 0 $purchase_paid_sort");
-        if ($orderResult->num_rows() > 0) {
-            $row = $orderResult->row();
-            $qty_in = $row->total_qty;
+            $key = (string) $row->product_code;
+
+            if (!isset($by_product[$key])) {
+                $by_product[$key] = array(
+                    'code' => $key, 'product' => (string) $row->name,
+                    'in_qty' => 0.0, 'out_qty' => 0.0,
+                    'cost_amount' => 0.0, 'sale_amount' => 0.0, 'margin' => 0.0,
+                );
+            }
+
+            $by_product[$key]['in_qty'] += $qty;
         }
-        unset($orderResult);
+
+        unset($stockData);
+
+        // ---- By product ----
+        $qty_sql = "SELECT COALESCE(SUM(qty), 0) AS total_qty FROM inventory WHERE qty > 0";
+        $qty_params = array();
+
+        if ($filter_code !== null) {
+            $qty_sql .= " AND product_code = ?";
+            $qty_params[] = $filter_code;
+        }
+
+        $qty_row = $this->db->query($qty_sql, $qty_params)->row();
+        $qty_in = $qty_row ? (float) $qty_row->total_qty : 0.0;
+
+        $products = array();
+
+        foreach ($by_product as $line) {
+            $line['net_qty'] = $line['in_qty'] - $line['out_qty'];
+            $line['margin_percent'] = $line['sale_amount'] > 0
+                ? round($line['margin'] / $line['sale_amount'] * 100, 1)
+                : 0.0;
+            $products[] = $line;
+        }
+
+        usort($products, function ($a, $b) {
+            if ($a['sale_amount'] == $b['sale_amount']) {
+                return strcmp($a['product'], $b['product']);
+            }
+
+            return $a['sale_amount'] < $b['sale_amount'] ? 1 : -1;
+        });
+
+        $gross_profit = $total_sale_amount - $total_cost_amount;
 
         api_response(true, 'ok', array(
             'sale_rows'  => $sale_rows,
             'stock_rows' => $stock_rows,
+            'by_product' => $products,
             'summary' => array(
-                'sale_out'          => number_format($sale_out, 0),
-                'total_cost_amount' => number_format($total_cost_amount, 2),
-                'total_sale_amount' => number_format($total_sale_amount, 2),
-                'stock_in'          => number_format($stock_in, 2),
-                'current_qty'       => number_format($qty_in, 2),
-                'gross_profit'      => number_format($total_sale_amount - $total_cost_amount, 2),
+                'sale_out'          => $sale_out,
+                'stock_in'          => $stock_in,
+                'sale_amount'       => $total_sale_amount,
+                'cost_amount'       => $total_cost_amount,
+                'margin'            => $gross_profit,
+                'margin_percent'    => $total_sale_amount > 0
+                    ? round($gross_profit / $total_sale_amount * 100, 1)
+                    : 0.0,
+                'current_qty'       => $qty_in,
+                'sale_lines'        => count($sale_rows),
+                'stock_lines'       => count($stock_rows),
                 'printed_on'        => date('d-m-Y H:i:s'),
             ),
+            'range' => array('from' => $url_start, 'to' => $url_end),
         ));
     }
-	
+
 	// ****************************** Multi-Branch Report -- START ****************************** //
     
     // ****************************** Multi-Branch Report (Updated) -- START ****************************** //

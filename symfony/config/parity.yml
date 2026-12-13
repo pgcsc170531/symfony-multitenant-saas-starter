@@ -193,8 +193,8 @@ ci3:
   reports/index: screen
   reports/multi_branch_sales: screen
   reports/multi_branch_sales_json: screen
-  reports/product_movement: screen
-  reports/product_movement_json: screen
+  reports/product_movement: retired
+  reports/product_movement_json: retired
   reports/retail_sales: screen
   reports/retail_sales_json: screen
   reports/sales_report: screen
@@ -397,6 +397,8 @@ symfony:
   - '/api/purchase-orders/{id}'
   - '/api/purchase-orders/{id}/receive'
   - '/api/purchase-orders/{id}/settle'
+  - /api/reports/product-movement
+  - /api/reports/product-movement/export
   - /api/return-orders
   - /api/roles
   - '/api/roles/{id}'
@@ -488,6 +490,7 @@ symfony:
   - /purchase_order/return_viewpo
   - /purchase_order/viewpo
   - /reports/daily_stock
+  - /reports/product_movement
   - /returnorder
   - /returnorder/confirmation
   - /returnorder/create_return
@@ -587,6 +590,8 @@ moved:
   customers/exportcustomer: /api/customers/export
   customers/exportsearchcustomer: /api/customers/export
   customers/exportcustomerhistory: '/api/customers/{id}/history/export'
+  reports/product_movement: /reports/product_movement
+  reports/product_movement_json: /api/reports/product-movement
   pos/insertsale: /api/pos/sale
   dailyreport/index: /dailyreport
   dailyreport/compile: /dailyreport/compile

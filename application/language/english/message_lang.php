@@ -1063,3 +1063,17 @@ $lang['product_code_invalid'] = 'The barcode may contain letters, digits, dots, 
 
     // Offline exposure on the dashboard (queue age per device).
     $lang['offline_oldest_pending'] = 'waiting';
+
+    // Product movement (F3.3): the report's own labels.
+    $lang['product'] = 'Product';
+    $lang['sale_out'] = 'Sale Out';
+    $lang['stock_in'] = 'Stock In';
+    $lang['gross_profit'] = 'Gross Profit';
+    $lang['by_product'] = 'By Product';
+    $lang['product_description'] = 'Product Description';
+    $lang['sale_price'] = 'Sale Price';
+    $lang['cost_amount'] = 'Cost Amount';
+    $lang['sale_amount'] = 'Sale Amount';
+    $lang['net'] = 'Net';
+    $lang['units'] = 'Units';
+    $lang['all_customers'] = 'All Customers';

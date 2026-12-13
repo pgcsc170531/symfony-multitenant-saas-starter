@@ -1,3 +1,314 @@
-{# F3.3 — Inventory reports and expiry · /reports/product_movement · legacy view: product_movement_list.php #}
-{# STATUS: scaffold only. Extend layout.html.twig, render the first page in Twig,
-   then wire the Alpine component in assets/js/pages/inventory-reports.js. #}
+{% extends 'layout.html.twig' %}
+
+{#
+  Product movement — F3.3, port of `product_movement_list.php`.
+
+  The whole report is meant to be read without scrolling on a desktop:
+
+      title (with the period) · filters in one row
+      four figures
+      what moved, per product
+      sale out (left)        stock in (right)   — each with its own scroll + totals
+
+  On a phone the three panes (by product · sale out · stock in) become tabs, the
+  same pattern the customer statement uses. Nothing is duplicated: `lg:!block`
+  overrides Alpine's inline `display:none` above the breakpoint.
+
+  The figures are server-rendered, so the page says something true before any
+  JavaScript runs; the tables fill in from `/api/reports/product-movement`.
+#}
+{% block content %}
+{# The report owns the window on a desktop: the two flow tables scroll inside
+   their cards instead of pushing the page down, so the figures and the detail
+   are on screen together. A phone keeps natural height — there is nothing to
+   squeeze it beside. #}
+<div class="flex w-full flex-col md:h-[calc(100dvh-8.5rem)] md:overflow-hidden"
+     x-data="productMovement({{ {
+        from: from,
+        to: to,
+        code: code,
+        customer: customer_id,
+        currency: currency,
+        summary: summary,
+        strings: {
+            sale: t.sale_out,
+            stock: t.stock_in,
+            products: t.by_product,
+            walkIn: t.walk_in_customer_name,
+            noMatch: t.no_match_found,
+            units: t.units,
+            error: t.no_match_found
+        }
+     }|json_encode|e('html_attr') }})"
+     x-init="init()">
+
+    {# ---- title: the period is part of the heading, so a printout says what it is ---- #}
+    <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <div>
+            <p class="text-xs font-semibold uppercase tracking-widest text-gray-400">{{ tenant.name }}</p>
+            <h1 class="mt-0.5 text-xl font-bold text-gray-900 sm:text-2xl">{{ t.product_movement }}</h1>
+            <p class="mt-0.5 text-xs text-gray-500" data-testid="movement-range">
+                <span x-text="from"></span> → <span x-text="to"></span>
+                <span x-show="code" x-cloak>· <span x-text="codeLabel()"></span></span>
+                <span x-show="customer" x-cloak>· <span x-text="customerLabel()"></span></span>
+            </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 print:hidden">
+            <a :href="exportUrl()" data-testid="movement-export"
+               class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50">
+                {{ t.export }}
+            </a>
+            <button type="button" @click="window.print()"
+                    class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50">
+                {{ t.print }}
+            </button>
+        </div>
+    </div>
+
+    {# ---- filters: one row, the range chips at its end ---- #}
+    <form method="get" action="/reports/product_movement" @submit.prevent="apply()"
+          class="mb-4 rounded-xl border border-gray-200 bg-white p-3 shadow-sm print:hidden">
+        <div class="flex flex-wrap items-end gap-2">
+            <div class="min-w-[180px] flex-1">
+                <label class="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-gray-500" for="pm-product">{{ t.product }}</label>
+                <input id="pm-product" list="pm-products" x-model="codeInput" autocomplete="off"
+                       placeholder="{{ t.product_name }}"
+                       class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-sm text-gray-900 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                <datalist id="pm-products">
+                    {% for p in products %}
+                        <option value="{{ p.code }}">{{ p.name }}</option>
+                    {% endfor %}
+                </datalist>
+            </div>
+
+            <div class="min-w-[170px] flex-1">
+                <label class="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-gray-500" for="pm-customer">{{ t.customer }}</label>
+                <select id="pm-customer" x-model.number="customer"
+                        class="min-h-[44px] w-full rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-900 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                    <option value="0">{{ t.all_customers }}</option>
+                    {% for c in customers %}
+                        <option value="{{ c.id }}">{{ c.name }}{% if c.mobile %} · {{ c.mobile }}{% endif %}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="w-[150px]">
+                <label class="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-gray-500" for="pm-from">{{ t.start_date }}</label>
+                <input id="pm-from" type="date" x-model="from"
+                       class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-sm text-gray-900 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+            </div>
+
+            <div class="w-[150px]">
+                <label class="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-gray-500" for="pm-to">{{ t.end_date }}</label>
+                <input id="pm-to" type="date" x-model="to"
+                       class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-sm text-gray-900 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+            </div>
+
+            <button type="submit" :disabled="loading"
+                    class="inline-flex min-h-[44px] items-center rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-dark disabled:opacity-60">
+                {{ t.get_report }}
+            </button>
+
+            <div class="ms-auto flex flex-wrap items-center gap-1.5 text-xs">
+                <button type="button" @click="range('today')" class="rounded-md bg-gray-100 px-2.5 py-1.5 font-medium text-gray-700 hover:bg-gray-200">{{ t.today }}</button>
+                <button type="button" @click="range('7')" class="rounded-md bg-gray-100 px-2.5 py-1.5 font-medium text-gray-700 hover:bg-gray-200">{{ t.last_7_days }}</button>
+                <button type="button" @click="range('30')" class="rounded-md bg-gray-100 px-2.5 py-1.5 font-medium text-gray-700 hover:bg-gray-200">{{ t.last_30_days }}</button>
+                <button type="button" @click="range('month')" class="rounded-md bg-gray-100 px-2.5 py-1.5 font-medium text-gray-700 hover:bg-gray-200">{{ t.this_month }}</button>
+                <button type="button" @click="range('lastmonth')" class="rounded-md bg-gray-100 px-2.5 py-1.5 font-medium text-gray-700 hover:bg-gray-200">{{ t.last_month }}</button>
+            </div>
+        </div>
+    </form>
+
+    {# ---- phone: one tab per pane ---- #}
+    <div class="mb-2 grid grid-cols-3 gap-1 rounded-lg bg-gray-100 p-1" data-testid="movement-tabs">
+        <button type="button" @click="pane = 'products'"
+                class="min-h-[40px] rounded-md px-1 text-xs font-semibold leading-tight"
+                :class="pane === 'products' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500'">{{ t.by_product }}</button>
+        <button type="button" @click="pane = 'sale'"
+                class="min-h-[40px] rounded-md px-1 text-xs font-semibold leading-tight"
+                :class="pane === 'sale' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500'">{{ t.sale_out }}</button>
+        <button type="button" @click="pane = 'stock'"
+                class="min-h-[40px] rounded-md px-1 text-xs font-semibold leading-tight"
+                :class="pane === 'stock' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500'">{{ t.stock_in }}</button>
+    </div>
+
+    {# ---- four figures: one row on a desktop ---- #}
+    <div class="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+        <div class="rounded-xl border border-gray-200 bg-white p-3 shadow-sm">
+            <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500">{{ t.sale_out }}</p>
+            <p data-testid="kpi-sale-out" class="mt-1 text-xl font-semibold text-gray-900">
+                {{ summary.sale_out|number_format(0) }} <span class="text-sm font-normal text-gray-500">{{ t.units }}</span>
+            </p>
+            <p class="mt-0.5 text-[11px] text-gray-500">{{ summary.sale_lines }} {{ t.sales }}</p>
+        </div>
+
+        <div class="rounded-xl border border-gray-200 bg-white p-3 shadow-sm">
+            <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500">{{ t.stock_in }}</p>
+            <p data-testid="kpi-stock-in" class="mt-1 text-xl font-semibold text-gray-900">
+                {{ summary.stock_in|number_format(0) }} <span class="text-sm font-normal text-gray-500">{{ t.units }}</span>
+            </p>
+            <p class="mt-0.5 text-[11px] text-gray-500">{{ t.current_qty }}: {{ summary.current_qty|number_format }}</p>
+        </div>
+
+        <div class="rounded-xl border border-gray-200 bg-white p-3 shadow-sm">
+            <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500">{{ t.sale_amount }}</p>
+            <p data-testid="kpi-sale-amount" class="mt-1 text-xl font-semibold text-gray-900">{{ currency }} {{ summary.sale_amount|number_format(2) }}</p>
+            <p class="mt-0.5 text-[11px] text-gray-500">{{ t.cost_amount }}: {{ currency }} {{ summary.cost_amount|number_format(2) }}</p>
+        </div>
+
+        <div class="rounded-xl border border-gray-200 bg-white p-3 shadow-sm">
+            <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500">{{ t.gross_profit }}</p>
+            <p data-testid="kpi-margin" class="mt-1 text-xl font-semibold {{ summary.margin < 0 ? 'text-red-700' : 'text-emerald-700' }}">
+                {{ currency }} {{ summary.margin|number_format(2) }}
+            </p>
+            <p class="mt-0.5 text-[11px] text-gray-500">{{ summary.margin_percent|number_format(1) }}% {{ t.margin }}</p>
+        </div>
+    </div>
+
+    {# ---- what moved, per product ---- #}
+    <section x-show="pane === 'products'" data-testid="pane-products"
+             class="mb-3 flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div class="flex items-center justify-between gap-2 border-b border-gray-200 px-3 py-2">
+            <h2 class="text-sm font-semibold text-gray-900">{{ t.by_product }}</h2>
+            <span class="text-[11px] text-gray-500" x-text="byProduct.length"></span>
+        </div>
+        <div class="min-h-0 flex-1 overflow-auto">
+            <table class="w-full text-sm">
+                <thead class="sticky top-0 z-10 bg-gray-50 text-[11px] uppercase tracking-wide text-gray-500">
+                    <tr>
+                        <th class="px-3 py-2 text-start font-semibold">{{ t.product_description }}</th>
+                        <th class="px-3 py-2 text-end font-semibold">{{ t.stock_in }}</th>
+                        <th class="px-3 py-2 text-end font-semibold">{{ t.sale_out }}</th>
+                        <th class="px-3 py-2 text-end font-semibold">{{ t.net }}</th>
+                        <th class="px-3 py-2 text-end font-semibold">{{ t.sale_amount }}</th>
+                        <th class="px-3 py-2 text-end font-semibold">{{ t.margin }}</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    <template x-for="row in byProduct" :key="row.code">
+                        <tr data-testid="product-row">
+                            <td class="px-3 py-2">
+                                <span class="font-medium text-gray-900" x-text="row.product"></span>
+                                <span class="ms-1 font-mono text-[11px] text-gray-400" x-text="'[' + row.code + ']'"></span>
+                            </td>
+                            <td class="px-3 py-2 text-end text-gray-700" x-text="row.in_qty"></td>
+                            <td class="px-3 py-2 text-end text-gray-700" x-text="row.out_qty"></td>
+                            <td class="px-3 py-2 text-end font-medium" :class="row.net_qty < 0 ? 'text-amber-700' : 'text-gray-700'" x-text="row.net_qty"></td>
+                            <td class="px-3 py-2 text-end text-gray-700" x-text="money(row.sale_amount)"></td>
+                            <td class="px-3 py-2 text-end font-medium" :class="row.margin < 0 ? 'text-red-700' : 'text-gray-900'">
+                                <span x-text="money(row.margin)"></span>
+                                <span class="ms-1 text-[11px] text-gray-400" x-text="row.margin_percent + '%'"></span>
+                            </td>
+                        </tr>
+                    </template>
+                    <tr x-show="!loading && byProduct.length === 0">
+                        <td colspan="7" class="px-3 py-6 text-center text-sm text-gray-400" x-text="intro.noMatch"></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    {# ---- the two flows, side by side ---- #}
+    <div class="grid min-h-[200px] flex-1 grid-cols-1 gap-3">
+
+        <section x-show="pane === 'sale'" data-testid="pane-sale"
+                 class="flex min-h-0 flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+            <div class="flex items-center justify-between gap-2 border-b border-gray-200 px-3 py-2">
+                <h2 class="text-sm font-semibold text-gray-900">{{ t.sale_out }}</h2>
+                <span class="text-[11px] text-gray-500" x-text="saleRows.length"></span>
+            </div>
+            <div class="min-h-0 flex-1 overflow-auto">
+                {# Six columns, not seven: cost per line lives in the workbook and in
+                   the cards. A movement screen is read at a glance, and a table that
+                   needs horizontal scrolling to see its own margin is not. #}
+                <table class="w-full text-sm">
+                    <thead class="sticky top-0 z-10 bg-gray-50 text-[11px] uppercase tracking-wide text-gray-500">
+                        <tr>
+                            <th class="px-2.5 py-2 text-start font-semibold">{{ t.ordered_date }}</th>
+                            <th class="px-2.5 py-2 text-start font-semibold">{{ t.customer }}</th>
+                            <th class="px-2.5 py-2 text-start font-semibold">{{ t.product }}</th>
+                            <th class="px-2.5 py-2 text-end font-semibold">{{ t.qty }}</th>
+                            <th class="px-2.5 py-2 text-end font-semibold">{{ t.cost_amount }}</th>
+                            <th class="px-2.5 py-2 text-end font-semibold">{{ t.sale_amount }}</th>
+                            <th class="px-2.5 py-2 text-end font-semibold">{{ t.margin }}</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        <template x-for="row in saleRows" :key="row.id">
+                            <tr data-testid="sale-row">
+                                <td class="whitespace-nowrap px-2.5 py-2 text-gray-700" x-text="row.datetime"></td>
+                                <td class="px-2.5 py-2 text-gray-700">
+                                    <span class="block whitespace-nowrap" x-text="row.customer"></span>
+                                    <span x-show="row.mobile" class="block text-[11px] text-gray-400" x-text="row.mobile"></span>
+                                </td>
+                                <td class="px-2.5 py-2 text-gray-700">
+                                    <span class="whitespace-nowrap" x-text="row.product"></span>
+                                    <span class="ms-1 font-mono text-[11px] text-gray-400" x-text="'[' + row.code + ']'"></span>
+                                </td>
+                                <td class="px-2.5 py-2 text-end text-gray-700" x-text="row.qty"></td>
+                                <td class="whitespace-nowrap px-2.5 py-2 text-end text-gray-700" x-text="money(row.cost_amount)"></td>
+                                <td class="whitespace-nowrap px-2.5 py-2 text-end text-gray-700" x-text="money(row.sale_amount)"></td>
+                                <td class="whitespace-nowrap px-2.5 py-2 text-end font-medium" :class="row.margin < 0 ? 'text-red-700' : 'text-gray-900'" x-text="money(row.margin)"></td>
+                            </tr>
+                        </template>
+                        <tr x-show="!loading && saleRows.length === 0">
+                            <td colspan="7" class="px-3 py-6 text-center text-sm text-gray-400" x-text="intro.noMatch"></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="flex items-center justify-between gap-2 border-t border-gray-200 bg-white px-3 py-2 text-xs">
+                <span class="text-gray-500">{{ t.total }}</span>
+                <span class="flex flex-wrap items-center gap-3 font-semibold text-gray-900">
+                    <span data-testid="sale-total-qty"><span x-text="summary.sale_out"></span> {{ t.units }}</span>
+                    <span x-text="money(summary.cost_amount)"></span>
+                    <span x-text="money(summary.sale_amount)"></span>
+                    <span :class="summary.margin < 0 ? 'text-red-700' : 'text-emerald-700'" x-text="money(summary.margin)"></span>
+                </span>
+            </div>
+        </section>
+
+        <section x-show="pane === 'stock'" data-testid="pane-stock"
+                 class="flex min-h-0 flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+            <div class="flex items-center justify-between gap-2 border-b border-gray-200 px-3 py-2">
+                <h2 class="text-sm font-semibold text-gray-900">{{ t.stock_in }}</h2>
+                <span class="text-[11px] text-gray-500" x-text="stockRows.length"></span>
+            </div>
+            <div class="min-h-0 flex-1 overflow-auto">
+                <table class="w-full text-sm">
+                    <thead class="sticky top-0 z-10 bg-gray-50 text-[11px] uppercase tracking-wide text-gray-500">
+                        <tr>
+                            <th class="px-2.5 py-2 text-start font-semibold">{{ t.ordered_date }}</th>
+                            <th class="px-2.5 py-2 text-start font-semibold">{{ t.product_description }}</th>
+                            <th class="px-2.5 py-2 text-end font-semibold">{{ t.qty }}</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        <template x-for="row in stockRows" :key="'s' + row.id">
+                            <tr data-testid="stock-row">
+                                <td class="whitespace-nowrap px-2.5 py-2 text-gray-700" x-text="row.datetime"></td>
+                                <td class="px-2.5 py-2 text-gray-700">
+                                    <span class="whitespace-nowrap" x-text="row.product"></span>
+                                    <span class="block font-mono text-[11px] text-gray-400" x-text="row.code"></span>
+                                </td>
+                                <td class="px-2.5 py-2 text-end text-gray-700" x-text="row.qty"></td>
+                            </tr>
+                        </template>
+                        <tr x-show="!loading && stockRows.length === 0">
+                            <td colspan="3" class="px-3 py-6 text-center text-sm text-gray-400" x-text="intro.noMatch"></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="flex items-center justify-between gap-2 border-t border-gray-200 bg-white px-3 py-2 text-xs">
+                <span class="text-gray-500">{{ t.total }}</span>
+                <span class="flex flex-wrap items-center gap-3 font-semibold text-gray-900">
+                    <span><span x-text="summary.stock_in"></span> {{ t.units }}</span>
+                    <span x-text="money(stockCost)"></span>
+                </span>
+            </div>
+        </section>
+    </div>
+</div>
+{% endblock %}

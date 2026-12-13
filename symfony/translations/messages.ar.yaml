@@ -34,6 +34,7 @@ adjust_qty: 'إضافة كمية (تضاف إلى المخزون الحالي)'
 adjust_stock: 'تعديل المخزون'
 all: الكل
 all_category: 'كل الفئات'
+all_customers: 'كل العملاء'
 all_outlets: 'كل نقاط البيع'
 all_settled: 'لا يوجد مستحقات — كل شيء مسدد.'
 all_suppliers_settled: 'تمت تسوية جميع الموردين'
@@ -93,6 +94,7 @@ business_profile_prompt: 'أكمل ملف نشاطك التجاري لتخصيص
 business_profile_saved: 'تم حفظ ملف النشاط التجاري.'
 business_type: 'نوع النشاط'
 breakdown: التفصيل
+by_product: 'حسب المنتج'
 cancel: إلغاء
 card_number: 'رقم البطاقة'
 cash: نقدي
@@ -140,6 +142,7 @@ confirm_to_delete_bill: 'هل تؤكد حذف هذه الفاتورة المفت
 confirm_to_delete_sale: 'هل تؤكد حذف عملية البيع؟ سيعود المخزون المبيع إلى المخزن وسيتم حذف سجلات الدفع المرتبطة.'
 contact_number: 'رقم الهاتف'
 cost: التكلفة
+cost_amount: 'قيمة التكلفة'
 cost_price: 'سعر التكلفة'
 cost_total: 'إجمالي التكاليف'
 counted_qty: 'الكمية المعدودة'
@@ -321,6 +324,7 @@ gift_card_number: 'رقم بطاقة الهدية'
 good: جيد
 grand_total: 'الإجمالي الكلي'
 gross_margin: 'هامش الربح'
+gross_profit: 'الربح الإجمالي'
 gross_sales: 'إجمالي المبيعات'
 help: مساعدة
 help_back_to_app: 'العودة إلى التطبيق'
@@ -420,6 +424,7 @@ multi_branch_sales: 'مبيعات الفروع المتعددة'
 multi_outlet: 'جرد متعدد نقاط البيع'
 my_sales: مبيعاتي
 name: الاسم
+net: 'الصافي'
 net_paid: 'صافي المدفوع'
 net_profit: 'صافي الربح'
 net_sales: 'صافي المبيعات'
@@ -697,11 +702,13 @@ print_return_order_receipt: 'طباعة إيصال أمر الإرجاع'
 print_sales_report: 'طباعة تقرير المبيعات'
 print_small_receipt: 'طباعة إيصال صغير'
 printed_on: 'تاريخ الطباعة'
+product: 'المنتج'
 product_category: 'فئة المنتج'
 product_code: 'رمز المنتج'
 product_code_hint: 'امسح الباركود المطبوع على المنتج أو اكتبه. هذا هو الرقم الذي يبحث عنه الكاشير، لذا يجب أن يطابق العلبة.'
 product_code_invalid: 'يمكن أن يحتوي الباركود على حروف وأرقام ونقاط وشرطات وشرطات سفلية فقط.'
 product_code_required: 'امسح أو اكتب باركود المنتج — فهو الذي يعرّف الصنف في الكاشير.'
+product_description: 'وصف المنتج'
 product_image: 'صورة المنتج'
 product_movement: 'حركة المنتجات'
 product_name: 'اسم المنتج'
@@ -839,10 +846,13 @@ running_cost_today: 'إدخال التكلفة'
 running_cost_unitemised: 'غير مفصّل'
 sale: بيع
 sale_adjusted_note: 'تم تعديل الفاتورة — هذا الإيصال بديل عن السابق'
+sale_amount: 'قيمة البيع'
 sale_deleted: 'تم حذف عملية البيع بنجاح.'
 sale_edit_audit: 'سجل تعديل المبيعات'
 sale_id: 'رقم البيع'
 sale_invoice: 'فاتورة بيع'
+sale_out: 'المبيعات الصادرة'
+sale_price: 'سعر البيع'
 sales: المبيعات
 sales_history: 'سجل المبيعات'
 sales_person: البائع
@@ -913,6 +923,7 @@ start_date: 'تاريخ البداية'
 start_new_stock_take: 'بدء جرد جديد'
 status: الحالة
 stock: المخزون
+stock_in: 'المخزون الوارد'
 stock_in_items: 'البضاعة المستلمة'
 stock_level: 'مستوى المخزون'
 stock_take: 'جرد المخزون'
@@ -997,6 +1008,7 @@ trial_ends_on: 'تنتهي التجربة'
 type: النوع
 unit_cost: 'تكلفة الوحدة'
 unit_price: 'سعر الوحدة'
+units: 'وحدات'
 unpaid_amount: 'المبلغ غير المدفوع'
 update: تحديث
 update_admin_only: 'يمكن للمسؤول فقط تطبيق التحديث.'

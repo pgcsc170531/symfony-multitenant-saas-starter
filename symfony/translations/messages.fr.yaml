@@ -34,6 +34,7 @@ adjust_qty: 'Ajouter quantité (ajoutée au stock actuel)'
 adjust_stock: 'Ajuster le stock'
 all: Tous
 all_category: 'Toutes les catégories'
+all_customers: 'Tous les clients'
 all_outlets: 'Tous les points de vente'
 all_settled: 'Rien à payer — vous êtes à jour.'
 all_suppliers_settled: 'Tous les fournisseurs sont soldés'
@@ -93,6 +94,7 @@ business_profile_prompt: 'Complétez le profil de votre entreprise pour adapter 
 business_profile_saved: 'Profil commercial enregistré.'
 business_type: "Type d'activité"
 breakdown: Détail
+by_product: 'Par produit'
 cancel: Annuler
 card_number: 'Numéro de carte'
 cash: Espèces
@@ -140,6 +142,7 @@ confirm_to_delete_bill: 'Confirmez-vous la suppression de cette facture ouverte 
 confirm_to_delete_sale: 'Confirmez-vous la suppression de cette vente ? Le stock vendu sera remis en inventaire et les paiements associés supprimés.'
 contact_number: 'Numéro de contact'
 cost: Coût
+cost_amount: 'Montant du coût'
 cost_price: "Prix d'achat"
 cost_total: 'Total des coûts'
 counted_qty: 'Qté comptée'
@@ -321,6 +324,7 @@ gift_card_number: 'Numéro de carte cadeau'
 good: Bon
 grand_total: 'Total général'
 gross_margin: 'Marge brute'
+gross_profit: 'Bénéfice brut'
 gross_sales: 'Ventes brutes'
 help: Aide
 help_back_to_app: "Retour à l'application"
@@ -420,6 +424,7 @@ multi_branch_sales: 'Ventes multi-points de vente'
 multi_outlet: 'Inventaire multi-points de vente'
 my_sales: 'Mes ventes'
 name: Nom
+net: 'Net'
 net_paid: 'Net payé'
 net_profit: 'Bénéfice net'
 net_sales: 'Ventes nettes'
@@ -697,11 +702,13 @@ print_return_order_receipt: 'Imprimer le reçu de retour'
 print_sales_report: 'Imprimer le rapport de ventes'
 print_small_receipt: 'Imprimer un petit reçu'
 printed_on: 'Imprimé le'
+product: 'Produit'
 product_category: 'Catégorie de produit'
 product_code: 'Code produit'
 product_code_hint: "Scannez le code-barres imprimé sur le produit, ou saisissez-le. C'est le numéro que la caisse recherche : il doit correspondre à l'emballage."
 product_code_invalid: 'Le code-barres ne peut contenir que des lettres, des chiffres, des points, des tirets et des traits de soulignement.'
 product_code_required: "Scannez ou saisissez le code-barres du produit — il identifie l'article à la caisse."
+product_description: 'Description du produit'
 product_image: 'Image du produit'
 product_movement: 'Mouvement des produits'
 product_name: 'Nom du produit'
@@ -839,10 +846,13 @@ running_cost_today: 'Saisir le coût'
 running_cost_unitemised: 'Non détaillé'
 sale: Vente
 sale_adjusted_note: 'Vente modifiée — ce reçu remplace le précédent'
+sale_amount: 'Montant de la vente'
 sale_deleted: 'Vente supprimée avec succès.'
 sale_edit_audit: 'Journal des ventes modifiées'
 sale_id: 'ID de vente'
 sale_invoice: 'Facture de vente'
+sale_out: 'Ventes sorties'
+sale_price: 'Prix de vente'
 sales: Ventes
 sales_history: 'Historique des ventes'
 sales_person: Vendeur
@@ -913,6 +923,7 @@ start_date: 'Date de début'
 start_new_stock_take: 'Démarrer un inventaire'
 status: Statut
 stock: Stock
+stock_in: 'Stock entrant'
 stock_in_items: 'Stock reçu'
 stock_level: 'Niveau de stock'
 stock_take: 'Inventaire physique'
@@ -997,6 +1008,7 @@ trial_ends_on: "L'essai se termine"
 type: Type
 unit_cost: 'Coût unitaire'
 unit_price: 'Prix unitaire'
+units: 'Unités'
 unpaid_amount: 'Montant impayé'
 update: 'Mettre à jour'
 update_admin_only: 'Seul un administrateur peut appliquer une mise a jour.'

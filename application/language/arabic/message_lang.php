@@ -1041,3 +1041,17 @@ $lang['product_code_invalid'] = 'يمكن أن يحتوي الباركود عل�
 
     // Offline exposure on the dashboard (queue age per device).
     $lang['offline_oldest_pending'] = 'في الانتظار منذ';
+
+    // Product movement (F3.3): the report's own labels.
+    $lang['product'] = 'المنتج';
+    $lang['sale_out'] = 'المبيعات الصادرة';
+    $lang['stock_in'] = 'المخزون الوارد';
+    $lang['gross_profit'] = 'الربح الإجمالي';
+    $lang['by_product'] = 'حسب المنتج';
+    $lang['product_description'] = 'وصف المنتج';
+    $lang['sale_price'] = 'سعر البيع';
+    $lang['cost_amount'] = 'قيمة التكلفة';
+    $lang['sale_amount'] = 'قيمة البيع';
+    $lang['net'] = 'الصافي';
+    $lang['units'] = 'وحدات';
+    $lang['all_customers'] = 'كل العملاء';

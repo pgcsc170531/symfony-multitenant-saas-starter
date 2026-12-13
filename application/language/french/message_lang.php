@@ -1039,3 +1039,17 @@ $lang['product_code_invalid'] = 'Le code-barres ne peut contenir que des lettres
 
     // Offline exposure on the dashboard (queue age per device).
     $lang['offline_oldest_pending'] = 'en attente depuis';
+
+    // Product movement (F3.3): the report's own labels.
+    $lang['product'] = 'Produit';
+    $lang['sale_out'] = 'Ventes sorties';
+    $lang['stock_in'] = 'Stock entrant';
+    $lang['gross_profit'] = 'Bénéfice brut';
+    $lang['by_product'] = 'Par produit';
+    $lang['product_description'] = 'Description du produit';
+    $lang['sale_price'] = 'Prix de vente';
+    $lang['cost_amount'] = 'Montant du coût';
+    $lang['sale_amount'] = 'Montant de la vente';
+    $lang['net'] = 'Net';
+    $lang['units'] = 'Unités';
+    $lang['all_customers'] = 'Tous les clients';

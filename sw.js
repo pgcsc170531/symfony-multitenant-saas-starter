@@ -17,7 +17,7 @@
  * Bump CACHE when you ship changes to the POS shell.
  * ============================================================================
  */
-var CACHE = 'kyahi-pos-v20';
+var CACHE = 'kyahi-pos-v21';
 
 /* v12: a hold no longer posts the sale form - a disabled submit button dropped
  * its own name from the POST, so the hold arrived as an unpaid (debit) sale;
