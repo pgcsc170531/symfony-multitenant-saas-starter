@@ -191,8 +191,8 @@ ci3:
   reports/exportsalesreport: screen
   reports/exportsoldbymodelreport: screen
   reports/index: screen
-  reports/multi_branch_sales: screen
-  reports/multi_branch_sales_json: screen
+  reports/multi_branch_sales: retired
+  reports/multi_branch_sales_json: retired
   reports/product_movement: retired
   reports/product_movement_json: retired
   reports/retail_sales: retired
@@ -402,6 +402,7 @@ symfony:
   - '/api/purchase-orders/{id}'
   - '/api/purchase-orders/{id}/receive'
   - '/api/purchase-orders/{id}/settle'
+  - /api/reports/multi-branch
   - /api/reports/product-movement
   - /api/reports/product-movement/export
   - /api/reports/retail-sales
@@ -505,6 +506,7 @@ symfony:
   - /purchase_order/return_viewpo
   - /purchase_order/viewpo
   - /reports/daily_stock
+  - /reports/multi_branch_sales
   - /reports/product_movement
   - /reports/retail_sales
   - /reports/sales_report
@@ -620,6 +622,8 @@ moved:
   pnl/exportpnlreport: /api/pnl/export
   reports/sales_report: /reports/sales_report
   reports/sales_report_json: /api/reports/sales
+  reports/multi_branch_sales: /reports/multi_branch_sales
+  reports/multi_branch_sales_json: /api/reports/multi-branch
   reports/retail_sales: /reports/retail_sales
   reports/retail_sales_json: /api/reports/retail-sales
   reports/sold_by_products: /reports/sold_by_products

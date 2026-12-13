@@ -48,6 +48,7 @@ final class Nav
                 $this->link('daily_report', '/dailyreport', 'daily_report', true),
                 $this->link('daily_stock', '/reports/daily_stock', 'daily_stock', true),
                 $this->link('product_movement', '/reports/product_movement', 'product_movement', true),
+                $this->link('multi_branch_sales', '/reports/multi_branch_sales', 'multi_branch_sales', true),
                 $this->link('sales_report', '/reports/sales_report', 'sales_report', true),
                 $this->link('customer_report', '/customers/report', 'customer_report', true),
             ], true);

@@ -117,6 +117,13 @@ use them (legacy multi-branch reports and POS) are effectively single-branch. Th
 - never "collapse to default" silently — if the branch DB is missing, log it and behave exactly as CI3
   does today for that controller (verify per controller at port time; this is on the checklist).
 
+**Settled by F3.4 (2026-12-13).** The multi-branch report is read-only: it opens one explicit connection
+per selected branch through `Registry::connectionFor('{tenant_db}_{suffix}')`, probes it with `SELECT 1`,
+and puts an unreachable branch in an `unavailable` list that the screen names. It never falls back to the
+tenant database, because a branch shown with the tenant's numbers would be worse than one shown as
+unavailable. The stock-at-date walk it needs lives once, in `App\Repository\StockWalk`, and takes the
+connection to read from.
+
 # 8. The landlord console
 
 - Separate firewall, separate operator table (`landlord_users`), its own session cookie and its own host

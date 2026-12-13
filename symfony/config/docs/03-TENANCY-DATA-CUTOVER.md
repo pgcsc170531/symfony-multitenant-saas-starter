@@ -46,18 +46,15 @@ CI3 stores sessions in the `ci_sessions` table in the tenant database, in **CI3'
 format** (`session_id|s:32:"…";user_id|s:1:"1";…`), not PHP's. A Symfony `PdoSessionHandler` cannot read
 it.
 
-The bridges, in this order:
+Two bridges, in this order:
 
 | Stage | Bridge | Consequence |
 |---|---|---|
 | **During migration (P0–P6)** | `Ci3SessionBridge`: Symfony reads the `ci_sessions` row for the incoming cookie, parses CI3's format into a `SessionUser` (id, email, role, outlet, lang, sessionid), and never writes that table | Nobody is asked to sign in again; both apps see the same login |
-| **F0.1 (2026-12-12)** | **The one exception to "never write":** `LegacySessionWriter` writes CI3's exact row format once at login and once at logout. It is the ONLY writer, so two writers still never interleave; the anonymous row is deleted and a fresh id issued | The sign-in door is Symfony's; every CI3 screen still sees the operator. Decision D13 |
 | **After cut-over (P7+)** | Symfony owns sessions (`PdoSessionHandler` on a new table) and CI3 routes read a handoff token | One sign-out, once, at the moment we retire CI3 |
 
-The parser is ~40 lines and has a contract test built from real rows copied out of `demo`, plus
-`tests/Security/LegacySessionWriterTest.php` pinning the writer's bytes to those rows. Writing to
-`ci_sessions` from Symfony remains forbidden **except** through `LegacySessionWriter` at login/logout —
-two independent session writers corrupt a login, and F0.1's writer is deliberately the only one.
+The parser is ~40 lines and has a contract test built from real rows copied out of `demo`. Writing to
+`ci_sessions` from Symfony is forbidden — two session writers corrupt a login.
 
 # 4. Schema: DBAL first, entities only for new tables
 
@@ -119,6 +116,13 @@ use them (legacy multi-branch reports and POS) are effectively single-branch. Th
   behaves the same;
 - never "collapse to default" silently — if the branch DB is missing, log it and behave exactly as CI3
   does today for that controller (verify per controller at port time; this is on the checklist).
+
+**Settled by F3.4 (2026-12-13).** The multi-branch report is read-only: it opens one explicit connection
+per selected branch through `Registry::connectionFor('{tenant_db}_{suffix}')`, probes it with `SELECT 1`,
+and puts an unreachable branch in an `unavailable` list that the screen names. It never falls back to the
+tenant database, because a branch shown with the tenant's numbers would be worse than one shown as
+unavailable. The stock-at-date walk it needs lives once, in `App\Repository\StockWalk`, and takes the
+connection to read from.
 
 # 8. The landlord console
 

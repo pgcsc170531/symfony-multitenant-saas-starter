@@ -1,3 +1,260 @@
-{# F3.4 — Multi-branch report · /reports/multi_branch_sales · legacy view: multi_branch_report.php #}
-{# STATUS: scaffold only. Extend layout.html.twig, render the first page in Twig,
-   then wire the Alpine component in assets/js/pages/multi-branch.js. #}
+{% extends 'layout.html.twig' %}
+
+{#
+  Multi-branch sales — F3.4, port of `multi_branch_report.php`.
+
+  The branches of this shop live in their own databases, so this screen is the one
+  place that compares them side by side. The legacy page was a single product table
+  fetched only by JavaScript (the controller's server-side half was dead code — the
+  view ignored it). Here:
+
+      title (period + branch) · Print
+      branch · start · end · Get report · quick ranges
+      total sales · units sold · branches reporting
+      one summary line per branch (a branch with no sales is 0, never absent)
+      the product detail, with the grand total at its foot
+
+  The first paint is server-rendered, so the page is correct with JavaScript off;
+  changing a filter refetches `/api/reports/multi-branch` and keeps the address bar
+  shareable, as the legacy GET form was.
+
+  A dead branch does not take the report down: it is listed under the warning band
+  and every other branch still answers.
+#}
+{% block content %}
+<div class="w-full"
+     x-data="multiBranch({{ {
+        from: from,
+        to: to,
+        branch: branch ?? 'all',
+        currency: currency,
+        branchRows: branch_rows,
+        rows: rows,
+        summary: summary,
+        unavailable: unavailable,
+        branchLabels: branches,
+        strings: {
+            noMatch: t.no_match_found,
+            allBranches: t.all_branches,
+            unavailable: t.branches_unreachable
+        }
+     }|json_encode|e('html_attr') }})">
+
+    {# ---- title: the period and branch are part of the heading ---- #}
+    <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <div>
+            <p class="text-xs font-semibold uppercase tracking-widest text-gray-400">{{ tenant.name }}</p>
+            <h1 class="mt-0.5 text-xl font-bold text-gray-900 sm:text-2xl">{{ t.multi_branch_sales }}</h1>
+            <p class="mt-0.5 text-xs text-gray-500">
+                <span x-text="from"></span> → <span x-text="to"></span>
+                · <span x-text="branchLabel()"></span>
+            </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 print:hidden">
+            <button type="button" @click="window.print()"
+                    class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50">
+                {{ t.print }}
+            </button>
+        </div>
+    </div>
+
+    {# ---- a dead branch is named, never silently dropped ---- #}
+    <div x-show="unavailable.length > 0" x-cloak
+         class="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+         data-testid="multi-branch-unavailable">
+        <span class="font-semibold">{{ t.branches_unreachable }}</span>
+        <span x-text="unavailable.join(', ')">{{ unavailable|join(', ') }}</span>
+    </div>
+
+    {# ---- filters ---- #}
+    <form method="get" action="/reports/multi_branch_sales" @submit.prevent="apply()"
+          class="mb-4 rounded-xl border border-gray-200 bg-white p-3 shadow-sm print:hidden">
+        <div class="flex flex-wrap items-end gap-2">
+            <div class="min-w-[180px] flex-1">
+                <label class="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-gray-500" for="mb-branch">{{ t.branch }}</label>
+                <select id="mb-branch" x-model="branch"
+                        class="min-h-[44px] w-full rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-900 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                    <option value="all">{{ t.all_branches }}</option>
+                    {% for key, label in branches %}
+                        <option value="{{ key }}" {% if branch == key %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="w-[150px]">
+                <label class="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-gray-500" for="mb-from">{{ t.start_date }}</label>
+                <input id="mb-from" type="date" x-model="from" value="{{ from }}"
+                       class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-sm text-gray-900 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+            </div>
+
+            <div class="w-[150px]">
+                <label class="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-gray-500" for="mb-to">{{ t.end_date }}</label>
+                <input id="mb-to" type="date" x-model="to" value="{{ to }}"
+                       class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-sm text-gray-900 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+            </div>
+
+            <button type="submit" :disabled="loading"
+                    class="inline-flex min-h-[44px] items-center rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-dark disabled:opacity-60">
+                {{ t.get_report }}
+            </button>
+
+            <div class="ms-auto flex flex-wrap items-center gap-1.5 text-xs">
+                <span class="text-gray-500">{{ t.custom_range }}:</span>
+                <button type="button" @click="range('today')" class="rounded-md bg-gray-100 px-2.5 py-1.5 font-medium text-gray-700 hover:bg-gray-200">{{ t.today }}</button>
+                <button type="button" @click="range('7')" class="rounded-md bg-gray-100 px-2.5 py-1.5 font-medium text-gray-700 hover:bg-gray-200">{{ t.last_7_days }}</button>
+                <button type="button" @click="range('30')" class="rounded-md bg-gray-100 px-2.5 py-1.5 font-medium text-gray-700 hover:bg-gray-200">{{ t.last_30_days }}</button>
+                <button type="button" @click="range('month')" class="rounded-md bg-gray-100 px-2.5 py-1.5 font-medium text-gray-700 hover:bg-gray-200">{{ t.this_month }}</button>
+                <button type="button" @click="range('lastmonth')" class="rounded-md bg-gray-100 px-2.5 py-1.5 font-medium text-gray-700 hover:bg-gray-200">{{ t.last_month }}</button>
+            </div>
+        </div>
+    </form>
+
+    {# ---- three figures: money, units, how many branches answered ---- #}
+    <div class="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div class="rounded-xl border border-gray-200 bg-white p-3 shadow-sm">
+            <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500">{{ t.total_sales }}</p>
+            <p data-testid="mb-kpi-sales" class="mt-1 text-xl font-semibold text-gray-900">
+                <span x-text="money(summary.sales)">{{ currency }} {{ summary.sales|number_format(2, '.', ',') }}</span>
+            </p>
+        </div>
+        <div class="rounded-xl border border-gray-200 bg-white p-3 shadow-sm">
+            <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500">{{ t.sold_qty }}</p>
+            <p data-testid="mb-kpi-qty" class="mt-1 text-xl font-semibold text-gray-900">
+                <span x-text="num(summary.qty_sold)">{{ summary.qty_sold|number_format(2, '.', ',') }}</span>
+            </p>
+        </div>
+        <div class="rounded-xl border border-gray-200 bg-white p-3 shadow-sm">
+            <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500">{{ t.branches }}</p>
+            <p data-testid="mb-kpi-branches" class="mt-1 text-xl font-semibold text-gray-900">
+                <span x-text="summary.reporting">{{ summary.reporting }}</span>
+                <span class="text-sm font-normal text-gray-500">/ <span x-text="branchRows.length">{{ branch_rows|length }}</span></span>
+            </p>
+        </div>
+    </div>
+
+    {# ---- one line per branch: a branch with no sales reads 0, not blank ---- #}
+    <section class="mb-4 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div class="border-b border-gray-200 px-3 py-2">
+            <h2 class="text-sm font-semibold text-gray-900">{{ t.branches }}</h2>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="min-w-[640px] w-full text-sm">
+                <thead class="bg-gray-50 text-[11px] uppercase tracking-wide text-gray-500">
+                    <tr>
+                        <th class="px-4 py-2 text-start font-semibold">{{ t.branch }}</th>
+                        <th class="px-4 py-2 text-end font-semibold">{{ t.opening }}</th>
+                        <th class="px-4 py-2 text-end font-semibold">{{ t.closing }}</th>
+                        <th class="px-4 py-2 text-end font-semibold">{{ t.sold_qty }}</th>
+                        <th class="px-4 py-2 text-end font-semibold">{{ t.total_sales }}</th>
+                    </tr>
+                </thead>
+
+                <tbody class="divide-y divide-gray-100" x-show="!searched">
+                    {% for b in branch_rows %}
+                    <tr data-testid="mb-branch-row">
+                        <td class="px-4 py-2 font-medium text-gray-900">
+                            {{ b.name }}
+                            {% if not b.available %}<span class="ms-1 text-[11px] font-semibold text-amber-700">({{ t.unavailable }})</span>{% endif %}
+                        </td>
+                        <td class="px-4 py-2 text-end text-gray-700">{{ b.opening_qty|number_format(2, '.', ',') }}</td>
+                        <td class="px-4 py-2 text-end text-gray-700">{{ b.closing_qty|number_format(2, '.', ',') }}</td>
+                        <td class="px-4 py-2 text-end text-gray-700">{{ b.qty_sold|number_format(2, '.', ',') }}</td>
+                        <td class="px-4 py-2 text-end font-medium text-gray-900">{{ currency }} {{ b.sales|number_format(2, '.', ',') }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+
+                <tbody class="divide-y divide-gray-100" x-show="searched" x-cloak>
+                    <template x-for="b in branchRows" :key="b.key">
+                        <tr data-testid="mb-branch-row">
+                            <td class="px-4 py-2 font-medium text-gray-900">
+                                <span x-text="b.name"></span>
+                                <span x-show="!b.available" class="ms-1 text-[11px] font-semibold text-amber-700">({{ t.unavailable }})</span>
+                            </td>
+                            <td class="px-4 py-2 text-end text-gray-700" x-text="num(b.opening_qty)"></td>
+                            <td class="px-4 py-2 text-end text-gray-700" x-text="num(b.closing_qty)"></td>
+                            <td class="px-4 py-2 text-end text-gray-700" x-text="num(b.qty_sold)"></td>
+                            <td class="px-4 py-2 text-end font-medium text-gray-900" x-text="money(b.sales)"></td>
+                        </tr>
+                    </template>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    {# ---- what each branch sold ---- #}
+    <section class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div class="flex items-center justify-between gap-2 border-b border-gray-200 px-3 py-2">
+            <h2 class="text-sm font-semibold text-gray-900">{{ t.product_name }}</h2>
+            <span class="text-[11px] text-gray-500">{{ t.lines }}: <span x-text="rows.length">{{ rows|length }}</span></span>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="min-w-[820px] w-full text-sm">
+                <thead class="bg-gray-50 text-[11px] uppercase tracking-wide text-gray-500">
+                    <tr>
+                        <th class="px-3 py-2 text-start font-semibold">{{ t.branch }}</th>
+                        <th class="px-3 py-2 text-start font-semibold">{{ t.product_name }}</th>
+                        <th class="px-3 py-2 text-end font-semibold">{{ t.opening }}</th>
+                        <th class="px-3 py-2 text-end font-semibold">{{ t.closing }}</th>
+                        <th class="px-3 py-2 text-end font-semibold">{{ t.sold_qty }}</th>
+                        <th class="px-3 py-2 text-end font-semibold">{{ t.price }}</th>
+                        <th class="px-3 py-2 text-end font-semibold">{{ t.total }}</th>
+                    </tr>
+                </thead>
+
+                <tbody class="divide-y divide-gray-100" x-show="!searched">
+                    {% for r in rows %}
+                    <tr data-testid="mb-sale-row">
+                        <td class="whitespace-nowrap px-3 py-2 font-medium text-gray-900">{{ r.branch_name }}</td>
+                        <td class="px-3 py-2 text-gray-700">
+                            <span class="whitespace-nowrap">{{ r.product_name }}</span>
+                            <span class="ms-1 font-mono text-[11px] text-gray-400">[{{ r.product_code }}]</span>
+                        </td>
+                        <td class="px-3 py-2 text-end text-gray-700">{{ r.opening_qty|number_format(2, '.', ',') }}</td>
+                        <td class="px-3 py-2 text-end text-gray-700">{{ r.closing_qty|number_format(2, '.', ',') }}</td>
+                        <td class="px-3 py-2 text-end text-gray-700">{{ r.qty_sold|number_format(2, '.', ',') }}</td>
+                        <td class="whitespace-nowrap px-3 py-2 text-end text-gray-700">{{ currency }} {{ r.price|number_format(2, '.', ',') }}</td>
+                        <td class="whitespace-nowrap px-3 py-2 text-end font-medium text-gray-900">{{ currency }} {{ r.subtotal|number_format(2, '.', ',') }}</td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="7" class="px-4 py-8 text-center text-gray-400">{{ t.no_match_found }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+
+                <tbody class="divide-y divide-gray-100" x-show="searched" x-cloak>
+                    <template x-for="r in rows" :key="r.branch_key + '-' + r.product_code">
+                        <tr data-testid="mb-sale-row">
+                            <td class="whitespace-nowrap px-3 py-2 font-medium text-gray-900" x-text="r.branch_name"></td>
+                            <td class="px-3 py-2 text-gray-700">
+                                <span class="whitespace-nowrap" x-text="r.product_name"></span>
+                                <span class="ms-1 font-mono text-[11px] text-gray-400" x-text="'[' + r.product_code + ']'"></span>
+                            </td>
+                            <td class="px-3 py-2 text-end text-gray-700" x-text="num(r.opening_qty)"></td>
+                            <td class="px-3 py-2 text-end text-gray-700" x-text="num(r.closing_qty)"></td>
+                            <td class="px-3 py-2 text-end text-gray-700" x-text="num(r.qty_sold)"></td>
+                            <td class="whitespace-nowrap px-3 py-2 text-end text-gray-700" x-text="money(r.price)"></td>
+                            <td class="whitespace-nowrap px-3 py-2 text-end font-medium text-gray-900" x-text="money(r.subtotal)"></td>
+                        </tr>
+                    </template>
+                    <tr x-show="!loading && rows.length === 0">
+                        <td colspan="7" class="px-4 py-8 text-center text-gray-400" x-text="intro.noMatch"></td>
+                    </tr>
+                </tbody>
+
+                <tfoot class="border-t border-gray-200 bg-gray-50">
+                    <tr class="font-semibold text-gray-900">
+                        <td class="px-3 py-3" colspan="4">{{ t.grand_total }}</td>
+                        <td class="px-3 py-3 text-end"><span x-text="num(summary.qty_sold)">{{ summary.qty_sold|number_format(2, '.', ',') }}</span></td>
+                        <td></td>
+                        <td class="whitespace-nowrap px-3 py-3 text-end">
+                            <span x-text="money(summary.sales)">{{ currency }} {{ summary.sales|number_format(2, '.', ',') }}</span>
+                        </td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </section>
+</div>
+{% endblock %}

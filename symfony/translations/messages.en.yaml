@@ -78,7 +78,12 @@ bp_save_failed: 'Could not save the business profile.'
 bp_tax_numeric: 'Tax must be a number.'
 bp_wizard_hint: 'Tell us what you sell and how you price it. Everything here can be changed later in Settings → Business Profile.'
 bp_wizard_title: 'Welcome — finish setting up your business'
+all_branches: 'All Branches'
+branch: Branch
+branches: Branches
 branches_unreachable: 'Branch databases could not be reached:'
+sold_qty: 'Sold Qty'
+unavailable: Unavailable
 breakdown: Breakdown
 bring_to_pos: 'Bring to POS'
 browse: Browse

@@ -195,6 +195,11 @@ A phase that fails a gate does not proceed. That is the whole safety model — n
   only trusts `message` from *our* envelope, never from a debug/problem+json body.
 - **Migration tooling reads the legacy tree through a read-only mount** (`./:/legacy:ro`,
   `SP_LEGACY_ROOT`). Nothing serves a request from it.
+- **Card rows become tab strips on a phone.** The legacy dashboard already had the pattern for its
+  money cards; Symfony now uses it too, and both use it for the three stock lists. One definition feeds
+  the phone strip and the desktop grid (`$pulse_cards` / `{% set pulse %}`), so a figure cannot differ
+  between the two layouts. Let the strip **wrap**, never scroll: a horizontal scrollbar drawn inside a
+  card reads as broken on a counter tablet.
 
 # 11. First day's checklist (what "begin the migration" means concretely)
 

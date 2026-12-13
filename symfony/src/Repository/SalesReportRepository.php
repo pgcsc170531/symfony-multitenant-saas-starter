@@ -35,8 +35,10 @@ use Doctrine\DBAL\Connection;
  */
 final class SalesReportRepository
 {
-    public function __construct(private readonly TenantContext $tenant)
-    {
+    public function __construct(
+        private readonly TenantContext $tenant,
+        private readonly StockWalk $stockWalk,
+    ) {
     }
 
     private function db(): Connection
@@ -429,78 +431,14 @@ final class SalesReportRepository
      * today's stock, plus what has sold since, minus what has been received since,
      * minus what has come back since. Never negative.
      *
-     * Four grouped queries for the whole catalogue instead of four per product.
+     * The arithmetic lives in {@see StockWalk} because the multi-branch report
+     * (F3.4) asks the same question of a different database.
      *
      * @return array<string,float>
      */
     private function stockAt(string $at, int $outletId): array
     {
-        $endOfDay = date('Y-m-d 23:59:59', strtotime($at));
-
-        $inventory = $this->sumByProduct('SELECT product_code, SUM(qty) AS qty FROM inventory'
-            . ($outletId > 0 ? ' WHERE outlet_id = ?' : '')
-            . ' GROUP BY product_code', $outletId > 0 ? [$outletId] : []);
-
-        $soldAfter = $this->sumByProduct(
-            'SELECT oi.product_code, SUM(oi.qty) AS qty FROM order_items oi'
-            . ' INNER JOIN orders o ON o.id = oi.order_id'
-            . " WHERE o.ordered_datetime > ? AND o.status = 1"
-            . ($outletId > 0 ? ' AND o.outlet_id = ?' : '')
-            . ' GROUP BY oi.product_code',
-            $outletId > 0 ? [$endOfDay, $outletId] : [$endOfDay]
-        );
-
-        $receivedAfter = $this->sumByProduct(
-            'SELECT poi.product_code, SUM(poi.received_qty) AS qty FROM purchase_order_items poi'
-            . ' INNER JOIN purchase_order po ON po.id = poi.po_id'
-            . ' WHERE po.received_datetime > ?'
-            . ($outletId > 0 ? ' AND po.outlet_id = ?' : '')
-            . ' GROUP BY poi.product_code',
-            $outletId > 0 ? [$endOfDay, $outletId] : [$endOfDay]
-        );
-
-        $returnedAfter = $this->sumByProduct(
-            'SELECT ri.product_code, SUM(ri.qty) AS qty FROM return_items ri'
-            . ' INNER JOIN orders o ON o.id = ri.order_id'
-            . ' WHERE o.updated_datetime > ?'
-            . ($outletId > 0 ? ' AND o.outlet_id = ?' : '')
-            . ' GROUP BY ri.product_code',
-            $outletId > 0 ? [$endOfDay, $outletId] : [$endOfDay]
-        );
-
-        $out = [];
-
-        foreach (array_unique(array_merge(array_keys($inventory), array_keys($soldAfter))) as $code) {
-            $historic = ($inventory[$code] ?? 0.0)
-                + ($soldAfter[$code] ?? 0.0)
-                - ($receivedAfter[$code] ?? 0.0)
-                - ($returnedAfter[$code] ?? 0.0);
-
-            $out[(string) $code] = $historic < 0 ? 0.0 : $historic;
-        }
-
-        return $out;
-    }
-
-    /**
-     * @param  list<mixed> $params
-     * @return array<string,float>
-     */
-    private function sumByProduct(string $sql, array $params): array
-    {
-        try {
-            $rows = $this->db()->fetchAllAssociative($sql, $params);
-        } catch (\Throwable) {
-            return [];
-        }
-
-        $out = [];
-
-        foreach ($rows as $row) {
-            $out[(string) $row['product_code']] = (float) $row['qty'];
-        }
-
-        return $out;
+        return $this->stockWalk->at($this->db(), $at, $outletId);
     }
 
     private function salesTotal(string $from, string $to, int $userId = 0): float

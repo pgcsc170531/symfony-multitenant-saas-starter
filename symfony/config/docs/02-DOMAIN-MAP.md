@@ -61,7 +61,7 @@ that controller. Every line is one task with the checklist in `01` §12.
 | 13 | `Expenseorder` | (expense order views) | 2 | orders, expenses | P6 | |
 | 14 | `Gift_card` | list_gift_card, add_gift_card, insert, delete | 3 | gift_card | P6 | |
 | 15 | `Pnl` | pnl_graph_view, pnl_report | 2 | orders, order_items, expenses | P6 | charts: Highcharts → keep the library, feed it JSON |
-| 16 | `Reports` | sales_report, daily_stock, product_movement, sold_by_products, retail_sales, multi_branch_sales + JSON + exports | 8 | many | P6 | multi-branch connects a second DB (`db_*` groups) — tenancy question, see `03` §7 |
+| 16 | `Reports` | sales_report, daily_stock, product_movement, sold_by_products, retail_sales, multi_branch_sales + JSON + exports | 8 | many | P6 | multi-branch reads one connection per branch (`{tenant_db}_{suffix}`); a missing branch is listed, never silently zero — see `03` §7 |
 | 17 | `Dailyreport` | index, view, compile, pdf, sales_slip | 5 | orders, order_items, inventory, daily_inventory | P6 | the slip overflow fix must survive |
 | 18 | `Setting` | outlets*, users*, payment_methods*, suppliers*, supplier_ledger, business_profile, system_setting, roles, changePassword, editor | 20 | outlets, users, payment_method, suppliers, supplier_ledger, site_setting, role_permissions | P6 | biggest CRUD surface; `insertOutlet`-class NOT NULL drift already fixed in CI3 — port the fix |
 | 19 | `LangSwitch` | switchLanguage/{lang} | 0 | — | P1 | must stay a redirect, not JSON |

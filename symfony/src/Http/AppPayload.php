@@ -31,6 +31,7 @@ final class AppPayload
         'dashboard', 'customers', 'receive_payment', 'deposit_list', 'sales',
         'today_sales', 'sold_products', 'opened_bill', 'sale_edit_audit',
         'reports', 'daily_report', 'daily_stock', 'product_movement',
+        'multi_branch_sales',
         'sales_report', 'customer_report', 'pnl', 'pnl_report', 'pos',
         'return_order', 'create_return_order', 'return_order_report',
         'expenses', 'expenses_category', 'stock', 'inventory', 'search_product',

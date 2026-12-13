@@ -17,16 +17,32 @@ The reporting menu groups the operational reports. The money report is
 | **Product Movement** | Every movement of a product: sold, received, returned, adjusted. Use it when stock does not match the shelf. |
 | **Product Report (Purchases)** | What was bought, from which supplier, at what cost. |
 | **Return Report** | Goods that came back, and why. |
-| **Multi-Branch** | Sales per branch side by side. Branches whose database cannot be reached are named, not silently shown as zero. |
+| **Multi-Branch** | Sales per branch side by side, with opening and closing stock. A branch whose database cannot be reached is named, not silently shown as zero. |
 | **Daily Report** | The end-of-day summary, printable and exportable. |
 
 ## How they behave
 
-- Every report takes a date range with presets, and remembers the last range you
-  used in this browser.
-- **Export** downloads the same rows you are looking at.
+- Every report takes a date range with presets.
+- Where a report offers **Export**, it downloads the rows you are looking at.
 - Empty results state the range they searched — "no records" with no dates is
   almost always the wrong range, not a missing sale.
+
+## Multi-Branch in detail
+
+Pick **All Branches** or one branch, a start date and an end date, then **Get
+Report**. The screen answers in three parts:
+
+1. **Total sales · units sold · branches reporting** — the headline for the period.
+2. **Branches** — one line per branch: opening stock, closing stock, units sold and
+   sales value. A branch with no sales reads **0**, not a blank. A branch whose
+   database cannot be reached is marked *(Unavailable)* and named in the warning
+   above the table.
+3. **Product detail** — one line per product per branch: opening, closing, sold
+   quantity, price and total, with the grand total at the foot.
+
+*Opening* is the stock at the end of the day before the period; *closing* is the
+stock at the end of the last day. Both are worked backwards from today's stock, so
+they include sales, purchases and returns made after that date.
 
 ## Reading stock reports honestly
 

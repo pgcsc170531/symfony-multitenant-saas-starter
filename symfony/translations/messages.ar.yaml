@@ -78,7 +78,12 @@ bp_save_failed: 'تعذر حفظ ملف النشاط.'
 bp_tax_numeric: 'يجب أن تكون الضريبة رقمًا.'
 bp_wizard_hint: 'أخبرنا بما تبيعه وكيف تحدد أسعارك. يمكنك تغيير كل ذلك لاحقًا من الإعدادات → ملف النشاط.'
 bp_wizard_title: 'أهلاً — أكمل إعداد نشاطك التجاري'
+all_branches: 'كل الفروع'
+branch: الفرع
+branches: الفروع
 branches_unreachable: 'تعذر الوصول إلى قواعد بيانات الفروع:'
+sold_qty: 'الكمية المباعة'
+unavailable: غير متاح
 bring_to_pos: 'فتح في نقطة البيع'
 browse: استعراض
 building_materials: 'مواد البناء'

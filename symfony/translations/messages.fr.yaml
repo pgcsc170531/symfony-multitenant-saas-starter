@@ -78,7 +78,12 @@ bp_save_failed: "Impossible d'enregistrer le profil de l'entreprise."
 bp_tax_numeric: 'La taxe doit être un nombre.'
 bp_wizard_hint: "Indiquez ce que vous vendez et comment vous fixez vos prix. Tout se modifie ensuite dans Paramètres → Profil de l'entreprise."
 bp_wizard_title: 'Bienvenue — terminez la configuration de votre entreprise'
+all_branches: 'Toutes les branches'
+branch: Branche
+branches: Branches
 branches_unreachable: 'Impossible de joindre les bases des succursales :'
+sold_qty: 'Quantité vendue'
+unavailable: Indisponible
 bring_to_pos: 'Ouvrir en caisse'
 browse: Parcourir
 building_materials: 'Matériaux de construction'

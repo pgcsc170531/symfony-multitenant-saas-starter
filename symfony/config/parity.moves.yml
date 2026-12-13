@@ -124,6 +124,11 @@ moves:
   # F3.2: the three sales reports. Same screens, one endpoint and one workbook each.
   'reports/sales_report': '/reports/sales_report'
   'reports/sales_report_json': '/api/reports/sales'
+  # F3.4: the multi-branch report — one screen, one endpoint. The legacy had two
+  # report bodies (server + JSON) and the view used only the JSON; the port has a
+  # single path, and a dead branch is listed instead of taking the report down.
+  'reports/multi_branch_sales': '/reports/multi_branch_sales'
+  'reports/multi_branch_sales_json': '/api/reports/multi-branch'
   'reports/retail_sales': '/reports/retail_sales'
   'reports/retail_sales_json': '/api/reports/retail-sales'
   'reports/sold_by_products': '/reports/sold_by_products'

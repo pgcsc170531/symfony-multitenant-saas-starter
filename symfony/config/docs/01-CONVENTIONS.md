@@ -3,6 +3,22 @@ title: Symfony migration — the contract every screen must meet
 status: binding from P0 onwards
 ---
 
+## 0. The look is frozen — only the technology changes
+
+The software has been in daily use for ten years. A cashier must not notice that a screen moved to
+Symfony. Every ported view therefore reproduces the CodeIgniter screen **as it looks and behaves**:
+
+- Same controls, in the same order, with the same labels, the same colours (`bg-accent`, the red / rose /
+  green action row on the till), the same 1:2 or 3-column split, the same empty-state sentences.
+- Same interaction: a modal where CI3 opened a modal, an inline dropdown where CI3 had one, the same
+  buttons doing the same thing. **Never "improve" a flow while porting it.**
+- The technology behind it differs, and only that: Twig + compiled Tailwind for the markup, Alpine for
+  interaction, JSON endpoints for every write (`{ok, message, data, meta, errors, redirect}`).
+- Copy the legacy template's classes rather than re-deriving them. When the legacy class list depends on a
+  permission or a price model, port the condition too (`allow_hold` → three buttons, otherwise two).
+- If something cannot be ported yet (today's-sales modal, print windows, collection sets, the offline
+  engine), **leave it out** and record it — do not substitute a different control that looks similar.
+
 # 1. The stack
 
 | Layer | Choice | Why |
