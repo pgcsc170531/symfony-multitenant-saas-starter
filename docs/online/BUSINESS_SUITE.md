@@ -44,7 +44,7 @@ Existing `double` columns are read, not changed, until the conversion stage (D11
 | Customer ledger (debits/credits, outstanding) | `customer_ledger`, `orders.vt_status`, `paid_amt` | receivables source |
 | Supplier purchase orders and payments | `purchase_order*`, `suppliers` | payables source |
 | Returns (sales + purchase) | `return_items`, `return_purchases` | must be deducted from both revenue and COGS |
-| Multi-outlet consolidation | `Reports::multi_branch_*` (legacy groups) | not used by SaaS tenants |
+| Multi-outlet consolidation | `Reports::multi_branch_*` (legacy groups) | outlet vs branch: branches are separate tenants — see `BRANCH_NETWORK.md` |
 
 **Not present anywhere in the app:** investment register, owner drawings, fixed
 asset register, balance sheet, cash/bank accounts, stock valuation report, stock

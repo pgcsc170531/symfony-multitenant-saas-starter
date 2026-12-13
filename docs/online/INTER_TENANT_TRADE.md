@@ -6,9 +6,17 @@ audience: product owner + engineering
 related:
   - docs/online/MULTITENANT.md (§5 resolution, §6 isolation matrix, §20.7 PaySync reference)
   - docs/online/PROVISIONING.md (additive migrations, protected tables)
+  - docs/online/BRANCH_NETWORK.md (2026-12-13 — replaces the transport in §4.5/§6.5 with a GET pull)
   - docs/STATUS.md (§2.11–2.13 the flows these features extend)
   - AGENTS.md (§2 non-negotiable rules, §7 feature specs, §10 security)
 ---
+
+> **Transport superseded (2026-12-13).** The links, tables, payloads and state machines below are
+> still the design. The transport in §4.5 option C and §6.5 (a privileged worker writing the other
+> tenant's database) is replaced by the GET-only branch API in
+> [`BRANCH_NETWORK.md`](BRANCH_NETWORK.md): the receiver pulls documents, the sender polls the
+> receiver's status, and no request ever writes into another tenant's database. Read this document's
+> data model with that transport.
 
 # 1. The ask, in one paragraph
 
