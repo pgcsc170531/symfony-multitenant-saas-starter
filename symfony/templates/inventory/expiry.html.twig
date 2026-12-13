@@ -1,3 +1,208 @@
-{# F3.3 — Inventory reports and expiry · /inventory/exp_date · legacy view: inventory_expiry.php #}
-{# STATUS: scaffold only. Extend layout.html.twig, render the first page in Twig,
-   then wire the Alpine component in assets/js/pages/inventory-reports.js. #}
+{% extends 'layout.html.twig' %}
+
+{#
+  Expiring stock — F3.3, port of `inventory_expiry.php`.
+
+  The legacy screen was a bare table whose query lived inside the view, with no
+  filter fields (only URL parameters), no totals, a query per product and a 500
+  on any install whose `products` table never grew an `exp_date` column.
+
+  What it shows now:
+
+      title (with the window and today) · Print
+      code · name · window · Search · Reset
+      products · units · value at cost · already expired
+      one row per product, soonest expiry first
+
+  `days_left` is derived from the date, never stored — a report that says
+  "12 days left" must not go stale because nobody rebuilt a table. Negative is
+  overdue, and it is printed as such instead of `0`.
+
+  The first paint is server-rendered, so the table is right with JavaScript off;
+  changing a filter refetches the same rows from `/api/inventory/expiry` and keeps
+  the address bar shareable, as the legacy GET form was.
+#}
+{% block content %}
+<div class="w-full"
+     x-data="inventoryExpiry({{ {
+        code: code,
+        name: name,
+        months: months,
+        hasColumn: has_expiry_column,
+        rows: rows,
+        summary: summary,
+        currency: currency,
+        strings: {
+            noMatch: t.no_match_found,
+            expired: t.expired,
+            notTracked: t.expiry_not_tracked,
+            error: t.no_match_found,
+            w1: t.within_1_month,
+            w3: t.within_3_months,
+            w6: t.within_6_months,
+            w12: t.within_12_months
+        }
+     }|json_encode|e('html_attr') }})">
+
+    {# ---- title: the window and today are part of the heading ---- #}
+    <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <div>
+            <p class="text-xs font-semibold uppercase tracking-widest text-gray-400">{{ tenant.name }}</p>
+            <h1 class="mt-0.5 text-xl font-bold text-gray-900 sm:text-2xl">{{ t.expiring_soon }}</h1>
+            <p class="mt-0.5 text-xs text-gray-500">
+                {{ t.expiry_window }}: <span x-text="windowLabel()">{{ t.within_6_months }}</span>
+                · {{ t.today }} {{ today }}
+            </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 print:hidden">
+            <button type="button" @click="window.print()"
+                    class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50">
+                {{ t.print }}
+            </button>
+        </div>
+    </div>
+
+    {% if has_expiry_column %}
+    {# ---- filters ---- #}
+    <form method="get" action="/inventory/exp_date" @submit.prevent="search()"
+          class="mb-4 rounded-xl border border-gray-200 bg-white p-3 shadow-sm print:hidden">
+        <div class="flex flex-wrap items-end gap-2">
+            <div class="min-w-[160px] flex-1">
+                <label class="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-gray-500" for="exp-code">{{ t.product_code }}</label>
+                <input id="exp-code" x-model="code" value="{{ code }}" autocomplete="off"
+                       placeholder="{{ t.product_code }}"
+                       class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-sm text-gray-900 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+            </div>
+
+            <div class="min-w-[180px] flex-1">
+                <label class="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-gray-500" for="exp-name">{{ t.product_name }}</label>
+                <input id="exp-name" x-model="name" value="{{ name }}" autocomplete="off"
+                       placeholder="{{ t.product_name }}"
+                       class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-sm text-gray-900 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+            </div>
+
+            <div class="w-[170px]">
+                <label class="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-gray-500" for="exp-within">{{ t.expiry_window }}</label>
+                <select id="exp-within" x-model.number="months"
+                        class="min-h-[44px] w-full rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-900 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                    {% for m in months_options %}
+                        <option value="{{ m }}" {% if months == m %}selected{% endif %}>
+                            {% if m == 1 %}{{ t.within_1_month }}{% elseif m == 3 %}{{ t.within_3_months }}{% elseif m == 6 %}{{ t.within_6_months }}{% else %}{{ t.within_12_months }}{% endif %}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <button type="submit" :disabled="loading"
+                    class="inline-flex min-h-[44px] items-center rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-dark disabled:opacity-60">
+                {{ t.search }}
+            </button>
+
+            <button type="button" @click="reset()"
+                    class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50">
+                {{ t.reset }}
+            </button>
+        </div>
+    </form>
+
+    {# ---- four figures: what must be acted on, not a wall of numbers ---- #}
+    <div class="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+        <div class="rounded-xl border border-gray-200 bg-white p-3 shadow-sm">
+            <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500">{{ t.products }}</p>
+            <p data-testid="expiry-kpi-products" class="mt-1 text-xl font-semibold text-gray-900"><span x-text="summary.products">{{ summary.products }}</span></p>
+        </div>
+        <div class="rounded-xl border border-gray-200 bg-white p-3 shadow-sm">
+            <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500">{{ t.total_quantity }}</p>
+            <p data-testid="expiry-kpi-qty" class="mt-1 text-xl font-semibold text-gray-900"><span x-text="num(summary.qty)">{{ summary.qty|number_format(2, '.', ',') }}</span></p>
+        </div>
+        <div class="rounded-xl border border-gray-200 bg-white p-3 shadow-sm">
+            <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500">{{ t.total_cost }}</p>
+            <p class="mt-1 text-xl font-semibold text-gray-900"><span x-text="money(summary.cost)">{{ currency }} {{ summary.cost|number_format(2, '.', ',') }}</span></p>
+        </div>
+        <div class="rounded-xl border border-gray-200 bg-white p-3 shadow-sm">
+            <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500">{{ t.expired }}</p>
+            <p data-testid="expiry-kpi-expired"
+               class="mt-1 text-xl font-semibold"
+               :class="summary.expired > 0 ? 'text-red-700' : 'text-gray-900'"><span x-text="summary.expired">{{ summary.expired }}</span></p>
+        </div>
+    </div>
+
+    <div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div class="overflow-x-auto">
+            <table class="min-w-[720px] w-full divide-y divide-gray-200 text-sm">
+                <thead class="bg-gray-50 text-left">
+                    <tr>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.product_code }}</th>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.product_name }}</th>
+                        <th class="px-4 py-3 text-right font-medium text-gray-600">{{ t.total_quantity }}</th>
+                        <th class="px-4 py-3 text-right font-medium text-gray-600">{{ t.total_cost }} ({{ currency }})</th>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.exp_date }}</th>
+                        <th class="px-4 py-3 text-right font-medium text-gray-600">{{ t.days_left }}</th>
+                    </tr>
+                </thead>
+
+                {# Server rows: right before Alpine runs, and right without it. #}
+                <tbody class="divide-y divide-gray-100" x-show="!searched">
+                    {% for r in rows %}
+                    <tr data-testid="expiry-row">
+                        <td class="px-4 py-3 font-mono text-xs text-gray-600">{{ r.code }}</td>
+                        <td class="px-4 py-3 font-medium text-gray-900">{{ r.name }}</td>
+                        <td class="px-4 py-3 text-right text-gray-900">{{ r.qty|number_format(2, '.', ',') }}</td>
+                        <td class="px-4 py-3 text-right text-gray-900">{{ currency }} {{ r.total_cost|number_format(2, '.', ',') }}</td>
+                        <td class="whitespace-nowrap px-4 py-3 text-gray-600">{{ r.exp_date }}</td>
+                        <td class="whitespace-nowrap px-4 py-3 text-right">
+                            {% if r.days_left is null %}
+                                <span class="text-gray-400">—</span>
+                            {% elseif r.days_left < 0 %}
+                                <span class="font-semibold text-red-700">{{ t.expired }} · {{ r.days_left|abs }}</span>
+                            {% elseif r.days_left <= 30 %}
+                                <span class="font-semibold text-amber-700">{{ r.days_left }}</span>
+                            {% else %}
+                                <span class="text-gray-700">{{ r.days_left }}</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="6" class="px-4 py-8 text-center text-gray-400">{{ t.no_match_found }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+
+                {# Rows after a filter change. #}
+                <tbody class="divide-y divide-gray-100" x-show="searched" x-cloak>
+                    <template x-for="row in rows" :key="row.code">
+                        <tr data-testid="expiry-row">
+                            <td class="px-4 py-3 font-mono text-xs text-gray-600" x-text="row.code"></td>
+                            <td class="px-4 py-3 font-medium text-gray-900" x-text="row.name"></td>
+                            <td class="px-4 py-3 text-right text-gray-900" x-text="num(row.qty)"></td>
+                            <td class="px-4 py-3 text-right text-gray-900" x-text="money(row.total_cost)"></td>
+                            <td class="whitespace-nowrap px-4 py-3 text-gray-600" x-text="row.exp_date"></td>
+                            <td class="whitespace-nowrap px-4 py-3 text-right" :class="daysClass(row.days_left)" x-text="daysLabel(row.days_left)"></td>
+                        </tr>
+                    </template>
+                    <tr x-show="!loading && rows.length === 0">
+                        <td colspan="6" class="px-4 py-8 text-center text-gray-400" x-text="intro.noMatch"></td>
+                    </tr>
+                </tbody>
+
+                <tfoot class="border-t border-gray-200 bg-gray-50">
+                    <tr class="font-semibold text-gray-900">
+                        <td class="px-4 py-3" colspan="2">{{ t.total }}</td>
+                        <td class="px-4 py-3 text-right"><span x-text="num(summary.qty)">{{ summary.qty|number_format(2, '.', ',') }}</span></td>
+                        <td class="px-4 py-3 text-right"><span x-text="money(summary.cost)">{{ currency }} {{ summary.cost|number_format(2, '.', ',') }}</span></td>
+                        <td colspan="2"></td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
+    {% else %}
+    {# ---- the install has no expiry column: say so instead of a 500 ---- #}
+    <div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" data-testid="expiry-not-tracked">
+        {{ t.expiry_not_tracked }}
+        <a href="/products/list_products" class="ms-1 font-semibold underline">{{ t.products }}</a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

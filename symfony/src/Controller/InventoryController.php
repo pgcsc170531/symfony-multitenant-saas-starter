@@ -46,7 +46,7 @@ final class InventoryController extends AbstractController
         'inventory_for_product', 'current_inventory_qty',
         'update_inventory_by_outlet', 'inventory_by_outlet', 'no_match_found',
         'search', 'loading', 'showing', 'entries', 'previous', 'next', 'page',
-        'of', 'adjust_qty',
+        'of', 'adjust_qty', 'export',
     ];
 
     public function __construct(

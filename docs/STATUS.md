@@ -932,8 +932,9 @@ link carries neither — so all it could ever do was list every product. The two
 are now on the page. With no filters typed, the table is exactly what the legacy
 screen showed.
 
-`/inventory/exportinventory` (the PHPExcel dump) stays in CodeIgniter and is handed
-over by the legacy fallback; the Excel export lands with the report-export work.
+`/inventory/exportinventory` (the PHPExcel dump) moved to Symfony as part of F3.3 —
+the same workbook is now `GET /api/inventory/export`, reachable from the Export button
+on the stock-level screen. A CI3 fallback is no longer involved.
 
 ### 2.33 Stock take: count, apply, report — all Symfony's
 
@@ -1189,8 +1190,9 @@ shows last year's prices. Verified on a received order (3 × 1,000 cost, 1,500 p
 4,500.00, gross margin 1,550.00 — each matching the database. Test order removed
 afterwards; stock back to 96.
 
-**P5 is now complete except `inventory/exportinventory`** (the PHPExcel stock export),
-which stays with CI3 until the inventory slice is revisited.
+**P5 is complete.** The last CI3 holdout, `inventory/exportinventory` (the PHPExcel
+stock export), moved with F3.3 to `GET /api/inventory/export`; the expiring-stock
+screen (`/inventory/exp_date`) moved with it.
 
 ### 2.40 Today's sales: the screen the shop reads all day
 

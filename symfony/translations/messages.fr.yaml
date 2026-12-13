@@ -296,11 +296,14 @@ expenses_number: 'Numéro de dépense'
 expenses_report: 'Rapport des dépenses'
 expenses_save_another: 'Enregistrer et ajouter'
 expenses_save_failed: "Impossible d'enregistrer la dépense."
+expired: Expiré
 expired_drugs: 'Médicaments expirés'
 expiring_soon: 'Expire bientôt'
 expiry_date: "Date d'expiration"
 expiry_filter: "Filtre d'expiration"
+expiry_not_tracked: "Cette boutique n'enregistre pas les dates d'expiration : il n'y a donc rien à afficher. Ajoutez une date d'expiration à un produit pour commencer le suivi."
 expiry_tracking: "Suivi de la date d'expiration"
+expiry_window: "Fenêtre d'expiration"
 export: Exporter
 export_inventory: "Exporter l'inventaire"
 export_to_excel: 'Exporter vers Excel'
@@ -633,6 +636,7 @@ pick_at_least_one: 'Choisissez au moins un article.'
 pick_return_items: 'Choisissez les articles à retourner'
 pick_return_items_help: 'Recherchez la facture ci-dessus, puis choisissez les articles et les quantités.'
 plan_period: Période
+period: Période
 please_add_product: "Veuillez d'abord ajouter un produit pour effectuer un paiement !"
 please_fillup: 'Veuillez remplir les informations ci-dessous'
 please_update_inven: "Veuillez mettre à jour l'inventaire ou passer un bon de commande au fournisseur !"
@@ -1084,6 +1088,8 @@ within_1_month: 'Dans 1 mois'
 within_2_months: 'Dans 2 mois'
 within_3_months: 'Dans 3 mois'
 within_4_months: 'Dans 4 mois'
+within_6_months: 'Dans 6 mois'
+within_12_months: 'Dans 12 mois'
 'yes': Oui
 yesterday: Hier
 your_plan: 'Votre formule'

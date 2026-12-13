@@ -109,3 +109,86 @@ test.describe('F3.3 Product movement', () => {
         expect(Number(lines[lines.length - 1][7])).toBeCloseTo(data.summary.sale_amount, 2);
     });
 });
+
+/**
+ * F3.3 — expiring stock and the inventory workbook.
+ *
+ * The legacy expiry view ran its query inside the Twig file, concatenated both
+ * filters into the SQL, asked for inventory and price once per product, and
+ * answered a 500 when `products.exp_date` was absent. The workbook asked the
+ * database once per product per outlet.
+ */
+test.describe('F3.3 Expiring stock and inventory workbook', () => {
+    test('the expiry endpoint and screen agree, and degrade without the column', async ({ page }) => {
+        await login(page);
+
+        const response = await page.request.get('/api/inventory/expiry?within=6', {
+            headers: { Accept: 'application/json' }
+        });
+
+        expect(response.ok(), '/api/inventory/expiry answered ' + response.status()).toBeTruthy();
+
+        const data = (await response.json()).data;
+
+        // The figures are the rows' own arithmetic, not a second guess.
+        expect(data.summary.products).toBe(data.rows.length);
+        expect(data.summary.qty).toBeCloseTo(data.rows.reduce((sum: number, row: any) => sum + row.qty, 0), 2);
+        expect(data.summary.cost).toBeCloseTo(data.rows.reduce((sum: number, row: any) => sum + row.total_cost, 0), 2);
+        expect(data.summary.expired).toBe(data.rows.filter((row: any) => row.days_left !== null && row.days_left < 0).length);
+
+        for (const row of data.rows) {
+            // Only dated stock can appear, and its value is quantity × cost.
+            expect(row.exp_date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+            expect(row.days_left).not.toBeNull();
+            expect(row.total_cost).toBeCloseTo(row.qty * row.purchase_price, 2);
+        }
+
+        await goto(page, '/inventory/exp_date');
+
+        if (data.has_expiry_column) {
+            await expect(page.getByTestId('expiry-kpi-products')).toHaveText(String(data.summary.products));
+            await expect(page.getByTestId('expiry-kpi-qty')).toBeVisible();
+        } else {
+            // The legacy screen 500'd here; the port says why instead.
+            await expect(page.getByTestId('expiry-not-tracked')).toBeVisible();
+        }
+    });
+
+    test('the inventory workbook carries every product and outlet', async ({ page }) => {
+        await login(page);
+
+        // Products (from the list endpoint's total) × outlets (the filter's
+        // options, minus "all") is exactly the number of data rows the legacy
+        // workbook wrote.
+        const list = await (await page.request.get('/api/inventory?page=1', {
+            headers: { Accept: 'application/json' }
+        })).json();
+
+        await goto(page, '/inventory/view');
+        const outlets = await page.locator('#inv-outlet option').count();
+        await expect(page.getByTestId('inventory-export')).toHaveAttribute('href', '/api/inventory/export');
+
+        const response = await page.request.get('/api/inventory/export');
+
+        expect(response.status()).toBe(200);
+        expect(response.headers()['content-type']).toContain('spreadsheetml.sheet');
+
+        const rows = sheet(await response.body());
+
+        await goto(page, '/setting/business_profile');
+        const businessName = await page.locator('#site_name').inputValue();
+
+        // The workbook belongs to the business, never to the software.
+        expect(rows[0][0]).toBe(businessName);
+
+        const lines = bodyRows(rows, 'Product Code');
+
+        expect(lines.length).toBe((list.meta.total * (outlets - 1)) + 1);
+
+        // The totals line is the sum of the quantity column above it.
+        const total = lines[lines.length - 1];
+        const sum = lines.slice(0, -1).reduce((acc: number, row: string[]) => acc + Number(row[3] || 0), 0);
+
+        expect(Number(total[3])).toBeCloseTo(sum, 2);
+    });
+});

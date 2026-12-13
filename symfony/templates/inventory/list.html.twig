@@ -33,6 +33,10 @@
             <option value="{{ o.id }}" {% if outlet_id == o.id %}selected{% endif %}>{{ o.name }}</option>
             {% endfor %}
         </select>
+        <a href="/api/inventory/export" data-testid="inventory-export"
+           class="ms-auto inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-medium text-gray-700 hover:bg-gray-50">
+            {{ t.export }}
+        </a>
     </form>
 
     {% if show_summary %}

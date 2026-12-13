@@ -296,11 +296,14 @@ expenses_number: 'رقم المصروف'
 expenses_report: 'تقرير المصروفات'
 expenses_save_another: 'حفظ وإضافة أخرى'
 expenses_save_failed: 'تعذّر حفظ المصروف.'
+expired: 'منتهي الصلاحية'
 expired_drugs: 'الأدوية المنتهية الصلاحية'
 expiring_soon: 'تنتهي صلاحيته قريبًا'
 expiry_date: 'تاريخ الانتهاء'
 expiry_filter: 'تصفية الصلاحية'
+expiry_not_tracked: 'لا يسجّل هذا المتجر تواريخ انتهاء الصلاحية، لذا لا توجد بيانات لعرضها. أضف تاريخ انتهاء الصلاحية إلى منتج لبدء التتبّع.'
 expiry_tracking: 'تتبع تاريخ الانتهاء'
+expiry_window: 'نطاق انتهاء الصلاحية'
 export: تصدير
 export_inventory: 'تصدير المخزون'
 export_to_excel: 'تصدير إلى Excel'
@@ -633,6 +636,7 @@ pick_at_least_one: 'اختر عنصرًا واحدًا على الأقل.'
 pick_return_items: 'اختر الأصناف المطلوب إرجاعها'
 pick_return_items_help: 'ابحث في الفاتورة أعلاه ثم اختر الأصناف والكميات.'
 plan_period: الفترة
+period: الفترة
 please_add_product: 'يرجى إضافة منتج أولاً لإجراء الدفع!'
 please_fillup: 'يرجى تعبئة المعلومات أدناه'
 please_update_inven: 'يرجى تحديث المخزون أو إنشاء أمر شراء للمورد!'
@@ -1084,6 +1088,8 @@ within_1_month: 'خلال شهر'
 within_2_months: 'خلال شهرين'
 within_3_months: 'خلال 3 أشهر'
 within_4_months: 'خلال 4 أشهر'
+within_6_months: 'خلال 6 أشهر'
+within_12_months: 'خلال 12 شهرًا'
 'yes': نعم
 yesterday: أمس
 your_plan: خطتك

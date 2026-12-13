@@ -8,6 +8,7 @@ use App\Export\ExcelWriter;
 use App\Http\AppPayload;
 use App\Http\Csrf;
 use App\Http\Json;
+use App\Repository\InventoryRepository;
 use App\Repository\ProductMovementRepository;
 use App\Repository\SettingRepository;
 use App\Security\Ci3SessionBridge;
@@ -57,12 +58,18 @@ final class InventoryReportController extends AbstractController
         'by_product', 'net', 'no_match_found', 'no_records', 'loading', 'print',
         'export', 'walk_in_customer_name', 'entries', 'showing', 'page', 'of',
         'previous', 'next', 'sale', 'return_order', 'delete',
+        // F3.3 expiry screen.
+        'expiring_soon', 'expiry_window', 'expiry_not_tracked', 'products',
+        'days_left', 'expired', 'exp_date', 'total_cost', 'total_quantity',
+        'quantity', 'reset', 'search', 'within_1_month',
+        'within_3_months', 'within_6_months', 'within_12_months',
     ];
 
     public function __construct(
         private readonly Ci3SessionBridge $session,
         private readonly AppPayload $payload,
         private readonly ProductMovementRepository $movement,
+        private readonly InventoryRepository $inventory,
         private readonly SettingRepository $setting,
         private readonly Permissions $permissions,
         private readonly Csrf $csrf,
@@ -269,7 +276,162 @@ final class InventoryReportController extends AbstractController
         );
     }
 
+    /* ------------------------------------------------------------- expiry (F3.3) */
+
+    /**
+     * Expiring stock — port of `Inventory::exp_date()` at the SAME URL.
+     *
+     * The legacy screen ran its query inside the view, concatenated the two
+     * filters into the SQL, issued an inventory query and a price query per
+     * product, showed no totals and had no filter fields (only URL parameters).
+     * It also 500'd on an install whose `products` table has no `exp_date`.
+     *
+     * Kept: the six-month window by default, already-expired stock included, the
+     * quantity summed across every outlet, and value at the product's own purchase
+     * price. Added: real filters, a window selector, four figures, and a countdown
+     * computed from the date so it cannot go stale.
+     *
+     * Access: like the movement screen, the legacy had no permission check and the
+     * port keeps that door — but the rail only offers it to operators who can see
+     * the stock section.
+     */
+    #[Route('/inventory/exp_date', name: 'inventory_expiry', methods: ['GET'])]
+    public function expiryScreen(Request $request): Response
+    {
+        $user = $this->session->user($request);
+
+        if ($user === null) {
+            return $this->redirect('/');
+        }
+
+        $user = $this->locale->apply($user, $request);
+
+        $token = $this->csrf->token($request);
+        $code = $this->codeLike($request);
+        $name = $this->nameLike($request);
+        $months = $this->months($request);
+
+        $hasColumn = $this->inventory->hasExpiryColumn();
+        $rows = $hasColumn ? $this->inventory->expiring($code, $name, $months) : [];
+
+        $data = $this->payload->shell($user, $this->translator->t('expiring_soon', $user->locale), 'inventory', self::STRINGS);
+        $data += [
+            'csrf' => $token,
+            'currency' => $this->setting->currencySymbol(),
+            'pageJs' => '/assets/js/pages/inventory-reports.js',
+        ];
+
+        $response = $this->render('inventory/expiry.html.twig', $data + [
+            'app_json' => json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            'code' => $code,
+            'name' => $name,
+            'months' => $months,
+            'months_options' => InventoryRepository::EXPIRY_WINDOWS,
+            'has_expiry_column' => $hasColumn,
+            'rows' => $rows,
+            'summary' => $this->inventory->expirySummary($rows),
+            'today' => date('Y-m-d'),
+        ]);
+
+        return $this->csrf->attach($response, $token);
+    }
+
+    /** The expiry table after a filter change, in the §3.3 JSON shape. */
+    #[Route('/api/inventory/expiry', name: 'api_inventory_expiry', methods: ['GET'])]
+    public function expiry(Request $request): Response
+    {
+        $user = $this->session->user($request);
+
+        if ($user === null) {
+            return Json::fail($this->translator->t('err_session', 'english'), [], Json::UNAUTHENTICATED);
+        }
+
+        $code = $this->codeLike($request);
+        $name = $this->nameLike($request);
+        $months = $this->months($request);
+
+        $hasColumn = $this->inventory->hasExpiryColumn();
+        $rows = $hasColumn ? $this->inventory->expiring($code, $name, $months) : [];
+
+        return Json::ok([
+            'has_expiry_column' => $hasColumn,
+            'rows' => $rows,
+            'summary' => $this->inventory->expirySummary($rows),
+            'filters' => ['code' => $code, 'name' => $name, 'months' => $months],
+            'today' => date('Y-m-d'),
+            'printed_on' => date('Y-m-d H:i'),
+        ]);
+    }
+
+    /**
+     * The inventory workbook — port of `Inventory::exportInventory()`.
+     *
+     * One row per product per outlet; the totals line is the sum of every
+     * quantity, exactly the figure the legacy printed. The business name — never
+     * the software brand — is the workbook title (AGENTS.md §7.6).
+     */
+    #[Route('/api/inventory/export', name: 'api_inventory_export', methods: ['GET'])]
+    public function inventoryExport(Request $request): Response
+    {
+        $user = $this->session->user($request);
+
+        if ($user === null) {
+            return Json::fail($this->translator->t('err_session', 'english'), [], Json::UNAUTHENTICATED);
+        }
+
+        $matrix = $this->inventory->exportMatrix();
+        $t = fn (string $key): string => $this->translator->t($key, $user->locale);
+
+        $rows = [];
+        $total = 0.0;
+
+        foreach ($matrix['products'] as $product) {
+            foreach ($matrix['outlets'] as $outlet) {
+                $qty = $matrix['qty'][$product['code']][$outlet['id']] ?? 0.0;
+                $rows[] = [$product['code'], $product['name'], $outlet['name'], $qty];
+                $total += $qty;
+            }
+        }
+
+        $business = trim((string) ($this->setting->row()['site_name'] ?? ''));
+        $stamp = $t('export') . ' ' . date('Y-m-d H:i');
+
+        return $this->excel->download(
+            'inventory-' . date('Y-m-d') . '.xlsx',
+            [$t('product_code'), $t('product_name'), $t('outlet_name'), $t('quantity')],
+            $rows,
+            [
+                'title' => $business,
+                'sheet' => $t('inventory_report'),
+                'subtitle' => $t('inventory_report') . ' · ' . $stamp,
+                'quantity' => [3],
+                'widths' => [22, 44, 30, 12],
+                'total' => [$t('total'), null, null, $total],
+            ]
+        );
+    }
+
     /* ----------------------------------------------------------------- filters */
+
+    /** The expiry screen's code filter: prefix match, as the legacy `code LIKE '$code%'`. */
+    private function codeLike(Request $request): string
+    {
+        return trim((string) ($request->query->get('code') ?? ''));
+    }
+
+    /** The expiry screen's name filter: contains match, as the legacy did. */
+    private function nameLike(Request $request): string
+    {
+        return trim((string) ($request->query->get('name') ?? ''));
+    }
+
+    /** The expiry window in months; anything unrecognised falls back to the legacy six. */
+    private function months(Request $request): int
+    {
+        $raw = (int) ($request->query->get('within') ?? $request->query->get('months') ?? 6);
+
+        return \in_array($raw, InventoryRepository::EXPIRY_WINDOWS, true) ? $raw : 6;
+    }
 
     /**
      * The window, in the shop's own calendar days: `to` includes the whole day,

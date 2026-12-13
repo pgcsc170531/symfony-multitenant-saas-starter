@@ -106,6 +106,12 @@ moves:
   # (`product_code > 0` on a VARCHAR compares as 0).
   'reports/product_movement': '/reports/product_movement'
   'reports/product_movement_json': '/api/reports/product-movement'
+  # F3.3 (expiry): the expiring-stock list and the inventory workbook. The legacy
+  # view concatenated its two filters into SQL, queried inventory and price once per
+  # product, and 500'd when `products.exp_date` was absent; the port binds the
+  # filters, sums in one grouped query, and degrades to a notice instead of failing.
+  'inventory/exp_date': '/inventory/exp_date'
+  'inventory/exportinventory': '/api/inventory/export'
   # F3.1: profit and loss. `/pnl` loaded the dashboard in CI3; it lands on the
   # report here, which is what the menu item means. The two JSON actions are one
   # endpoint each, and the export is the shared workbook writer.

@@ -19,7 +19,32 @@ What you have, where you have it. One row per product per outlet.
 | Low stock | Flagged when the quantity falls under the threshold set in the business profile. |
 | Expiry | Only when expiry tracking is on. |
 
-**Search** filters by product name or code. **Export** downloads the current list.
+**Search** filters by product name or code. **Export** downloads an inventory
+workbook: one row per product per outlet with that outlet's quantity, plus a total
+line. The workbook ignores the on-screen filter — it is the whole stock list, which
+is what the shop needs when it reconciles shelves.
+
+## Expiring stock
+
+When the shop records expiry dates (Products shows an **Expiry Date** field), the
+products list also links to **Expiring Soon** (`/inventory/exp_date`).
+
+| Column | Meaning |
+|---|---|
+| Product Code / Name | What is expiring. |
+| Total Quantity | Units on hand across every outlet. |
+| Total Cost | Quantity × the product's purchase price. |
+| Expiry Date | The date printed on the batch. |
+| Days left | Days from today. **Expired · 12** means it passed 12 days ago. |
+
+The window defaults to **within 6 months** and always includes stock that has already
+expired. Choose 1, 3, 6 or 12 months, and narrow the list by product code or name.
+The four figures at the top (products, units, value at cost, already expired) follow
+the filter.
+
+Sell or return expiring stock first — the list is ordered by the nearest expiry date,
+because that is the order the shelf should be worked in. If expiry dates are not
+tracked, the screen says so and points to Products instead of showing an empty table.
 
 ## Correcting stock
 

@@ -55,6 +55,7 @@ final class ProductsController extends AbstractController
         'product_code_hint', 'quantity', 'add', 'back', 'update', 'please_wait',
         'status', 'active', 'inactive', 'adjust_qty', 'current', 'image',
         'inventory_by_outlet', 'inventory_count', 'outlets', 'cancel',
+        'expiring_soon',
     ];
 
     private const CATEGORY_STRINGS = [

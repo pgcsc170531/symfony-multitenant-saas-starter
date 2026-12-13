@@ -87,8 +87,8 @@ ci3:
   help/page: retired
   home/index: platform
   inventory/ajax_search: screen
-  inventory/exp_date: screen
-  inventory/exportinventory: screen
+  inventory/exp_date: retired
+  inventory/exportinventory: retired
   inventory/index: screen
   inventory/searchinventory: screen
   inventory/updateinventoryqty: retired
@@ -359,6 +359,8 @@ symfony:
   - /api/health
   - /api/inventory
   - /api/inventory/adjust
+  - /api/inventory/expiry
+  - /api/inventory/export
   - /api/ledger/payments
   - '/api/ledger/payments/{id}'
   - '/api/ledger/payments/{id}'
@@ -471,6 +473,7 @@ symfony:
   - /help
   - '/help/{slug}'
   - /inventory
+  - /inventory/exp_date
   - /inventory/searchInventory
   - /inventory/view
   - /inventory/view_detail
@@ -607,6 +610,8 @@ moved:
   customers/exportcustomerhistory: '/api/customers/{id}/history/export'
   reports/product_movement: /reports/product_movement
   reports/product_movement_json: /api/reports/product-movement
+  inventory/exp_date: /inventory/exp_date
+  inventory/exportinventory: /api/inventory/export
   pnl/index: /pnl
   pnl/pnl_report: /pnl/pnl_report
   pnl/pnl_graph_view: /pnl/pnl_graph_view

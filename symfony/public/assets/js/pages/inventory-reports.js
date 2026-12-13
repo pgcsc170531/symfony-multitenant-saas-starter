@@ -160,5 +160,131 @@
                 }
             };
         });
+
+        /**
+         * Expiring stock (F3.3 → /inventory/exp_date).
+         *
+         * The first table is server-rendered. This component only takes over when
+         * a filter changes: it fetches the same rows from `/api/inventory/expiry`
+         * and swaps the READY tbody in, keeping the address bar shareable.
+         *
+         * `days_left` comes from the server (derived from the expiry date), so the
+         * countdown and the ISO date in the next column can never disagree.
+         */
+        Alpine.data('inventoryExpiry', function (options) {
+            const opts = options || {};
+            const intro = opts.strings || {};
+            const currency = opts.currency || '';
+
+            return {
+                intro: intro,
+                code: opts.code || '',
+                name: opts.name || '',
+                months: Number(opts.months || 6),
+                hasColumn: !!opts.hasColumn,
+                rows: opts.rows || [],
+                summary: opts.summary || { products: 0, qty: 0, cost: 0, expired: 0 },
+
+                // Which tbody is on screen: the server rows until a filter runs.
+                searched: false,
+                loading: false,
+
+                /* ------------------------------------------------------- filters */
+
+                params() {
+                    return new URLSearchParams({
+                        code: this.code || '',
+                        name: this.name || '',
+                        within: String(this.months)
+                    });
+                },
+
+                async search() {
+                    if (!this.hasColumn) {
+                        return;
+                    }
+
+                    this.loading = true;
+
+                    try {
+                        const res = await window.App.requestEnvelope('/api/inventory/expiry?' + this.params().toString());
+
+                        this.rows = res.data.rows || [];
+                        this.summary = res.data.summary || this.summary;
+                        this.searched = true;
+
+                        history.replaceState(null, '', '/inventory/exp_date?' + this.params().toString());
+                    } catch (e) {
+                        this.toast(e.message, 'error');
+                    } finally {
+                        this.loading = false;
+                    }
+                },
+
+                reset() {
+                    this.code = '';
+                    this.name = '';
+                    this.months = 6;
+
+                    return this.search();
+                },
+
+                /* ----------------------------------------------------- rendering */
+
+                windowLabel() {
+                    const labels = {
+                        1: intro.w1,
+                        3: intro.w3,
+                        6: intro.w6,
+                        12: intro.w12
+                    };
+
+                    return labels[this.months] || intro.w6 || '';
+                },
+
+                num(value) {
+                    return Number(value || 0).toLocaleString(undefined, {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2
+                    });
+                },
+
+                money(value) {
+                    return currency + ' ' + this.num(value);
+                },
+
+                daysLabel(days) {
+                    if (days === null || days === undefined) {
+                        return '—';
+                    }
+
+                    return Number(days) < 0
+                        ? intro.expired + ' · ' + Math.abs(Number(days))
+                        : String(days);
+                },
+
+                daysClass(days) {
+                    if (days === null || days === undefined) {
+                        return 'text-gray-400';
+                    }
+
+                    if (Number(days) < 0) {
+                        return 'font-semibold text-red-700';
+                    }
+
+                    return Number(days) <= 30 ? 'font-semibold text-amber-700' : 'text-gray-700';
+                },
+
+                toast(message, kind) {
+                    const root = document.querySelector('[x-data^="shell"]');
+
+                    if (root && window.Alpine) {
+                        try {
+                            window.Alpine.$data(root).toast(message, kind || 'ok');
+                        } catch (e) { /* no shell while printing */ }
+                    }
+                }
+            };
+        });
     });
 })();
