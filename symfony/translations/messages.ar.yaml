@@ -38,6 +38,7 @@ all_customers: 'كل العملاء'
 all_outlets: 'كل نقاط البيع'
 all_settled: 'لا يوجد مستحقات — كل شيء مسدد.'
 all_suppliers_settled: 'تمت تسوية جميع الموردين'
+all_users: 'كل المستخدمين'
 already_on_return: 'هذا الصنف موجود في المرتجع بالفعل.'
 amount: المبلغ
 amount_paid: 'المبلغ المدفوع'
@@ -350,6 +351,7 @@ image: الصورة
 in_progress: 'قيد التنفيذ'
 in_stock: 'في المخزون'
 inactive: 'غير نشط'
+include_unsold: 'إظهار المنتجات غير المباعة'
 includes_returns: 'تشمل «الإضافة» المرتجعات المستلمة اليوم.'
 incomplete_set: 'طقم غير مكتمل'
 inventory: المخزون
@@ -449,6 +451,7 @@ not_good: تالف
 not_in_use: 'غير مستعملة'
 not_paid_later: 'غير مدفوع - يُسدد لاحقًا'
 not_sellable: 'غير قابل للبيع'
+not_sold: 'غير مباع'
 note: ملاحظة
 notifications: الإشعارات
 of: من
@@ -789,6 +792,7 @@ resume_bill: استئناف
 resume_count: 'متابعة / عد'
 retail_price: 'سعر التجزئة'
 retail_price_value: 'قيمة التجزئة'
+retail_sales: 'مبيعات التجزئة'
 return: إرجاع
 return_change: 'المبلغ المتبقي'
 return_deleted: 'تم حذف المرتجع بنجاح.'
@@ -917,6 +921,7 @@ sold: مباع
 sold_by_product_report: 'المبيعات حسب المنتج'
 sold_by_product_report_title: 'تقرير المبيعات حسب المنتج'
 sold_by_product_sold_qty: 'إجمالي الكمية المباعة'
+sold_by_products: 'المبيعات حسب المنتج'
 sold_items: 'الأصناف المباعة'
 sold_products: 'المنتجات المباعة'
 start_date: 'تاريخ البداية'
@@ -1027,6 +1032,7 @@ update_system_setting: 'تحديث إعدادات النظام'
 update_title: 'تحديث البرنامج'
 use_deposit: 'استخدام الرصيد'
 used: مستعملة
+user: 'المستخدم'
 user_add_failed: 'تعذّر إضافة المستخدم.'
 user_added: 'تمت إضافة حساب مستخدم جديد بالبريد: :email.'
 user_choose_outlet: 'يرجى اختيار نقطة بيع لهذا المستخدم.'

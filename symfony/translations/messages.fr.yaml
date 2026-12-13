@@ -38,6 +38,7 @@ all_customers: 'Tous les clients'
 all_outlets: 'Tous les points de vente'
 all_settled: 'Rien à payer — vous êtes à jour.'
 all_suppliers_settled: 'Tous les fournisseurs sont soldés'
+all_users: 'Tous les utilisateurs'
 already_on_return: 'Cet article est déjà dans le retour.'
 amount: Montant
 amount_paid: 'Montant payé'
@@ -350,6 +351,7 @@ image: Image
 in_progress: 'En cours'
 in_stock: 'En stock'
 inactive: Inactif
+include_unsold: 'Inclure les produits non vendus'
 includes_returns: "« Ajout » inclut les retours reçus aujourd'hui."
 incomplete_set: 'ensemble incomplet'
 inventory: Inventaire
@@ -449,6 +451,7 @@ not_good: Défectueux
 not_in_use: 'Non utilisée'
 not_paid_later: 'Non payé - à régler plus tard'
 not_sellable: 'Non vendable'
+not_sold: 'Non vendu'
 note: Note
 notifications: Notifications
 of: sur
@@ -789,6 +792,7 @@ resume_bill: Reprendre
 resume_count: 'Reprendre / Compter'
 retail_price: 'Prix de détail'
 retail_price_value: 'Valeur au détail'
+retail_sales: 'Ventes au détail'
 return: Retour
 return_change: 'Monnaie retournée'
 return_deleted: 'Retour supprimé avec succès.'
@@ -917,6 +921,7 @@ sold: Vendu
 sold_by_product_report: 'Vendu par produit'
 sold_by_product_report_title: 'Rapport des ventes par produit'
 sold_by_product_sold_qty: 'Quantité totale vendue'
+sold_by_products: 'Ventes par produit'
 sold_items: 'Articles vendus'
 sold_products: 'Produits vendus'
 start_date: 'Date de début'
@@ -1027,6 +1032,7 @@ update_system_setting: 'Mettre à jour les paramètres'
 update_title: 'Mise a jour logicielle'
 use_deposit: "Utiliser l'avoir"
 used: Utilisée
+user: 'Utilisateur'
 user_add_failed: "Échec de l'ajout de l'utilisateur."
 user_added: "Nouveau compte utilisateur ajouté avec l e-mail : :email."
 user_choose_outlet: 'Veuillez choisir un point de vente pour cet utilisateur.'

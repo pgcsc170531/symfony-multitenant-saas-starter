@@ -195,12 +195,12 @@ ci3:
   reports/multi_branch_sales_json: screen
   reports/product_movement: retired
   reports/product_movement_json: retired
-  reports/retail_sales: screen
-  reports/retail_sales_json: screen
-  reports/sales_report: screen
-  reports/sales_report_json: screen
-  reports/sold_by_products: screen
-  reports/sold_by_products_json: screen
+  reports/retail_sales: retired
+  reports/retail_sales_json: retired
+  reports/sales_report: retired
+  reports/sales_report_json: retired
+  reports/sold_by_products: retired
+  reports/sold_by_products_json: retired
   restaurant/index: screen
   restaurant/report: screen
   restaurant/running_cost: screen
@@ -402,6 +402,12 @@ symfony:
   - '/api/purchase-orders/{id}/settle'
   - /api/reports/product-movement
   - /api/reports/product-movement/export
+  - /api/reports/retail-sales
+  - /api/reports/retail-sales/export
+  - /api/reports/sales
+  - /api/reports/sales/export
+  - /api/reports/sold-by-products
+  - /api/reports/sold-by-products/export
   - /api/return-orders
   - /api/roles
   - '/api/roles/{id}'
@@ -497,6 +503,9 @@ symfony:
   - /purchase_order/viewpo
   - /reports/daily_stock
   - /reports/product_movement
+  - /reports/retail_sales
+  - /reports/sales_report
+  - /reports/sold_by_products
   - /returnorder
   - /returnorder/confirmation
   - /returnorder/create_return
@@ -604,6 +613,12 @@ moved:
   pnl/pnl_report_json: /api/pnl/report
   pnl/pnl_graph_json: /api/pnl/graph
   pnl/exportpnlreport: /api/pnl/export
+  reports/sales_report: /reports/sales_report
+  reports/sales_report_json: /api/reports/sales
+  reports/retail_sales: /reports/retail_sales
+  reports/retail_sales_json: /api/reports/retail-sales
+  reports/sold_by_products: /reports/sold_by_products
+  reports/sold_by_products_json: /api/reports/sold-by-products
   pos/insertsale: /api/pos/sale
   dailyreport/index: /dailyreport
   dailyreport/compile: /dailyreport/compile

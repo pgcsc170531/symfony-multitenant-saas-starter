@@ -1,3 +1,114 @@
-{# F3.2 — Sales reports · /reports/retail_sales · legacy view: retail_sales.php #}
-{# STATUS: scaffold only. Extend layout.html.twig, render the first page in Twig,
-   then wire the Alpine component in assets/js/pages/sales-reports.js. #}
+{% extends 'layout.html.twig' %}
+
+{#
+  Retail sales — F3.2, port of `retail_sales.php`.
+
+  What sold at its retail price in the window, per product, biggest value first.
+  The legacy rule is kept exactly: only lines whose `product_category` is 9 count
+  as retail. On an install that does not use that marker this report is empty by
+  design, not by accident — the note under the table says so.
+#}
+{% block content %}
+<div class="flex w-full flex-col md:min-h-[calc(100dvh-8.5rem)]"
+     x-data="retailSales({{ {
+        from: from, to: to, currency: currency, total: total, qty: qty, products: product_count,
+        strings: { noMatch: t.no_records }
+     }|json_encode|e('html_attr') }})" x-init="init()">
+
+    <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <div>
+            <p class="text-xs font-semibold uppercase tracking-widest text-gray-400">{{ tenant.name }}</p>
+            <h1 class="mt-0.5 text-xl font-bold text-gray-900 sm:text-2xl">{{ t.retail_sales }}</h1>
+            <p class="mt-0.5 text-xs text-gray-500"><span x-text="from"></span> → <span x-text="to"></span></p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 print:hidden">
+            <a :href="exportUrl()" data-testid="retail-export"
+               class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50">{{ t.export }}</a>
+            <button type="button" @click="window.print()"
+                    class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50">{{ t.print }}</button>
+            <a href="/reports/sold_by_products" class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50">{{ t.sold_by_products }}</a>
+        </div>
+    </div>
+
+    <form method="get" action="/reports/retail_sales" @submit.prevent="load()"
+          class="mb-4 rounded-xl border border-gray-200 bg-white p-3 shadow-sm print:hidden">
+        <div class="flex flex-wrap items-end gap-2">
+            <div class="w-[150px]">
+                <label class="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-gray-500" for="rs-from">{{ t.start_date }}</label>
+                <input id="rs-from" type="date" x-model="from" class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-sm text-gray-900 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+            </div>
+            <div class="w-[150px]">
+                <label class="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-gray-500" for="rs-to">{{ t.end_date }}</label>
+                <input id="rs-to" type="date" x-model="to" class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-sm text-gray-900 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+            </div>
+            <button type="submit" :disabled="loading"
+                    class="inline-flex min-h-[44px] items-center rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-dark disabled:opacity-60">{{ t.get_report }}</button>
+            <div class="ms-auto flex flex-wrap items-center gap-1.5 text-xs">
+                <button type="button" @click="range('today')" class="rounded-md bg-gray-100 px-2.5 py-1.5 font-medium text-gray-700 hover:bg-gray-200">{{ t.today }}</button>
+                <button type="button" @click="range('7')" class="rounded-md bg-gray-100 px-2.5 py-1.5 font-medium text-gray-700 hover:bg-gray-200">{{ t.last_7_days }}</button>
+                <button type="button" @click="range('month')" class="rounded-md bg-gray-100 px-2.5 py-1.5 font-medium text-gray-700 hover:bg-gray-200">{{ t.this_month }}</button>
+                <button type="button" @click="range('lastmonth')" class="rounded-md bg-gray-100 px-2.5 py-1.5 font-medium text-gray-700 hover:bg-gray-200">{{ t.last_month }}</button>
+            </div>
+        </div>
+    </form>
+
+    <div class="mb-4 grid grid-cols-2 gap-3 md:grid-cols-3">
+        <div class="rounded-xl border border-gray-200 bg-white p-3 shadow-sm">
+            <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500">{{ t.total_amount }}</p>
+            <p data-testid="retail-total" class="mt-1 text-xl font-semibold text-gray-900">{{ currency }} {{ total|number_format(2) }}</p>
+        </div>
+        <div class="rounded-xl border border-gray-200 bg-white p-3 shadow-sm">
+            <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500">{{ t.qty }}</p>
+            <p data-testid="retail-qty" class="mt-1 text-xl font-semibold text-gray-900">{{ qty|number_format }}</p>
+        </div>
+        <div class="rounded-xl border border-gray-200 bg-white p-3 shadow-sm">
+            <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500">{{ t.products }}</p>
+            <p class="mt-1 text-xl font-semibold text-gray-900">{{ product_count }}</p>
+        </div>
+    </div>
+
+    <section class="flex min-h-[200px] flex-1 flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div class="flex items-center justify-between gap-2 border-b border-gray-200 px-3 py-2">
+            <h2 class="text-sm font-semibold text-gray-900">{{ t.retail_sales }}</h2>
+            <span class="text-[11px] text-gray-500" x-text="rows.length"></span>
+        </div>
+        <div class="min-h-0 flex-1 overflow-auto">
+            <table class="w-full text-sm">
+                <thead class="sticky top-0 z-10 bg-gray-50 text-[11px] uppercase tracking-wide text-gray-500">
+                    <tr>
+                        <th class="px-2.5 py-2 text-start font-semibold">{{ t.product_name }}</th>
+                        <th class="px-2.5 py-2 text-start font-semibold">{{ t.category }}</th>
+                        <th class="px-2.5 py-2 text-end font-semibold">{{ t.qty }}</th>
+                        <th class="px-2.5 py-2 text-end font-semibold">{{ t.price }}</th>
+                        <th class="px-2.5 py-2 text-end font-semibold">{{ t.total_amount }}</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    <template x-for="(row, i) in rows" :key="'r' + i">
+                        <tr data-testid="retail-row">
+                            <td class="px-2.5 py-2 text-gray-700">
+                                <span class="whitespace-nowrap" x-text="row.name"></span>
+                                <span class="ms-1 font-mono text-[11px] text-gray-400" x-text="row.code"></span>
+                            </td>
+                            <td class="px-2.5 py-2 text-gray-600" x-text="row.category"></td>
+                            <td class="px-2.5 py-2 text-end text-gray-700" x-text="row.sold_qty"></td>
+                            <td class="whitespace-nowrap px-2.5 py-2 text-end text-gray-700" x-text="money(row.unit_price)"></td>
+                            <td class="whitespace-nowrap px-2.5 py-2 text-end font-medium text-gray-900" x-text="money(row.total_amount)"></td>
+                        </tr>
+                    </template>
+                    <tr x-show="!loading && rows.length === 0">
+                        <td colspan="5" class="px-3 py-6 text-center text-sm text-gray-400" x-text="intro.noMatch"></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 border-t border-gray-200 bg-white px-3 py-2 text-xs">
+            <span class="text-gray-500">{{ t.total }}</span>
+            <span class="flex flex-wrap items-center gap-3 font-semibold text-gray-900">
+                <span x-text="qty"></span>
+                <span x-text="money(total)"></span>
+            </span>
+        </div>
+    </section>
+</div>
+{% endblock %}

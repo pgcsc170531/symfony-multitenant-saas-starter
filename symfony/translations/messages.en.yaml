@@ -38,6 +38,7 @@ all_customers: 'All Customers'
 all_outlets: 'All Outlets'
 all_settled: 'Nothing to pay — you are up to date.'
 all_suppliers_settled: 'All suppliers settled'
+all_users: 'All Users'
 already_on_return: 'This item is already on the return.'
 amount: Amount
 amount_paid: 'Amount Paid'
@@ -350,6 +351,7 @@ image: Image
 in_progress: 'In Progress'
 in_stock: 'In stock'
 inactive: Inactive
+include_unsold: 'Include products that did not sell'
 includes_returns: 'Add includes returns received today.'
 incomplete_set: 'incomplete set'
 inventory: Inventory
@@ -449,6 +451,7 @@ not_good: 'Not Good'
 not_in_use: 'Not In Use'
 not_paid_later: 'Not paid - settle later'
 not_sellable: 'Not Sellable'
+not_sold: 'Not sold'
 note: Note
 notifications: Notifications
 of: of
@@ -789,6 +792,7 @@ resume_bill: Resume
 resume_count: 'Resume / Count'
 retail_price: 'Retail Price'
 retail_price_value: 'Retail Value'
+retail_sales: 'Retail Sales'
 return: Return
 return_change: 'Return Change'
 return_deleted: 'Return order deleted successfully.'
@@ -917,6 +921,7 @@ sold: Sold
 sold_by_product_report: 'Sold By Product'
 sold_by_product_report_title: 'Sold By Product Report'
 sold_by_product_sold_qty: 'Qty sold'
+sold_by_products: 'Sold By Products'
 sold_items: 'Items Sold'
 sold_products: 'Sold Products'
 start_date: 'Start Date'
@@ -1027,6 +1032,7 @@ update_system_setting: 'Update System Setting'
 update_title: 'Software update'
 use_deposit: 'Use Deposit'
 used: Used
+user: 'User'
 user_add_failed: 'Failed to add user.'
 user_added: 'Successfully Added New User Account with Email : :email.'
 user_choose_outlet: 'Please choose an outlet for this user.'

@@ -1,3 +1,158 @@
-{# F3.2 — Sales reports · /reports/sold_by_products · legacy view: sold_product_report.php #}
-{# STATUS: scaffold only. Extend layout.html.twig, render the first page in Twig,
-   then wire the Alpine component in assets/js/pages/sales-reports.js. #}
+{% extends 'layout.html.twig' %}
+
+{#
+  Sold by products — F3.2, port of `sold_product_report.php`.
+
+  The stock question per product over a period: what was on the shelf when it
+  started (opening), what sold, what came back, and what a reverse walk says was on
+  the shelf when it ended (closing). Opening and closing are the shop's own
+  definition — today's stock, plus what has sold since, minus what was received,
+  minus what came back — so a closing figure can legitimately differ from the live
+  inventory number.
+
+  "Include products that did not sell" widens the list to everything in stock,
+  which is how a shop finds the shelf-warmers.
+#}
+{% block content %}
+<div class="flex w-full flex-col md:min-h-[calc(100dvh-8.5rem)]"
+     x-data="soldByProducts({{ {
+        from: from, to: to, outlet: outlet_id, user: user_id, includeUnsold: include_unsold,
+        currency: currency, summary: summary,
+        strings: { sold: t.sold, notSold: t.not_sold, noMatch: t.no_records }
+     }|json_encode|e('html_attr') }})" x-init="init()">
+
+    <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <div>
+            <p class="text-xs font-semibold uppercase tracking-widest text-gray-400">{{ tenant.name }}</p>
+            <h1 class="mt-0.5 text-xl font-bold text-gray-900 sm:text-2xl">{{ t.sold_by_products }}</h1>
+            <p class="mt-0.5 text-xs text-gray-500" data-testid="sold-range"><span x-text="from"></span> → <span x-text="to"></span></p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 print:hidden">
+            <a :href="exportUrl()" data-testid="sold-export"
+               class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50">{{ t.export }}</a>
+            <button type="button" @click="window.print()"
+                    class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50">{{ t.print }}</button>
+            <a href="/reports/product_movement" class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50">{{ t.product_movement }}</a>
+        </div>
+    </div>
+
+    <form method="get" action="/reports/sold_by_products" @submit.prevent="load()"
+          class="mb-4 rounded-xl border border-gray-200 bg-white p-3 shadow-sm print:hidden">
+        <div class="flex flex-wrap items-end gap-2">
+            <div class="min-w-[150px] flex-1">
+                <label class="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-gray-500" for="sb-outlet">{{ t.outlet }}</label>
+                <select id="sb-outlet" x-model.number="outlet"
+                        class="min-h-[44px] w-full rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-900 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                    {% if can_see_all_outlets %}<option value="0">{{ t.all_outlets }}</option>{% endif %}
+                    {% for o in outlets %}<option value="{{ o.id }}">{{ o.name }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="min-w-[150px] flex-1">
+                <label class="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-gray-500" for="sb-user">{{ t.paid_by }}</label>
+                <select id="sb-user" x-model.number="user"
+                        class="min-h-[44px] w-full rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-900 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                    <option value="0">{{ t.all_users }}</option>
+                    {% for s in staff %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="w-[145px]">
+                <label class="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-gray-500" for="sb-from">{{ t.start_date }}</label>
+                <input id="sb-from" type="date" x-model="from" class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-sm text-gray-900 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+            </div>
+            <div class="w-[145px]">
+                <label class="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-gray-500" for="sb-to">{{ t.end_date }}</label>
+                <input id="sb-to" type="date" x-model="to" class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-sm text-gray-900 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+            </div>
+            <label class="flex min-h-[44px] items-center gap-2 text-xs text-gray-700">
+                <input type="checkbox" x-model="includeUnsold" @change="load()"
+                       class="h-4 w-4 rounded border-gray-300 text-accent focus:ring-accent">
+                {{ t.include_unsold }}
+            </label>
+            <button type="submit" :disabled="loading"
+                    class="inline-flex min-h-[44px] items-center rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-dark disabled:opacity-60">{{ t.get_report }}</button>
+            <div class="ms-auto flex flex-wrap items-center gap-1.5 text-xs">
+                <button type="button" @click="range('today')" class="rounded-md bg-gray-100 px-2.5 py-1.5 font-medium text-gray-700 hover:bg-gray-200">{{ t.today }}</button>
+                <button type="button" @click="range('7')" class="rounded-md bg-gray-100 px-2.5 py-1.5 font-medium text-gray-700 hover:bg-gray-200">{{ t.last_7_days }}</button>
+                <button type="button" @click="range('month')" class="rounded-md bg-gray-100 px-2.5 py-1.5 font-medium text-gray-700 hover:bg-gray-200">{{ t.this_month }}</button>
+                <button type="button" @click="range('lastmonth')" class="rounded-md bg-gray-100 px-2.5 py-1.5 font-medium text-gray-700 hover:bg-gray-200">{{ t.last_month }}</button>
+            </div>
+        </div>
+    </form>
+
+    <div class="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+        <div class="rounded-xl border border-gray-200 bg-white p-3 shadow-sm">
+            <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500">{{ t.qty }} {{ t.sold }}</p>
+            <p data-testid="sold-qty" class="mt-1 text-xl font-semibold text-gray-900">{{ summary.sold_qty|number_format }}</p>
+            <p class="mt-0.5 text-[11px] text-gray-500">{{ summary.sold_products }} / {{ summary.products }} {{ t.products }}</p>
+        </div>
+        <div class="rounded-xl border border-gray-200 bg-white p-3 shadow-sm">
+            <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500">{{ t.return_order }}</p>
+            <p class="mt-1 text-xl font-semibold text-red-700">{{ summary.returned_qty|number_format }}</p>
+            <p class="mt-0.5 text-[11px] text-gray-500">{{ t.balance }}: {{ summary.final_qty|number_format }}</p>
+        </div>
+        <div class="rounded-xl border border-gray-200 bg-white p-3 shadow-sm">
+            <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500">{{ t.total_amount }}</p>
+            <p data-testid="sold-amount" class="mt-1 text-xl font-semibold text-gray-900">{{ currency }} {{ summary.total_amount|number_format(2) }}</p>
+            <p class="mt-0.5 text-[11px] text-gray-500">{{ t.unit_price }} · {{ t.retail_sales }}</p>
+        </div>
+        <div class="rounded-xl border border-gray-200 bg-white p-3 shadow-sm">
+            <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500">{{ t.grand_total }}</p>
+            <p data-testid="sold-sales-total" class="mt-1 text-xl font-semibold text-gray-900">{{ currency }} {{ summary.sales_total|number_format(2) }}</p>
+            <p class="mt-0.5 text-[11px] text-gray-500">{{ summary.invoices }} {{ t.invoice }}</p>
+        </div>
+    </div>
+
+    <section class="flex min-h-[200px] flex-1 flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div class="flex items-center justify-between gap-2 border-b border-gray-200 px-3 py-2">
+            <h2 class="text-sm font-semibold text-gray-900">{{ t.sold_by_products }}</h2>
+            <span class="text-[11px] text-gray-500" x-text="rows.length"></span>
+        </div>
+        <div class="min-h-0 flex-1 overflow-auto">
+            <table class="w-full text-sm">
+                <thead class="sticky top-0 z-10 bg-gray-50 text-[11px] uppercase tracking-wide text-gray-500">
+                    <tr>
+                        <th class="px-2.5 py-2 text-start font-semibold">{{ t.product_name }}</th>
+                        <th class="px-2.5 py-2 text-end font-semibold">{{ t.opening }}</th>
+                        <th class="px-2.5 py-2 text-end font-semibold">{{ t.qty }} {{ t.sold }}</th>
+                        <th class="px-2.5 py-2 text-end font-semibold">{{ t.return_order }}</th>
+                        <th class="px-2.5 py-2 text-end font-semibold">{{ t.balance }}</th>
+                        <th class="px-2.5 py-2 text-end font-semibold">{{ t.closing }}</th>
+                        <th class="px-2.5 py-2 text-end font-semibold">{{ t.unit_price }}</th>
+                        <th class="px-2.5 py-2 text-end font-semibold">{{ t.total_amount }}</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    <template x-for="(row, i) in rows" :key="'p' + i">
+                        <tr data-testid="sold-row">
+                            <td class="px-2.5 py-2">
+                                <span class="whitespace-nowrap font-medium text-gray-900" x-text="row.name"></span>
+                                <span class="ms-1 font-mono text-[11px] text-gray-400" x-text="row.code"></span>
+                                <span x-show="row.status === 'not_sold'" class="ms-1 rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold text-gray-500" x-text="intro.notSold"></span>
+                            </td>
+                            <td class="px-2.5 py-2 text-end text-gray-700" x-text="row.opening"></td>
+                            <td class="px-2.5 py-2 text-end text-gray-700" x-text="row.sold_qty"></td>
+                            <td class="px-2.5 py-2 text-end text-gray-700" x-text="row.returned_qty"></td>
+                            <td class="px-2.5 py-2 text-end font-medium" :class="row.final_qty > 0 ? 'text-gray-900' : 'text-gray-400'" x-text="row.final_qty"></td>
+                            <td class="px-2.5 py-2 text-end text-gray-700" x-text="row.closing"></td>
+                            <td class="whitespace-nowrap px-2.5 py-2 text-end text-gray-700" x-text="money(row.unit_price)"></td>
+                            <td class="whitespace-nowrap px-2.5 py-2 text-end font-medium text-gray-900" x-text="money(row.total_amount)"></td>
+                        </tr>
+                    </template>
+                    <tr x-show="!loading && rows.length === 0">
+                        <td colspan="8" class="px-3 py-6 text-center text-sm text-gray-400" x-text="intro.noMatch"></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 border-t border-gray-200 bg-white px-3 py-2 text-xs">
+            <span class="text-gray-500">{{ t.total }}</span>
+            <span class="flex flex-wrap items-center gap-3 font-semibold text-gray-900">
+                <span x-text="qtySummary.sold_qty"></span>
+                <span x-text="qtySummary.returned_qty"></span>
+                <span x-text="qtySummary.final_qty"></span>
+                <span x-text="money(qtySummary.total_amount)"></span>
+            </span>
+        </div>
+    </section>
+</div>
+{% endblock %}

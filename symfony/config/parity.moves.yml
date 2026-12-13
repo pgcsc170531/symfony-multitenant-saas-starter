@@ -115,6 +115,13 @@ moves:
   'pnl/pnl_report_json': '/api/pnl/report'
   'pnl/pnl_graph_json': '/api/pnl/graph'
   'pnl/exportpnlreport': '/api/pnl/export'
+  # F3.2: the three sales reports. Same screens, one endpoint and one workbook each.
+  'reports/sales_report': '/reports/sales_report'
+  'reports/sales_report_json': '/api/reports/sales'
+  'reports/retail_sales': '/reports/retail_sales'
+  'reports/retail_sales_json': '/api/reports/retail-sales'
+  'reports/sold_by_products': '/reports/sold_by_products'
+  'reports/sold_by_products_json': '/api/reports/sold-by-products'
   # P3a: the sale WRITE moved; the till screen itself is still CI3's.
   'pos/insertsale': '/api/pos/sale'
   # P3c/P3d: the daily report is Symfony's — compiled from the same snapshot and
