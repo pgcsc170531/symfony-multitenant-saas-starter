@@ -42,6 +42,11 @@ services:
             $legacyRoot: '%env(default::SP_LEGACY_ROOT)%'
             $overrideDir: '%env(default::SP_LOGO_DIR)%'
 
+    # Branch report transport (docs/online/BRANCH_NETWORK.md): curl_multi, so four
+    # branches answer in roughly one timeout. Tests inject a fake implementation.
+    App\Branch\BranchTransport:
+        alias: App\Branch\CurlBranchTransport
+
     # Migration tooling: reads the CI3 source through a read-only mount.
     # Never used at request time.
     App\Command\I18nImportCommand:

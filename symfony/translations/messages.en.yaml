@@ -279,6 +279,7 @@ err_unknown: 'The action did not complete. Try again; if it repeats, tell suppor
 err_unreachable: 'The server could not be reached, so nothing was saved. Check your internet connection and try again.'
 exp_date: 'Expiry Date'
 expected_qty: 'Expected Qty'
+excluded_from_total: 'Excluded from the total (another currency):'
 expense_details: 'Expense Details'
 expense_order: 'Expense Order'
 expenses: Expenses

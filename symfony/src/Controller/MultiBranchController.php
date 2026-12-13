@@ -44,6 +44,7 @@ final class MultiBranchController extends AbstractController
         'product_name', 'product_code', 'opening', 'closing', 'sold_qty',
         'price', 'total', 'grand_total', 'branches_unreachable',
         'no_match_found', 'print', 'total_sales', 'lines', 'unavailable',
+        'excluded_from_total',
     ];
 
     public function __construct(
@@ -72,7 +73,8 @@ final class MultiBranchController extends AbstractController
 
         $token = $this->csrf->token($request);
         [$from, $to] = $this->range($request);
-        $branch = $this->branch($request);
+        $branches = $this->report->branches();
+        $branch = $this->branch($request, $branches);
 
         $report = $this->report->report($from, $to, $branch);
 
@@ -88,11 +90,12 @@ final class MultiBranchController extends AbstractController
             'from' => $from,
             'to' => $to,
             'branch' => $branch,
-            'branches' => $this->report->branches(),
+            'branches' => $branches,
             'branch_rows' => $report['branches'],
             'rows' => $report['rows'],
             'summary' => $report['summary'],
             'unavailable' => $report['unavailable'],
+            'excluded' => $report['excluded'],
         ]);
 
         return $this->csrf->attach($response, $token);
@@ -110,7 +113,8 @@ final class MultiBranchController extends AbstractController
         }
 
         [$from, $to] = $this->range($request);
-        $branch = $this->branch($request);
+        $branches = $this->report->branches();
+        $branch = $this->branch($request, $branches);
 
         $report = $this->report->report($from, $to, $branch);
 
@@ -150,11 +154,11 @@ final class MultiBranchController extends AbstractController
         return [$from, $to];
     }
 
-    /** A known branch suffix, or null for every branch. */
-    private function branch(Request $request): ?string
+    /** A known branch key, or null for every branch. */
+    private function branch(Request $request, array $branches): ?string
     {
         $raw = trim((string) ($request->query->get('branch_id') ?? ''));
 
-        return isset(MultiBranchRepository::BRANCHES[$raw]) ? $raw : null;
+        return isset($branches[$raw]) ? $raw : null;
     }
 }

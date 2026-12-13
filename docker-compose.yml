@@ -119,6 +119,10 @@ services:
       # Read-only view of the CI3 source, used ONLY by migration tooling
       # (app:i18n:import, app:parity:scan). Nothing serves a request from it.
       SP_LEGACY_ROOT: /legacy
+      # php -S is single-process by default. The branch report calls other tenant
+      # hosts on this same dev server, so it needs more than one worker or the
+      # request deadlocks waiting for itself.
+      PHP_CLI_SERVER_WORKERS: ${SP_SERVER_WORKERS:-4}
     volumes:
       - ./symfony:/app
       - ./:/legacy:ro

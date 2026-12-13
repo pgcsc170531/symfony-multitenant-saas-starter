@@ -484,8 +484,18 @@ CREATE TABLE IF NOT EXISTS `tenant_links` (
   `approved_datetime`  DATETIME NULL,
   `created_datetime`   DATETIME NOT NULL,
   `updated_datetime`   DATETIME NULL,
+  -- Branch API (docs/online/BRANCH_NETWORK.md).  A group link (grade='group')
+  -- carries report:read; a network link (grade='network') is documents-only.
+  `api_base_url`       VARCHAR(255) NULL,
+  `api_token_cipher`   VARCHAR(255) NULL,   -- AES-256-GCM, key from APP_SECRET
+  `api_token_hash`     CHAR(64) NULL,       -- sha256, the branch-side lookup
+  `api_token_rotated_at` DATETIME NULL,
+  `api_scopes`         VARCHAR(255) NOT NULL DEFAULT 'report:read,documents:read,status:read',
+  `last_ok_at`         DATETIME NULL,
+  `last_error`         VARCHAR(255) NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_link_pair` (`supplier_tenant_id`, `buyer_tenant_id`),
+  UNIQUE KEY `uq_api_token_hash` (`api_token_hash`),
   KEY `ix_buyer_status` (`buyer_tenant_id`, `status`),
   KEY `ix_supplier_status` (`supplier_tenant_id`, `status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

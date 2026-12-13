@@ -335,6 +335,8 @@ ci3:
 symfony:
   - /
   - /_session
+  - /api/branch/v1/ping
+  - /api/branch/v1/report
   - /api/business-profile
   - /api/customers
   - /api/customers

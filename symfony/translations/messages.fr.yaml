@@ -279,6 +279,7 @@ err_unknown: 'L’action n’a pas abouti. Réessayez, et si cela se répète in
 err_unreachable: 'Le serveur est injoignable, donc rien n’a été enregistré. Vérifiez votre connexion Internet puis réessayez.'
 exp_date: "Date d'expiration"
 expected_qty: 'Qté attendue'
+excluded_from_total: 'Exclu du total (autre devise) :'
 expense_details: 'Détail des dépenses'
 expense_order: 'Bon de dépense'
 expenses: Dépenses

@@ -126,8 +126,10 @@ connection to read from.
 
 **Production replaces that connection with a GET API.** `docs/online/BRANCH_NETWORK.md` specifies a
 branch tenant exposing `GET /api/branch/v1/report` and `GET /api/branch/v1/documents`, authenticated by a
-per-link token held in the registry. The F3.4 shape, the screen and `StockWalk` stay; only the transport
-changes, behind a `BranchSource` interface (`DbBranchSource` becomes a dev-only adapter).
+per-link token held in the registry. **B0/B1 are built (2026-12-13):** `BranchDirectory` reads the active
+group links, `ApiBranchSource` pulls the report, the branch side answers through `BranchApiController`,
+and `SP_BRANCH_SOURCE=auto` switches to the API as soon as a link exists (`db` remains the dev fallback).
+The F3.4 shape, the screen and `StockWalk` stay.
 
 # 8. The landlord console
 

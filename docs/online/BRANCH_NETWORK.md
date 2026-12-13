@@ -1,6 +1,6 @@
 ---
 title: Branch network — branch tenants, the read API, and the supply chain
-status: PROPOSAL — decisions from the 2026-12-13 review incorporated
+status: PROPOSAL — B0 (seam) and B1 (branch report API) built 2026-12-13; B2–B5 proposed
 author: design conversation, 2026-12-13
 audience: product owner + engineering
 related:
@@ -129,7 +129,7 @@ credentials for every tenant on one server.
 
 ## 4.1 Two ways a link is born — and what each one may do
 
-| | **Group link** (`link_kind='group'`) | **Supply link** (`link_kind='supply'`) |
+| | **Group link** (`grade='group'`) | **Supply link** (`grade='network'`) |
 |---|---|---|
 | Born from | The **branch capability** (plan feature `branches`): the tenant creates a child tenant under it | A **free request** one tenant sends and the other **accepts** |
 | Creates tenants? | Yes — the child branch tenant (its own DB, owner login) | No |
@@ -137,7 +137,7 @@ credentials for every tenant on one server.
 | Multi-branch report | **Yes** — the report is about the group's branches | **No** — a trading partner is not entitled to the other's financials |
 | Transfers | **Yes**, inside the group | **Yes**, once accepted |
 | Supply (goods → PO) | **Yes**, inside the group | **Yes**, once accepted |
-| Registry row | `tenant_links.link_kind = 'group'` | `tenant_links.link_kind = 'supply'` |
+| Registry row | `tenant_links.grade = 'group'` | `tenant_links.grade = 'network'` |
 
 The practical consequence the owner asked for: a tenant that pays for/has the **branch capability** never sees a
 "request a link" step for its own branches — creating the branch is the activation. A tenant without it can
@@ -314,36 +314,40 @@ a branch.
 `INTER_TENANT_TRADE` fields (`match_mode`, `price_source`, `credit_limit`, …) stay.
 
 ```sql
--- name for discussion; exact migration numbering comes with the build
+-- Built 2026-12-13: sql/landlord_schema.sql + landlord_002_branch_api.sql.
+-- `grade` already existed from S11: 'group' = branch/group link,
+-- 'network' = the free supply link. No second kind column was added.
 ALTER TABLE tenant_links
-  ADD COLUMN link_kind        ENUM('group','supply') NOT NULL DEFAULT 'supply',
   ADD COLUMN api_base_url     VARCHAR(255) NULL,
-  ADD COLUMN api_token_cipher VARBINARY(512) NULL,   -- encrypted with APP_SECRET
+  ADD COLUMN api_token_cipher VARCHAR(255) NULL,   -- AES-256-GCM, key from APP_SECRET
+  ADD COLUMN api_token_hash   CHAR(64) NULL,       -- sha256, the branch-side lookup (unique)
   ADD COLUMN api_token_rotated_at DATETIME NULL,
   ADD COLUMN api_scopes       VARCHAR(255) NOT NULL DEFAULT 'report:read,documents:read,status:read',
   ADD COLUMN last_ok_at       DATETIME NULL,
   ADD COLUMN last_error       VARCHAR(255) NULL;
 ```
 
-- `link_kind='group'` is the branch-capability relationship: it enables the multi-branch report and
+- `grade='group'` is the branch-capability relationship: it enables the multi-branch report and
   documents.
-- `link_kind='supply'` is the free request/accept trading relationship: documents only, **no report**.
+- `grade='network'` is the free request/accept trading relationship: documents only, **no report**.
 - The branch capability itself is the plan feature `branches` (§4.1); a supply link is never gated by it.
 - Scopes follow the kind: a group link gets `report:read,documents:read,status:read`; a supply link gets
   `documents:read,status:read` only. A branch refuses a scope its link was not granted.
-- A branch link is created when the branch tenant is created under the parent (Q2).
-- **The parent's UI**: Settings → Branches (list, status, URL, test connection, rotate token, remove).
+- A branch link is created when the branch tenant is created under the parent (Q2). Until the B2 screen
+  exists, the operator command is `bin/console app:branch:link <parent> <branch> --url=…`.
+- **The parent's UI** (B2): Settings → Branches (list, status, URL, test connection, rotate token, remove).
 - **The landlord console** sees link statuses only — never a tenant's numbers (isolation matrix).
 
-Token lifecycle:
+Token lifecycle (as built):
 
-1. Created with the link, 32 random bytes, stored **encrypted** in the registry (both sides read the same
-   row; neither stores it in code or in `database.php`).
+1. Created with the link, 32 random bytes. Only the **hash** is used for lookup; a reversible **cipher**
+   (AES-256-GCM, key derived from `APP_SECRET`) is stored for the parent to send. Neither token nor key
+   lives in code or `database.php`.
 2. Scope-limited: reports and documents only.
-3. The branch validates the token against the link row and resolves **its own tenant** from it. A caller
-   cannot name a tenant key; the token *is* the tenant (prevents cross-tenant reads).
-4. Rotation: new token, both sides switch at the same read, previous valid for 24 h.
-5. Every call is audited (`link_id`, route, status, duration) — not the payload.
+3. The branch validates the hash against a link whose `buyer_tenant_id` is **its own** tenant and whose
+   status is `active`. The caller cannot name a tenant key; the token *is* the tenant.
+4. Rotation replaces both hash and cipher, so the old token stops working immediately.
+5. `last_ok_at`/`last_error` are reserved for the B2 screen; no payload is ever logged.
 
 Hardening:
 
@@ -430,14 +434,40 @@ status.
 This is deliberately a swap behind one interface, so the screen that shipped in F3.4 does not get a second
 rewrite later.
 
+## 9.1 What shipped in B0/B1 (2026-12-13)
+
+| Piece | Where |
+|---|---|
+| Branch DTO, directory, sources | `src/Branch/{Branch,BranchDirectory,DbBranchSource,ApiBranchSource,BranchReportReader}.php` |
+| Transport | `BranchTransport` + `CurlBranchTransport` (curl_multi, 4 s, no redirects, TLS on) |
+| Branch API | `src/Controller/BranchApiController.php` — `GET /api/branch/v1/ping`, `GET /api/branch/v1/report` |
+| Auth | `src/Branch/BranchTokenAuth.php` + `src/Security/LinkToken.php` (sha256 lookup, AES-GCM copy) |
+| Feature helper | `src/Tenancy/PlanFeatures.php` (`has('branches')`; UI wiring is B2) |
+| Registry | `sql/landlord_schema.sql`, `sql/landlord_migrations/landlord_002_branch_api.sql`, grant in `docker/initdb/05-grants.sh` |
+| Operator tool | `bin/console app:branch:link <parent> <branch> --url=… [--grade=group|network] [--rotate] [--show-token]` |
+| Aggregator | `MultiBranchRepository` keeps the F3.4 row shape; adds `excluded[]` for currency mismatches |
+
+Runtime switches:
+
+- `SP_BRANCH_SOURCE` — unset/`auto`: API as soon as one active `grade='group'` link exists, otherwise the
+  dev DB adapter. `db`/`api` force one. The existing demo has no links, so it keeps the four legacy
+  branches.
+- Development only: `PHP_CLI_SERVER_WORKERS` is set in `docker-compose.yml` because `php -S` is
+  single-process and would deadlock calling its own tenant host.
+
+Evidence: with `demo → acme` and `acme → demo` links, acme pulled demo over HTTPS-style GET and got
+**opening 100, closing 96, 5 sold, ₦7,500**; a corrupted hash produced `token rejected`; a dead port
+produced `unreachable`; GHS on the branch produced `excluded (GHS)` and a zero total. Links and changed
+settings were removed afterwards. PHPUnit: 29 tests (LinkToken + the API contract).
+
 ---
 
 # 10. Phases (additive, each gated on approval)
 
 | Phase | Delivers | Touches |
 |---|---|---|
-| **B0 — seam** | `BranchSource` interface, `BranchDirectory` reading registry, `DbBranchSource` wrapping today's code, feature flag | Symfony only; behaviour unchanged |
-| **B1 — report API** | Branch-side `ping` + `report` endpoints, token validation, `ApiBranchSource`, unavailable/currency handling, contract tests | New branch API controller; no UI change |
+| **B0 — seam** | `BranchSource` interface, `BranchDirectory` reading registry, `DbBranchSource` wrapping today's code, feature flag | **Built 2026-12-13** |
+| **B1 — report API** | Branch-side `ping` + `report` endpoints, token validation, `ApiBranchSource`, unavailable/currency handling, contract tests | **Built 2026-12-13** |
 | **B2 — directory UI** | Settings → Branches (status, URL, test, rotate) behind the `branches` plan feature; branch creation under a parent; free supply-link request/accept screen; landlord oversight | Permission, i18n, manual |
 | **B3 — transfers** | Transfer tables, dispatch/receiver-confirm/cancel, `branch:pull` + status polling, transfer view (items + unit-cost amount), movement log source column | Migrations, screens, manual |
 | **B4 — supply** | Supply sale, supply payload, buyer PO auto-created, receive → ledger, payment confirmed later, outbox + retries | Migrations, POS, PO screens |
@@ -586,7 +616,7 @@ sequenceDiagram
 
 - [x] Q1–Q9 answered and recorded (§11.1).
 - [ ] Q10–Q15 answered (§11.2).
-- [ ] The report contract (§6.1) agreed, including money-as-string and currency handling.
+- [x] The report contract (§6.1) implemented and contract-tested.
 - [ ] The document contract (§6.2) agreed for transfers (**B3**) and supply (**B4**).
-- [ ] Token storage/rotation approved (§7).
-- [ ] Phases B0–B5 approved, with B0/B1 as the first implementation slice.
+- [x] Token storage/rotation implemented (§7).
+- [x] B0/B1 built; B2–B5 remain (§10).
