@@ -99,6 +99,10 @@ cash_at_hand: 'Total espèces en caisse'
 cash_flow: 'Remboursements / Flux de trésorerie'
 cashier_accountability: 'Responsabilité des caissiers'
 category: Catégorie
+ch_carry: 'Solde reporté'
+ch_customer_not_found: "Ce client n'existe plus."
+ch_how_balance: 'Détail du solde'
+ch_invoice_payment: 'Paiement sur vente'
 change_customer: Changer
 change_password: 'Changer le mot de passe'
 checked_by_audit: "Vérifié par l'audit"
@@ -165,6 +169,7 @@ customer_history: 'Historique du client'
 customer_mobile: 'Mobile du client'
 customer_name: 'Nom du client'
 customer_report: 'Rapport client'
+customer_statement: 'Relevé client'
 customer_unpaid_receipt: 'Reçu impayé du client'
 customers: Clients
 customers_balance_report: 'Rapport des soldes clients'
@@ -690,6 +695,7 @@ print_purchase_order: 'Imprimer le bon de commande'
 print_return_order_receipt: 'Imprimer le reçu de retour'
 print_sales_report: 'Imprimer le rapport de ventes'
 print_small_receipt: 'Imprimer un petit reçu'
+printed_on: 'Imprimé le'
 product_category: 'Catégorie de produit'
 product_code: 'Code produit'
 product_code_hint: "Scannez le code-barres imprimé sur le produit, ou saisissez-le. C'est le numéro que la caisse recherche : il doit correspondre à l'emballage."

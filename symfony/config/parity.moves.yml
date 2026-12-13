@@ -77,6 +77,16 @@ moves:
   'debit/repayment_list': '/debit/repayment_list'
   'debit/make_payment': '/debit/make_payment'
   'debit/index': '/debit'
+  # F2.2: the customer statement and its three tabs. `debit_history` and
+  # `payment_history` were only ever redirects into a tab; `/customers/report` was
+  # the customers-with-balances list, which `/customers/view` already is.
+  'customers/customer_history': '/customers/customer_history'
+  'customers/debit_history': '/customers/debit_history'
+  'customers/payment_history': '/customers/payment_history'
+  'customers/report': '/customers/report'
+  'customers/history_sales_ajax': '/api/customers/{id}/history'
+  'customers/history_ledger_ajax': '/api/customers/{id}/ledger'
+  'customers/history_payments_ajax': '/api/customers/{id}/payments'
   'dashboard/index': '/dashboard'
   'customers/view': '/customers/view'
   # P3a: the sale WRITE moved; the till screen itself is still CI3's.

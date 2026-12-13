@@ -1,3 +1,239 @@
-{# F2.2 — Customer history and statement · /customers/customer_history · legacy view: customer_history.php #}
-{# STATUS: scaffold only. Extend layout.html.twig, render the first page in Twig,
-   then wire the Alpine component in assets/js/pages/customer-history.js. #}
+{% extends 'layout.html.twig' %}
+
+{#
+  Customer statement — port of `customer_statement.php`.
+
+  The header (who, what they owe, how that figure is reached) is server-rendered
+  from the same ledger rule as every other screen. The three tabs are loaded from
+  the JSON endpoints the legacy used, so switching tabs or paging never reloads the
+  page.
+
+  The balance is never re-derived here: `summary.balance` comes from
+  LedgerRepository::balance(), and the breakdown under it is the four parts of that
+  one formula.
+#}
+{% block content %}
+<div class="w-full" x-data="customerHistory({{ {
+        custId: customer.id,
+        tab: tab,
+        perPage: per_page,
+        currency: currency,
+        strings: {
+            debit: t.debit,
+            credit: t.credit,
+            sales: t.sales,
+            ledger: t.ledger,
+            payments: t.payments,
+            sale: t.sales,
+            return: t.return_order,
+            payment: t.payment,
+            deduction: t.deposit,
+            invoice: t.ch_invoice_payment,
+            noMatch: t.no_match_found,
+            error: t.ch_customer_not_found
+        }
+     }|json_encode|e('html_attr') }})">
+
+    <div class="mb-6 flex flex-wrap items-start justify-between gap-3">
+        <div>
+            <p class="text-xs font-semibold uppercase tracking-widest text-gray-400">{{ tenant.name }}</p>
+            <h1 class="mt-1 text-2xl font-semibold text-gray-900">{{ customer.fullname }}</h1>
+            {% if customer.mobile %}<p class="mt-1 text-sm text-gray-500">{{ t.mobile }}: {{ customer.mobile }}</p>{% endif %}
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            <a href="/customers/print_statement?cust_id={{ customer.id }}" target="_blank" rel="noopener"
+               class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 px-4 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                {{ t.print }}
+            </a>
+            {% if can_receive %}
+                <a href="/debit/receive_payment?customer_id={{ customer.id }}"
+                   class="inline-flex min-h-[44px] items-center rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-dark">
+                    {{ t.receive_payment }}
+                </a>
+            {% endif %}
+            <a href="/customers/view"
+               class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 px-4 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                {{ t.back }}
+            </a>
+        </div>
+    </div>
+
+    {# ---- the balance and how it is reached ------------------------------- #}
+    <div class="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:col-span-2 lg:col-span-1">
+            <p class="text-xs font-semibold uppercase tracking-wide text-gray-500">{{ t.outstanding_balance }}</p>
+            <p data-testid="statement-balance" class="mt-1 text-2xl font-semibold {{ summary.balance > 0 ? 'text-amber-700' : (summary.balance < 0 ? 'text-emerald-700' : 'text-gray-900') }}">
+                {{ currency }} {{ summary.balance|number_format(2) }}
+            </p>
+            <p class="mt-1 text-xs text-gray-500">
+                {% if summary.balance > 0 %}{{ t.balance_owes }}
+                {% elseif summary.balance < 0 %}{{ t.balance_in_credit }}
+                {% else %}{{ t.account_settled }}{% endif %}
+            </p>
+        </div>
+
+        <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+            <p class="text-xs font-semibold uppercase tracking-wide text-gray-500">{{ t.grand_total }}</p>
+            <p class="mt-1 text-lg font-semibold text-gray-900">{{ currency }} {{ summary.sales.grandtotal|number_format(2) }}</p>
+            <p class="mt-1 text-xs text-gray-500">{{ t.paid_amt }}: {{ currency }} {{ summary.sales.paid|number_format(2) }}</p>
+        </div>
+
+        <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+            <p class="text-xs font-semibold uppercase tracking-wide text-gray-500">{{ t.unpaid_amount }}</p>
+            <p class="mt-1 text-lg font-semibold text-gray-900">{{ currency }} {{ summary.outstanding_on_sales|number_format(2) }}</p>
+            <p class="mt-1 text-xs text-gray-500">{{ t.sub_total }}: {{ currency }} {{ summary.sales.subtotal|number_format(2) }}</p>
+        </div>
+
+        <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+            <p class="text-xs font-semibold uppercase tracking-wide text-gray-500">{{ t.ch_how_balance }}</p>
+            <dl class="mt-1 space-y-0.5 text-xs text-gray-600">
+                <div class="flex justify-between gap-2"><dt>{{ t.ch_carry }}</dt><dd>{{ currency }} {{ summary.formula.carry|number_format(2) }}</dd></div>
+                <div class="flex justify-between gap-2"><dt>{{ t.sales }}</dt><dd>{{ currency }} {{ summary.formula.orders|number_format(2) }}</dd></div>
+                <div class="flex justify-between gap-2"><dt>{{ t.debit }} +</dt><dd>{{ currency }} {{ summary.formula.debits|number_format(2) }}</dd></div>
+                <div class="flex justify-between gap-2"><dt>{{ t.credit }} −</dt><dd>{{ currency }} {{ summary.formula.credits|number_format(2) }}</dd></div>
+            </dl>
+        </div>
+    </div>
+
+    {# ---- tabs ------------------------------------------------------------ #}
+    <div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div class="flex flex-wrap items-center gap-1 border-b border-gray-200 px-3 pt-2">
+            <template x-for="name in ['sales', 'ledger', 'payments']" :key="name">
+                <button type="button" @click="setTab(name)"
+                        class="min-h-[44px] rounded-t-lg px-4 text-sm font-medium"
+                        :class="tab === name ? 'border-b-2 border-accent text-gray-900' : 'text-gray-500 hover:text-gray-800'"
+                        x-text="label(name)"></button>
+            </template>
+
+            <button type="button" @click="load()" :disabled="loading"
+                    class="ms-auto inline-flex min-h-[36px] items-center gap-1 rounded-md px-3 text-xs text-gray-500 hover:bg-gray-50 hover:text-gray-800">
+                <span x-show="!loading">⟳</span><span x-show="loading" x-cloak>…</span>
+            </button>
+        </div>
+
+        <p x-show="error" x-cloak data-testid="statement-error"
+           class="m-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" x-text="error"></p>
+
+        <div class="overflow-x-auto">
+            {# ---- sales #}
+            <table x-show="tab === 'sales'" class="min-w-[760px] w-full divide-y divide-gray-200 text-sm">
+                <thead class="bg-gray-50 text-start">
+                    <tr>
+                        <th class="px-4 py-3 text-start font-medium text-gray-600">{{ t.date_time }}</th>
+                        <th class="px-4 py-3 text-start font-medium text-gray-600">{{ t.sale_id }}</th>
+                        <th class="px-4 py-3 text-start font-medium text-gray-600">{{ t.type }}</th>
+                        <th class="px-4 py-3 text-start font-medium text-gray-600">{{ t.products }}</th>
+                        <th class="px-4 py-3 text-end font-medium text-gray-600">{{ t.total_quantity }}</th>
+                        <th class="px-4 py-3 text-end font-medium text-gray-600">{{ t.sub_total }}</th>
+                        <th class="px-4 py-3 text-end font-medium text-gray-600">{{ t.paid_amt }}</th>
+                        <th class="px-4 py-3 text-end font-medium text-gray-600">{{ t.unpaid_amount }}</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    {# All three tables share the `rows` array (only the active tab is
+                       visible), so the key must not depend on a field one tab has and
+                       the others do not — `row.id` on a ledger row is undefined, which
+                       made Alpine see duplicate keys. #}
+                    <template x-for="(row, i) in rows" :key="'s' + i">
+                        <tr data-testid="sales-row">
+                            <td class="px-4 py-3 text-gray-700" x-text="row.datetime"></td>
+                            <td class="px-4 py-3 font-medium text-gray-900" x-text="'#' + row.id"></td>
+                            <td class="px-4 py-3">
+                                <span class="rounded px-2 py-0.5 text-xs font-semibold"
+                                      :class="row.type === 'sale' ? 'bg-gray-100 text-gray-700' : 'bg-red-50 text-red-700'"
+                                      x-text="row.type === 'sale' ? intro.sale : intro.return"></span>
+                            </td>
+                            <td class="px-4 py-3 text-gray-600">
+                                <span x-text="itemsText(row)"></span>
+                            </td>
+                            <td class="px-4 py-3 text-end text-gray-700" x-text="row.total_items"></td>
+                            <td class="px-4 py-3 text-end text-gray-700" x-text="money(row.subtotal)"></td>
+                            <td class="px-4 py-3 text-end text-gray-700" x-text="money(row.paid)"></td>
+                            <td class="px-4 py-3 text-end font-medium" :class="row.unpaid > 0 ? 'text-amber-700' : 'text-gray-700'" x-text="money(row.unpaid)"></td>
+                        </tr>
+                    </template>
+                </tbody>
+            </table>
+
+            {# ---- ledger #}
+            <table x-show="tab === 'ledger'" x-cloak class="min-w-[680px] w-full divide-y divide-gray-200 text-sm">
+                <thead class="bg-gray-50 text-start">
+                    <tr>
+                        <th class="px-4 py-3 text-start font-medium text-gray-600">{{ t.date_time }}</th>
+                        <th class="px-4 py-3 text-start font-medium text-gray-600">{{ t.description }}</th>
+                        <th class="px-4 py-3 text-end font-medium text-gray-600">{{ t.debit }}</th>
+                        <th class="px-4 py-3 text-end font-medium text-gray-600">{{ t.credit }}</th>
+                        <th class="px-4 py-3 text-end font-medium text-gray-600">{{ t.balance }}</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    <template x-for="(row, i) in rows" :key="'l' + i">
+                        <tr data-testid="ledger-row">
+                            <td class="px-4 py-3 text-gray-700" x-text="row.datetime"></td>
+                            <td class="px-4 py-3 text-gray-700">
+                                <a x-show="row.link" :href="row.link" target="_blank" rel="noopener" class="text-accent hover:underline" x-text="row.desc"></a>
+                                <span x-show="!row.link" x-text="row.desc"></span>
+                            </td>
+                            <td class="px-4 py-3 text-end text-gray-700" x-text="row.type === 'debit' ? money(row.amount) : ''"></td>
+                            <td class="px-4 py-3 text-end text-gray-700" x-text="row.type === 'credit' ? money(row.amount) : ''"></td>
+                            <td class="px-4 py-3 text-end font-medium" :class="row.balance > 0 ? 'text-amber-700' : (row.balance < 0 ? 'text-emerald-700' : 'text-gray-700')" x-text="money(row.balance)"></td>
+                        </tr>
+                    </template>
+                </tbody>
+            </table>
+
+            {# ---- payments #}
+            <table x-show="tab === 'payments'" x-cloak class="min-w-[680px] w-full divide-y divide-gray-200 text-sm">
+                <thead class="bg-gray-50 text-start">
+                    <tr>
+                        <th class="px-4 py-3 text-start font-medium text-gray-600">{{ t.date_time }}</th>
+                        <th class="px-4 py-3 text-start font-medium text-gray-600">{{ t.received_by }}</th>
+                        <th class="px-4 py-3 text-start font-medium text-gray-600">{{ t.payment_method }}</th>
+                        <th class="px-4 py-3 text-start font-medium text-gray-600">{{ t.type }}</th>
+                        <th class="px-4 py-3 text-end font-medium text-gray-600">{{ t.amount }}</th>
+                        <th class="px-4 py-3 text-end font-medium text-gray-600">{{ t.receipt }}</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    <template x-for="(row, i) in rows" :key="'p' + i">
+                        <tr data-testid="payment-row">
+                            <td class="px-4 py-3 text-gray-700" x-text="row.datetime"></td>
+                            <td class="px-4 py-3 text-gray-700" x-text="row.received_by || '—'"></td>
+                            <td class="px-4 py-3 text-gray-700" x-text="row.method || '—'"></td>
+                            <td class="px-4 py-3 text-gray-600">
+                                <span class="rounded bg-gray-100 px-2 py-0.5 text-xs" x-text="paymentType(row)"></span>
+                                <span class="ms-2 font-mono text-xs text-gray-400" x-text="row.ref || ''"></span>
+                            </td>
+                            <td class="px-4 py-3 text-end font-medium" :class="row.amount < 0 ? 'text-gray-500' : 'text-gray-900'" x-text="money(row.amount)"></td>
+                            <td class="px-4 py-3 text-end">
+                                <a x-show="row.type === 'ledger'" :href="'/debit/print_receipt?id=' + row.id" target="_blank" rel="noopener"
+                                   class="text-accent hover:underline">{{ t.print }}</a>
+                            </td>
+                        </tr>
+                    </template>
+                </tbody>
+                <tfoot x-show="tab === 'payments' && meta.total > 0" class="bg-gray-50">
+                    <tr>
+                        <td colspan="4" class="px-4 py-3 text-end font-semibold text-gray-700">{{ t.total }}</td>
+                        <td class="px-4 py-3 text-end font-bold text-gray-900" x-text="money(totalPaid)"></td>
+                        <td></td>
+                    </tr>
+                </tfoot>
+            </table>
+
+            <p x-show="!loading && rows.length === 0" x-cloak class="px-4 py-8 text-center text-gray-400" x-text="intro.noMatch"></p>
+        </div>
+
+        <div x-show="meta.total > 0" x-cloak class="flex flex-col items-center justify-between gap-2 border-t border-gray-200 px-4 py-3 text-sm text-gray-600 sm:flex-row">
+            <span x-text="showingText()"></span>
+            <div class="flex items-center gap-2">
+                <button type="button" @click="go(meta.page - 1)" :disabled="meta.page <= 1"
+                        class="rounded-md border border-gray-200 px-3 py-1.5 disabled:opacity-40">{{ t.previous }}</button>
+                <span x-text="'{{ t.page }} ' + meta.page + ' {{ t.of }} ' + meta.pages"></span>
+                <button type="button" @click="go(meta.page + 1)" :disabled="meta.page >= meta.pages"
+                        class="rounded-md border border-gray-200 px-3 py-1.5 disabled:opacity-40">{{ t.next }}</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

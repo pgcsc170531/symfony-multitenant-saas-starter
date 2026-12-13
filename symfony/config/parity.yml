@@ -8,21 +8,21 @@ ci3:
   auth/logout: retired
   billing/webhook: platform
   customers/addcustomer: screen
-  customers/customer_history: screen
-  customers/debit_history: screen
+  customers/customer_history: retired
+  customers/debit_history: retired
   customers/debit_payments: screen
   customers/deletecustomer: screen
   customers/edit_customer: screen
   customers/exportcustomer: screen
   customers/exportcustomerhistory: screen
   customers/exportsearchcustomer: screen
-  customers/history_ledger_ajax: screen
-  customers/history_payments_ajax: screen
-  customers/history_sales_ajax: screen
+  customers/history_ledger_ajax: retired
+  customers/history_payments_ajax: retired
+  customers/history_sales_ajax: retired
   customers/index: screen
   customers/insertcustomer: screen
-  customers/payment_history: screen
-  customers/report: screen
+  customers/payment_history: retired
+  customers/report: retired
   customers/searchcustomer: screen
   customers/updatecustomer: screen
   customers/view: retired
@@ -341,6 +341,10 @@ symfony:
   - '/api/customers/{id}'
   - '/api/customers/{id}'
   - '/api/customers/{id}/balance'
+  - '/api/customers/{id}/history'
+  - '/api/customers/{id}/ledger'
+  - '/api/customers/{id}/payments'
+  - '/api/customers/{id}/statement'
   - /api/dashboard
   - /api/dashboard/notifications
   - /api/debit/customers
@@ -417,6 +421,11 @@ symfony:
   - /auth/index
   - /auth/login
   - /auth/logout
+  - /customers/customer_history
+  - /customers/debit_history
+  - /customers/payment_history
+  - /customers/print_statement
+  - /customers/report
   - /customers/view
   - /dailyreport
   - /dailyreport/compile
@@ -555,6 +564,13 @@ moved:
   debit/repayment_list: /debit/repayment_list
   debit/make_payment: /debit/make_payment
   debit/index: /debit
+  customers/customer_history: /customers/customer_history
+  customers/debit_history: /customers/debit_history
+  customers/payment_history: /customers/payment_history
+  customers/report: /customers/report
+  customers/history_sales_ajax: '/api/customers/{id}/history'
+  customers/history_ledger_ajax: '/api/customers/{id}/ledger'
+  customers/history_payments_ajax: '/api/customers/{id}/payments'
   dashboard/index: /dashboard
   customers/view: /customers/view
   pos/insertsale: /api/pos/sale
