@@ -92,6 +92,7 @@ business_profile: 'ملف العمل'
 business_profile_prompt: 'أكمل ملف نشاطك التجاري لتخصيص النظام حسب حاجتك.'
 business_profile_saved: 'تم حفظ ملف النشاط التجاري.'
 business_type: 'نوع النشاط'
+breakdown: التفصيل
 cancel: إلغاء
 card_number: 'رقم البطاقة'
 cash: نقدي

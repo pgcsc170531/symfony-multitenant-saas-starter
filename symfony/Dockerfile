@@ -5,12 +5,16 @@
 # period; production will move to php-fpm + nginx once P6 lands.
 FROM php:8.2-cli
 
-# pdo_mysql is the only extension the port needs beyond the defaults.
-# `unzip` + `git` are for composer (it refuses to unpack without one of them).
+# pdo_mysql is what the screens need. `zip` and `gd` are for the Excel exports:
+# PhpSpreadsheet refuses to install without them (it requires ext-zip to write an
+# .xlsx and ext-gd to load one — F0.4). `unzip` + `git` are for composer (it
+# refuses to unpack without one of them).
 RUN apt-get update \
  && apt-get install -y --no-install-recommends unzip git \
- && rm -rf /var/lib/apt/lists/* \
- && docker-php-ext-install pdo_mysql
+      libzip-dev libpng-dev libjpeg62-turbo-dev libfreetype6-dev \
+ && docker-php-ext-configure gd --with-freetype --with-jpeg \
+ && docker-php-ext-install -j"$(nproc)" pdo_mysql zip gd \
+ && rm -rf /var/lib/apt/lists/*
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 

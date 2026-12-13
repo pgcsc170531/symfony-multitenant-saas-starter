@@ -256,6 +256,47 @@ final class CustomerRepository
         }
     }
 
+    /**
+     * EVERY customer matching the term — the export must not be the page the
+     * operator happens to be looking at (the legacy `exportCustomer` also took
+     * the whole table; here the search box finally counts for something).
+     *
+     * One grouped sub-query supplies the order count and the total spent, so the
+     * export is three statements' worth of work whatever the customer count. The
+     * legacy ran a query per customer.
+     *
+     * Ordered by name, like the legacy report: an export is read, not scrolled.
+     *
+     * @return array<int,array<string,mixed>> id, fullname, email, mobile, orders, spent
+     */
+    public function all(?string $term = null): array
+    {
+        [$where, $params] = $this->searchClause(trim((string) $term));
+
+        $sql = 'SELECT c.id, c.fullname, c.email, c.mobile,'
+            . ' COALESCE(o.orders, 0) AS orders, COALESCE(o.spent, 0) AS spent'
+            . ' FROM customers c'
+            . ' LEFT JOIN (SELECT customer_id, COUNT(*) AS orders, COALESCE(SUM(grandtotal), 0) AS spent'
+            . '   FROM orders GROUP BY customer_id) o ON o.customer_id = c.id'
+            . $where
+            . ' ORDER BY c.fullname ASC, c.id ASC';
+
+        try {
+            $rows = $this->db()->fetchAllAssociative($sql, $params);
+        } catch (\Throwable) {
+            return [];
+        }
+
+        return array_map(static fn (array $row): array => [
+            'id' => (int) $row['id'],
+            'fullname' => (string) $row['fullname'],
+            'email' => (string) ($row['email'] ?? ''),
+            'mobile' => (string) ($row['mobile'] ?? ''),
+            'orders' => (int) $row['orders'],
+            'spent' => (float) $row['spent'],
+        ], $rows);
+    }
+
     /** @return array{0:string,1:array<string,mixed>} */
     private function searchClause(string $term): array
     {

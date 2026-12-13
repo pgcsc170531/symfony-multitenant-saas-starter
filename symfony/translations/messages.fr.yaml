@@ -92,6 +92,7 @@ business_profile: "Profil de l'entreprise"
 business_profile_prompt: 'Complétez le profil de votre entreprise pour adapter le système à votre activité.'
 business_profile_saved: 'Profil commercial enregistré.'
 business_type: "Type d'activité"
+breakdown: Détail
 cancel: Annuler
 card_number: 'Numéro de carte'
 cash: Espèces

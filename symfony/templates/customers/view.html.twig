@@ -6,12 +6,20 @@
 
     <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h1 class="text-xl font-bold text-gray-900 sm:text-2xl">{{ t.customers }}</h1>
-        {% if can_add %}
-        <button type="button" @click="openAdd()"
-                class="inline-flex min-h-[44px] items-center rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-dark">
-            + {{ t.add_customer }}
-        </button>
-        {% endif %}
+        <div class="flex flex-wrap items-center gap-2">
+            {# The export follows the search box: whatever the list is showing is
+               what lands in the workbook (and it is never just the current page). #}
+            <a :href="exportUrl()" data-testid="customers-export"
+               class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50">
+                {{ t.export }}
+            </a>
+            {% if can_add %}
+            <button type="button" @click="openAdd()"
+                    class="inline-flex min-h-[44px] items-center rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-dark">
+                + {{ t.add_customer }}
+            </button>
+            {% endif %}
+        </div>
     </div>
 
     {# A plain GET form: searching works with JavaScript off, and Alpine takes over

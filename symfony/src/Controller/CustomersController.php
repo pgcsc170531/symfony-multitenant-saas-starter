@@ -11,6 +11,7 @@ use App\Security\Ci3SessionBridge;
 use App\Security\Permissions;
 use App\Security\SessionUser;
 use App\Domain\CustomerBalance;
+use App\Export\ExcelWriter;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -25,6 +26,11 @@ use Symfony\Component\Routing\Attribute\Route;
  * The three delete guards are ported verbatim from `Customers::_customer_delete_reason()`
  * because they protect real money: a customer whose account is not settled must not
  * disappear, and neither must one whose orders would be left pointing at nothing.
+ *
+ * F2.3 closed the screens out: the legacy entry points (`addCustomer`,
+ * `edit_customer`, `searchcustomer`, the `view/<offset>` pager) redirect into the
+ * one list screen, and the export is a real workbook (`ExcelWriter`) instead of a
+ * page of the table.
  */
 final class CustomersController extends AbstractController
 {
@@ -36,7 +42,9 @@ final class CustomersController extends AbstractController
         'customer_delete_is_default', 'customer_delete_outstanding',
         'customer_delete_in_credit', 'customer_delete_has_history',
         'delete_customer', 'update_customer', 'showing', 'entries', 'previous', 'next',
-        'page', 'of', 'required_field', 'invalid_email',
+        'page', 'of', 'required_field', 'invalid_email', 'export', 'loading',
+        'total_order', 'total_amount_spent', 'customer_report', 'export_to_excel',
+        'err_session', 'err_forbidden',
     ];
 
     public function __construct(
@@ -47,6 +55,8 @@ final class CustomersController extends AbstractController
         private readonly Permissions $permissions,
         private readonly Csrf $csrf,
         private readonly \App\Ui\LocaleOverride $locale,
+        private readonly ExcelWriter $excel,
+        private readonly \App\Ui\Translator $translator,
     ) {
     }
 
@@ -99,6 +109,109 @@ final class CustomersController extends AbstractController
         return $this->csrf->attach($response, $token);
     }
 
+    /* ------------------------------------------------- legacy entry points (F2.3) */
+
+    /**
+     * `Customers::addCustomer` was a page of its own. There is one customer screen
+     * now, and its editor is a dialog on it — so the old URL opens that dialog
+     * instead of 404ing in a menu somewhere.
+     */
+    #[Route('/customers/addcustomer', name: 'customers_addcustomer', methods: ['GET'])]
+    public function addScreen(Request $request): Response
+    {
+        $user = $this->session->user($request);
+
+        if ($user === null) {
+            return $this->redirect('/');
+        }
+
+        if (!$this->permissions->can($user, 'customers.add')) {
+            return $this->forbidden();
+        }
+
+        return $this->redirect('/customers/view?open=add');
+    }
+
+    /**
+     * `Customers::edit_customer?cust_id=` — same story. The query parameter is
+     * carried over, and `id` is accepted too because the newer links use it.
+     */
+    #[Route('/customers/edit_customer', name: 'customers_edit_customer', methods: ['GET'])]
+    #[Route('/customers/editcustomer', name: 'customers_editcustomer', methods: ['GET'])]
+    public function editScreen(Request $request): Response
+    {
+        $user = $this->session->user($request);
+
+        if ($user === null) {
+            return $this->redirect('/');
+        }
+
+        if (!$this->permissions->can($user, 'customers.edit')) {
+            return $this->forbidden();
+        }
+
+        $id = (int) ($request->query->get('cust_id') ?? $request->query->get('id') ?? 0);
+
+        if ($id <= 0) {
+            return $this->redirect('/customers/view');
+        }
+
+        return $this->redirect('/customers/view?open=edit&id=' . $id);
+    }
+
+    /**
+     * `Customers::searchcustomer` searched three separate fields (name, email,
+     * mobile). The list has one box that matches all three, so the old form's
+     * term — whichever field it was typed into — becomes that box.
+     */
+    #[Route('/customers/searchcustomer', name: 'customers_searchcustomer', methods: ['GET'])]
+    public function searchScreen(Request $request): Response
+    {
+        $user = $this->session->user($request);
+
+        if ($user === null) {
+            return $this->redirect('/');
+        }
+
+        if (!$this->permissions->can($user, 'customers.view')) {
+            return $this->forbidden();
+        }
+
+        foreach (['name', 'email', 'mobile', 'q'] as $field) {
+            $term = trim((string) $request->query->get($field, ''));
+
+            if ($term !== '') {
+                return $this->redirect('/customers/view?q=' . rawurlencode($term));
+            }
+        }
+
+        return $this->redirect('/customers/view');
+    }
+
+    /**
+     * The legacy pager put the OFFSET in the URL (`/customers/view/20`), which old
+     * bookmarks and any link written before the port still use. Convert it to the
+     * page number the screen actually pages by.
+     */
+    #[Route('/customers/view/{offset}', name: 'customers_view_offset', methods: ['GET'], requirements: ['offset' => '\d+'])]
+    public function viewOffset(Request $request, int $offset): Response
+    {
+        $user = $this->session->user($request);
+
+        if ($user === null) {
+            return $this->redirect('/');
+        }
+
+        $perPage = max(1, $this->setting->perPage());
+        $page = max(1, intdiv(max(0, $offset), $perPage) + 1);
+
+        $query = $request->query->all();
+        unset($query['page']);
+        $query['page'] = $page;
+
+        return $this->redirect('/customers/view?' . http_build_query($query));
+    }
+
     /* ---------------------------------------------------------------------- JSON */
 
     #[Route('/api/customers', name: 'api_customers', methods: ['GET'])]
@@ -127,10 +240,104 @@ final class CustomersController extends AbstractController
         );
     }
 
-    #[Route('/api/customers', name: 'api_customers_create', methods: ['POST'])]
-    public function create(Request $request): Response
+    /**
+     * One customer — what the list needs to reopen the editor from a link such as
+     * `/customers/edit_customer?cust_id=7`.
+     */
+    #[Route('/api/customers/{id}', name: 'api_customers_show', methods: ['GET'], requirements: ['id' => '\d+'])]
+    public function show(Request $request, int $id): Response
     {
         $user = $this->session->user($request);
+
+        if ($user === null) {
+            return Json::fail($this->translator->t('err_session', 'english'), [], Json::UNAUTHENTICATED);
+        }
+
+        if (!$this->permissions->can($user, 'customers.view')) {
+            return Json::fail($this->translator->t('err_forbidden', $user->locale), [], Json::FORBIDDEN);
+        }
+
+        $customer = $this->customers->find($id);
+
+        if ($customer === null) {
+            return Json::fail($this->translator->t('ch_customer_not_found', $user->locale), [], Json::NOT_FOUND);
+        }
+
+        return Json::ok(['customer' => $this->present($customer + ['balance' => $this->customers->totalsOne($id)['balance']], $user)]);
+    }
+
+    /**
+     * Every matching customer as an .xlsx — not the current page.
+     *
+     * The columns are the legacy report's (`Customers::exportCustomer`): name,
+     * email, mobile, number of sales, total spent. The query term is honoured, so
+     * "export" means "export what I am looking at", which is what the shop
+     * actually asks for; an empty term exports everybody.
+     *
+     * A file is not JSON, so this is the one route that answers with a binary body.
+     * Its refusals still use the envelope.
+     */
+    #[Route('/api/customers/export', name: 'api_customers_export', methods: ['GET'])]
+    public function export(Request $request): Response
+    {
+        $user = $this->session->user($request);
+
+        if ($user === null) {
+            return Json::fail($this->translator->t('err_session', 'english'), [], Json::UNAUTHENTICATED);
+        }
+
+        if (!$this->permissions->can($user, 'customers.view')) {
+            return Json::fail($this->translator->t('err_forbidden', $user->locale), [], Json::FORBIDDEN);
+        }
+
+        $term = trim((string) $request->query->get('q', ''));
+        $rows = $this->customers->all($term);
+
+        $headings = [
+            $this->translator->t('customer_name', $user->locale),
+            $this->translator->t('email', $user->locale),
+            $this->translator->t('mobile', $user->locale),
+            $this->translator->t('total_order', $user->locale),
+            $this->translator->t('total_amount_spent', $user->locale) . ' (' . $this->setting->currencySymbol() . ')',
+        ];
+
+        $data = array_map(static fn (array $row): array => [
+            $row['fullname'],
+            $row['email'],
+            $row['mobile'],
+            $row['orders'],
+            $row['spent'],
+        ], $rows);
+
+        $report = $this->translator->t('customer_report', $user->locale);
+
+        return $this->excel->download(
+            'customers-' . date('Y-m-d') . '.xlsx',
+            $headings,
+            $data,
+            [
+                // The workbook is the shop's own document: their name leads it,
+                // exactly like the printed statement does.
+                'title' => $this->businessName(),
+                'subtitle' => $report . ' · ' . $this->translator->t('export', $user->locale) . ' '
+                    . date('Y-m-d H:i') . ($term !== '' ? ' · ' . $term : ''),
+                'money' => [4],
+                'quantity' => [3],
+                'widths' => [32, 30, 18, 12, 18],
+                'total' => [
+                    \count($rows) . ' ' . $this->translator->t('customers', $user->locale),
+                    null,
+                    null,
+                    array_sum(array_column($data, 3)),
+                    array_sum(array_column($data, 4)),
+                ],
+            ]
+        );
+    }
+
+    #[Route('/api/customers', name: 'api_customers_create', methods: ['POST'])]
+    public function create(Request $request): Response
+    {        $user = $this->session->user($request);
 
         if ($user === null) {
             return Json::fail('Your session has ended. Sign in again to continue.', [], Json::UNAUTHENTICATED);
@@ -256,6 +463,14 @@ final class CustomersController extends AbstractController
     }
 
     /* ------------------------------------------------------------------ internals */
+
+    /** The subscriber's own name — the export is their document, not ours. */
+    private function businessName(): string
+    {
+        // Empty (never the software's brand) when the business has not filled its
+        // profile in: the header line is then simply left out.
+        return trim((string) ($this->setting->row()['site_name'] ?? ''));
+    }
 
     /**
      * Why this customer must NOT be deleted — or null when it is safe.

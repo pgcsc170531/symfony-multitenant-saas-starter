@@ -4,7 +4,7 @@
 before `application/` and `system/` can be deleted. It supersedes the "not started" rows in
 `00-PLAN.md` §10; the phase names there still describe the gates.
 
-**State:** 38 features. **Wave 1 is complete, and F2.1–F2.2 are built** — F0.1, F0.2, F0.3, F1.1–F1.6, F2.1 and F2.2 are built (2026-12-13); the other 27 are scaffolded. A scaffold is
+**State:** 38 features. **Wave 1 is complete, and F2.1–F2.3 are built** — F0.1, F0.2, F0.3, F0.4, F1.1–F1.6, F2.1, F2.2 and F2.3 are built (2026-12-13); the other 26 are scaffolded. A scaffold is
 **not** a port: the controller and repository stubs register **no routes**, so the legacy app still
 owns every remaining URL and `config/parity.yml` stays truthful.
 
@@ -168,7 +168,7 @@ Update the **State** column as each feature moves. States: `scaffold` → `build
 | 0 | F0.1 auth | built 2026-12-12 |
 | 0 | F0.2 language switch | built 2026-12-12 |
 | 0 | F0.3 help | built 2026-12-12 |
-| 0 | F0.4 export/PDF | deferred — see page |
+| 0 | F0.4 export/PDF | built 2026-12-13 (Excel; no PDF by design) |
 | 1 | F1.1 outlets | built 2026-12-12 |
 | 1 | F1.2 users | built 2026-12-12 |
 | 1 | F1.3 roles | built 2026-12-12 |
@@ -177,7 +177,7 @@ Update the **State** column as each feature moves. States: `scaffold` → `build
 | 1 | F1.6 change password | built 2026-12-13 |
 | 2 | F2.1 ledger receive payment | built 2026-12-13 |
 | 2 | F2.2 customer history | built 2026-12-13 |
-| 2 | F2.3 customer close-out | scaffold |
+| 2 | F2.3 customer close-out | built 2026-12-13 |
 | 3 | F3.1 P&L | scaffold |
 | 3 | F3.2 sales reports | scaffold |
 | 3 | F3.3 inventory reports | scaffold |

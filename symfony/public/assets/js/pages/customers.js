@@ -29,6 +29,47 @@
 
                 init() {
                     this.readTerm();
+                    this.openFromUrl();
+                },
+
+                /**
+                 * The legacy screens lived at their own URLs (`/customers/addcustomer`,
+                 * `/customers/edit_customer?cust_id=7`). Those URLs now redirect here
+                 * with `?open=`, and this is what honours them: the dialog opens on the
+                 * one screen, instead of the software growing two more copies of the
+                 * same form.
+                 */
+                openFromUrl() {
+                    const params = new URLSearchParams(window.location.search);
+                    const open = params.get('open');
+
+                    if (open === 'add') {
+                        this.openAdd();
+
+                        return;
+                    }
+
+                    if (open === 'edit') {
+                        const id = Number(params.get('id') || 0);
+
+                        if (id > 0) { this.openEditById(id); }
+                    }
+                },
+
+                async openEditById(id) {
+                    try {
+                        const res = await window.App.requestEnvelope('/api/customers/' + id);
+                        this.openEdit(res.data.customer || {});
+                    } catch (e) {
+                        this.toast(e.message, 'error');
+                    }
+                },
+
+                /** Whatever the list is filtered to is what the workbook holds. */
+                exportUrl() {
+                    const term = this.readTerm();
+
+                    return '/api/customers/export' + (term ? '?q=' + encodeURIComponent(term) : '');
                 },
 
                 /**

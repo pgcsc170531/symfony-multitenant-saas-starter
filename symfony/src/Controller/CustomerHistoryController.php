@@ -7,6 +7,7 @@ namespace App\Controller;
 use App\Http\AppPayload;
 use App\Http\Csrf;
 use App\Http\Json;
+use App\Export\ExcelWriter;
 use App\Repository\CustomerRepository;
 use App\Repository\CustomerStatementRepository;
 use App\Repository\SettingRepository;
@@ -51,7 +52,7 @@ final class CustomerHistoryController extends AbstractController
         'grand_total', 'account_settled', 'balance_owes', 'balance_in_credit',
         'outstanding_amount_due', 'deposit_credit_note', 'ch_how_balance',
         'ch_carry', 'ch_customer_not_found', 'ch_invoice_payment', 'payment',
-        'deposit',
+        'deposit', 'export', 'breakdown',
     ];
 
     public function __construct(
@@ -64,6 +65,7 @@ final class CustomerHistoryController extends AbstractController
         private readonly Csrf $csrf,
         private readonly LocaleOverride $locale,
         private readonly Translator $translator,
+        private readonly ExcelWriter $excel,
         private readonly string $assetDir = '',
     ) {
     }
@@ -277,6 +279,173 @@ final class CustomerHistoryController extends AbstractController
         }
 
         return Json::ok($this->statement->statement($id));
+    }
+
+    /**
+     * The visible tab as a workbook — EVERY row of it, not the page on screen.
+     *
+     * The legacy `Customers::exportCustomerHistory` exported the sales list only;
+     * this one follows the tab (`?tab=`, default `sales`, exactly what the screen
+     * defaults to), so "export" means "what I am looking at" on all three.
+     *
+     * A file is not JSON: this route answers with the workbook bytes, and its
+     * refusals still use the envelope.
+     */
+    #[Route('/api/customers/{id}/history/export', name: 'api_customer_history_export', methods: ['GET'], requirements: ['id' => '\d+'])]
+    public function exportHistory(int $id, Request $request): Response
+    {
+        $user = $this->guard($request, $id);
+
+        if ($user instanceof JsonResponse) {
+            return $user;
+        }
+
+        $customer = $this->customers->find($id);
+
+        if ($customer === null) {
+            return Json::fail($this->translator->t('ch_customer_not_found', $user->locale), [], Json::NOT_FOUND);
+        }
+
+        $tab = (string) $request->query->get('tab', 'sales');
+
+        if (!\in_array($tab, self::TABS, true)) {
+            $tab = 'sales';
+        }
+
+        $t = fn (string $key): string => $this->translator->t($key, $user->locale);
+        $name = (string) ($customer['fullname'] ?? '');
+        $stamp = $t('export') . ' ' . date('Y-m-d H:i');
+
+        // The shop's own name leads the sheet (its receipts already do); the
+        // software's brand never appears on a subscriber's document.
+        $business = trim((string) ($this->setting->row()['site_name'] ?? ''));
+
+        // Unpaged on purpose: the point of an export is the whole set.
+        $all = 100000;
+
+        if ($tab === 'sales') {
+            $rows = $this->statement->sales($id, $all, 0);
+            $totals = $this->statement->salesTotals($id);
+
+            $data = [];
+            $qty = 0.0;
+
+            foreach ($rows as $row) {
+                $items = [];
+
+                foreach (($row['items'] ?? []) as $item) {
+                    $items[] = ((string) $item['name'] !== '' ? (string) $item['name'] : (string) $item['code'])
+                        . ' × ' . (0 + (float) $item['qty']);
+                }
+
+                $qty += (float) $row['total_items'];
+
+                $data[] = [
+                    (int) $row['id'],
+                    (string) $row['status'] === '1' ? $t('sales') : $t('return_order'),
+                    $this->display((string) $row['ordered_datetime']),
+                    implode('; ', $items),
+                    (float) $row['total_items'],
+                    (float) $row['subtotal'],
+                    (float) $row['paid_amt'],
+                    (float) $row['grandtotal'] - (float) $row['paid_amt'],
+                    (float) $row['grandtotal'],
+                ];
+            }
+
+            return $this->excel->download(
+                'statement-sales-' . $id . '-' . date('Y-m-d') . '.xlsx',
+                [
+                    $t('sale_id'), $t('type'), $t('date_time'), $t('products'),
+                    $t('total_quantity'), $t('sub_total'), $t('paid_amt'),
+                    $t('unpaid_amount'), $t('grand_total'),
+                ],
+                $data,
+                [
+                    'title' => $business,
+                    'sheet' => $t('sales_history') . ' — ' . $name,
+                    'subtitle' => $t('sales_history') . ' — ' . $name . ' · ' . $stamp,
+                    'money' => [5, 6, 7, 8],
+                    'quantity' => [4],
+                    'widths' => [10, 12, 20, 46, 14, 14, 14, 14, 14],
+                    'total' => [
+                        $t('total'), null, null, null,
+                        $qty > 0 ? $qty : '',
+                        $totals['subtotal'],
+                        $totals['paid'],
+                        $totals['grandtotal'] - $totals['paid'],
+                        $totals['grandtotal'],
+                    ],
+                ]
+            );
+        }
+
+        if ($tab === 'ledger') {
+            $journal = $this->statement->ledger($id, $all, 0);
+
+            $data = [];
+
+            foreach ($journal['rows'] as $row) {
+                $isDebit = (string) $row['type'] === 'debit';
+                $data[] = [
+                    $this->display((string) $row['datetime']),
+                    (string) $row['desc'],
+                    $isDebit ? (float) $row['amount'] : '',
+                    $isDebit ? '' : (float) $row['amount'],
+                    (float) $row['balance'],
+                ];
+            }
+
+            return $this->excel->download(
+                'statement-ledger-' . $id . '-' . date('Y-m-d') . '.xlsx',
+                [$t('date_time'), $t('description'), $t('debit'), $t('credit'), $t('balance')],
+                $data,
+                [
+                    'title' => $business,
+                    'sheet' => $t('ledger') . ' — ' . $name,
+                    'subtitle' => $t('ledger') . ' — ' . $name . ' · ' . $stamp,
+                    'money' => [2, 3, 4],
+                    'widths' => [20, 52, 16, 16, 16],
+                    'total' => [$t('outstanding_balance'), null, null, null, $journal['balance']],
+                ]
+            );
+        }
+
+        $found = $this->statement->payments($id, $all, 0);
+        $data = [];
+
+        foreach ($found['rows'] as $row) {
+            $type = (string) $row['type'];
+
+            $label = match ($type) {
+                'ledger' => $t('payment'),
+                'ledger_deduction' => $t('deposit'),
+                default => $t('ch_invoice_payment'),
+            };
+
+            $data[] = [
+                $this->display((string) $row['dt']),
+                $label,
+                (string) ($row['method'] ?? ''),
+                (string) ($row['ref'] ?? ''),
+                (string) ($row['received_by'] ?? ''),
+                (float) $row['amount'],
+            ];
+        }
+
+        return $this->excel->download(
+            'statement-payments-' . $id . '-' . date('Y-m-d') . '.xlsx',
+            [$t('date_time'), $t('type'), $t('payment_method'), $t('reference'), $t('received_by'), $t('amount')],
+            $data,
+            [
+                'title' => $business,
+                'sheet' => $t('payments') . ' — ' . $name,
+                'subtitle' => $t('payments') . ' — ' . $name . ' · ' . $stamp,
+                'money' => [5],
+                'widths' => [20, 18, 18, 18, 24, 16],
+                'total' => [$t('total'), null, null, null, null, $found['paid']],
+            ]
+        );
     }
 
     /* ------------------------------------------------------------------ helpers */

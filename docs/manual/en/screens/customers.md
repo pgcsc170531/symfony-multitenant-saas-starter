@@ -2,7 +2,7 @@
 title: Customers
 route: customers/view, customers
 permission: customers.view
-reviewed: 2026-11-29 15:08
+reviewed: 2026-12-13 00:40
 summary: The customer register — add a customer, find one, see what they owe.
 ---
 
@@ -18,7 +18,14 @@ cash sales.
   holding their money.
 - **Add**, **Edit** and **Delete** are separate permissions — a cashier may search
   customers without being able to change them.
-- **Export** downloads the register as a spreadsheet.
+- **Export** downloads a spreadsheet of the customers the list is showing: all of
+  them when the search box is empty, or just the matches when it is not. It always
+  contains every match, not only the page you are on. Each line carries the
+  customer's name, email, phone, how many sales they have and how much they have
+  spent, and the file opens with your own business name at the top.
+- Adding and editing happen in a panel on this page, so there is never a second
+  half-filled form to lose. The older links *Add Customer* and *Edit customer*
+  open that panel too.
 
 ## Adding a customer
 
@@ -33,9 +40,9 @@ cash sales.
 
 | Screen | Use |
 |---|---|
+| **Customers** (this page) | The register: add, find, edit, export. |
 | **Customer History / Statement** | Everything that happened on the account: sales, payments, running balance. This is the screen you print when a customer disputes what they owe. |
-| **Report** | Every customer's balance in one list — the full debtors book. |
-| **Search** | Find a customer fast at the counter. |
+| **Receive Payment** | Money handed over at the counter, from the menu. |
 
 ## Credit limits and walk-ins
 

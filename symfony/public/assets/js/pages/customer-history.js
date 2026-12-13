@@ -30,6 +30,9 @@
             return {
                 intro: intro,
                 tab: opts.tab || 'sales',
+                // Phone only: which summary card is on screen (they are four tabs
+                // there and one row on a desktop, see the template).
+                sumTab: 'balance',
                 rows: [],
                 meta: { page: 1, pages: 1, total: 0, per_page: opts.perPage || 10 },
                 totalPaid: 0,
@@ -42,6 +45,11 @@
 
                 label(name) {
                     return intro[name] || name;
+                },
+
+                /** The tab on screen is the tab in the workbook. */
+                exportUrl() {
+                    return '/api/customers/' + opts.custId + '/history/export?tab=' + encodeURIComponent(this.tab);
                 },
 
                 money(value) {

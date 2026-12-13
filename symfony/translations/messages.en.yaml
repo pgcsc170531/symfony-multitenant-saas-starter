@@ -77,6 +77,7 @@ bp_tax_numeric: 'Tax must be a number.'
 bp_wizard_hint: 'Tell us what you sell and how you price it. Everything here can be changed later in Settings → Business Profile.'
 bp_wizard_title: 'Welcome — finish setting up your business'
 branches_unreachable: 'Branch databases could not be reached:'
+breakdown: Breakdown
 bring_to_pos: 'Bring to POS'
 browse: Browse
 building_materials: 'Building Materials'

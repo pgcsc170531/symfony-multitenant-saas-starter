@@ -89,6 +89,17 @@ moves:
   'customers/history_payments_ajax': '/api/customers/{id}/payments'
   'dashboard/index': '/dashboard'
   'customers/view': '/customers/view'
+  # F2.3: the last customer screens. `addCustomer` and `edit_customer` were pages
+  # of their own; both now open the dialog on the one list screen (the URLs
+  # redirect, so old links keep working). `searchcustomer` searched three fields —
+  # the list's single box matches all three. The three PHPExcel exports became one
+  # workbook service: the customer report, and the statement's own tab.
+  'customers/addcustomer': '/customers/addcustomer'
+  'customers/edit_customer': '/customers/edit_customer'
+  'customers/searchcustomer': '/customers/searchcustomer'
+  'customers/exportcustomer': '/api/customers/export'
+  'customers/exportsearchcustomer': '/api/customers/export'
+  'customers/exportcustomerhistory': '/api/customers/{id}/history/export'
   # P3a: the sale WRITE moved; the till screen itself is still CI3's.
   'pos/insertsale': '/api/pos/sale'
   # P3c/P3d: the daily report is Symfony's — compiled from the same snapshot and

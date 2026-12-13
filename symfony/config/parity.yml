@@ -7,15 +7,15 @@ ci3:
   auth/login: retired
   auth/logout: retired
   billing/webhook: platform
-  customers/addcustomer: screen
+  customers/addcustomer: retired
   customers/customer_history: retired
   customers/debit_history: retired
   customers/debit_payments: screen
   customers/deletecustomer: screen
-  customers/edit_customer: screen
-  customers/exportcustomer: screen
-  customers/exportcustomerhistory: screen
-  customers/exportsearchcustomer: screen
+  customers/edit_customer: retired
+  customers/exportcustomer: retired
+  customers/exportcustomerhistory: retired
+  customers/exportsearchcustomer: retired
   customers/history_ledger_ajax: retired
   customers/history_payments_ajax: retired
   customers/history_sales_ajax: retired
@@ -23,7 +23,7 @@ ci3:
   customers/insertcustomer: screen
   customers/payment_history: retired
   customers/report: retired
-  customers/searchcustomer: screen
+  customers/searchcustomer: retired
   customers/updatecustomer: screen
   customers/view: retired
   dailyreport/compile: retired
@@ -338,10 +338,13 @@ symfony:
   - /api/business-profile
   - /api/customers
   - /api/customers
+  - /api/customers/export
+  - '/api/customers/{id}'
   - '/api/customers/{id}'
   - '/api/customers/{id}'
   - '/api/customers/{id}/balance'
   - '/api/customers/{id}/history'
+  - '/api/customers/{id}/history/export'
   - '/api/customers/{id}/ledger'
   - '/api/customers/{id}/payments'
   - '/api/customers/{id}/statement'
@@ -421,12 +424,17 @@ symfony:
   - /auth/index
   - /auth/login
   - /auth/logout
+  - /customers/addcustomer
   - /customers/customer_history
   - /customers/debit_history
+  - /customers/edit_customer
+  - /customers/editcustomer
   - /customers/payment_history
   - /customers/print_statement
   - /customers/report
+  - /customers/searchcustomer
   - /customers/view
+  - '/customers/view/{offset}'
   - /dailyreport
   - /dailyreport/compile
   - /dailyreport/sales_slip
@@ -573,6 +581,12 @@ moved:
   customers/history_payments_ajax: '/api/customers/{id}/payments'
   dashboard/index: /dashboard
   customers/view: /customers/view
+  customers/addcustomer: /customers/addcustomer
+  customers/edit_customer: /customers/edit_customer
+  customers/searchcustomer: /customers/searchcustomer
+  customers/exportcustomer: /api/customers/export
+  customers/exportsearchcustomer: /api/customers/export
+  customers/exportcustomerhistory: '/api/customers/{id}/history/export'
   pos/insertsale: /api/pos/sale
   dailyreport/index: /dailyreport
   dailyreport/compile: /dailyreport/compile
