@@ -1,6 +1,6 @@
 ---
 title: Branch network — branch tenants, the read API, and the supply chain
-status: PROPOSAL — for discussion, nothing implemented
+status: PROPOSAL — decisions from the 2026-12-13 review incorporated
 author: design conversation, 2026-12-13
 audience: product owner + engineering
 related:
@@ -23,11 +23,11 @@ That is the wrong long-term coupling, and it also models the wrong thing:
 > **A branch is not an outlet.** An outlet is a row in one tenant's `outlets` table — a till inside one
 > business, sharing its database, products and users. **A branch is a separate tenant** with its own
 > database, catalogue, users and stock. A tenant is created *under* another tenant to form a group, and
-> the group also carries a **supply chain**: linked tenants exchange goods either as **purchases** or as
-> **transfers**.
+> the group also carries a **supply chain**: linked tenants exchange goods either as **supply** (a real
+> purchase, paid later) or as **transfers** (no sale, no payment).
 
 This document proposes replacing the DB coupling with a **GET-only read API** between tenants, and it
-settles how purchases and transfers travel over the same link. It is a discussion document: no code is
+settles how supply and transfers travel over the same link. It is a discussion document: no code is
 changed by it.
 
 ---
@@ -42,8 +42,10 @@ changed by it.
 | **Parent tenant** | The tenant that created / owns the group (HQ) | Its own DB |
 | **Branch tenant** | A tenant created under a parent — its own DB, own users, own catalogue | Its own DB + registry link |
 | **Link** | The registry record joining two tenants; carries status, URL, token, and what the link may do | Registry `tenant_links` |
-| **Purchase** | Goods sold by one tenant to another: a real sale at the seller's till, a real PO and payable at the buyer | Seller: `orders`; buyer: `purchase_order*`, `supplier_ledger` |
-| **Transfer** | Goods moved between linked tenants with **no sale and no payment**; item + amount are shown in the transfer view for valuation only | `stock_transfers` + `stock_transfer_items` in both tenants |
+| **Supply** (purchase) | Goods bought from a linked supplier tenant: a real sale at the supplier's till, a real PO at the buyer, **payment confirmed later**. The goods land in the buyer's PO automatically | Supplier: `orders`; buyer: `purchase_order*`, `supplier_ledger` |
+| **Transfer** | Goods moved between linked tenants with **no sale and no payment**; item + amount (`qty × unit_cost`) are shown in the transfer view for valuation only; **sender dispatches, receiver confirms** | `stock_transfers` + `stock_transfer_items` in both tenants |
+| **Branch capability** | A **plan feature** (`plans.features` contains `branches`): the tenant may create other tenants under it as a group, and gets branch links, transfers and supply inside the group without any separate request | Landlord `plans` + tenant settings |
+| **Supply link** | The **free** request/accept relationship any tenant may create with another; once accepted, both may **supply** and **transfer** to each other | Registry `tenant_links` |
 | **Document** | An outbound purchase delivery or transfer, exposed by its owner for the other side to pull | Sender's `supply_outbox` / `stock_transfers` |
 
 ```mermaid
@@ -54,7 +56,7 @@ flowchart TB
     B2["Tenant: Jibia Branch<br/>(its own DB)"] --> O4["Outlet: Jibia Shop"]
     HQ -. "branch link (GET API)" .-> B1
     HQ -. "branch link (GET API)" .-> B2
-    B1 <-. "supply: purchases / transfers" .-> HQ
+    B1 <-. "supply / transfers" .-> HQ
 ```
 
 Two rules fall out of this picture and are not negotiable:
@@ -112,11 +114,45 @@ credentials for every tenant on one server.
 | D1 | **A branch is a tenant**, not an outlet | Registry link per branch; own DB, users, catalogue |
 | D2 | **All cross-tenant traffic is GET** in v1 | No POST/PUT between tenants, no privileged writes into another tenant's DB |
 | D3 | **HQ pulls branch data** for the multi-branch report | A branch that is offline is marked `unavailable`; the screen still answers |
-| D4 | **The receiver pulls documents from the sender** | Purchases and transfers are eventually consistent; a branch being offline only delays them |
+| D4 | **The receiver pulls documents from the sender** | Supply and transfers are eventually consistent; a branch being offline only delays them |
 | D5 | **A transfer never creates a purchase record** | No `purchase_order`, no `supplier_ledger`, no sale; items + amount appear in the **transfer view** |
 | D6 | **Transfers are inventory + a movement log only** | They never touch revenue, payables or receivables |
 | D7 | The link registry is the **landlord `tenant_links` table** | One place knows every branch; no per-branch credentials in code |
 | D8 | Tokens live in the registry, **never in a URL or in code** | HTTPS + bearer token, rotatable, scoped |
+| D9 | **Branch capability is a plan feature** (`branches`) | A tenant that has it creates child tenants in-app; group links are created with them — no separate API/activation screen |
+| D10 | **A supply link is free** — request + accept | Any tenant may trade with another; it grants supply **and** transfers |
+| D11 | **Branch hosts are HTTPS-reachable** (answered 2026-12-13) | HQ → branch GET is the report transport; no push/tunnel needed |
+| D12 | **Transfer amount = `qty × unit_cost`** | The transfer view shows a valuation, never a price owed |
+| D13 | **Transfer is two-step**: sender dispatches, receiver confirms | The receiver is explicitly aware; stock enters only on its confirmation |
+| D14 | **Supply is the commercial kind**: goods land in the buyer's PO, payment is confirmed later | Supply appears in purchase views and the supplier ledger, never in the transfer view |
+| D15 | **Transfers first, supply later** (build order) | B3 ships transfers; B4 adds supply on the same transport |
+
+## 4.1 Two ways a link is born — and what each one may do
+
+| | **Group link** (`link_kind='group'`) | **Supply link** (`link_kind='supply'`) |
+|---|---|---|
+| Born from | The **branch capability** (plan feature `branches`): the tenant creates a child tenant under it | A **free request** one tenant sends and the other **accepts** |
+| Creates tenants? | Yes — the child branch tenant (its own DB, owner login) | No |
+| Who approves | The parent creates the group link with the branch; it is active immediately | The target tenant accepts the request |
+| Multi-branch report | **Yes** — the report is about the group's branches | **No** — a trading partner is not entitled to the other's financials |
+| Transfers | **Yes**, inside the group | **Yes**, once accepted |
+| Supply (goods → PO) | **Yes**, inside the group | **Yes**, once accepted |
+| Registry row | `tenant_links.link_kind = 'group'` | `tenant_links.link_kind = 'supply'` |
+
+The practical consequence the owner asked for: a tenant that pays for/has the **branch capability** never sees a
+"request a link" step for its own branches — creating the branch is the activation. A tenant without it can
+still trade with another shop through the free **request → accept** supply link, and that link permits both
+supply and transfers, but not the group's financial report.
+
+Feature gating:
+
+- `plans.features` is a comma-separated key list (landlord `plans` table). The branch capability adds the
+  key `branches`; the landlord plan editor toggles it. A tenant may also **activate** it as a module when
+  its plan permits self-activation — the same key answers both paths.
+- A small `App\Tenancy\PlanFeatures` helper (or an extension of `PlanLimits`) answers
+  `has('branches')` for the current tenant. Settings → Branches, branch creation and group links are hidden
+  and refused when it is absent; the free supply link is not gated.
+- `tenant_links` carries the link kind, so a supply link can never silently grow into a report relationship.
 
 ---
 
@@ -202,6 +238,9 @@ Authorization: Bearer <link token>
 
 Rules the contract fixes:
 
+- **Only a group link can call this endpoint.** Its token carries `report:read`; a supply link's token
+does not, and the branch answers 403. A trading partner is never entitled to the other tenant's
+financials (Q15).
 - **The branch computes, HQ aggregates.** Opening/closing use the branch's own `StockWalk`; the price
   column is `amount / qty_sold` (weighted average). HQ never re-derives a branch's stock.
 - **Dates are plain `Y-m-d`, interpreted in the branch's timezone.** `generated_at` carries the offset.
@@ -212,13 +251,13 @@ Rules the contract fixes:
 - `contract` is the version. HQ refuses a major it does not know and reports the branch unavailable with
   a reason (not a silent zero).
 
-## 6.2 Documents (purchases and transfers)
+## 6.2 Documents (supply and transfers)
 
 The sender exposes its outbound documents; the receiver pulls them. This is the one mechanism for both
 kinds, so there is one place to debug.
 
 ```http
-GET /api/branch/v1/documents?kind=delivery|transfer&since=<cursor>&limit=50
+GET /api/branch/v1/documents?kind=supply|transfer&since=<cursor>&limit=50
 Authorization: Bearer <link token>
 ```
 
@@ -250,7 +289,8 @@ bin/console branch:report? (no)   # reports are pulled on demand by the screen
 ```
 
 Because the receiver pulls, a branch behind NAT still works: it only makes **outbound** requests. Reports
-need the opposite direction (HQ → branch), which assumes branch hosts are reachable — see Q1.
+need the opposite direction (HQ → branch); the owner confirmed on 2026-12-13 that **every branch tenant is
+HTTPS-reachable**, so that direction is available (D11).
 
 ## 6.4 Failure semantics
 
@@ -276,7 +316,7 @@ a branch.
 ```sql
 -- name for discussion; exact migration numbering comes with the build
 ALTER TABLE tenant_links
-  ADD COLUMN link_kind        ENUM('branch','supply') NOT NULL DEFAULT 'supply',
+  ADD COLUMN link_kind        ENUM('group','supply') NOT NULL DEFAULT 'supply',
   ADD COLUMN api_base_url     VARCHAR(255) NULL,
   ADD COLUMN api_token_cipher VARBINARY(512) NULL,   -- encrypted with APP_SECRET
   ADD COLUMN api_token_rotated_at DATETIME NULL,
@@ -285,8 +325,12 @@ ALTER TABLE tenant_links
   ADD COLUMN last_error       VARCHAR(255) NULL;
 ```
 
-- `link_kind='branch'` is the group relationship: it enables the multi-branch report and documents.
-- `link_kind='supply'` is a trading relationship only (the `INTER_TENANT_TRADE` case).
+- `link_kind='group'` is the branch-capability relationship: it enables the multi-branch report and
+  documents.
+- `link_kind='supply'` is the free request/accept trading relationship: documents only, **no report**.
+- The branch capability itself is the plan feature `branches` (§4.1); a supply link is never gated by it.
+- Scopes follow the kind: a group link gets `report:read,documents:read,status:read`; a supply link gets
+  `documents:read,status:read` only. A branch refuses a scope its link was not granted.
 - A branch link is created when the branch tenant is created under the parent (Q2).
 - **The parent's UI**: Settings → Branches (list, status, URL, test connection, rotate token, remove).
 - **The landlord console** sees link statuses only — never a tenant's numbers (isolation matrix).
@@ -305,7 +349,7 @@ Hardening:
 
 - HTTPS required in production; plain HTTP allowed only for `localhost`/`*.localhost` in dev.
 - `api_base_url` host must be under the platform's branch domain **or** explicitly approved by an
-  operator (on-prem branches are a supported case — Q1).
+  operator; all branch tenants are HTTPS-reachable (D11).
 - Rate limit per link (e.g. 60 requests/min), response size cap.
 - Never put the token in a query string, log or error message.
 
@@ -313,38 +357,59 @@ Hardening:
 
 # 8. Supply chain over the same link
 
-## 8.1 Purchases (a real sale from one tenant to another)
+The group has **two ways goods move**, and they must never be confused:
+
+| | **Transfer** | **Supply** |
+|---|---|---|
+| What it is | Internal movement inside the group (or across an accepted supply link) | A real purchase from a supplier tenant |
+| Sale at the sender? | No | Yes — a supply sale at the till |
+| Document at the receiver | Transfer view (items + amount) | **PO created automatically**, then received |
+| Payment | None, ever | **Confirmed later** (supplier ledger / settlement) |
+| Ledger rows | None | Supplier payable (buyer), customer receivable at the supplier when on credit |
+| Amount | `qty × unit_cost` (valuation only) | The sale's real prices and totals |
+| Affects sales/P&L? | Never | Only at the supplier, as a normal sale |
+
+## 8.1 Supply (a real sale that lands in the buyer's PO)
 
 Reuses `INTER_TENANT_TRADE` Part A, with the pull transport:
 
-1. Seller rings the supply sale (unchanged: `orders`, `order_items`, receipt, ledger on the shadow
-   customer).
-2. Seller writes a `supply_outbox` row `kind='sale_delivery'`, `payload` as in §4.6, `status='pending'`.
-3. Buyer runs `branch:pull`, GETs `/api/branch/v1/documents?kind=delivery`, creates the PO locally with
-   `supply_ref` unique (exactly once), shows "Supplied by HQ".
+1. Supplier rings the supply sale (unchanged: `orders`, `order_items`, receipt; a customer row represents
+   the buyer tenant).
+2. Supplier writes a `supply_outbox` row `kind='supply'`, `payload` as in §4.6, `status='pending'`.
+3. Buyer runs `branch:pull`, GETs `/api/branch/v1/documents?kind=supply`, creates the PO locally with
+   `supply_ref` unique (exactly once). The PO appears in the buyer's purchase list as **"Supplied by
+   <tenant>"** — this is the "push directly to their PO" the owner described.
 4. Buyer receives the PO (existing screen) → inventory up, `supplier_ledger` credit.
-5. Seller's `branch:poll-status` sees `received` and marks its outbox row sent.
+5. **Payment is confirmed later.** Nothing assumes the PO is paid on arrival: the buyer settles through
+   its supplier ledger in its own time, and the supplier records the receipt on the buyer's shadow
+   customer account. Two documents, human reconciliation (as `INTER_TENANT_TRADE` §4.8).
+6. Supplier's `branch:poll-status` sees `received` and marks its outbox row sent.
 
-The sale never waits on the buyer. A suspended/offline buyer leaves the row `pending`; the seller sees why.
+The sale never waits on the buyer. A suspended/offline buyer leaves the row `pending`; the supplier sees
+why. Payment never blocks the goods.
 
-## 8.2 Transfers (no sale, no payment, no purchase)
+## 8.2 Transfers (no sale, no payment, no purchase record)
 
-Reuses `INTER_TENANT_TRADE` Part C tables and state machine, with two deliberate clarifications:
+Reuses `INTER_TENANT_TRADE` Part C tables and state machine, with the review's decisions:
 
+- **Sender dispatches, receiver confirms.** Dispatch takes the stock out of the sender. The receiver must
+  explicitly confirm before the goods enter its stock — the confirmation is what makes the receiving shop
+  aware of what arrived. A shortage is recorded as `qty_received < qty_sent`; the difference is a
+  variance line, not a sale.
+- **Amount = `qty × unit_cost`.** The transfer view shows the items and that valuation; it is a document
+  value, **not** a payable, and it never creates a purchase record.
 - **No purchase record anywhere.** No `purchase_order`, no `purchase_order_items`, no `supplier_ledger`,
   no `orders`. The transfer is stock out (`direction='out'` at the sender) and stock in
   (`direction='in'` at the receiver), plus a movement log.
-- **The transfer view shows items and amount.** The amount is `qty × unit_cost` (valuation), stored on the
-  line; it is a document value, **not** a payable. This is the "item and amount are seen in the transfer
-  view" requirement, and it is why the transfer view must not be mixed into purchase lists.
 
 Flow: dispatch (stock leaves sender) → receiver pulls → receiver confirms (stock enters) → sender polls
-status. A shortage is recorded as `qty_received < qty_sent`; the difference is a variance line, not a sale.
+status.
 
 ## 8.3 What must never happen
 
 - A transfer appearing in a sales report, P&L revenue, purchase report or supplier ledger.
-- A purchase appearing in the transfer view.
+- A supply document appearing in the transfer view.
+- A transfer creating a payable, or a supply moving stock without a PO.
 - A cross-tenant database write (no `TenantSchema::connect()` from a request; the worker may still use it
   for provisioning/migrations, never for goods).
 - A report total silently including a branch that failed or uses another currency.
@@ -373,9 +438,9 @@ rewrite later.
 |---|---|---|
 | **B0 — seam** | `BranchSource` interface, `BranchDirectory` reading registry, `DbBranchSource` wrapping today's code, feature flag | Symfony only; behaviour unchanged |
 | **B1 — report API** | Branch-side `ping` + `report` endpoints, token validation, `ApiBranchSource`, unavailable/currency handling, contract tests | New branch API controller; no UI change |
-| **B2 — directory UI** | Settings → Branches (status, URL, test, rotate), branch creation under a parent, landlord oversight | Permission, i18n, manual |
-| **B3 — transfers** | Transfer tables, dispatch/receive/cancel, `branch:pull` + status polling, transfer view, movement log source column | Migrations, screens, manual |
-| **B4 — purchases** | Supply sale, delivery payload, buyer PO/receive/ledger, outbox + retries | Migrations, POS, PO screens |
+| **B2 — directory UI** | Settings → Branches (status, URL, test, rotate) behind the `branches` plan feature; branch creation under a parent; free supply-link request/accept screen; landlord oversight | Permission, i18n, manual |
+| **B3 — transfers** | Transfer tables, dispatch/receiver-confirm/cancel, `branch:pull` + status polling, transfer view (items + unit-cost amount), movement log source column | Migrations, screens, manual |
+| **B4 — supply** | Supply sale, supply payload, buyer PO auto-created, receive → ledger, payment confirmed later, outbox + retries | Migrations, POS, PO screens |
 | **B5 — hardening** | snapshots/“as of”, rate limits, isolation + contract tests, i18n sweep, handouts | — |
 
 Every phase ends with the existing gates: `php -l`, `lint:twig`, `app:i18n:check --strict`,
@@ -383,22 +448,32 @@ Every phase ends with the existing gates: `php -l`, `lint:twig`, `app:i18n:check
 
 ---
 
-# 11. Open questions (the review agenda)
+# 11. Decision log and what is still open
 
-| # | Question | My recommendation |
+## 11.1 Decided in the 2026-12-13 review
+
+| # | Question | Answer |
 |---|---|---|
-| Q1 | **Network topology:** are branch tenants hosted by the platform with reachable HTTPS hosts, or can they be on-prem behind NAT? | Platform-hosted. If on-prem is required, HQ→branch GET needs a tunnel, or the report direction flips to branch-push (a different design). |
-| Q2 | Who creates a branch: the HQ owner (Settings → Branches) or a signup + invite from the branch? | HQ owner creates it; provisioning creates the tenant DB and owner login; link auto-active. Invite flow later. |
-| Q3 | Transfer approval: dispatch → receive confirmation (two-step), or auto-receive? | Two-step; the receiver confirms quantity, shortages are recorded. |
-| Q4 | Transfer amount basis: `unit_cost`, retail or wholesale? | `unit_cost` (valuation), clearly labelled "value" — not a price owed. |
-| Q5 | Do linked tenants need identical product codes, or mapping? | `code` default, `map` per link (as `INTER_TENANT_TRADE` proposes). |
-| Q6 | Do you want **purchases** between branches at all now, or only transfers? | Build transfers first (B3); purchases after (B4). The link already supports both. |
-| Q7 | Group currency: is every branch in the same currency? | Require one currency for the report; a mismatch is shown and excluded from the total, never silently added. |
-| Q8 | When a branch is offline, show its **last snapshot** with “as of …”, or only “unavailable”? | Snapshot in B5; until then, unavailable with a reason. |
-| Q9 | Who at HQ may see branch figures? | Owner role only (`reports.view` + a new `branches.report.view`). |
-| Q10 | Should the report show only sales + stock (as today), or also payments/expenses/profit per branch? | v1 = sales + stock; the contract version leaves room to add totals later. |
-| Q11 | Transfer direction: can a branch transfer **back** to HQ? | Yes — the receiver is whichever side is receiving; the link is symmetric for documents. |
-| Q12 | Are branches and outlets ever the same thing in the owner's mind? | No. The UI must say **Branch** for a linked tenant and **Outlet** for a location inside one, and never mix the two words. |
+| Q1 | Are branch tenants reachable? | **Yes — every branch tenant is reachable over HTTPS.** HQ pulls reports directly; no tunnel/push. |
+| Q2 | Who creates a branch? | The **branch capability** (plan feature `branches`) lets a tenant create child tenants under it. Creating the branch creates the group link; no separate activation/API step. |
+| Q3 | Transfer approval | **Sender dispatches, receiver confirms.** Stock enters only on the receiver's confirmation, so the receiving shop is aware of what arrived. |
+| Q4 | Transfer amount basis | **`unit_cost`** — the transfer view shows a valuation, not a price owed. |
+| Q5 | Supply links | **Free request + accept** for any tenant; grants supply and transfers, but **not** the group financial report. |
+| Q6 | Build order | **Transfers first (B3), supply later (B4)** on the same transport. |
+| Q7 | Supply payment | Goods land in the buyer's **PO**; **payment is confirmed later** through the supplier ledger. |
+| Q8 | Transfer direction | Symmetric: a branch may transfer to HQ as well. |
+| Q9 | Branch vs outlet wording | **Branch** = linked tenant; **Outlet** = a location inside one. Never mixed. |
+
+## 11.2 Still open (each blocks only the phase named)
+
+| # | Question | Blocks | My recommendation |
+|---|---|---|---|
+| Q10 | Are product codes identical across linked tenants, or mapped? | B4 (supply) | `code` default, `map` per link (`INTER_TENANT_TRADE` §4.3) |
+| Q11 | Is every branch in the same currency? | B1 (report) | Require one currency; a mismatch is shown and excluded from the total |
+| Q12 | Offline branch: last snapshot (“as of …”) or only “unavailable”? | B5 | Snapshot in B5; until then, unavailable with a reason |
+| Q13 | Who at HQ may see branch figures? | B1/B2 | Owner role plus a new `branches.report.view` permission |
+| Q14 | Does the report stay sales + stock only? | B1 | Yes for v1; the contract version leaves room for totals later |
+| Q15 | Does a supply link also see the partner's multi-branch report? | B1 | **No** — financials stay inside the group link |
 
 ---
 
@@ -455,7 +530,34 @@ Every phase ends with the existing gates: `php -l`, `lint:twig`, `app:i18n:check
 No `purchase_order`, no `supplier_ledger`, no `orders`: on receipt it becomes `stock_transfers`
 (`direction='in'`) + `stock_transfer_items` + a movement log entry.
 
-## 12.3 Pull sequence
+## 12.3 Supply document (receiver pulls, PO appears, payment later)
+
+```json
+{
+  "ok": true,
+  "data": {
+    "contract": 1,
+    "ref": "SUP-hq-21",
+    "kind": "supply",
+    "from": { "key": "hq", "name": "Head Office" },
+    "to":   { "key": "goruba" },
+    "issued_at": "2026-12-13T13:35:00+01:00",
+    "currency": "NGN",
+    "lines": [
+      { "supplier_code": "DEMO001", "name": "Demo Product",
+        "qty": 10, "unit_price": "1400.00", "unit_cost": "1000.00", "amount": "14000.00" }
+    ],
+    "totals": { "subtotal": "14000.00", "tax": "0.00", "grand_total": "14000.00" },
+    "payment": { "status": "pending", "settle": "later" }
+  }
+}
+```
+
+On pull the buyer creates the PO with `supply_ref` unique (exactly once), shows **"Supplied by HQ"**, and
+receives it into stock + supplier ledger. **Payment is never assumed on arrival**; it is confirmed later
+through the supplier ledger.
+
+## 12.4 Pull sequence
 
 ```mermaid
 sequenceDiagram
@@ -471,14 +573,20 @@ sequenceDiagram
     BR->>BR: mirror row (supply_ref unique), confirm → stock in
     HQ->>BR: GET /api/branch/v1/documents/TRF-hq-0007/status
     BR-->>HQ: received
+    Note over HQ,BR: Supply (scheduled, same pull)
+    BR->>HQ: GET /api/branch/v1/documents?kind=supply&since=cursor
+    HQ-->>BR: supply document
+    BR->>BR: create PO (supply_ref unique) → receive → supplier ledger
+    Note over BR: payment confirmed later, in the buyer's own ledger
 ```
 
 ---
 
 # 13. Definition of done for this design
 
-- [ ] Q1–Q12 answered and recorded here.
+- [x] Q1–Q9 answered and recorded (§11.1).
+- [ ] Q10–Q15 answered (§11.2).
 - [ ] The report contract (§6.1) agreed, including money-as-string and currency handling.
-- [ ] The document contract (§6.2) agreed for transfers and purchases.
+- [ ] The document contract (§6.2) agreed for transfers (**B3**) and supply (**B4**).
 - [ ] Token storage/rotation approved (§7).
 - [ ] Phases B0–B5 approved, with B0/B1 as the first implementation slice.
