@@ -337,6 +337,9 @@ symfony:
   - /_session
   - /api/branch/v1/ping
   - /api/branch/v1/report
+  - /api/branches
+  - /api/branches
+  - '/api/branches/{id}/actions'
   - /api/business-profile
   - /api/customers
   - /api/customers
@@ -431,6 +434,8 @@ symfony:
   - /api/suppliers
   - '/api/suppliers/{id}'
   - '/api/suppliers/{id}'
+  - /api/supply-links
+  - '/api/supply-links/{id}/actions'
   - /api/users
   - '/api/users/{id}'
   - '/api/users/{id}'
@@ -528,6 +533,7 @@ symfony:
   - /setting/addpaymentmethod
   - /setting/addsupplier
   - /setting/adduser
+  - /setting/branches
   - /setting/business_profile
   - /setting/change_password
   - /setting/changepassword

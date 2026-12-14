@@ -129,6 +129,9 @@ final class Nav
         if ($can('settings.roles') || $can('roles')) {
             $settings[] = $this->link('roles', '/setting/roles', 'roles', true);
         }
+        if ($can('settings.branches') || $can('branches')) {
+            $settings[] = $this->link('branches', '/setting/branches', 'branches', true);
+        }
         if ($settings !== []) {
             $rail[] = $this->group('setting', $settings, true);
         }

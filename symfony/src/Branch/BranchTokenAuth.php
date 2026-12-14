@@ -43,10 +43,13 @@ final class BranchTokenAuth
             $row = $this->registry->landlordConnection()->fetchAssociative(
                 "SELECT l.api_scopes, l.grade
                    FROM tenant_links l
+                   INNER JOIN tenants s ON s.id = l.supplier_tenant_id
                    INNER JOIN tenants b ON b.id = l.buyer_tenant_id
-                  WHERE l.api_token_hash = ? AND b.tenant_key = ? AND l.status = 'active'
+                  WHERE l.api_token_hash = ?
+                    AND (s.tenant_key = ? OR b.tenant_key = ?)
+                    AND l.status = 'active'
                   LIMIT 1",
-                [hash('sha256', $m[1]), $this->tenant->key()]
+                [hash('sha256', $m[1]), $this->tenant->key(), $this->tenant->key()]
             );
         } catch (\Throwable) {
             return ['ok' => false, 'reason' => 'registry unavailable'];

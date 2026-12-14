@@ -1100,3 +1100,41 @@ within_12_months: 'خلال 12 شهرًا'
 yesterday: أمس
 your_plan: خطتك
 your_sales_only: 'مبيعاتك فقط — ترى الطلبات التي أدخلتها.'
+perm_denied: 'ليس لديك إذن للقيام بذلك.'
+updated: 'تم التحديث.'
+url: الرابط
+branch_add: 'إضافة فرع'
+branch_key: 'عنوان الفرع'
+branch_key_hint: 'حروف إنجليزية صغيرة وأرقام وشرطات — يصبح عنوان الفرع على الويب.'
+branch_owner: 'اسم المسؤول'
+branch_owner_email: 'بريد المسؤول'
+branch_owner_password: 'كلمة مرور المسؤول'
+branch_url: 'رابط الفرع'
+branch_url_hint: 'حيث يستجيب تطبيق الفرع، مثل https://acme.example.com'
+branch_created: 'تم إنشاء الفرع — يتم تجهيز متجره.'
+branch_create_failed: 'تعذر إنشاء الفرع.'
+branch_not_on_plan: 'خاصية الفروع غير مشمولة في خطتك. يمكنك دائمًا طلب رابط توريد مجاني أدناه.'
+branch_test: اختبار
+branch_rotate: 'تدوير الرمز'
+branch_pause: إيقاف مؤقت
+branch_activate: تفعيل
+branch_revoke: إزالة
+branch_test_ok: 'استجاب الفرع.'
+branch_test_failed: 'لم يستجب الفرع.'
+last_check: 'آخر فحص'
+manage: إدارة
+supply_links: 'روابط التوريد'
+supply_incoming: 'الطلبات الواردة'
+supply_outgoing: 'الطلبات المرسلة'
+supply_active: 'روابط التوريد النشطة'
+supply_request: 'طلب رابط توريد'
+supply_target: 'عنوان النشاط أو بريد المسؤول'
+supply_accept: قبول
+supply_reject: رفض
+supply_requested: 'تم إرسال الطلب.'
+supply_none: 'لا توجد روابط توريد بعد.'
+supply_hint: 'يمكن لأي نشاط طلب رابط توريد مجاني؛ ويقبله الطرف الآخر قبل نقل أي بضائع.'
+branch_preparing: 'قيد التجهيز…'
+paused: 'موقوف مؤقتًا'
+revoked: 'ملغى'
+rejected: 'مرفوض'

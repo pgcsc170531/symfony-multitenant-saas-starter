@@ -39,7 +39,7 @@ final class AppPayload
         'product_category', 'collection_sets', 'suppliers', 'purchase_order',
         'return_purchase_order', 'purchase_order_report',
         'purchase_product_report', 'setting', 'outlets', 'users',
-        'business_profile', 'payment_methods', 'roles',
+        'business_profile', 'payment_methods', 'roles', 'branches',
     ];
 
     /** Permission keys the rail and the top bar ask about. */
@@ -50,6 +50,7 @@ final class AppPayload
         'inventory.stock_take', 'products.view', 'settings.suppliers',
         'purchase_order.view', 'settings.outlets', 'settings.users',
         'settings.business_profile', 'settings.payment_methods', 'settings.roles',
+        'settings.branches',
     ];
 
     public function __construct(

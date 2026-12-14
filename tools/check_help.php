@@ -33,6 +33,40 @@ foreach (glob($app . 'controllers/*.php') as $file) {
     $controllers[$name] = $methods;
 }
 
+// ---- Symfony routes (screens that have already moved) -----------------------------
+// The manual is written against `controller/method`, which is also the first two
+// segments of a Symfony URL. Register them for the "broken route" check only:
+// the "screens with no page yet" report stays on the CI3 controllers, because
+// the Symfony port is still in progress and is tracked in its own backlog.
+$symfonyRoutes = array();
+foreach (glob(__DIR__ . '/../symfony/src/Controller/*.php') as $file) {
+    $src = file_get_contents($file);
+    preg_match_all('/#\[Route\(\s*\'([^\']+)\'/', $src, $m);
+    foreach ($m[1] as $path) {
+        $clean = trim($path, '/');
+        if ($clean === '' || strpos($clean, 'api/') === 0) {
+            continue;   // JSON endpoints are not manual screens
+        }
+        $parts = explode('/', $clean);
+        $class = strtolower($parts[0]);
+        $method = strtolower(isset($parts[1]) ? $parts[1] : 'index');
+        if (!isset($symfonyRoutes[$class])) {
+            $symfonyRoutes[$class] = array();
+        }
+        if (!in_array($method, $symfonyRoutes[$class], true)) {
+            $symfonyRoutes[$class][] = $method;
+        }
+    }
+}
+$allRoutes = array();
+foreach (array($controllers, $symfonyRoutes) as $set) {
+    foreach ($set as $class => $methods) {
+        $allRoutes[$class] = isset($allRoutes[$class])
+            ? array_values(array_unique(array_merge($allRoutes[$class], $methods)))
+            : $methods;
+    }
+}
+
 // ---- manual pages ------------------------------------------------------------
 $manualRoot = __DIR__ . '/../docs/manual/en/';
 $pages = array();
@@ -93,11 +127,11 @@ foreach ($pages as $slug => $page) {
         $class = strtolower($parts[0]);
         $method = isset($parts[1]) ? strtolower($parts[1]) : '';
 
-        if (!isset($controllers[$class])) {
+        if (!isset($allRoutes[$class])) {
             $brokenRoutes[] = "$slug → $one (no such controller)";
             continue;
         }
-        if ($method !== '' && !in_array($method, $controllers[$class], true)) {
+        if ($method !== '' && !in_array($method, $allRoutes[$class], true)) {
             $brokenRoutes[] = "$slug → $one (no such method)";
             continue;
         }

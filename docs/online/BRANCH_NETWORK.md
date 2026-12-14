@@ -1,6 +1,6 @@
 ---
 title: Branch network — branch tenants, the read API, and the supply chain
-status: PROPOSAL — B0 (seam) and B1 (branch report API) built 2026-12-13; B2–B5 proposed
+status: PROPOSAL — B0/B1 (branch API) and B2 (Settings screen) built 2026-12-13; B3–B5 proposed
 author: design conversation, 2026-12-13
 audience: product owner + engineering
 related:
@@ -434,7 +434,7 @@ status.
 This is deliberately a swap behind one interface, so the screen that shipped in F3.4 does not get a second
 rewrite later.
 
-## 9.1 What shipped in B0/B1 (2026-12-13)
+## 9.1 What shipped in B0–B2 (2026-12-13)
 
 | Piece | Where |
 |---|---|
@@ -442,10 +442,12 @@ rewrite later.
 | Transport | `BranchTransport` + `CurlBranchTransport` (curl_multi, 4 s, no redirects, TLS on) |
 | Branch API | `src/Controller/BranchApiController.php` — `GET /api/branch/v1/ping`, `GET /api/branch/v1/report` |
 | Auth | `src/Branch/BranchTokenAuth.php` + `src/Security/LinkToken.php` (sha256 lookup, AES-GCM copy) |
-| Feature helper | `src/Tenancy/PlanFeatures.php` (`has('branches')`; UI wiring is B2) |
+| Feature helper | `src/Tenancy/PlanFeatures.php` (`has('branches')`); Settings → Branches is hidden/refused without it |
 | Registry | `sql/landlord_schema.sql`, `sql/landlord_migrations/landlord_002_branch_api.sql`, grant in `docker/initdb/05-grants.sh` |
 | Operator tool | `bin/console app:branch:link <parent> <branch> --url=… [--grade=group|network] [--rotate] [--show-token]` |
 | Aggregator | `MultiBranchRepository` keeps the F3.4 row shape; adds `excluded[]` for currency mismatches |
+| Settings screen | `BranchAdminController` + `BranchLinkRepository` + `templates/setting/branches.html.twig` + `pages/branches.js`: add branch (tenant + provisioning job + link), test/rotate/pause/remove, free supply request/accept/reject |
+| Permission | `settings.branches` in the catalogue + rail; role 1 bypasses |
 
 Runtime switches:
 
@@ -460,6 +462,12 @@ Evidence: with `demo → acme` and `acme → demo` links, acme pulled demo over 
 produced `unreachable`; GHS on the branch produced `excluded (GHS)` and a zero total. Links and changed
 settings were removed afterwards. PHPUnit: 29 tests (LinkToken + the API contract).
 
+B2 evidence: **Add branch** created `testbranch` (tenant + queue job + active link); the CI3 worker
+provisioned it (database → schema → migrations → identity → grant → domain → active); **Test** answered;
+Pause removed it from the report and Activate restored it. A **free supply request** from demo to acme was
+accepted by acme and appeared active on both sides. The branch database, tenant, domain, queue job, links
+and the temporary `branches` plan flag were removed afterwards.
+
 ---
 
 # 10. Phases (additive, each gated on approval)
@@ -468,7 +476,7 @@ settings were removed afterwards. PHPUnit: 29 tests (LinkToken + the API contrac
 |---|---|---|
 | **B0 — seam** | `BranchSource` interface, `BranchDirectory` reading registry, `DbBranchSource` wrapping today's code, feature flag | **Built 2026-12-13** |
 | **B1 — report API** | Branch-side `ping` + `report` endpoints, token validation, `ApiBranchSource`, unavailable/currency handling, contract tests | **Built 2026-12-13** |
-| **B2 — directory UI** | Settings → Branches (status, URL, test, rotate) behind the `branches` plan feature; branch creation under a parent; free supply-link request/accept screen; landlord oversight | Permission, i18n, manual |
+| **B2 — directory UI** | Settings → Branches (status, URL, test, rotate) behind the `branches` plan feature; branch creation under a parent; free supply-link request/accept screen; landlord oversight | **Built 2026-12-13** (create queues the existing worker; landlord panel is later) |
 | **B3 — transfers** | Transfer tables, dispatch/receiver-confirm/cancel, `branch:pull` + status polling, transfer view (items + unit-cost amount), movement log source column | Migrations, screens, manual |
 | **B4 — supply** | Supply sale, supply payload, buyer PO auto-created, receive → ledger, payment confirmed later, outbox + retries | Migrations, POS, PO screens |
 | **B5 — hardening** | snapshots/“as of”, rate limits, isolation + contract tests, i18n sweep, handouts | — |
@@ -619,4 +627,4 @@ sequenceDiagram
 - [x] The report contract (§6.1) implemented and contract-tested.
 - [ ] The document contract (§6.2) agreed for transfers (**B3**) and supply (**B4**).
 - [x] Token storage/rotation implemented (§7).
-- [x] B0/B1 built; B2–B5 remain (§10).
+- [x] B0/B1 built; B2 built (branch creation + supply links); B3–B5 remain (§10).

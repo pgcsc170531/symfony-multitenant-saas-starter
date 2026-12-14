@@ -472,7 +472,7 @@ CREATE TABLE IF NOT EXISTS `tenant_links` (
   `id`                 INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `supplier_tenant_id` INT UNSIGNED NOT NULL,
   `buyer_tenant_id`    INT UNSIGNED NOT NULL,
-  `status`             ENUM('invited','active','paused','revoked') NOT NULL DEFAULT 'invited',
+  `status`             ENUM('invited','active','paused','revoked','rejected') NOT NULL DEFAULT 'invited',
   `match_mode`         ENUM('code','map') NOT NULL DEFAULT 'code',
   `price_source`       ENUM('retail','wholesale','supplier') NOT NULL DEFAULT 'wholesale',
   `grade`              ENUM('group','network') NOT NULL DEFAULT 'group',

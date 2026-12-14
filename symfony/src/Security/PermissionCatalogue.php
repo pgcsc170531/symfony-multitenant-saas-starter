@@ -175,6 +175,7 @@ final class PermissionCatalogue
                 'settings.suppliers' => ['label' => 'suppliers', 'action' => 'special'],
                 'settings.payment_methods' => ['label' => 'payment_methods', 'action' => 'special'],
                 'settings.business_profile' => ['label' => 'business_profile', 'action' => 'special'],
+                'settings.branches' => ['label' => 'branches', 'action' => 'special'],
                 'settings.system' => ['label' => 'system_setting', 'action' => 'special'],
                 'settings.roles' => ['label' => 'roles', 'action' => 'special'],
             ],
@@ -223,6 +224,7 @@ final class PermissionCatalogue
         'suppliers' => 'settings.suppliers',
         'payment_methods' => 'settings.payment_methods',
         'business_profile' => 'settings.business_profile',
+        'branches' => 'settings.branches',
         'system_setting' => 'settings.system',
         'roles' => 'settings.roles',
     ];

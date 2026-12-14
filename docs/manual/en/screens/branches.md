@@ -1,0 +1,56 @@
+---
+title: Branches and supply links
+route: setting/branches
+permission: settings.branches
+summary: Create branch tenants, test their link, and manage the free supply links between businesses.
+---
+
+# Branches and supply links
+
+**A branch is a separate business with its own database, users and stock — not an outlet.**
+An outlet is a till inside *this* business. A branch is another tenant created under this
+one; the multi-branch report compares the branches.
+
+This screen has two parts.
+
+## Branches
+
+Only available when your plan includes the **Branches** capability.
+
+**Add branch** creates the new business and its owner sign-in. Enter:
+
+| Field | Meaning |
+|---|---|
+| Name | The branch's business name, as it appears on its receipts. |
+| Branch address | Lower-case letters, numbers and dashes. It becomes the branch web address. |
+| Owner name / email / password | The first sign-in for the branch. The owner can change the password after signing in. |
+| Branch URL | Where the branch app answers. Leave blank to use the platform address. |
+
+While the branch is being prepared its status reads **Preparing…**. When it is live, the
+row shows **Active**.
+
+| Action | What it does |
+|---|---|
+| **Test** | Calls the branch and records the last successful check. |
+| **Rotate token** | Replaces the link token immediately; the old one stops working. |
+| **Pause** | The branch disappears from the multi-branch report until you activate it again. Its data is untouched. |
+| **Remove** | Ends the link. The branch business and its data are not deleted. |
+
+> A branch that is paused or unreachable is shown in the report as unavailable — never as
+> a silent zero.
+
+## Supply links
+
+**Free for any business**, with or without the Branches capability.
+
+Request a link by entering the other business's **address or owner email**. They see the
+request under *Requests received* and can accept or reject it. Once accepted, the link
+appears under *Active supply links* on both sides and either side can pause or remove it.
+
+This screen manages the relationship only. Goods transfers and supply deliveries arrive
+in a later release; nothing moves stock from here yet.
+
+## Related
+
+- [Multi-Branch report](help/reports)
+- [Settings — Outlets](help/settings-outlets)

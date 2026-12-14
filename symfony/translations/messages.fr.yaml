@@ -1100,3 +1100,41 @@ within_12_months: 'Dans 12 mois'
 yesterday: Hier
 your_plan: 'Votre formule'
 your_sales_only: 'Vos ventes uniquement — vous voyez les commandes que vous avez saisies.'
+perm_denied: "Vous n'avez pas la permission de faire cela."
+updated: 'Mis à jour.'
+url: URL
+branch_add: 'Ajouter une succursale'
+branch_key: 'Adresse de la succursale'
+branch_key_hint: "Lettres minuscules, chiffres et tirets — elle devient l'adresse web de la succursale."
+branch_owner: 'Nom du responsable'
+branch_owner_email: 'E-mail du responsable'
+branch_owner_password: 'Mot de passe du responsable'
+branch_url: 'URL de la succursale'
+branch_url_hint: "Où l'application de la succursale répond, ex. https://acme.example.com"
+branch_created: 'Succursale créée — sa boutique est en préparation.'
+branch_create_failed: 'Impossible de créer la succursale.'
+branch_not_on_plan: "La fonction succursales n'est pas dans votre formule. Vous pouvez toujours demander un lien d'approvisionnement gratuit ci-dessous."
+branch_test: Tester
+branch_rotate: 'Renouveler le jeton'
+branch_pause: Suspendre
+branch_activate: Activer
+branch_revoke: Supprimer
+branch_test_ok: 'La succursale a répondu.'
+branch_test_failed: "La succursale n'a pas répondu."
+last_check: 'Dernière vérification'
+manage: Gérer
+supply_links: "Liens d'approvisionnement"
+supply_incoming: 'Demandes reçues'
+supply_outgoing: 'Demandes envoyées'
+supply_active: "Liens d'approvisionnement actifs"
+supply_request: "Demander un lien d'approvisionnement"
+supply_target: 'Adresse ou e-mail du responsable'
+supply_accept: Accepter
+supply_reject: Refuser
+supply_requested: 'Demande envoyée.'
+supply_none: "Aucun lien d'approvisionnement pour l'instant."
+supply_hint: "Toute entreprise peut demander un lien d'approvisionnement gratuit ; l'autre entreprise l'accepte avant tout transfert de marchandises."
+branch_preparing: 'En préparation…'
+paused: 'En pause'
+revoked: 'Révoqué'
+rejected: 'Refusé'

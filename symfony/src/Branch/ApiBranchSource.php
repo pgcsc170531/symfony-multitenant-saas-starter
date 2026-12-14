@@ -63,6 +63,67 @@ final class ApiBranchSource
         return $out;
     }
 
+    /**
+     * A cheap identity check used by Settings → Branches.
+     *
+     * @return array{ok:bool,reason?:string,name?:string,currency?:string}
+     */
+    public function ping(Branch $branch): array
+    {
+        if (!$branch->isRemote()) {
+            return ['ok' => false, 'reason' => 'no endpoint'];
+        }
+
+        $responses = $this->transport->send([[
+            'id' => $branch->key,
+            'url' => rtrim((string) $branch->baseUrl, '/') . '/api/branch/v1/ping',
+            'token' => (string) $branch->token,
+        ]]);
+
+        $response = $responses[$branch->key] ?? ['status' => 0, 'body' => '', 'error' => 'unreachable'];
+
+        if (($response['error'] ?? null) !== null && ($response['status'] ?? 0) === 0) {
+            $error = strtolower((string) $response['error']);
+
+            return [
+                'ok' => false,
+                'reason' => str_contains($error, 'timed out') ? 'timeout' : 'unreachable',
+            ];
+        }
+
+        $status = (int) ($response['status'] ?? 0);
+
+        if ($status === 401 || $status === 403) {
+            return ['ok' => false, 'reason' => 'token rejected'];
+        }
+
+        if ($status !== 200) {
+            return ['ok' => false, 'reason' => 'HTTP ' . $status];
+        }
+
+        $payload = json_decode((string) ($response['body'] ?? ''), true);
+
+        if (!\is_array($payload) || ($payload['ok'] ?? false) !== true || !\is_array($payload['data'] ?? null)) {
+            return ['ok' => false, 'reason' => 'invalid answer'];
+        }
+
+        $data = $payload['data'];
+
+        if ((int) ($data['contract'] ?? 0) !== self::CONTRACT) {
+            return ['ok' => false, 'reason' => 'contract mismatch'];
+        }
+
+        if ((string) ($data['tenant_key'] ?? '') !== $branch->key) {
+            return ['ok' => false, 'reason' => 'wrong tenant'];
+        }
+
+        return [
+            'ok' => true,
+            'name' => (string) ($data['name'] ?? ''),
+            'currency' => (string) ($data['currency'] ?? ''),
+        ];
+    }
+
     private function url(Branch $branch, string $from, string $to): string
     {
         return rtrim((string) $branch->baseUrl, '/')
