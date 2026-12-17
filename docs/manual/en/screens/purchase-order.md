@@ -46,6 +46,15 @@ From the order or from [Suppliers](help/suppliers): enter the amount paid, the d
 the money left the shop and the method. Part payments are fine — the ledger keeps
 the balance.
 
+## Supplies from a linked business
+
+When a business you are linked with sells to you from their POS, the sale arrives
+here automatically as a purchase order marked **Supplied by** the linked
+business's name. Receive it like any other order: the stock goes up and the supplier ledger records
+the payable. On the receive screen you choose **Paid in full** if you settled the
+supplier now, or **Not paid - settle later** to keep it on the supplier ledger —
+the supplier's original sale does not force either choice.
+
 ## Returning to a supplier
 
 **Create Purchase Order Return** does the reverse: goods go back, stock goes down,

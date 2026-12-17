@@ -146,15 +146,31 @@ final class StockTransferRepository
         ], $rows);
     }
 
-    /** @return list<array<string,mixed>> active links this tenant can trade with */
+    /**
+     * Transfers are only between a head office and its branches
+     * (grade='group'). A free supply link between two independent businesses
+     * uses POS supply, not internal transfers.
+     *
+     * @return list<array<string,mixed>> active branch links
+     */
     public function partners(): array
     {
-        return array_map(static fn (array $link): array => [
-            'id' => $link['link_id'],
-            'key' => $link['peer_key'],
-            'name' => $link['peer_name'],
-            'grade' => $link['grade'],
-        ], $this->links->activeDocumentLinks());
+        $out = [];
+
+        foreach ($this->links->activeDocumentLinks() as $link) {
+            if ($link['grade'] !== 'group') {
+                continue;
+            }
+
+            $out[] = [
+                'id' => $link['link_id'],
+                'key' => $link['peer_key'],
+                'name' => $link['peer_name'],
+                'grade' => $link['grade'],
+            ];
+        }
+
+        return $out;
     }
 
     /* ------------------------------------------------------------------- writes */

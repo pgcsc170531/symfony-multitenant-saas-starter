@@ -51,6 +51,28 @@
     </div>
     {% endif %}
 
+    {% if supply_deliveries is not empty %}
+    <div class="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900"
+         data-testid="supply-delivery-alert">
+        <p class="font-semibold">{{ t.supply_delivery_alert }} ({{ supply_deliveries|length }})</p>
+        <div class="mt-2 space-y-2">
+            {% for d in supply_deliveries %}
+            <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-white/60 px-3 py-2">
+                <p class="min-w-0">
+                    <span class="font-medium">{{ d.supplier_name }}</span>
+                    <span class="font-mono text-[11px] opacity-70">{{ d.po_number }}</span>
+                    — {{ t.supply_delivery_hint }}
+                </p>
+                <a href="/purchase_order/receivepo?id={{ d.id }}" data-testid="supply-delivery-receive-{{ d.id }}"
+                   class="inline-flex min-h-[44px] shrink-0 items-center rounded-lg bg-emerald-700 px-4 text-sm font-semibold text-white hover:bg-emerald-800">
+                    {{ t.supply_delivery_receive }}
+                </a>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
     {# ── The day's money ───────────────────────────────────────────────────
        Phones get ONE tab strip with one card body, not four stacked cards: on a
        390 px screen the four cards pushed the tables two scrolls down. From md up
@@ -305,6 +327,25 @@
                                             <span class="block text-[11px] opacity-80">{{ t.supply_request_alert_hint }}</span>
                                         </span>
                                         <span class="shrink-0 text-[11px] font-semibold">{{ t.supply_request_review }} →</span>
+                                    </a>
+                                </li>
+                            </template>
+                        </ul>
+                    </div>
+                    <div x-show="(notif.supply_deliveries || []).length > 0" data-testid="notif-supply-deliveries">
+                        <p class="mb-1 text-xs font-semibold uppercase tracking-wide text-emerald-700">
+                            {{ t.supply_delivery_alert }} (<span x-text="(notif.supply_deliveries || []).length"></span>)
+                        </p>
+                        <ul class="space-y-1">
+                            <template x-for="d in (notif.supply_deliveries || [])" :key="d.id">
+                                <li>
+                                    <a :href="'/purchase_order/receivepo?id=' + d.id" @click="notifOpen = false"
+                                       class="flex items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-emerald-900 hover:bg-emerald-100">
+                                        <span class="min-w-0">
+                                            <span class="block truncate font-medium" x-text="d.supplier_name"></span>
+                                            <span class="block text-[11px] opacity-80" x-text="d.po_number + ' — ' + '{{ t.supply_delivery_hint|e('js') }}'"></span>
+                                        </span>
+                                        <span class="shrink-0 text-[11px] font-semibold">{{ t.supply_delivery_receive }} →</span>
                                     </a>
                                 </li>
                             </template>

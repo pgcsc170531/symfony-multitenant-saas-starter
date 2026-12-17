@@ -57,6 +57,11 @@ When another business requests a **supply link** with you, a banner at the top o
 the dashboard and an entry in that popup say so. Click either one to open
 *Settings → Branches* and accept or reject the request.
 
+When a linked business sells goods to you from their POS, the dashboard shows a
+**Supply received** banner with a **Receive purchase** button. It opens the
+purchase order's receive screen, where you add the stock and choose whether to
+pay the supplier now or settle later.
+
 ## Common mistakes
 
 - Reading **Today's Sales** as profit. It is turnover; cost of goods is on

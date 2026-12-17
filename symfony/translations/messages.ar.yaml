@@ -1133,7 +1133,7 @@ supply_accept: قبول
 supply_reject: رفض
 supply_requested: 'تم إرسال الطلب.'
 supply_none: 'لا توجد روابط توريد بعد.'
-supply_hint: 'يمكن لأي نشاط طلب رابط توريد مجاني؛ ويقبله الطرف الآخر قبل نقل أي بضائع.'
+supply_hint: "يمكن لأي نشاط طلب رابط توريد مجاني؛ وعند قبول الطرف الآخر يمكنك البيع له من نقطة البيع (يُنشأ أمر شراء للمشتري). تحويلات المخزون فقط بين الفروع."
 branch_preparing: 'قيد التجهيز…'
 paused: 'موقوف مؤقتًا'
 revoked: 'ملغى'
@@ -1171,7 +1171,7 @@ stock_transfer_dispatched_ok: "تم إرسال التحويل — خرج الم�
 stock_transfer_cancelled_ok: "تم إلغاء التحويل."
 stock_transfer_received_ok: "تم استلام التحويل — تمت إضافة المخزون."
 stock_transfer_none: "لا توجد تحويلات بعد."
-stock_transfer_no_partner: "أضف فرعًا أو اقبل رابط توريد قبل تحويل المخزون."
+stock_transfer_no_partner: "أنشئ فرعًا أولًا — تحويلات المخزون فقط بين الإدارة الرئيسية وفروعها."
 stock_transfer_no_items: "أضف منتجًا واحدًا على الأقل."
 stock_transfer_qty_positive: "يجب أن تكون الكمية أكبر من صفر."
 stock_transfer_insufficient_stock: "المخزون غير كافٍ لهذا المنتج."
@@ -1191,3 +1191,9 @@ supply_request_open: "فتح الفروع"
 supply_request_alert: "طلب رابط توريد جديد"
 supply_request_wants: "يطلب رابط توريد مع شركتك."
 supply_request_review: "مراجعة الطلب"
+supply_delivery_alert: "توريد مستلم"
+supply_delivery_hint: "بانتظار الاستلام في أوامر الشراء — استلمه لإضافة المخزون."
+supply_delivery_receive: "استلام الشراء"
+linked_business: "نشاط مرتبط"
+supply_sale_hint: "يُنشئ هذا البيع أمر شراء لدى المشتري المرتبط. عند الاستلام، يختار المشتري الدفع الآن أو التسوية لاحقًا."
+supplied_by: "مُورَّد من"

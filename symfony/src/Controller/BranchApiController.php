@@ -7,6 +7,7 @@ namespace App\Controller;
 use App\Branch\BranchReportReader;
 use App\Branch\BranchTokenAuth;
 use App\Branch\StockTransferRepository;
+use App\Branch\SupplyRepository;
 use App\Http\Json;
 use App\Repository\SettingRepository;
 use App\Tenancy\TenantContext;
@@ -35,6 +36,7 @@ final class BranchApiController extends AbstractController
         private readonly BranchTokenAuth $auth,
         private readonly BranchReportReader $reader,
         private readonly StockTransferRepository $transfers,
+        private readonly SupplyRepository $supplies,
         private readonly SettingRepository $setting,
     ) {
     }
@@ -128,13 +130,23 @@ final class BranchApiController extends AbstractController
 
         $kind = trim((string) $request->query->get('kind', 'transfer'));
 
-        if ($kind !== 'transfer') {
-            return Json::fail('Branch API: kind must be transfer.', [], Json::INVALID);
+        if (!\in_array($kind, ['transfer', 'supply'], true)) {
+            return Json::fail('Branch API: kind must be transfer or supply.', [], Json::INVALID);
         }
 
         $since = (string) $request->query->get('since', '');
         $limit = (int) $request->query->get('limit', 50);
-        $page = $this->transfers->outboundDocuments((string) ($auth['peer_key'] ?? ''), $since, $limit);
+        $peerKey = (string) ($auth['peer_key'] ?? '');
+
+        if ($kind === 'transfer') {
+            if (($auth['grade'] ?? '') !== 'group') {
+                return Json::fail('Branch API: transfers require a branch link.', [], Json::FORBIDDEN);
+            }
+
+            $page = $this->transfers->outboundDocuments($peerKey, $since, $limit);
+        } else {
+            $page = $this->supplies->outboundDocuments($peerKey, $since, $limit);
+        }
 
         return Json::ok([
             'contract' => 1,

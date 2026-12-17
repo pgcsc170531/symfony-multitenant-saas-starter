@@ -24,7 +24,7 @@ That is the wrong long-term coupling, and it also models the wrong thing:
 > business, sharing its database, products and users. **A branch is a separate tenant** with its own
 > database, catalogue, users and stock. A tenant is created *under* another tenant to form a group, and
 > the group also carries a **supply chain**: linked tenants exchange goods either as **supply** (a real
-> purchase, paid later) or as **transfers** (no sale, no payment).
+> purchase, buyer pays now or settles later) or as **transfers** (no sale, no payment).
 
 This document proposes replacing the DB coupling with a **GET-only read API** between tenants, and it
 settles how supply and transfers travel over the same link. It is a discussion document: no code is
@@ -42,10 +42,10 @@ changed by it.
 | **Parent tenant** | The tenant that created / owns the group (HQ) | Its own DB |
 | **Branch tenant** | A tenant created under a parent — its own DB, own users, own catalogue | Its own DB + registry link |
 | **Link** | The registry record joining two tenants; carries status, URL, token, and what the link may do | Registry `tenant_links` |
-| **Supply** (purchase) | Goods bought from a linked supplier tenant: a real sale at the supplier's till, a real PO at the buyer, **payment confirmed later**. The goods land in the buyer's PO automatically | Supplier: `orders`; buyer: `purchase_order*`, `supplier_ledger` |
-| **Transfer** | Goods moved between linked tenants with **no sale and no payment**; item + amount (`qty × unit_cost`) are shown in the transfer view for valuation only; **sender dispatches, receiver confirms** | `stock_transfers` + `stock_transfer_items` in both tenants |
+| **Supply** (purchase) | Goods bought from a linked supplier tenant: a real sale at the supplier's till, a real PO at the buyer; the buyer chooses at receipt to pay now or settle later. The goods land in the buyer's PO automatically | Supplier: `orders`; buyer: `purchase_order*`, `supplier_ledger` |
+| **Transfer** | Goods moved between a head office and its branches with **no sale and no payment**; item + amount (`qty × unit_cost`) are shown in the transfer view for valuation only; **sender dispatches, receiver confirms** | `stock_transfers` + `stock_transfer_items` in both tenants |
 | **Branch capability** | A **plan feature** (`plans.features` contains `branches`): the tenant may create other tenants under it as a group, and gets branch links, transfers and supply inside the group without any separate request | Landlord `plans` + tenant settings |
-| **Supply link** | The **free** request/accept relationship any tenant may create with another; once accepted, both may **supply** and **transfer** to each other | Registry `tenant_links` |
+| **Supply link** | The **free** request/accept relationship any tenant may create with another; once accepted, both may **supply** to each other through the POS (transfers stay inside a branch group) | Registry `tenant_links` |
 | **Document** | An outbound purchase delivery or transfer, exposed by its owner for the other side to pull | Sender's `supply_outbox` / `stock_transfers` |
 
 ```mermaid
@@ -124,7 +124,7 @@ credentials for every tenant on one server.
 | D11 | **Branch hosts are HTTPS-reachable** (answered 2026-12-13) | HQ → branch GET is the report transport; no push/tunnel needed |
 | D12 | **Transfer amount = `qty × unit_cost`** | The transfer view shows a valuation, never a price owed |
 | D13 | **Transfer is two-step**: sender dispatches, receiver confirms | The receiver is explicitly aware; stock enters only on its confirmation |
-| D14 | **Supply is the commercial kind**: goods land in the buyer's PO, payment is confirmed later | Supply appears in purchase views and the supplier ledger, never in the transfer view |
+| D14 | **Supply is the commercial kind**: goods land in the buyer's PO; the buyer decides at receipt whether to pay now or settle later | Supply appears in purchase views and the supplier ledger, never in the transfer view |
 | D15 | **Transfers first, supply later** (build order) | B3 ships transfers; B4 adds supply on the same transport |
 
 ## 4.1 Two ways a link is born — and what each one may do
@@ -135,14 +135,15 @@ credentials for every tenant on one server.
 | Creates tenants? | Yes — the child branch tenant (its own DB, owner login) | No |
 | Who approves | The parent creates the group link with the branch; it is active immediately | The target tenant accepts the request |
 | Multi-branch report | **Yes** — the report is about the group's branches | **No** — a trading partner is not entitled to the other's financials |
-| Transfers | **Yes**, inside the group | **Yes**, once accepted |
-| Supply (goods → PO) | **Yes**, inside the group | **Yes**, once accepted |
+| Transfers | **Yes**, inside the group | **No** — transfers only move stock between branches/head office |
+| Supply (goods → PO) | **Yes**, inside the group | **Yes**, once accepted (sold from the POS) |
 | Registry row | `tenant_links.grade = 'group'` | `tenant_links.grade = 'network'` |
 
 The practical consequence the owner asked for: a tenant that pays for/has the **branch capability** never sees a
 "request a link" step for its own branches — creating the branch is the activation. A tenant without it can
-still trade with another shop through the free **request → accept** supply link, and that link permits both
-supply and transfers, but not the group's financial report.
+still trade with another shop through the free **request → accept** supply link: the supplier sells to
+the linked buyer from its POS, and the buyer pulls the sale into a purchase order. A supply link does
+not permit stock transfers and does not expose the group's financial report.
 
 Feature gating:
 
@@ -365,10 +366,10 @@ The group has **two ways goods move**, and they must never be confused:
 
 | | **Transfer** | **Supply** |
 |---|---|---|
-| What it is | Internal movement inside the group (or across an accepted supply link) | A real purchase from a supplier tenant |
+| What it is | Internal movement between branches/head office (`grade='group'` only) | A real purchase from a linked supplier tenant (`grade='group'` or `network`) |
 | Sale at the sender? | No | Yes — a supply sale at the till |
 | Document at the receiver | Transfer view (items + amount) | **PO created automatically**, then received |
-| Payment | None, ever | **Confirmed later** (supplier ledger / settlement) |
+| Payment | None, ever | **Buyer's choice at receipt**: pay now or settle later (supplier ledger) |
 | Ledger rows | None | Supplier payable (buyer), customer receivable at the supplier when on credit |
 | Amount | `qty × unit_cost` (valuation only) | The sale's real prices and totals |
 | Affects sales/P&L? | Never | Only at the supplier, as a normal sale |
@@ -384,10 +385,13 @@ Reuses `INTER_TENANT_TRADE` Part A, with the pull transport:
    `supply_ref` unique (exactly once). The PO appears in the buyer's purchase list as **"Supplied by
    <tenant>"** — this is the "push directly to their PO" the owner described.
 4. Buyer receives the PO (existing screen) → inventory up, `supplier_ledger` credit.
-5. **Payment is confirmed later.** Nothing assumes the PO is paid on arrival: the buyer settles through
-   its supplier ledger in its own time, and the supplier records the receipt on the buyer's shadow
-   customer account. Two documents, human reconciliation (as `INTER_TENANT_TRADE` §4.8).
-6. Supplier's `branch:poll-status` sees `received` and marks its outbox row sent.
+5. **Payment is the buyer's choice at receipt.** Nothing forces the PO to be paid on arrival:
+   the buyer either pays in full now or settles later through its supplier ledger, and the
+   supplier records the receipt on the buyer's shadow customer account. Two documents, human
+   reconciliation (as `INTER_TENANT_TRADE` §4.8).
+6. The buyer dashboard shows a **Supply received** banner for the waiting PO and links straight to
+   its Receive screen. Until receipt is acknowledged back to the supplier (B5 hardening), the
+   supplier's outbox row remains `pending`; the buyer's PO is the source of truth.
 
 The sale never waits on the buyer. A suspended/offline buyer leaves the row `pending`; the supplier sees
 why. Payment never blocks the goods.
@@ -491,7 +495,7 @@ routes.
 | **B1 — report API** | Branch-side `ping` + `report` endpoints, token validation, `ApiBranchSource`, unavailable/currency handling, contract tests | **Built 2026-12-13** |
 | **B2 — directory UI** | Settings → Branches (status, URL, test, rotate) behind the `branches` plan feature; branch creation under a parent; free supply-link request/accept screen; landlord oversight | **Built 2026-12-13** (create queues the existing worker; landlord panel is later) |
 | **B3 — transfers** | Transfer tables, dispatch/receiver-confirm/cancel, `branch:pull` + status polling, transfer view (items + unit-cost amount), movement log source column | **Built 2026-12-17** |
-| **B4 — supply** | Supply sale, supply payload, buyer PO auto-created, receive → ledger, payment confirmed later, outbox + retries | Migrations, POS, PO screens |
+| **B4 — supply** | Supply sale, supply payload, buyer PO auto-created, receive → ledger (pay now or settle later), outbox + retries | **Built 2026-12-17** (migration 050, POS linked customer + supply outbox, PO auto-create, dashboard notification) |
 | **B5 — hardening** | snapshots/“as of”, rate limits, isolation + contract tests, i18n sweep, handouts | — |
 
 Every phase ends with the existing gates: `php -l`, `lint:twig`, `app:i18n:check --strict`,
@@ -511,7 +515,7 @@ Every phase ends with the existing gates: `php -l`, `lint:twig`, `app:i18n:check
 | Q4 | Transfer amount basis | **`unit_cost`** — the transfer view shows a valuation, not a price owed. |
 | Q5 | Supply links | **Free request + accept** for any tenant; grants supply and transfers, but **not** the group financial report. |
 | Q6 | Build order | **Transfers first (B3), supply later (B4)** on the same transport. |
-| Q7 | Supply payment | Goods land in the buyer's **PO**; **payment is confirmed later** through the supplier ledger. |
+| Q7 | Supply payment | Goods land in the buyer's **PO**; the **buyer** chooses at receipt to pay now or settle later through the supplier ledger. |
 | Q8 | Transfer direction | Symmetric: a branch may transfer to HQ as well. |
 | Q9 | Branch vs outlet wording | **Branch** = linked tenant; **Outlet** = a location inside one. Never mixed. |
 
@@ -581,7 +585,7 @@ Every phase ends with the existing gates: `php -l`, `lint:twig`, `app:i18n:check
 No `purchase_order`, no `supplier_ledger`, no `orders`: on receipt it becomes `stock_transfers`
 (`direction='in'`) + `stock_transfer_items` + a movement log entry.
 
-## 12.3 Supply document (receiver pulls, PO appears, payment later)
+## 12.3 Supply document (receiver pulls, PO appears, buyer settles now or later)
 
 ```json
 {
@@ -599,14 +603,14 @@ No `purchase_order`, no `supplier_ledger`, no `orders`: on receipt it becomes `s
         "qty": 10, "unit_price": "1400.00", "unit_cost": "1000.00", "amount": "14000.00" }
     ],
     "totals": { "subtotal": "14000.00", "tax": "0.00", "grand_total": "14000.00" },
-    "payment": { "status": "pending", "settle": "later" }
+    "payment": { "status": "pending", "settle": "buyer_choice" }
   }
 }
 ```
 
 On pull the buyer creates the PO with `supply_ref` unique (exactly once), shows **"Supplied by HQ"**, and
-receives it into stock + supplier ledger. **Payment is never assumed on arrival**; it is confirmed later
-through the supplier ledger.
+receives it into stock + supplier ledger. **Payment is never assumed on arrival**: on the receive
+screen the buyer either marks it **Paid in full** or **Not paid - settle later** on the supplier ledger.
 
 ## 12.4 Pull sequence
 
@@ -628,7 +632,7 @@ sequenceDiagram
     BR->>HQ: GET /api/branch/v1/documents?kind=supply&since=cursor
     HQ-->>BR: supply document
     BR->>BR: create PO (supply_ref unique) → receive → supplier ledger
-    Note over BR: payment confirmed later, in the buyer's own ledger
+    Note over BR: buyer pays now or settles later in their own ledger
 ```
 
 ---

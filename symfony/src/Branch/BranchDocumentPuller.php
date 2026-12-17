@@ -23,11 +23,16 @@ final class BranchDocumentPuller
         private readonly TenantContext $tenant,
         private readonly BranchLinkRepository $links,
         private readonly StockTransferRepository $transfers,
+        private readonly SupplyRepository $supplies,
         private readonly BranchTransport $transport,
     ) {
     }
 
     /**
+     * Pulls both kinds over each active link:
+     *   • transfers — branch links only (grade='group');
+     *   • supply    — every active link (independent businesses and branches).
+     *
      * @return list<array{link_id:int,peer:string,created:int,updated:int,cancelled:int,error:?string}>
      */
     public function pull(): array
@@ -61,64 +66,93 @@ final class BranchDocumentPuller
                 continue;
             }
 
-            $cursor = $this->transfers->cursorFor($link['link_id']);
-            $url = rtrim((string) $link['url'], '/') . '/api/branch/v1/documents?'
-                . http_build_query(['kind' => 'transfer', 'since' => $cursor, 'limit' => 50], '', '&', PHP_QUERY_RFC3986);
-
-            $responses = $this->transport->send([[
-                'id' => 'pull',
-                'url' => $url,
-                'token' => (string) $link['token'],
-            ]]);
-
-            $parsed = BranchDocument::pullResponse(
-                $responses['pull'] ?? ['status' => 0, 'body' => '', 'error' => 'unreachable']
-            );
-
-            if ($parsed['error'] !== null) {
-                $entry['error'] = $parsed['error'];
-                $this->transfers->saveSyncError($link['link_id'], $link['peer_key'], $parsed['error']);
-                $results[] = $entry;
-
-                continue;
+            if ($link['grade'] === 'group') {
+                $this->pullKind($link, 'transfer', $myKey, $entry);
             }
 
-            $documents = $parsed['documents'];
-
-            foreach ($documents as $doc) {
-                if (!\is_array($doc)) {
-                    continue;
-                }
-
-                try {
-                    $outcome = $this->transfers->mirrorFromDocument($doc, $link['link_id'], $myKey);
-
-                    if ($outcome === 'created') {
-                        $entry['created']++;
-                    } elseif ($outcome === 'cancelled') {
-                        $entry['cancelled']++;
-                    } else {
-                        $entry['updated']++;
-                    }
-                } catch (\Throwable $e) {
-                    $entry['error'] = $e->getMessage();
-                }
-            }
-
-            $next = $parsed['next_since'] !== '' ? $parsed['next_since'] : $cursor;
-
-            if ($next !== $cursor) {
-                $this->transfers->saveCursor($link['link_id'], $link['peer_key'], $next);
-            }
-
-            if ($entry['error'] !== null) {
-                $this->transfers->saveSyncError($link['link_id'], $link['peer_key'], $entry['error']);
-            }
+            $this->pullKind($link, 'supply', $myKey, $entry);
 
             $results[] = $entry;
         }
 
         return $results;
+    }
+
+    /**
+     * @param array{link_id:int,peer_key:string,grade:string,url:?string,token:?string} $link
+     * @param array{link_id:int,peer:string,created:int,updated:int,cancelled:int,error:?string} $entry
+     */
+    private function pullKind(array $link, string $kind, string $myKey, array &$entry): void
+    {
+        $cursor = $kind === 'transfer'
+            ? $this->transfers->cursorFor($link['link_id'])
+            : $this->supplies->cursorFor($link['link_id']);
+
+        $url = rtrim((string) $link['url'], '/') . '/api/branch/v1/documents?'
+            . http_build_query(['kind' => $kind, 'since' => $cursor, 'limit' => 50], '', '&', PHP_QUERY_RFC3986);
+
+        $responses = $this->transport->send([[
+            'id' => $kind,
+            'url' => $url,
+            'token' => (string) $link['token'],
+        ]]);
+
+        $parsed = BranchDocument::pullResponse(
+            $responses[$kind] ?? ['status' => 0, 'body' => '', 'error' => 'unreachable']
+        );
+
+        if ($parsed['error'] !== null) {
+            $entry['error'] ??= $kind . ': ' . $parsed['error'];
+            $this->saveError($link, $kind, $parsed['error']);
+
+            return;
+        }
+
+        foreach ($parsed['documents'] as $doc) {
+            if (!\is_array($doc)) {
+                continue;
+            }
+
+            try {
+                $outcome = $kind === 'transfer'
+                    ? $this->transfers->mirrorFromDocument($doc, $link['link_id'], $myKey)
+                    : $this->supplies->mirrorFromDocument($doc, $link['link_id'], $myKey);
+
+                if ($outcome === 'created') {
+                    $entry['created']++;
+                } elseif ($outcome === 'cancelled') {
+                    $entry['cancelled']++;
+                } else {
+                    $entry['updated']++;
+                }
+            } catch (\Throwable $e) {
+                $entry['error'] ??= $kind . ': ' . $e->getMessage();
+            }
+        }
+
+        $next = $parsed['next_since'] !== '' ? $parsed['next_since'] : $cursor;
+
+        if ($next !== $cursor) {
+            if ($kind === 'transfer') {
+                $this->transfers->saveCursor($link['link_id'], $link['peer_key'], $next);
+            } else {
+                $this->supplies->saveCursor($link['link_id'], $link['peer_key'], $next);
+            }
+        }
+
+        if ($entry['error'] !== null && $kind === 'transfer') {
+            $this->transfers->saveSyncError($link['link_id'], $link['peer_key'], $entry['error']);
+        }
+    }
+
+    /** @param array{link_id:int,peer_key:string} $link */
+    private function saveError(array $link, string $kind, string $error): void
+    {
+        if ($kind === 'transfer') {
+            $this->transfers->saveSyncError($link['link_id'], $link['peer_key'], $error);
+        } else {
+            $this->supplies->saveError($link['link_id'], $link['peer_key'], $error);
+        }
     }
 
     /**
@@ -129,6 +163,10 @@ final class BranchDocumentPuller
         $results = [];
 
         foreach ($this->links->activeDocumentLinks() as $link) {
+            if ($link['grade'] !== 'group') {
+                continue;
+            }
+
             $entry = [
                 'link_id' => $link['link_id'],
                 'peer' => $link['peer_key'],

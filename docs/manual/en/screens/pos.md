@@ -59,6 +59,11 @@ Leave it on **Walk in customer** for a cash sale. Pick a customer when:
 **Add Customer** next to the field creates a new customer without leaving the
 till — the new name is selected for this sale straight away.
 
+If the customer is a **Linked business** (a business linked to yours through
+Settings → Branches), the sale is a supply sale: completing it creates a purchase
+order in the buyer's Purchase Orders. The buyer receives the stock and chooses
+when receiving it whether to pay now or settle later from their supplier ledger.
+
 > **Walk-in sales are still filed.** Every anonymous sale is recorded against the
 > shop's walk-in account, so it appears in **Customers → History** like any other
 > account, and the receipt carries the name.

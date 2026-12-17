@@ -33,6 +33,9 @@
         <div>
             <p class="text-xs font-medium uppercase tracking-wide text-gray-500">{{ t.suppliers }}</p>
             <p class="mt-1 text-sm font-semibold text-gray-900">{{ order.supplier_name }}</p>
+            {% if order.supply_ref is defined and order.supply_ref is not empty %}
+            <p class="mt-1 text-xs font-medium text-accent">{{ t.supplied_by }} {{ order.supply_from_name ?: order.supplier_name }} · {{ order.supply_ref }}</p>
+            {% endif %}
         </div>
         <div>
             <p class="text-xs font-medium uppercase tracking-wide text-gray-500">{{ t.outlets }}</p>

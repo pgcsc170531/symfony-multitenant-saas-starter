@@ -51,7 +51,12 @@
                     {% set status = po.status|number_format(0) %}
                     <tr>
                         <td class="px-4 py-3 font-medium text-gray-900">{{ po.po_number }}</td>
-                        <td class="px-4 py-3 text-gray-700">{{ po.supplier_name }}</td>
+                        <td class="px-4 py-3 text-gray-700">
+                            {{ po.supplier_name }}
+                            {% if po.supply_ref is defined and po.supply_ref is not empty %}
+                            <span class="ms-1 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">{{ t.supplied_by }}</span>
+                            {% endif %}
+                        </td>
                         <td class="px-4 py-3 text-gray-600">{{ po.po_date }}</td>
                         <td class="px-4 py-3 text-right text-gray-900">{{ po.grandTotal|number_format(2, '.', ',') }}</td>
                         <td class="px-4 py-3">

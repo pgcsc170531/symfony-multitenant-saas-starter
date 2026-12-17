@@ -46,6 +46,8 @@
                 /* ---- payer ---- */
                 customerId: String(A.walk_in_id || '0'),
                 customerName: '',
+                linkedCustomer: false,
+                linkedTenant: '',
                 walkInLabel: '',
                 walkInName: '',
                 paidBy: '1',
@@ -295,6 +297,8 @@
                     this.customerQ = this.walkInLabel || '';
                     this.customerId = String(A.walk_in_id || '0');
                     this.customerName = '';
+                    this.linkedCustomer = false;
+                    this.linkedTenant = '';
                     this.customerOpen = false;
                     this.paidBy = '1';
                     this.useDeposit = false;
@@ -304,6 +308,8 @@
                 async chooseCustomer(c) {
                     this.customerId = String(c.id);
                     this.customerName = c.fullname;
+                    this.linkedCustomer = !!c.is_linked;
+                    this.linkedTenant = c.linked_tenant || '';
                     this.customerOpen = false;
                     this.useDeposit = false;
                     this.depositAvailable = 0;

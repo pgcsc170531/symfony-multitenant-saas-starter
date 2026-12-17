@@ -50,7 +50,7 @@ final class PurchaseOrderController extends AbstractController
         'po_purchase_value', 'po_sales_value', 'gross_margin', 'start_date',
         'end_date', 'get_report', 'reset', 'purchase_product_report',
         'sales_price', 'last_received', 'total_sales_value', 'total_cost',
-        'received_quantity', 'unit_cost', 'all',
+        'received_quantity', 'unit_cost', 'all', 'supplied_by',
 
         // return purchase orders
         'return_purchase_order', 'return_po_number', 'return_po_amount',

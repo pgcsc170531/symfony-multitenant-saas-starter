@@ -2,13 +2,14 @@
 title: Stock transfers
 route: stock_transfers
 permission: stock.transfer.view
-summary: Move stock between linked businesses — sender dispatches, receiver confirms.
+summary: Move stock between a head office and its branches — sender dispatches, receiver confirms.
 ---
 
 # Stock transfers
 
-A **transfer** moves goods between two linked businesses (a branch group or an
-accepted supply link). It is not a sale and not a purchase:
+A **transfer** moves goods between a head office and its own branches (branch
+links). It is not a sale and not a purchase. Independent businesses use POS
+supply instead, not transfers:
 
 - no sale is recorded at either business,
 - no purchase order, supplier ledger or customer ledger is created,
@@ -23,7 +24,7 @@ Press **New transfer** and choose:
 
 | Field | Meaning |
 |---|---|
-| Linked business | The branch or supply partner that will receive the goods. |
+| Linked business | The head office or branch that will receive the goods. |
 | Outlet | The outlet the stock leaves from. |
 | Note | Optional reference for the people handling the goods. |
 | Products | One line per product: product, quantity sent and unit cost. The cost defaults to the product's purchase price and can be changed. |

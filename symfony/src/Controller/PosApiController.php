@@ -2,6 +2,7 @@
 
 namespace App\Controller;
 
+use App\Branch\SupplyRepository;
 use App\Domain\Sale;
 use App\Domain\SaleRefused;
 use App\Http\Csrf;
@@ -41,6 +42,7 @@ final class PosApiController extends AbstractController
         private readonly SettingRepository $setting,
         private readonly PosRepository $pos,
         private readonly HoldRepository $holds,
+        private readonly SupplyRepository $supply,
     ) {
     }
 
@@ -80,10 +82,12 @@ final class PosApiController extends AbstractController
                 suspendId: (string) ($in['suspend_id'] ?? '0'),
             );
 
+            $outletId = (int) ($in['outlet'] ?? $user->outlet);
+
             $orderId = $this->sales->store($sale, [
                 'customer_id' => (string) ($in['customer_id'] ?? '0'),
                 'paid_by' => (string) ($in['paid_by'] ?? ''),
-                'outlet' => (int) ($in['outlet'] ?? $user->outlet),
+                'outlet' => $outletId,
                 'suspend_id' => (string) ($in['suspend_id'] ?? '0'),
                 'card_number' => (string) ($in['gift_card'] ?? ''),
                 'cheque' => (string) ($in['cheque'] ?? ''),
@@ -91,6 +95,15 @@ final class PosApiController extends AbstractController
                 'user_id' => $user->id,
                 'datetime' => date('Y-m-d H:i:s'),
             ]);
+
+            // A sale to a linked business also queues the supply document the
+            // buyer pulls into its purchase order. A failed queue must not undo
+            // a completed sale; the operator can still see the receipt.
+            try {
+                $this->supply->queueSale($orderId, $outletId, (int) $user->id);
+            } catch (\Throwable $e) {
+                error_log('Supply queue failed for order ' . $orderId . ': ' . $e->getMessage());
+            }
         } catch (SaleRefused $e) {
             return Json::fail($e->getMessage(), [$e->field => $e->getMessage()], $e->status);
         }

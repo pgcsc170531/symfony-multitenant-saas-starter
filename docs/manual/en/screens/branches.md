@@ -49,9 +49,14 @@ at *Requests received*, where they can accept or reject it. Once accepted, the l
 appears under *Active supply links* on both sides and either side can pause or remove it.
 A removed or rejected link can be requested again later.
 
-Once a link is active, either side can send [stock transfers](help/stock-transfers)
-to the other. This screen manages the relationship; goods move from the Stock
-transfers screen.
+Once a link is active, either side can **sell goods to the other from the POS**:
+select the linked business as the customer; completing the sale creates a purchase
+order in the buyer's Purchase Orders, where the buyer receives the stock. When the
+buyer receives the order they choose whether to pay in full now or settle it later
+from the supplier ledger — the supplier's till does not decide that for them.
+
+[Stock transfers](help/stock-transfers) are different: they are only between a
+head office and its own branches, with no sale and no payment.
 
 ## Related
 

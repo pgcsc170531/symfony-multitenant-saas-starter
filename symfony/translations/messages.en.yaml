@@ -1133,7 +1133,7 @@ supply_accept: 'Accept'
 supply_reject: 'Reject'
 supply_requested: 'Request sent.'
 supply_none: 'No supply links yet.'
-supply_hint: 'Any business can request a free supply link; the other business accepts before goods can move.'
+supply_hint: "Any business can request a free supply link; the other business accepts, then you can trade by selling to them from the POS (a purchase order is created for the buyer). Stock transfers are only between branches."
 branch_preparing: 'Preparing…'
 paused: 'Paused'
 revoked: 'Revoked'
@@ -1171,7 +1171,7 @@ stock_transfer_dispatched_ok: "Transfer dispatched — stock has left the outlet
 stock_transfer_cancelled_ok: "Transfer cancelled."
 stock_transfer_received_ok: "Transfer received — stock has been added."
 stock_transfer_none: "No transfers yet."
-stock_transfer_no_partner: "Add a branch or accept a supply link before transferring stock."
+stock_transfer_no_partner: "Create a branch first — stock transfers are only between a head office and its branches."
 stock_transfer_no_items: "Add at least one product."
 stock_transfer_qty_positive: "Quantity must be greater than zero."
 stock_transfer_insufficient_stock: "Not enough stock for this product."
@@ -1191,3 +1191,9 @@ supply_request_open: "Open Branches"
 supply_request_alert: "New supply link request"
 supply_request_wants: "requests a supply link with your company."
 supply_request_review: "Review request"
+supply_delivery_alert: "Supply received"
+supply_delivery_hint: "is waiting in Purchase Orders — receive it to add the stock."
+supply_delivery_receive: "Receive purchase"
+linked_business: "Linked business"
+supply_sale_hint: "This sale creates a purchase order at the linked buyer. When they receive it, they choose to pay now or settle later."
+supplied_by: "Supplied by"

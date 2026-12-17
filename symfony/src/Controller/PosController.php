@@ -54,6 +54,7 @@ final class PosController extends AbstractController
         'add_new_customer', 'collection_sets', 'set', 'sets', 'not_sellable',
         'print_sales_report', 'summary_only', 'with_items',
         'remove_set', 'set_out_of_stock',
+        'linked_business', 'supply_sale_hint',
     ];
 
     public function __construct(

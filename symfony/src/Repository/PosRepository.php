@@ -210,12 +210,20 @@ final class PosRepository
 
         try {
             $rows = $this->db()->fetchAllAssociative(
-                'SELECT id, fullname, mobile, email FROM customers' . $where
-                . ' ORDER BY id DESC LIMIT ' . max(1, $limit),
+                "SELECT id, fullname, mobile, email, kind, linked_tenant FROM customers" . $where
+                . " ORDER BY (kind = 'linked_tenant') DESC, id DESC LIMIT " . max(1, $limit),
                 $params
             );
         } catch (\Throwable) {
-            return [];
+            try {
+                $rows = $this->db()->fetchAllAssociative(
+                    'SELECT id, fullname, mobile, email FROM customers' . $where
+                    . ' ORDER BY id DESC LIMIT ' . max(1, $limit),
+                    $params
+                );
+            } catch (\Throwable) {
+                return [];
+            }
         }
 
         $walkIn = $this->setting->defaultCustomerId();
@@ -223,12 +231,16 @@ final class PosRepository
 
         foreach ($rows as $row) {
             $id = (int) $row['id'];
+            $kind = (string) ($row['kind'] ?? 'person');
             $out[] = [
                 'id' => $id,
                 'fullname' => (string) $row['fullname'],
                 'mobile' => (string) ($row['mobile'] ?? ''),
                 'email' => (string) ($row['email'] ?? ''),
                 'is_walk_in' => $walkIn > 0 && $id === $walkIn,
+                'kind' => $kind,
+                'is_linked' => $kind === 'linked_tenant',
+                'linked_tenant' => (string) ($row['linked_tenant'] ?? ''),
             ];
         }
 

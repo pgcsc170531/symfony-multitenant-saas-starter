@@ -29,6 +29,7 @@ final class BranchLinkRepository
         private readonly Registry $registry,
         private readonly TenantContext $tenant,
         private readonly LinkToken $tokens,
+        private readonly LinkedPartyRepository $parties,
         #[Autowire('%env(SP_BASE_DOMAIN)%')] private readonly string $baseDomain,
     ) {
     }
@@ -534,9 +535,14 @@ final class BranchLinkRepository
         }
 
         $row = $this->db()->fetchAssociative(
-            "SELECT id, supplier_tenant_id, buyer_tenant_id, status
-               FROM tenant_links
-              WHERE id = ? AND grade = 'network' AND (supplier_tenant_id = ? OR buyer_tenant_id = ?)
+            "SELECT l.id, l.supplier_tenant_id, l.buyer_tenant_id, l.status,
+                    s.tenant_key AS supplier_key, s.name AS supplier_name,
+                    b.tenant_key AS buyer_key, b.name AS buyer_name
+               FROM tenant_links l
+               INNER JOIN tenants s ON s.id = l.supplier_tenant_id
+               INNER JOIN tenants b ON b.id = l.buyer_tenant_id
+              WHERE l.id = ? AND l.grade = 'network'
+                AND (l.supplier_tenant_id = ? OR l.buyer_tenant_id = ?)
               LIMIT 1",
             [$linkId, $me, $me]
         );
@@ -572,6 +578,17 @@ final class BranchLinkRepository
             $this->db()->executeStatement(
                 'UPDATE tenant_links SET status = ?, updated_datetime = ? WHERE id = ?',
                 [$new, $now, $linkId]
+            );
+        }
+
+        // Supplier side: the buyer becomes a linked customer in this tenant's
+        // POS customer list. The buyer's supplier row is created when it pulls
+        // the first supply document.
+        if ($new === 'active' && $isSupplier) {
+            $this->parties->ensureCustomerForLink(
+                $linkId,
+                (string) ($row['buyer_key'] ?? ''),
+                (string) ($row['buyer_name'] ?? '')
             );
         }
 

@@ -1133,7 +1133,7 @@ supply_accept: Accepter
 supply_reject: Refuser
 supply_requested: 'Demande envoyée.'
 supply_none: "Aucun lien d'approvisionnement pour l'instant."
-supply_hint: "Toute entreprise peut demander un lien d'approvisionnement gratuit ; l'autre entreprise l'accepte avant tout transfert de marchandises."
+supply_hint: "Toute entreprise peut demander un lien d'approvisionnement gratuit ; l'autre l'accepte, puis vous pouvez lui vendre depuis le POS (un bon de commande est créé chez l'acheteur). Les transferts de stock sont réservés aux succursales."
 branch_preparing: 'En préparation…'
 paused: 'En pause'
 revoked: 'Révoqué'
@@ -1171,7 +1171,7 @@ stock_transfer_dispatched_ok: "Transfert expédié — le stock a quitté le poi
 stock_transfer_cancelled_ok: "Transfert annulé."
 stock_transfer_received_ok: "Transfert réceptionné — le stock a été ajouté."
 stock_transfer_none: "Aucun transfert pour l’instant."
-stock_transfer_no_partner: "Ajoutez une succursale ou acceptez un lien d’approvisionnement avant de transférer du stock."
+stock_transfer_no_partner: "Créez d’abord une succursale — les transferts de stock sont réservés au siège et à ses succursales."
 stock_transfer_no_items: "Ajoutez au moins un produit."
 stock_transfer_qty_positive: "La quantité doit être supérieure à zéro."
 stock_transfer_insufficient_stock: "Stock insuffisant pour ce produit."
@@ -1191,3 +1191,9 @@ supply_request_open: "Ouvrir Succursales"
 supply_request_alert: "Nouvelle demande de lien d’approvisionnement"
 supply_request_wants: "demande un lien d’approvisionnement avec votre entreprise."
 supply_request_review: "Voir la demande"
+supply_delivery_alert: "Approvisionnement reçu"
+supply_delivery_hint: "attend dans les bons de commande — réceptionnez-le pour ajouter le stock."
+supply_delivery_receive: "Réceptionner"
+linked_business: "Entreprise liée"
+supply_sale_hint: "Cette vente crée un bon de commande chez l’acheteur lié. À la réception, il choisit de payer maintenant ou de régler plus tard."
+supplied_by: "Fourni par"

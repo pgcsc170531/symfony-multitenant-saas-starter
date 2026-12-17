@@ -3,6 +3,7 @@
 namespace App\Repository;
 
 use App\Branch\BranchLinkRepository;
+use App\Branch\SupplyRepository;
 use App\Security\Permissions;
 use App\Security\SessionUser;
 use App\Tenancy\TenantContext;
@@ -32,6 +33,7 @@ final class DashboardRepository
         private readonly CustomerRepository $customers,
         private readonly Permissions $permissions,
         private readonly BranchLinkRepository $links,
+        private readonly SupplyRepository $supplies,
     ) {
     }
 
@@ -161,6 +163,7 @@ final class DashboardRepository
         return [
             'currency' => $this->setting->currencySymbol(),
             'supply_requests' => $this->supplyRequestsFor($user),
+            'supply_deliveries' => $this->supplyDeliveriesFor($user),
             'today_sales' => (float) $this->one(
                 'SELECT COALESCE(SUM(grandtotal), 0) FROM orders WHERE DATE(ordered_datetime) = ?',
                 [$today]
@@ -193,6 +196,25 @@ final class DashboardRepository
         }
 
         return array_slice(array_values($incoming), 0, 10);
+    }
+
+    /**
+     * Supply purchase orders the buyer has received but not yet confirmed in
+     * stock. The dashboard alert links straight to the receive screen.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public function supplyDeliveriesFor(SessionUser $user): array
+    {
+        if (!$this->permissions->can($user, 'purchase_order.view')) {
+            return [];
+        }
+
+        try {
+            return $this->supplies->pendingDeliveries(10);
+        } catch (\Throwable) {
+            return [];
+        }
     }
 
     /* --------------------------------------------------------------- internals */
