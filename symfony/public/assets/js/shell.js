@@ -15,6 +15,14 @@
 
     const A = window.APP || {};
 
+    function csrfToken() {
+        if (A.csrf) { return A.csrf; }
+
+        const meta = document.querySelector('meta[name="csrf-token"]');
+
+        return meta ? (meta.getAttribute('content') || '') : '';
+    }
+
     window.shell = function shell() {
         return {
             sidebarOpen: false,
@@ -26,6 +34,70 @@
             toasts: [],
             lastResponse: '',
             nextToastId: 1,
+            bellOpen: false,
+            notifications: [],
+            unread: 0,
+            notificationTimer: null,
+
+            init() {
+                this.loadNotifications();
+                this.notificationTimer = setInterval(() => {
+                    if (!document.hidden) { this.refreshUnread(); }
+                }, 60000);
+            },
+
+            /* ---------- notifications (bell) ---------- */
+
+            async loadNotifications() {
+                try {
+                    const data = await window.App.request('/api/notifications');
+                    this.notifications = (data && data.notifications) || [];
+                    this.unread = Number((data && data.unread) || 0);
+                } catch (e) { /* the bell is a convenience; the page still loads */ }
+            },
+
+            async refreshUnread() {
+                try {
+                    const data = await window.App.request('/api/notifications/unread');
+                    this.unread = Number((data && data.unread) || 0);
+                } catch (e) { /* stay with the last known count */ }
+            },
+
+            async toggleBell() {
+                this.bellOpen = !this.bellOpen;
+
+                if (this.bellOpen) {
+                    await this.loadNotifications();
+                }
+            },
+
+            async openNotification(n) {
+                if (!n.is_read) {
+                    try {
+                        const data = await window.App.request('/api/notifications/' + n.id + '/read', {
+                            method: 'POST',
+                            headers: { 'X-CSRF-Token': csrfToken() }
+                        });
+                        n.is_read = 1;
+                        this.unread = Number((data && data.unread) || 0);
+                    } catch (e) { /* still navigate to the record */ }
+                }
+
+                if (n.link) {
+                    window.location.href = n.link;
+                }
+            },
+
+            async markAllRead() {
+                try {
+                    const data = await window.App.request('/api/notifications/read-all', {
+                        method: 'POST',
+                        headers: { 'X-CSRF-Token': csrfToken() }
+                    });
+                    this.notifications = this.notifications.map((n) => Object.assign({}, n, { is_read: 1 }));
+                    this.unread = Number((data && data.unread) || 0);
+                } catch (e) { this.toast(e.message, 'error'); }
+            },
 
             /* ---------- rail ---------- */
 

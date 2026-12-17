@@ -181,6 +181,19 @@ moves:
   # P5d: returns of goods to the supplier.
   'purchase_order/insertReturnPO': '/api/purchase-orders/returns'
   'purchase_order/get_po_json': '/api/purchase-orders/lookup'
+  # F5.3: the notification centre and its bell feed.
+  'notification/index': '/notification'
+  'notification/feed': '/api/notifications'
+  'notification/unread_count': '/api/notifications/unread'
+  'notification/mark_read': '/api/notifications/{id}/read'
+  'notification/mark_all_read': '/api/notifications/read-all'
+  'notification/generate': '/api/notifications/generate'
+  # F5.4: expense orders and their voucher slip.
+  'expenseorder/index': '/expenseorder'
+  'expenseorder/create_expense': '/expenseorder/create_expense'
+  'expenseorder/confirmation': '/expenseorder/confirmation'
+  'expenseorder/printReturn': '/expenseorder/printReturn'
+  'expenseorder/insertReturnOrder': '/api/expense-orders'
 
 # Overlaps kept ON PURPOSE while both apps are live.
 #

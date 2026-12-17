@@ -9,6 +9,7 @@ action: Action
 active: Actif
 add: Ajouter
 add_customer: 'Ajouter un client'
+add_expense_order: 'Ajouter un bon de dépense'
 add_expenses_category: 'Ajouter une catégorie de dépenses'
 add_gift_card: 'Ajouter une carte cadeau'
 add_member: "Recherchez un produit et ajoutez-le à l'ensemble"
@@ -282,6 +283,7 @@ expected_qty: 'Qté attendue'
 excluded_from_total: 'Exclu du total (autre devise) :'
 expense_details: 'Détail des dépenses'
 expense_order: 'Bon de dépense'
+expense_order_created: 'Bon de dépense créé avec succès.'
 expenses: Dépenses
 expenses_category: 'Catégorie de dépenses'
 expenses_category_name: 'Nom de la catégorie de dépenses'
@@ -331,6 +333,13 @@ generated_by: 'Généré par'
 get_report: 'Obtenir le rapport'
 gift_card: 'Carte cadeau'
 gift_card_number: 'Numéro de carte cadeau'
+gift_card_enter_number: 'Veuillez saisir le numéro de carte cadeau.'
+gift_card_enter_value: 'Veuillez saisir une valeur de carte cadeau valide.'
+gift_card_enter_expiry: 'Veuillez saisir la date d’expiration de la carte cadeau.'
+gift_card_exists: 'Ce numéro de carte cadeau existe déjà.'
+gift_card_added: 'Carte cadeau ajoutée :'
+gift_card_deleted: 'Carte cadeau supprimée :'
+gift_card_delete_used: 'Une carte cadeau utilisée ne peut pas être supprimée.'
 good: Bon
 grand_total: 'Total général'
 gross_margin: 'Marge brute'

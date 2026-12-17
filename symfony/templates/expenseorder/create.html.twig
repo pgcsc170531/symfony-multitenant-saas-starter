@@ -1,3 +1,51 @@
 {# F5.4 — Expense orders · /expenseorder/create_expense · legacy view: create_expense.php #}
-{# STATUS: scaffold only. Extend layout.html.twig, render the first page in Twig,
-   then wire the Alpine component in assets/js/pages/expense-orders.js. #}
+{% extends 'layout.html.twig' %}
+{% set t = strings %}
+{% block content %}
+<div x-data="expenseOrderForm()" class="mx-auto w-full max-w-4xl">
+    <div class="mb-6">
+        <h1 class="text-2xl font-semibold text-gray-900">{{ t.expense_order }}</h1>
+    </div>
+
+    <form @submit.prevent="submit()" class="space-y-5 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+                <label class="mb-1 block text-sm font-medium text-gray-700" for="eo-outlet">
+                    {{ t.outlets }} <span class="text-red-600">*</span>
+                </label>
+                <select id="eo-outlet" x-model="form.outlet" required
+                        class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-gray-500 focus:outline-none">
+                    <option value="">{{ t.search_outlet }}</option>
+                    {% for outlet in outlets_list %}
+                    <option value="{{ outlet.id }}">{{ outlet.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label class="mb-1 block text-sm font-medium text-gray-700" for="eo-amount">
+                    {{ t.amount }} ({{ currency }}) <span class="text-red-600">*</span>
+                </label>
+                <input id="eo-amount" type="number" step="0.01" min="0.01" x-model="form.refund_amt" required autocomplete="off"
+                       class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-gray-500 focus:outline-none" />
+            </div>
+        </div>
+
+        <div>
+            <label class="mb-1 block text-sm font-medium text-gray-700" for="eo-remark">{{ t.expenses_description }}</label>
+            <textarea id="eo-remark" rows="3" x-model="form.remark"
+                      class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-gray-500 focus:outline-none"></textarea>
+        </div>
+
+        <p x-show="error" x-cloak x-text="error" class="text-sm text-red-600" role="alert"></p>
+
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <a href="/expenseorder" class="rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50">{{ t.back }}</a>
+            <button type="submit" :disabled="saving"
+                    class="rounded-lg bg-accent px-5 py-2.5 text-sm font-medium text-white hover:bg-accent-dark disabled:opacity-60">
+                <span x-show="!saving">{{ t.submit }}</span>
+                <span x-show="saving" x-cloak>{{ t.loading }}</span>
+            </button>
+        </div>
+    </form>
+</div>
+{% endblock %}

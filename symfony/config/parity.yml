@@ -55,10 +55,10 @@ ci3:
   debit/submitdebitpayment: screen
   debit/update_ledger_payment: retired
   debit/view: screen
-  expenseorder/confirmation: screen
-  expenseorder/create_expense: screen
+  expenseorder/confirmation: retired
+  expenseorder/create_expense: retired
   expenseorder/expense_report: screen
-  expenseorder/index: screen
+  expenseorder/index: retired
   expenseorder/insertreturnorder: screen
   expenseorder/printreturn: screen
   expenses/addnewexpenses: screen
@@ -96,12 +96,12 @@ ci3:
   inventory/view_detail: screen
   is/index: screen
   langswitch/switchlanguage: retired
-  notification/feed: screen
-  notification/generate: screen
-  notification/index: screen
-  notification/mark_all_read: screen
-  notification/mark_read: screen
-  notification/unread_count: screen
+  notification/feed: retired
+  notification/generate: retired
+  notification/index: retired
+  notification/mark_all_read: retired
+  notification/mark_read: retired
+  notification/unread_count: retired
   pnl/exportpnlreport: retired
   pnl/index: retired
   pnl/pnl_graph_json: retired
@@ -360,9 +360,13 @@ symfony:
   - /api/debit/customers
   - /api/expense-categories
   - '/api/expense-categories/{id}'
+  - /api/expense-orders
+  - '/api/expense-orders/{id}/return'
   - /api/expenses
   - '/api/expenses/{id}'
   - '/api/expenses/{id}'
+  - /api/gift-cards
+  - '/api/gift-cards/{id}'
   - /api/health
   - /api/inventory
   - /api/inventory/adjust
@@ -372,6 +376,11 @@ symfony:
   - '/api/ledger/payments/{id}'
   - '/api/ledger/payments/{id}'
   - '/api/ledger/payments/{id}/restore'
+  - /api/notifications
+  - /api/notifications/generate
+  - /api/notifications/read-all
+  - /api/notifications/unread
+  - '/api/notifications/{id}/read'
   - /api/outlets
   - '/api/outlets/{id}'
   - '/api/outlets/{id}'
@@ -477,7 +486,12 @@ symfony:
   - /debit/receive_payment
   - /debit/repayment_list
   - /debit/repayment_today
+  - /expenseorder
+  - /expenseorder/confirmation
+  - /expenseorder/create_expense
   - /expenseorder/expense_report
+  - /expenseorder/index
+  - /expenseorder/printReturn
   - /expenses
   - /expenses/addNewExpenses
   - /expenses/editExpenses
@@ -486,6 +500,9 @@ symfony:
   - /expenses/expense_category_edit
   - /expenses/view
   - /expenses/view_json
+  - /gift_card
+  - /gift_card/add_gift_card
+  - /gift_card/list_gift_card
   - /health
   - /help
   - '/help/{slug}'
@@ -495,6 +512,9 @@ symfony:
   - /inventory/view
   - /inventory/view_detail
   - '/langSwitch/switchLanguage/{language}'
+  - /notification
+  - /notification/index
+  - /notification/mark_all_read
   - /pnl
   - /pnl/pnl_graph_view
   - /pnl/pnl_report
@@ -674,3 +694,12 @@ moved:
   returnorder/return_report_json: /returnorder/return_report_json
   expenses/view_json: /expenses/view_json
   purchase_order/get_po_json: /api/purchase-orders/lookup
+  notification/index: /notification
+  notification/feed: /api/notifications
+  notification/unread_count: /api/notifications/unread
+  notification/mark_read: '/api/notifications/{id}/read'
+  notification/mark_all_read: /api/notifications/read-all
+  notification/generate: /api/notifications/generate
+  expenseorder/index: /expenseorder
+  expenseorder/create_expense: /expenseorder/create_expense
+  expenseorder/confirmation: /expenseorder/confirmation

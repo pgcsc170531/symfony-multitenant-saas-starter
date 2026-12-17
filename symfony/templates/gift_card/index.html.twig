@@ -1,3 +1,65 @@
-{# F5.1 — Gift cards · /gift_card · legacy view: gift_card.php #}
-{# STATUS: scaffold only. Extend layout.html.twig, render the first page in Twig,
-   then wire the Alpine component in assets/js/pages/gift-cards.js. #}
+{# Gift cards — /gift_card/list_gift_card, port of gift_card.php. #}
+{% extends 'layout.html.twig' %}
+{% set t = strings %}
+{% block content %}
+<div x-data="giftCardList()" class="w-full">
+    <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div>
+            <h1 class="text-2xl font-semibold text-gray-900">{{ t.list_gift_card }}</h1>
+            <p class="mt-1 text-sm text-gray-500">{{ t.gift_card }}</p>
+        </div>
+        {% if can_add %}
+        <a href="/gift_card/add_gift_card"
+           class="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-dark">{{ t.add_gift_card }}</a>
+        {% endif %}
+    </div>
+
+    <div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div class="overflow-x-auto">
+            <table class="min-w-[720px] w-full divide-y divide-gray-200 text-sm">
+                <thead class="bg-gray-50 text-left">
+                    <tr>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.gift_card_number }}</th>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.value }} ({{ currency }})</th>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.expiry_date }}</th>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.status }}</th>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.action }}</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    {% for card in rows %}
+                    <tr>
+                        <td class="px-4 py-3 font-medium text-gray-900">{{ card.card_number }}</td>
+                        <td class="px-4 py-3 text-gray-700">{{ card.value|number_format(2) }}</td>
+                        <td class="px-4 py-3 text-gray-600">{{ card.shown_expiry }}</td>
+                        <td class="px-4 py-3 font-bold {{ card.status == '0' ? 'text-emerald-700' : 'text-gray-500' }}">
+                            {{ card.status == '0' ? t.not_in_use : t.used }}
+                        </td>
+                        <td class="px-4 py-3">
+                            {% if card.status == '0' and can_delete %}
+                            <button type="button" @click="remove({{ card.id }}, {{ card.card_number|json_encode|e('html_attr') }})"
+                                    class="font-medium text-red-600 hover:text-red-800">{{ t.delete }}</button>
+                            {% else %}
+                            <span class="text-gray-400">-</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="5" class="px-4 py-6 text-center text-gray-400">{{ t.no_match_found }}</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 px-4 py-3">
+            <p class="text-xs text-gray-500">{{ t.showing }} {{ rows|length }} / {{ total }} {{ t.entries }}</p>
+            <div class="flex items-center gap-2">
+                <a href="/gift_card/list_gift_card?page={{ page - 1 }}"
+                   class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50 {% if page <= 1 %}pointer-events-none opacity-40{% endif %}">{{ t.previous }}</a>
+                <span class="text-sm font-semibold text-gray-700">{{ t.page }} {{ page }} {{ t.of }} {{ page_count }}</span>
+                <a href="/gift_card/list_gift_card?page={{ page + 1 }}"
+                   class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50 {% if page >= page_count %}pointer-events-none opacity-40{% endif %}">{{ t.next }}</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

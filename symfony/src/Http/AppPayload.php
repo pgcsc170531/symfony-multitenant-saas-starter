@@ -40,7 +40,8 @@ final class AppPayload
         'return_purchase_order', 'purchase_order_report',
         'purchase_product_report', 'setting', 'outlets', 'users',
         'business_profile', 'payment_methods', 'roles', 'branches',
-        'stock_transfers',
+        'stock_transfers', 'gift_card', 'add_gift_card',
+        'expense_order', 'add_expense_order',
     ];
 
     /** Permission keys the rail and the top bar ask about. */
@@ -52,7 +53,8 @@ final class AppPayload
         'purchase_order.view', 'settings.outlets', 'settings.users',
         'settings.business_profile', 'settings.payment_methods', 'settings.roles',
         'settings.branches', 'stock.transfer.view', 'stock.transfer.send',
-        'stock.transfer.receive',
+        'stock.transfer.receive', 'gift_card.view', 'gift_card.add',
+        'expense_order.view', 'expense_order.add',
     ];
 
     public function __construct(

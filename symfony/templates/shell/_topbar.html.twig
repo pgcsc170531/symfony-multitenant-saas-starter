@@ -8,6 +8,38 @@
         <span class="hidden rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800 ring-1 ring-amber-200 sm:inline">{{ t.account_read_only }}</span>
         {% endif %}
 
+        <!-- Notifications bell -->
+        <div class="relative">
+            <button type="button" @click="toggleBell()" title="{{ t.notifications }}" aria-label="{{ t.notifications }}"
+                    class="relative rounded-lg p-1.5 text-gray-600 hover:bg-gray-100">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+                <span x-show="unread > 0" x-cloak x-text="unread > 99 ? '99+' : unread" data-notification-badge
+                      class="absolute -end-0.5 -top-0.5 inline-flex min-w-[1.1rem] items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-semibold leading-4 text-white"></span>
+            </button>
+            <div x-show="bellOpen" x-cloak @click.outside="bellOpen = false"
+                 class="absolute end-0 z-30 mt-1 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg border border-gray-200 bg-white shadow-lg">
+                <div class="flex items-center justify-between border-b border-gray-100 px-3 py-2">
+                    <span class="text-sm font-semibold text-gray-900">{{ t.notifications }}</span>
+                    <button type="button" @click="markAllRead()" class="text-xs font-medium text-accent hover:text-accent-dark">{{ t.mark_all_read }}</button>
+                </div>
+                <div class="max-h-80 overflow-y-auto">
+                    <template x-for="n in notifications" :key="n.id">
+                        <a href="#" @click.prevent="openNotification(n)"
+                           class="flex items-start gap-2 border-b border-gray-50 px-3 py-2 text-left hover:bg-gray-50">
+                            <span class="mt-1.5 inline-block h-2 w-2 shrink-0 rounded-full"
+                                  :class="n.is_read ? 'bg-gray-300' : 'bg-blue-500'"></span>
+                            <span class="min-w-0 flex-1">
+                                <span class="block truncate text-sm font-medium text-gray-900" x-text="n.title"></span>
+                                <span class="block truncate text-xs text-gray-500" x-text="n.message"></span>
+                            </span>
+                        </a>
+                    </template>
+                    <p x-show="notifications.length === 0" class="px-3 py-6 text-center text-sm text-gray-400">{{ t.no_records }}</p>
+                </div>
+                <a href="/notification" class="block border-t border-gray-100 px-3 py-2 text-center text-xs font-medium text-accent hover:bg-gray-50">{{ t.view_all }}</a>
+            </div>
+        </div>
+
         <!-- Help: the manual page for the screen the user is on -->
         <a href="/help?from={{ app.request.pathinfo|url_encode }}" title="{{ t.help_for_this_page }}" class="rounded-lg p-1.5 text-gray-600 hover:bg-gray-100">
             <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>

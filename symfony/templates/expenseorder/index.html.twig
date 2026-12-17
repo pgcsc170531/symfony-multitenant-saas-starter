@@ -1,3 +1,53 @@
-{# F5.4 — Expense orders · /expenseorder · legacy view: expenses_list.php #}
-{# STATUS: scaffold only. Extend layout.html.twig, render the first page in Twig,
-   then wire the Alpine component in assets/js/pages/expense-orders.js. #}
+{# F5.4 — Expense orders · /expenseorder · legacy controller: Expenseorder.php #}
+{% extends 'layout.html.twig' %}
+{% set t = strings %}
+{% block content %}
+<div class="w-full">
+    <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div>
+            <h1 class="text-2xl font-semibold text-gray-900">{{ t.expense_order }}</h1>
+            <p class="mt-1 text-sm text-gray-500">{{ t.expenses }}</p>
+        </div>
+        {% if can_add %}
+        <a href="/expenseorder/create_expense"
+           class="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-dark">{{ t.add_expense_order }}</a>
+        {% endif %}
+    </div>
+
+    <div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div class="overflow-x-auto">
+            <table class="min-w-[720px] w-full divide-y divide-gray-200 text-sm">
+                <thead class="bg-gray-50 text-left">
+                    <tr>
+                        <th class="px-4 py-3 font-medium text-gray-600">#</th>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.date }}</th>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.outlets }}</th>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.remark }}</th>
+                        <th class="px-4 py-3 text-right font-medium text-gray-600">{{ t.amount }} ({{ currency }})</th>
+                        <th class="px-4 py-3 font-medium text-gray-600">{{ t.action }}</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    {% for row in rows %}
+                    <tr>
+                        <td class="px-4 py-3 font-medium text-gray-900">{{ row.id }}</td>
+                        <td class="px-4 py-3 text-gray-600">{{ row.shown_date }}</td>
+                        <td class="px-4 py-3 text-gray-700">{{ row.outlet_name }}</td>
+                        <td class="max-w-[18rem] truncate px-4 py-3 text-gray-600">{{ row.remark }}</td>
+                        <td class="px-4 py-3 text-right font-semibold text-gray-900">{{ row.abs_amount|number_format(2) }}</td>
+                        <td class="px-4 py-3">
+                            <a href="/expenseorder/confirmation?return_id={{ row.id }}"
+                               class="font-medium text-accent hover:text-accent-dark">{{ t.view }}</a>
+                            <a href="/expenseorder/printReturn?return_id={{ row.id }}" target="_blank" rel="noopener"
+                               class="ms-3 font-medium text-gray-600 hover:text-gray-900">{{ t.print }}</a>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="6" class="px-4 py-6 text-center text-gray-400">{{ t.no_records }}</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

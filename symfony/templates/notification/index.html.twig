@@ -1,3 +1,47 @@
 {# F5.3 — Notifications · /notification · legacy view: notifications_list.php #}
-{# STATUS: scaffold only. Extend layout.html.twig, render the first page in Twig,
-   then wire the Alpine component in assets/js/pages/notifications.js. #}
+{% extends 'layout.html.twig' %}
+{% set t = strings %}
+{% block content %}
+<div x-data="notificationsPage()" class="w-full">
+    <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div>
+            <h1 class="text-2xl font-semibold text-gray-900">{{ t.business_notifications }}</h1>
+            {% if unread > 0 %}
+            <p class="mt-1 text-sm text-gray-500" data-notification-unread="{{ unread }}">
+                {{ unread }} {{ t.notifications }}
+            </p>
+            {% endif %}
+        </div>
+        <button type="button" @click="markAllRead()" :disabled="busy"
+                class="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60">
+            {{ t.mark_all_read }}
+        </button>
+    </div>
+
+    <div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+        <ul class="divide-y divide-gray-100">
+            {% for n in rows %}
+            <li class="flex items-start gap-3 px-4 py-3 {{ n.is_read == 1 ? 'opacity-60' : '' }}"
+                data-notification-id="{{ n.id }}" data-read="{{ n.is_read }}">
+                <span class="mt-1.5 inline-block h-2 w-2 shrink-0 rounded-full {{ n.is_read == 1 ? 'bg-gray-300' : 'bg-blue-500' }}"></span>
+                <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <p class="text-sm font-medium text-gray-900">{{ n.title }}</p>
+                        <span class="text-xs text-gray-400">{{ n.shown_date }}</span>
+                    </div>
+                    {% if n.message is not empty %}
+                    <p class="mt-0.5 text-sm text-gray-500">{{ n.message }}</p>
+                    {% endif %}
+                    {% if n.link is not empty %}
+                    <a href="{{ n.link }}" @click="markRead({{ n.id }})"
+                       class="mt-1 inline-block text-xs font-medium text-accent hover:text-accent-dark">{{ t.view }} &rarr;</a>
+                    {% endif %}
+                </div>
+            </li>
+            {% else %}
+            <li class="px-4 py-10 text-center text-gray-400">{{ t.no_records }}</li>
+            {% endfor %}
+        </ul>
+    </div>
+</div>
+{% endblock %}

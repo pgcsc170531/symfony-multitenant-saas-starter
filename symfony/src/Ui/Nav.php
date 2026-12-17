@@ -34,6 +34,10 @@ final class Nav
             $rail[] = $this->link('deposit_list', '/debit/deposit_today', 'deposit_list', true);
         }
 
+        if ($can('gift_card.view') || $can('gift_card.add')) {
+            $rail[] = $this->link('gift_card', '/gift_card/list_gift_card', 'gift_card', true);
+        }
+
         if ($can('sales.view') || $can('sales')) {
             $rail[] = $this->group('sales', [
                 $this->link('today_sales', '/sales/list_sales', 'today_sales', true),
@@ -73,10 +77,14 @@ final class Nav
         }
 
         if ($can('expenses.view') || $can('expenses')) {
-            $rail[] = $this->group('expenses', [
+            $items = [
                 $this->link('expenses', '/expenses/view', 'expenses', true),
                 $this->link('expenses_category', '/expenses/expense_category', 'expenses_category', true),
-            ], true);
+            ];
+            if ($can('expense_order.view') || $can('expense_order.add') || $can('expense_order')) {
+                $items[] = $this->link('expense_order', '/expenseorder', 'expense_order', true);
+            }
+            $rail[] = $this->group('expenses', $items, true);
         }
 
         if ($can('inventory.view') || $can('inventory')) {
