@@ -1,6 +1,6 @@
 ---
 title: Branch network — branch tenants, the read API, and the supply chain
-status: PROPOSAL — B0/B1 (branch API) and B2 (Settings screen) built 2026-12-13; B3–B5 proposed
+status: PROPOSAL — B0/B1 (branch API) and B2 (Settings screen) built 2026-12-13; B3 (transfers) built 2026-12-17; B4–B5 proposed
 author: design conversation, 2026-12-13
 audience: product owner + engineering
 related:
@@ -434,7 +434,7 @@ status.
 This is deliberately a swap behind one interface, so the screen that shipped in F3.4 does not get a second
 rewrite later.
 
-## 9.1 What shipped in B0–B2 (2026-12-13)
+## 9.1 What shipped in B0–B3 (2026-12-13 / 2026-12-17)
 
 | Piece | Where |
 |---|---|
@@ -448,6 +448,9 @@ rewrite later.
 | Aggregator | `MultiBranchRepository` keeps the F3.4 row shape; adds `excluded[]` for currency mismatches |
 | Settings screen | `BranchAdminController` + `BranchLinkRepository` + `templates/setting/branches.html.twig` + `pages/branches.js`: add branch (tenant + provisioning job + link), test/rotate/pause/remove, free supply request/accept/reject |
 | Permission | `settings.branches` in the catalogue + rail; role 1 bypasses |
+| B3 transfers (tenant) | `sql/migrations/db_upgrade_049_branch_transfers.sql`: `stock_transfers`, `stock_transfer_items`, `tenant_sync_state`, `inventory_movement` |
+| B3 code | `src/Branch/StockTransferRepository.php` (dispatch/receive/cancel, mirror, documents), `BranchDocument` + `BranchDocumentPuller`, `BranchApiController` documents/status GETs, `branch:pull` + `branch:poll-status`, `StockTransferController` + `/stock_transfers` screen |
+| B3 permissions | `stock.transfer.view`, `stock.transfer.send`, `stock.transfer.receive` |
 
 Runtime switches:
 
@@ -468,6 +471,16 @@ Pause removed it from the report and Activate restored it. A **free supply reque
 accepted by acme and appeared active on both sides. The branch database, tenant, domain, queue job, links
 and the temporary `branches` plan flag were removed afterwards.
 
+B3 evidence (2026-12-17): migration `db_upgrade_049` applied to `demo` and `acme` through the CI3 worker.
+A draft transfer of 2 × DEMO001 (unit cost 1000) dispatched from demo: stock fell 96 → 94 and
+`inventory_movement` gained the out row. `branch:pull --tenant=acme` fetched it over GET and created the
+mirror row (`direction='in'`, same `supply_ref`, cursor saved). Acme confirmed 1 of 2: stock rose
+100 → 101, the shortage was recorded, and `branch:poll-status --tenant=demo` moved the sender row to
+`received`. A second transfer (1 unit) dispatched then cancelled returned the stock exactly (94 → 93 → 94).
+All transfer rows, movements, sync state, the temporary link and stock changes were removed afterwards.
+PHPUnit 37/37 (including 8 document-contract cases); `lint:twig` 131; i18n 1185 keys clean; parity 231
+routes.
+
 ---
 
 # 10. Phases (additive, each gated on approval)
@@ -477,7 +490,7 @@ and the temporary `branches` plan flag were removed afterwards.
 | **B0 — seam** | `BranchSource` interface, `BranchDirectory` reading registry, `DbBranchSource` wrapping today's code, feature flag | **Built 2026-12-13** |
 | **B1 — report API** | Branch-side `ping` + `report` endpoints, token validation, `ApiBranchSource`, unavailable/currency handling, contract tests | **Built 2026-12-13** |
 | **B2 — directory UI** | Settings → Branches (status, URL, test, rotate) behind the `branches` plan feature; branch creation under a parent; free supply-link request/accept screen; landlord oversight | **Built 2026-12-13** (create queues the existing worker; landlord panel is later) |
-| **B3 — transfers** | Transfer tables, dispatch/receiver-confirm/cancel, `branch:pull` + status polling, transfer view (items + unit-cost amount), movement log source column | Migrations, screens, manual |
+| **B3 — transfers** | Transfer tables, dispatch/receiver-confirm/cancel, `branch:pull` + status polling, transfer view (items + unit-cost amount), movement log source column | **Built 2026-12-17** |
 | **B4 — supply** | Supply sale, supply payload, buyer PO auto-created, receive → ledger, payment confirmed later, outbox + retries | Migrations, POS, PO screens |
 | **B5 — hardening** | snapshots/“as of”, rate limits, isolation + contract tests, i18n sweep, handouts | — |
 
@@ -625,6 +638,6 @@ sequenceDiagram
 - [x] Q1–Q9 answered and recorded (§11.1).
 - [ ] Q10–Q15 answered (§11.2).
 - [x] The report contract (§6.1) implemented and contract-tested.
-- [ ] The document contract (§6.2) agreed for transfers (**B3**) and supply (**B4**).
+- [x] The document contract (§6.2) implemented for transfers (**B3**); supply (**B4**) still proposed.
 - [x] Token storage/rotation implemented (§7).
 - [x] B0/B1 built; B2 built (branch creation + supply links); B3–B5 remain (§10).

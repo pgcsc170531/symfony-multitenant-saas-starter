@@ -47,10 +47,12 @@ Request a link by entering the other business's **address or owner email**. They
 request under *Requests received* and can accept or reject it. Once accepted, the link
 appears under *Active supply links* on both sides and either side can pause or remove it.
 
-This screen manages the relationship only. Goods transfers and supply deliveries arrive
-in a later release; nothing moves stock from here yet.
+Once a link is active, either side can send [stock transfers](help/stock-transfers)
+to the other. This screen manages the relationship; goods move from the Stock
+transfers screen.
 
 ## Related
 
+- [Stock transfers](help/stock-transfers)
 - [Multi-Branch report](help/reports)
 - [Settings — Outlets](help/settings-outlets)

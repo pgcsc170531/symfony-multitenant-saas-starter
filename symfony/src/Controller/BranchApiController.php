@@ -6,6 +6,7 @@ namespace App\Controller;
 
 use App\Branch\BranchReportReader;
 use App\Branch\BranchTokenAuth;
+use App\Branch\StockTransferRepository;
 use App\Http\Json;
 use App\Repository\SettingRepository;
 use App\Tenancy\TenantContext;
@@ -33,6 +34,7 @@ final class BranchApiController extends AbstractController
         private readonly TenantContext $tenant,
         private readonly BranchTokenAuth $auth,
         private readonly BranchReportReader $reader,
+        private readonly StockTransferRepository $transfers,
         private readonly SettingRepository $setting,
     ) {
     }
@@ -105,6 +107,67 @@ final class BranchApiController extends AbstractController
                 'closing_qty' => (float) $report['totals']['closing_qty'],
             ],
         ]);
+    }
+
+    /**
+     * Sender exposes its outbound transfer documents for the receiver to pull.
+     *
+     *   GET /api/branch/v1/documents?kind=transfer&since=<cursor>&limit=50
+     *
+     * The token identifies the link, so the caller is the other side and the
+     * query only answers rows addressed to that caller.
+     */
+    #[Route('/api/branch/v1/documents', name: 'api_branch_documents', methods: ['GET'])]
+    public function documents(Request $request): Response
+    {
+        $auth = $this->auth->authorize($request, 'documents:read');
+
+        if (!$auth['ok']) {
+            return $this->refuse((string) ($auth['reason'] ?? 'unauthorized'));
+        }
+
+        $kind = trim((string) $request->query->get('kind', 'transfer'));
+
+        if ($kind !== 'transfer') {
+            return Json::fail('Branch API: kind must be transfer.', [], Json::INVALID);
+        }
+
+        $since = (string) $request->query->get('since', '');
+        $limit = (int) $request->query->get('limit', 50);
+        $page = $this->transfers->outboundDocuments((string) ($auth['peer_key'] ?? ''), $since, $limit);
+
+        return Json::ok([
+            'contract' => 1,
+            'documents' => $page['documents'],
+            'next_since' => $page['next_since'],
+        ]);
+    }
+
+    /**
+     * Receiver answers what it did with a document the sender issued. Every hop
+     * is a GET; the sender polls this on its own schedule.
+     */
+    #[Route(
+        '/api/branch/v1/documents/{ref}/status',
+        name: 'api_branch_document_status',
+        methods: ['GET'],
+        requirements: ['ref' => '[A-Za-z0-9._-]+']
+    )]
+    public function documentStatus(Request $request, string $ref): Response
+    {
+        $auth = $this->auth->authorize($request, 'status:read');
+
+        if (!$auth['ok']) {
+            return $this->refuse((string) ($auth['reason'] ?? 'unauthorized'));
+        }
+
+        $status = $this->transfers->statusForDocument($ref, (string) ($auth['peer_key'] ?? ''));
+
+        if ($status === null) {
+            return Json::fail('Branch API: document not found.', [], Json::NOT_FOUND);
+        }
+
+        return Json::ok($status);
     }
 
     private function refuse(string $reason): Response

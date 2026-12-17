@@ -90,6 +90,10 @@ final class Nav
             $rail[] = $this->link('stock_take', '/stock_take', 'stock_take', true);
         }
 
+        if ($can('stock.transfer.view') || $can('stock.transfer.send') || $can('stock.transfer.receive')) {
+            $rail[] = $this->link('stock_transfers', '/stock_transfers', 'stock_transfers', true);
+        }
+
         $rail[] = $this->link('subscription', '/subscription', 'subscription', true);
 
         if ($can('products.view') || $can('products')) {

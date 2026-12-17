@@ -25,7 +25,7 @@ final class BranchTokenAuth
     }
 
     /**
-     * @return array{ok:bool,reason?:string,scopes?:list<string>,grade?:string}
+     * @return array{ok:bool,reason?:string,scopes?:list<string>,grade?:string,link_id?:int,peer_key?:string,peer_name?:string}
      */
     public function authorize(Request $request, string $scope = ''): array
     {
@@ -41,7 +41,9 @@ final class BranchTokenAuth
 
         try {
             $row = $this->registry->landlordConnection()->fetchAssociative(
-                "SELECT l.api_scopes, l.grade
+                "SELECT l.id, l.api_scopes, l.grade,
+                        s.tenant_key AS supplier_key, s.name AS supplier_name,
+                        b.tenant_key AS buyer_key, b.name AS buyer_name
                    FROM tenant_links l
                    INNER JOIN tenants s ON s.id = l.supplier_tenant_id
                    INNER JOIN tenants b ON b.id = l.buyer_tenant_id
@@ -65,6 +67,15 @@ final class BranchTokenAuth
             return ['ok' => false, 'reason' => 'scope denied'];
         }
 
-        return ['ok' => true, 'scopes' => $scopes, 'grade' => (string) $row['grade']];
+        $thisIsSupplier = (string) $row['supplier_key'] === $this->tenant->key();
+
+        return [
+            'ok' => true,
+            'scopes' => $scopes,
+            'grade' => (string) $row['grade'],
+            'link_id' => (int) $row['id'],
+            'peer_key' => $thisIsSupplier ? (string) $row['buyer_key'] : (string) $row['supplier_key'],
+            'peer_name' => $thisIsSupplier ? (string) $row['buyer_name'] : (string) $row['supplier_name'],
+        ];
     }
 }

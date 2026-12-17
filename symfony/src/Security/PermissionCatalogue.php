@@ -94,6 +94,14 @@ final class PermissionCatalogue
                 'inventory.stock_take' => ['label' => 'stock_take', 'action' => 'special'],
             ],
         ],
+        'stock_transfer' => [
+            'label' => 'stock_transfers',
+            'actions' => [
+                'stock.transfer.view' => ['label' => 'stock_transfers', 'action' => 'view'],
+                'stock.transfer.send' => ['label' => 'stock_transfer_dispatch', 'action' => 'special'],
+                'stock.transfer.receive' => ['label' => 'stock_transfer_confirm_receive', 'action' => 'special'],
+            ],
+        ],
         'purchase_order' => [
             'label' => 'purchase_order',
             'actions' => [

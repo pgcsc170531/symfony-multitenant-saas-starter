@@ -335,6 +335,8 @@ ci3:
 symfony:
   - /
   - /_session
+  - /api/branch/v1/documents
+  - '/api/branch/v1/documents/{ref}/status'
   - /api/branch/v1/ping
   - /api/branch/v1/report
   - /api/branches
@@ -430,6 +432,12 @@ symfony:
   - /api/shell
   - /api/stock-take/apply
   - /api/stock-take/count
+  - /api/stock-transfers
+  - /api/stock-transfers
+  - '/api/stock-transfers/{id}'
+  - '/api/stock-transfers/{id}/cancel'
+  - '/api/stock-transfers/{id}/dispatch'
+  - '/api/stock-transfers/{id}/receive'
   - /api/supplier-payments
   - /api/suppliers
   - '/api/suppliers/{id}'
@@ -554,6 +562,7 @@ symfony:
   - /stock_take/count_interface
   - /stock_take/start_new
   - /stock_take/view_report
+  - /stock_transfers
   - '/{path}'
 moved:
   auth/index: /auth

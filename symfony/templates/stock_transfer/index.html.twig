@@ -1,0 +1,375 @@
+{% extends 'layout.html.twig' %}
+
+{#
+  Stock transfers (B3) — docs/online/BRANCH_NETWORK.md §8.2.
+
+  Goods moved between linked businesses: no sale, no purchase order, no ledger.
+  The sender dispatches (stock leaves), the receiver confirms (stock enters).
+  The first paint is server-rendered; Alpine refreshes the list from the JSON
+  endpoint after an action so nothing reloads the page.
+#}
+{% block content %}
+<div class="w-full"
+     x-data="stockTransfersPage({{ {
+        transfers: transfers,
+        partners: partners,
+        outlets: outlets,
+        products: products,
+        canSend: can_send,
+        canReceive: can_receive,
+        currency: currency,
+        csrf: csrf,
+        strings: {
+            draft: t.stock_transfer_draft,
+            dispatched: t.stock_transfer_dispatched,
+            received: t.stock_transfer_received,
+            cancelled: t.stock_transfer_cancelled,
+            out: t.stock_transfer_out,
+            in: t.stock_transfer_in,
+            noMatch: t.no_match_found,
+            noPartner: t.stock_transfer_no_partner,
+            noItems: t.stock_transfer_no_items,
+            qtyPositive: t.stock_transfer_qty_positive,
+            chooseOutlet: t.stock_transfer_choose_outlet,
+            notFound: t.stock_transfer_not_found,
+            created: t.stock_transfer_created,
+            dispatchedOk: t.stock_transfer_dispatched_ok,
+            cancelledOk: t.stock_transfer_cancelled_ok,
+            receivedOk: t.stock_transfer_received_ok,
+            amount: t.stock_transfer_amount,
+            total: t.stock_transfer_total,
+            value: t.stock_transfer_value,
+            items: t.stock_transfer_items,
+            detail: t.stock_transfer_detail,
+            close: t.stock_transfer_close,
+            loading: t.loading
+        }
+     }|json_encode|e('html_attr') }})">
+
+    <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <div>
+            <p class="text-xs font-semibold uppercase tracking-widest text-gray-400">{{ tenant.name }}</p>
+            <h1 class="mt-0.5 text-xl font-bold text-gray-900 sm:text-2xl">{{ t.stock_transfers }}</h1>
+        </div>
+        {% if can_send %}
+        <button type="button" @click="openCreate()" data-testid="transfer-new"
+                :disabled="!partners.length"
+                class="inline-flex min-h-[44px] items-center rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-dark disabled:opacity-60">
+            {{ t.stock_transfer_create }}
+        </button>
+        {% endif %}
+    </div>
+
+    {% if can_send and not partners %}
+    <div class="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+        {{ t.stock_transfer_no_partner }}
+        <a href="/setting/branches" class="font-semibold underline">{{ t.branches }}</a>
+    </div>
+    {% endif %}
+
+    <section class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div class="flex items-center justify-between gap-2 border-b border-gray-200 px-4 py-3">
+            <h2 class="text-sm font-semibold text-gray-900">{{ t.stock_transfers }}</h2>
+            <span class="text-[11px] text-gray-500" x-text="transfers.length"></span>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="min-w-[820px] w-full text-sm">
+                <thead class="bg-gray-50 text-[11px] uppercase tracking-wide text-gray-500">
+                    <tr>
+                        <th class="px-4 py-2 text-start font-semibold">{{ t.stock_transfer_no }}</th>
+                        <th class="px-4 py-2 text-start font-semibold">{{ t.stock_transfer_direction }}</th>
+                        <th class="px-4 py-2 text-start font-semibold">{{ t.stock_transfer_counterparty }}</th>
+                        <th class="px-4 py-2 text-start font-semibold">{{ t.stock_transfer_status }}</th>
+                        <th class="px-4 py-2 text-start font-semibold">{{ t.date }}</th>
+                        <th class="px-4 py-2 text-end font-semibold">{{ t.stock_transfer_items }}</th>
+                        <th class="px-4 py-2 text-end font-semibold">{{ t.stock_transfer_value }}</th>
+                        <th class="px-4 py-2 text-end font-semibold">{{ t.action }}</th>
+                    </tr>
+                </thead>
+
+                <tbody class="divide-y divide-gray-100" x-show="!loaded">
+                    {% for r in transfers %}
+                    <tr data-testid="transfer-row">
+                        <td class="px-4 py-2 font-mono text-xs text-gray-700">{{ r.transfer_no }}</td>
+                        <td class="px-4 py-2 text-gray-700">{{ r.direction == 'out' ? t.stock_transfer_out : t.stock_transfer_in }}</td>
+                        <td class="px-4 py-2 text-gray-700">{{ r.counter_name }}</td>
+                        <td class="px-4 py-2">
+                            <span class="rounded-full px-2 py-0.5 text-[11px] font-semibold
+                                {% if r.status == 'received' %}bg-emerald-100 text-emerald-800
+                                {% elseif r.status == 'cancelled' %}bg-gray-100 text-gray-700
+                                {% elseif r.status == 'dispatched' %}bg-amber-100 text-amber-800
+                                {% else %}bg-gray-100 text-gray-700{% endif %}">
+                                {% if r.status == 'received' %}{{ t.stock_transfer_received }}
+                                {% elseif r.status == 'cancelled' %}{{ t.stock_transfer_cancelled }}
+                                {% elseif r.status == 'dispatched' %}{{ t.stock_transfer_dispatched }}
+                                {% else %}{{ t.stock_transfer_draft }}{% endif %}
+                            </span>
+                        </td>
+                        <td class="px-4 py-2 text-gray-600">{{ r.dispatched_datetime ?: r.created_datetime }}</td>
+                        <td class="px-4 py-2 text-end text-gray-700">{{ r.item_count }}</td>
+                        <td class="px-4 py-2 text-end text-gray-900">{{ currency }} {{ r.total_amount|number_format(2) }}</td>
+                        <td class="px-4 py-2 text-end">
+                            <button type="button" @click="openDetail({{ r.id }})"
+                                    class="rounded-md bg-gray-100 px-2 py-1 text-[11px] font-semibold text-gray-700 hover:bg-gray-200">
+                                {{ t.stock_transfer_open }}
+                            </button>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="8" class="px-4 py-8 text-center text-gray-400">{{ t.stock_transfer_none }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+
+                <tbody class="divide-y divide-gray-100" x-show="loaded" x-cloak>
+                    <template x-for="r in transfers" :key="r.id">
+                        <tr data-testid="transfer-row">
+                            <td class="px-4 py-2 font-mono text-xs text-gray-700" x-text="r.transfer_no"></td>
+                            <td class="px-4 py-2 text-gray-700" x-text="directionLabel(r)"></td>
+                            <td class="px-4 py-2 text-gray-700" x-text="r.counter_name"></td>
+                            <td class="px-4 py-2">
+                                <span class="rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                                      :class="statusClass(r)" x-text="statusLabel(r)"></span>
+                            </td>
+                            <td class="px-4 py-2 text-gray-600" x-text="dateLabel(r)"></td>
+                            <td class="px-4 py-2 text-end text-gray-700" x-text="r.item_count"></td>
+                            <td class="px-4 py-2 text-end text-gray-900" x-text="money(r.total_amount)"></td>
+                            <td class="px-4 py-2 text-end">
+                                <button type="button" @click="openDetail(r.id)"
+                                        class="rounded-md bg-gray-100 px-2 py-1 text-[11px] font-semibold text-gray-700 hover:bg-gray-200">
+                                    {{ t.stock_transfer_open }}
+                                </button>
+                            </td>
+                        </tr>
+                    </template>
+                    <tr x-show="transfers.length === 0">
+                        <td colspan="8" class="px-4 py-8 text-center text-gray-400">{{ t.stock_transfer_none }}</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    {# ------------------------------------------------------------ create modal #}
+    <div x-show="createOpen" x-cloak @keydown.escape.window="createOpen = false"
+         class="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4">
+        <div class="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl bg-white shadow-xl sm:rounded-2xl">
+            <div class="flex items-center justify-between border-b border-gray-200 px-4 py-3">
+                <h2 class="text-base font-semibold text-gray-900">{{ t.stock_transfer_create }}</h2>
+                <button type="button" @click="createOpen = false" class="text-gray-400 hover:text-gray-700">&times;</button>
+            </div>
+
+            <div class="flex-1 overflow-y-auto p-4">
+                <div class="grid gap-3 sm:grid-cols-2">
+                    <div>
+                        <label class="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-gray-500" for="trf-partner">{{ t.stock_transfer_partner }}</label>
+                        <select id="trf-partner" x-model.number="form.link_id"
+                                class="min-h-[44px] w-full rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-900 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                            <template x-for="p in partners" :key="p.id">
+                                <option :value="p.id" x-text="p.name + ' (' + p.key + ')'"></option>
+                            </template>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-gray-500" for="trf-outlet">{{ t.stock_transfer_outlet }}</label>
+                        <select id="trf-outlet" x-model.number="form.outlet_id"
+                                class="min-h-[44px] w-full rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-900 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                            <template x-for="o in outlets" :key="o.id">
+                                <option :value="o.id" x-text="o.name"></option>
+                            </template>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="mt-3">
+                    <label class="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-gray-500" for="trf-note">{{ t.stock_transfer_note }}</label>
+                    <input id="trf-note" x-model="form.note" autocomplete="off" maxlength="255"
+                           class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-sm text-gray-900 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                </div>
+
+                <div class="mt-4">
+                    <div class="mb-2 flex items-center justify-between">
+                        <h3 class="text-sm font-semibold text-gray-900">{{ t.stock_transfer_items }}</h3>
+                        <button type="button" @click="addLine()"
+                                class="rounded-md bg-gray-100 px-2.5 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-200">
+                            + {{ t.stock_transfer_add_line }}
+                        </button>
+                    </div>
+
+                    <div class="space-y-2">
+                        <template x-for="(line, idx) in form.lines" :key="idx">
+                            <div class="grid grid-cols-12 gap-2 rounded-lg border border-gray-200 p-2">
+                                <div class="col-span-12 sm:col-span-5">
+                                    <input list="trf-products" x-model="line.product_code" @change="pickProduct(line)"
+                                           placeholder="{{ t.stock_transfer_product }}" autocomplete="off"
+                                           class="min-h-[40px] w-full rounded-lg border border-gray-300 px-3 text-sm text-gray-900 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                                </div>
+                                <div class="col-span-4 sm:col-span-2">
+                                    <input type="number" step="0.001" min="0" x-model.number="line.qty"
+                                           placeholder="{{ t.stock_transfer_qty }}"
+                                           class="min-h-[40px] w-full rounded-lg border border-gray-300 px-2 text-sm text-gray-900 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                                </div>
+                                <div class="col-span-5 sm:col-span-3">
+                                    <input type="number" step="0.01" min="0" x-model.number="line.unit_cost"
+                                           placeholder="{{ t.stock_transfer_unit_cost }}"
+                                           class="min-h-[40px] w-full rounded-lg border border-gray-300 px-2 text-sm text-gray-900 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                                </div>
+                                <div class="col-span-3 sm:col-span-2 flex items-center justify-end gap-1">
+                                    <span class="truncate text-xs text-gray-600" x-text="money(lineAmount(line))"></span>
+                                    <button type="button" @click="form.lines.splice(idx, 1)" class="px-1 text-red-600 hover:text-red-800" aria-label="{{ t.delete }}">&times;</button>
+                                </div>
+                                <div class="col-span-12 text-[11px] text-gray-500" x-show="line.name" x-text="line.name"></div>
+                            </div>
+                        </template>
+                    </div>
+
+                    <datalist id="trf-products">
+                        {% for p in products %}
+                        <option value="{{ p.code }}">{{ p.name }}</option>
+                        {% endfor %}
+                    </datalist>
+
+                    <p class="mt-2 text-end text-sm font-semibold text-gray-900">
+                        {{ t.stock_transfer_total }}: <span x-text="money(formTotal())"></span>
+                    </p>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap justify-end gap-2 border-t border-gray-200 bg-gray-50 px-4 py-3">
+                <button type="button" @click="createOpen = false"
+                        class="min-h-[44px] rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50">
+                    {{ t.cancel }}
+                </button>
+                <button type="button" @click="saveDraft()" :disabled="busy"
+                        data-testid="transfer-save"
+                        class="min-h-[44px] rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-dark disabled:opacity-60">
+                    {{ t.stock_transfer_save }}
+                </button>
+            </div>
+        </div>
+    </div>
+
+    {# ------------------------------------------------------------ detail modal #}
+    <div x-show="detailOpen" x-cloak @keydown.escape.window="detailOpen = false"
+         class="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4">
+        <div class="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl bg-white shadow-xl sm:rounded-2xl">
+            <div class="flex items-center justify-between border-b border-gray-200 px-4 py-3">
+                <h2 class="text-base font-semibold text-gray-900"
+                    x-text="detail ? detail.transfer_no + ' · ' + detail.counter_name : '{{ t.stock_transfer_detail|e('js') }}'"></h2>
+                <button type="button" @click="detailOpen = false" class="text-gray-400 hover:text-gray-700">&times;</button>
+            </div>
+
+            <div class="flex-1 overflow-y-auto p-4" x-show="detail">
+                <div class="mb-3 grid gap-2 text-sm sm:grid-cols-3">
+                    <div>
+                        <p class="text-[11px] uppercase tracking-wide text-gray-500">{{ t.stock_transfer_direction }}</p>
+                        <p class="font-medium text-gray-900" x-text="detail ? directionLabel(detail) : ''"></p>
+                    </div>
+                    <div>
+                        <p class="text-[11px] uppercase tracking-wide text-gray-500">{{ t.stock_transfer_status }}</p>
+                        <span class="inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                              :class="detail ? statusClass(detail) : ''"
+                              x-text="detail ? statusLabel(detail) : ''"></span>
+                    </div>
+                    <div>
+                        <p class="text-[11px] uppercase tracking-wide text-gray-500">{{ t.date }}</p>
+                        <p class="font-medium text-gray-900" x-text="detail ? dateLabel(detail) : ''"></p>
+                    </div>
+                </div>
+
+                <p class="mb-3 text-sm text-gray-600" x-show="detail && detail.note" x-text="detail ? detail.note : ''"></p>
+
+                <div class="overflow-x-auto rounded-lg border border-gray-200">
+                    <table class="min-w-[560px] w-full text-sm">
+                        <thead class="bg-gray-50 text-[11px] uppercase tracking-wide text-gray-500">
+                            <tr>
+                                <th class="px-3 py-2 text-start font-semibold">{{ t.stock_transfer_product }}</th>
+                                <th class="px-3 py-2 text-end font-semibold">{{ t.stock_transfer_qty_sent }}</th>
+                                <th class="px-3 py-2 text-end font-semibold">{{ t.stock_transfer_qty_received }}</th>
+                                <th class="px-3 py-2 text-end font-semibold">{{ t.stock_transfer_unit_cost }}</th>
+                                <th class="px-3 py-2 text-end font-semibold">{{ t.stock_transfer_amount }}</th>
+                                <th class="px-3 py-2 text-end font-semibold">{{ t.stock_transfer_shortage }}</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-100">
+                            <template x-for="item in (detail ? detail.items : [])" :key="item.id">
+                                <tr>
+                                    <td class="px-3 py-2">
+                                        <span class="font-medium text-gray-900" x-text="item.product_name"></span>
+                                        <span class="ms-1 font-mono text-[11px] text-gray-400" x-text="item.product_code"></span>
+                                    </td>
+                                    <td class="px-3 py-2 text-end text-gray-700" x-text="qty(item.qty_sent)"></td>
+                                    <td class="px-3 py-2 text-end">
+                                        <template x-if="canReceive && detail.direction === 'in' && detail.status === 'dispatched'">
+                                            <input type="number" step="0.001" min="0" :max="item.qty_sent"
+                                                   x-model.number="receiveQty[item.id]"
+                                                   class="min-h-[38px] w-24 rounded-lg border border-gray-300 px-2 text-end text-sm text-gray-900 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                                        </template>
+                                        <template x-if="!(canReceive && detail.direction === 'in' && detail.status === 'dispatched')">
+                                            <span class="text-gray-700" x-text="qty(item.qty_received)"></span>
+                                        </template>
+                                    </td>
+                                    <td class="px-3 py-2 text-end text-gray-700" x-text="money(item.unit_cost)"></td>
+                                    <td class="px-3 py-2 text-end text-gray-900" x-text="money(item.amount)"></td>
+                                    <td class="px-3 py-2 text-end text-amber-700" x-text="item.shortage > 0 ? qty(item.shortage) : '—'"></td>
+                                </tr>
+                            </template>
+                        </tbody>
+                        <tfoot class="bg-gray-50">
+                            <tr>
+                                <td colspan="4" class="px-3 py-2 text-end text-xs font-semibold uppercase tracking-wide text-gray-500">{{ t.stock_transfer_total }}</td>
+                                <td class="px-3 py-2 text-end font-semibold text-gray-900" x-text="detail ? money(detail.total_amount) : ''"></td>
+                                <td></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+
+                <div class="mt-3" x-show="canReceive && detail && detail.direction === 'in' && detail.status === 'dispatched'">
+                    <label class="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-gray-500" for="trf-receive-outlet">{{ t.stock_transfer_outlet }}</label>
+                    <select id="trf-receive-outlet" x-model.number="receiveOutlet"
+                            class="min-h-[44px] w-full max-w-sm rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-900 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                        <template x-for="o in outlets" :key="o.id">
+                            <option :value="o.id" x-text="o.name"></option>
+                        </template>
+                    </select>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap justify-end gap-2 border-t border-gray-200 bg-gray-50 px-4 py-3">
+                <button type="button" @click="detailOpen = false"
+                        class="min-h-[44px] rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50">
+                    {{ t.close }}
+                </button>
+                <template x-if="detail && canSend && detail.direction === 'out' && detail.status === 'draft'">
+                    <button type="button" @click="dispatch()" :disabled="busy"
+                            data-testid="transfer-dispatch"
+                            class="min-h-[44px] rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-dark disabled:opacity-60">
+                        {{ t.stock_transfer_dispatch }}
+                    </button>
+                </template>
+                <template x-if="detail && canSend && detail.direction === 'out' && detail.status === 'dispatched'">
+                    <button type="button" @click="cancelTransfer()" :disabled="busy"
+                            class="min-h-[44px] rounded-lg bg-red-50 px-4 text-sm font-semibold text-red-700 hover:bg-red-100 disabled:opacity-60">
+                        {{ t.stock_transfer_cancel }}
+                    </button>
+                </template>
+                <template x-if="detail && canSend && detail.direction === 'out' && detail.status === 'draft'">
+                    <button type="button" @click="cancelTransfer()" :disabled="busy"
+                            class="min-h-[44px] rounded-lg bg-red-50 px-4 text-sm font-semibold text-red-700 hover:bg-red-100 disabled:opacity-60">
+                        {{ t.stock_transfer_cancel }}
+                    </button>
+                </template>
+                <template x-if="canReceive && detail && detail.direction === 'in' && detail.status === 'dispatched'">
+                    <button type="button" @click="receive()" :disabled="busy"
+                            data-testid="transfer-receive"
+                            class="min-h-[44px] rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-dark disabled:opacity-60">
+                        {{ t.stock_transfer_confirm_receive }}
+                    </button>
+                </template>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

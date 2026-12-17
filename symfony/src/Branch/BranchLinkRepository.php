@@ -316,6 +316,117 @@ final class BranchLinkRepository
         return $out;
     }
 
+    /**
+     * Every active link this tenant may exchange documents over (group or
+     * network), with the peer's reachable base URL and decrypted token.
+     *
+     * One row per link. A peer that has no reachable URL is still returned with
+     * `url` = null so a command can record why nothing was pulled instead of
+     * silently skipping it.
+     *
+     * @return list<array{link_id:int,peer_key:string,peer_name:string,grade:string,scopes:list<string>,url:?string,token:?string}>
+     */
+    public function activeDocumentLinks(): array
+    {
+        $me = $this->currentTenantId();
+
+        if ($me === null) {
+            return [];
+        }
+
+        try {
+            $rows = $this->db()->fetchAllAssociative(
+                "SELECT l.id, l.supplier_tenant_id, l.buyer_tenant_id, l.grade, l.api_scopes,
+                        l.api_base_url, l.api_token_cipher,
+                        s.tenant_key AS supplier_key, s.name AS supplier_name,
+                        b.tenant_key AS buyer_key, b.name AS buyer_name
+                   FROM tenant_links l
+                   INNER JOIN tenants s ON s.id = l.supplier_tenant_id
+                   INNER JOIN tenants b ON b.id = l.buyer_tenant_id
+                  WHERE l.status = 'active'
+                    AND (l.supplier_tenant_id = ? OR l.buyer_tenant_id = ?)
+               ORDER BY l.id ASC",
+                [$me, $me]
+            );
+        } catch (\Throwable) {
+            return [];
+        }
+
+        $out = [];
+
+        foreach ($rows as $row) {
+            $isSupplier = (int) $row['supplier_tenant_id'] === $me;
+            $peerKey = $isSupplier ? (string) $row['buyer_key'] : (string) $row['supplier_key'];
+            $peerName = $isSupplier ? (string) $row['buyer_name'] : (string) $row['supplier_name'];
+            $referenceUrl = ($row['api_base_url'] ?? null) !== null ? (string) $row['api_base_url'] : null;
+            $token = ($row['api_token_cipher'] ?? null) !== null
+                ? $this->tokens->decrypt((string) $row['api_token_cipher'])
+                : null;
+
+            $out[] = [
+                'link_id' => (int) $row['id'],
+                'peer_key' => $peerKey,
+                'peer_name' => $peerName,
+                'grade' => (string) $row['grade'],
+                'scopes' => array_values(array_filter(array_map('trim', explode(',', (string) $row['api_scopes'])))),
+                'url' => $this->baseUrlFor($peerKey, $referenceUrl),
+                'token' => $token,
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * The peer tenant's base URL. In production every branch is HTTPS-reachable
+     * (BRANCH_NETWORK.md D11); the registered domain wins, otherwise the
+     * platform subdomain. Scheme and explicit port are copied from the link's
+     * stored URL, which is what makes the development stack work without a
+     * second column.
+     */
+    public function baseUrlFor(string $tenantKey, ?string $referenceUrl = null): string
+    {
+        $host = '';
+
+        try {
+            $row = $this->db()->fetchAssociative(
+                'SELECT d.host
+                   FROM tenant_domains d
+                   INNER JOIN tenants t ON t.id = d.tenant_id
+                  WHERE t.tenant_key = ?
+               ORDER BY d.id ASC
+                  LIMIT 1',
+                [$tenantKey]
+            );
+            $host = $row === false ? '' : (string) $row['host'];
+        } catch (\Throwable) {
+            $host = '';
+        }
+
+        if ($host === '') {
+            $host = $tenantKey . '.' . $this->baseDomain;
+        }
+
+        $scheme = 'https';
+        $port = null;
+
+        if ($referenceUrl !== null && $referenceUrl !== '') {
+            $parts = parse_url($referenceUrl);
+
+            if (\is_array($parts)) {
+                if (($parts['scheme'] ?? '') !== '') {
+                    $scheme = (string) $parts['scheme'];
+                }
+
+                if (($parts['port'] ?? 0) > 0) {
+                    $port = (int) $parts['port'];
+                }
+            }
+        }
+
+        return $scheme . '://' . $host . ($port !== null ? ':' . $port : '');
+    }
+
     /** @return array{link_id:int,status:string} */
     public function requestSupply(string $target): array
     {
