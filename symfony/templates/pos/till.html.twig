@@ -76,7 +76,7 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.5 20.25a7.5 7.5 0 0 1 15 0" />
                             </svg>
                             <input type="text" x-model="customerQ" @focus="openCustomers()" @click="openCustomers()"
-                                   @keydown.escape="customerOpen = false" autocomplete="off"
+                                   @input="searchCustomers()" @keydown.escape="customerOpen = false" autocomplete="off"
                                    placeholder="{{ t.customers }}" aria-label="{{ t.customers }}"
                                    class="h-11 w-full rounded-lg border border-gray-300 bg-white ps-9 pe-9 text-sm text-gray-800 shadow-sm transition placeholder:text-gray-400 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
                             <button type="button" x-show="customerQ" x-cloak @click="clearCustomer()"
@@ -291,9 +291,16 @@
             </div>
 
             <label class="mb-1 block text-xs font-semibold uppercase tracking-wide text-gray-500" for="pf-name">{{ t.customer_name }}</label>
-            <input id="pf-name" x-model="walkInName" type="text" autocomplete="off"
+            <input id="pf-name" x-show="isWalkIn" x-model="walkInName" type="text" autocomplete="off"
+                   data-testid="pos-pay-walkin-name"
                    placeholder="{{ t.walk_in_account }}"
                    class="mb-3 min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none">
+            <div x-show="!isWalkIn" x-cloak data-testid="pos-pay-customer"
+                 class="mb-3 flex min-h-[44px] w-full items-center justify-between gap-2 rounded-lg border border-gray-200 bg-gray-50 px-3 text-base text-gray-800">
+                <span class="truncate font-medium" x-text="customerName"></span>
+                <span x-show="linkedCustomer" x-cloak
+                      class="shrink-0 rounded-full bg-accent-soft px-2 py-0.5 text-[10px] font-semibold text-accent-dark">{{ t.linked_business }}</span>
+            </div>
 
             <label class="mb-1 block text-xs font-semibold uppercase tracking-wide text-gray-500" for="pf-method">{{ t.paid_by }}</label>
             <select id="pf-method" x-model="paidBy" class="mb-3 min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none">

@@ -61,6 +61,7 @@
                 customerOpen: false,
                 customerQ: '',
                 customerResults: [],
+                customerSearchSeq: 0,
                 payOpen: false,
                 saving: false,
                 error: '',
@@ -265,23 +266,33 @@
 
                 openCustomers() {
                     this.customerOpen = true;
+                    const typed = this.customerQ;
                     this.searchCustomers().then(() => {
                         const walkIn = (this.customerResults || []).find(
                             (c) => String(c.id) === String(A.walk_in_id || '0')
                         );
                         this.walkInLabel = walkIn ? walkIn.fullname : '';
-                        if (this.walkInLabel) { this.customerQ = this.walkInLabel; }
+                        // Show the walk-in label only when the cashier has not started
+                        // typing; a late answer must not overwrite what they typed.
+                        if (this.isWalkIn && this.customerQ === typed && this.walkInLabel) {
+                            this.customerQ = this.walkInLabel;
+                        }
                     });
                 },
 
                 async searchCustomers() {
+                    const seq = ++this.customerSearchSeq;
+
                     try {
                         const url = new URL('/api/pos/customers', location.origin);
                         if (this.customerQ.trim() !== '') { url.searchParams.set('q', this.customerQ.trim()); }
                         const data = await window.App.request(url.toString());
+
+                        if (seq !== this.customerSearchSeq) { return; }
+
                         this.customerResults = data.customers || [];
                     } catch (e) {
-                        this.toast(e.message, 'error');
+                        if (seq === this.customerSearchSeq) { this.toast(e.message, 'error'); }
                     }
                 },
 
@@ -313,6 +324,10 @@
                     this.customerOpen = false;
                     this.useDeposit = false;
                     this.depositAvailable = 0;
+
+                    // A named customer owns the sale: clear any walk-in name typed
+                    // earlier so the payment dialog and the receipt show the customer.
+                    if (!this.isWalkIn) { this.walkInName = ''; }
 
                     if (this.isWalkIn) {
                         this.paidBy = '1';
