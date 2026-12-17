@@ -1,32 +1,74 @@
 {% extends 'pos/layout.html.twig' %}
 
 {% block body %}
-<div class="mx-auto max-w-3xl p-4 sm:p-8">
-    <h1 class="text-xl font-bold text-gray-900 sm:text-2xl">{{ t.choose_outlet }}</h1>
-    <p class="mt-1 text-sm text-gray-600">{{ tenant.name }}</p>
-
-    <div class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {% for outlet in outlets %}
-            <a href="/pos?outlet={{ outlet.id }}"
-               class="block rounded-xl border border-gray-200 bg-white p-4 shadow-sm transition hover:border-accent hover:shadow">
-                <div class="flex items-start gap-3">
-                    <span class="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-accent-soft text-base font-bold text-accent"
-                          aria-hidden="true">{{ outlet.name|slice(0,1)|upper }}</span>
-                    <div class="min-w-0">
-                        <p class="truncate text-base font-semibold text-gray-900">{{ outlet.name }}</p>
-                        {% if outlet.address %}<p class="mt-0.5 text-xs text-gray-500">{{ t.address }}: {{ outlet.address }}</p>{% endif %}
-                        {% if outlet.contact_number %}<p class="text-xs text-gray-500">{{ t.telephone }}: {{ outlet.contact_number }}</p>{% endif %}
-                    </div>
+{# Same chooser as application/views/choose_outlet_pos.php (inside the legacy
+   pos_tw_header shell): dark top bar, then the outlet cards. #}
+<div class="flex min-h-0 flex-1 flex-col">
+    <nav class="sticky top-0 z-30 flex flex-nowrap items-center justify-between gap-x-1 bg-gray-900 px-2 py-1.5 text-white shadow sm:gap-x-2 sm:px-4 sm:py-2.5">
+        <a href="/dashboard" class="max-w-[42%] truncate text-xs font-semibold sm:max-w-none sm:text-sm">{{ tenant.name }}</a>
+        <div class="flex flex-wrap items-center justify-end gap-1 sm:gap-2">
+            <select id="posThemeSel" onchange="setTheme(this.value)" title="Theme"
+                    class="w-[4.6rem] rounded-md border border-gray-600 bg-gray-800 px-1 py-1 text-[10px] text-gray-200 focus:outline-none sm:w-auto sm:px-2 sm:py-1.5 sm:text-xs">
+                <option value="light">Light</option>
+                <option value="dim">Dim</option>
+                <option value="dark">Dark</option>
+                <option value="midnight">Midnight</option>
+                <option value="sepia">Sepia</option>
+            </select>
+            <button type="button" onclick="window.dispatchEvent(new CustomEvent('pos-modal',{detail:'hold'}))"
+                    class="whitespace-nowrap rounded-md bg-red-700 px-2 py-1 text-[11px] font-medium text-white hover:bg-red-600 sm:px-3 sm:py-1.5 sm:text-xs">{{ t.opened_hold }}</button>
+            <button type="button" onclick="window.dispatchEvent(new CustomEvent('pos-modal',{detail:'today'}))"
+                    class="hidden whitespace-nowrap rounded-md bg-green-600 px-2 py-1 text-[11px] font-medium text-white hover:bg-green-500 sm:inline-block sm:px-3 sm:py-1.5 sm:text-xs">{{ t.today_sales }}</button>
+            <div class="relative" x-data="{ open: false }">
+                <button type="button" @click="open = !open"
+                        class="whitespace-nowrap rounded-md bg-gray-800 px-2 py-1 text-[11px] font-medium text-white hover:bg-gray-700 sm:px-3 sm:py-1.5 sm:text-xs">
+                    <span class="sm:hidden">{{ t.print }}</span><span class="hidden sm:inline">{{ t.print_sales_report }}</span>
+                </button>
+                <div x-show="open" x-cloak @click.outside="open = false" class="absolute right-0 z-40 mt-1 w-44 rounded-lg border border-gray-200 bg-white py-1 text-gray-900 shadow-lg">
+                    <a href="/dailyreport/sales_slip?detail=0" target="_blank" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">{{ t.summary_only }}</a>
+                    <a href="/dailyreport/sales_slip?detail=1" target="_blank" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">{{ t.with_items }}</a>
                 </div>
+            </div>
+            <a href="/dashboard" class="hidden rounded-md px-3 py-1.5 text-sm text-gray-200 hover:bg-gray-800 sm:inline-block">{{ t.dashboard }}</a>
+            <a href="/help?from={{ app.request.pathinfo|url_encode }}"
+               title="{{ t.help_for_this_page|default('Help') }}"
+               class="hidden rounded-md px-2 py-1 text-[11px] text-gray-200 hover:bg-gray-800 sm:inline-block sm:px-2.5 sm:py-1.5 sm:text-sm">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 sm:h-5 sm:w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
             </a>
-        {% else %}
-            <p class="text-sm text-gray-500">{{ t.no_records }}</p>
-        {% endfor %}
-    </div>
+            <a href="/auth/logout" class="whitespace-nowrap rounded-md bg-gray-800 px-2 py-1 text-[11px] hover:bg-gray-700 sm:px-3 sm:py-1.5 sm:text-sm">{{ t.logout }}</a>
+        </div>
+    </nav>
 
-    <div class="mt-6 flex gap-3 text-sm">
-        <a href="/dashboard" class="font-semibold text-accent hover:text-accent-dark">← {{ t.dashboard }}</a>
-        <a href="/auth/logout" class="font-semibold text-gray-500 hover:text-gray-800">{{ t.logout }}</a>
+    <div class="flex-1 overflow-y-auto">
+        <div class="mx-auto max-w-4xl px-4 py-10">
+            <h1 class="mb-10 text-center text-2xl font-bold uppercase tracking-wide text-gray-900">{{ t.choose_outlet }}</h1>
+
+            {% set count = outlets|length %}
+            {% if count <= 1 %}
+                {% set gridClass = 'grid grid-cols-1 gap-5 mx-auto max-w-sm' %}
+            {% elseif count == 2 %}
+                {% set gridClass = 'grid grid-cols-1 gap-5 sm:grid-cols-2 mx-auto max-w-2xl' %}
+            {% else %}
+                {% set gridClass = 'grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3' %}
+            {% endif %}
+
+            <div class="{{ gridClass }}">
+                {% for outlet in outlets %}
+                    <a href="/pos/updateOwnerOutlet?outlet_id={{ outlet.id }}" class="group">
+                        <div class="flex h-full flex-col items-center rounded-xl border border-gray-200 bg-white p-6 shadow-sm transition group-hover:-translate-y-0.5 group-hover:border-gray-400 group-hover:shadow-md">
+                            <div class="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-accent text-2xl font-bold text-white">{{ outlet.name|slice(0,1)|upper }}</div>
+                            <h3 class="text-center text-lg font-semibold leading-snug text-gray-900">{{ outlet.name }}</h3>
+                            <p class="mt-3 text-center text-sm text-gray-500">{{ t.address }}: {{ outlet.address }}</p>
+                            <p class="mt-1 text-center text-sm text-gray-500">{{ t.telephone }}: {{ outlet.contact_number }}</p>
+                        </div>
+                    </a>
+                {% endfor %}
+            </div>
+
+            {% if count == 0 %}
+                <p class="mt-10 text-center text-sm text-gray-400">{{ t.no_records }}</p>
+            {% endif %}
+        </div>
     </div>
 </div>
 {% endblock %}

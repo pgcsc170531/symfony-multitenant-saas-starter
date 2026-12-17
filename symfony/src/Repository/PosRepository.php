@@ -16,6 +16,7 @@ final class PosRepository
     public function __construct(
         private readonly TenantContext $tenant,
         private readonly SettingRepository $setting,
+        private readonly LedgerRepository $ledger,
     ) {
     }
 
@@ -232,6 +233,7 @@ final class PosRepository
         foreach ($rows as $row) {
             $id = (int) $row['id'];
             $kind = (string) ($row['kind'] ?? 'person');
+            $balance = $this->ledger->balance($id);
             $out[] = [
                 'id' => $id,
                 'fullname' => (string) $row['fullname'],
@@ -241,6 +243,9 @@ final class PosRepository
                 'kind' => $kind,
                 'is_linked' => $kind === 'linked_tenant',
                 'linked_tenant' => (string) ($row['linked_tenant'] ?? ''),
+                // Negative balance = money the shop holds; the till offers it as deposit.
+                'balance' => $balance,
+                'cust_deposit' => $balance < 0 ? abs($balance) : 0.0,
             ];
         }
 

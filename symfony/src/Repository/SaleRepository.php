@@ -143,12 +143,49 @@ final class SaleRepository
     {
         try {
             return $this->db()->fetchAllAssociative(
-                'SELECT payment_method_name, payment_amount, number FROM order_payments WHERE order_id = ? ORDER BY id ASC',
+                'SELECT id, payment_method_id, payment_method_name, payment_amount, number, created_datetime'
+                . ' FROM order_payments WHERE order_id = ? ORDER BY id ASC',
                 [$id]
             );
         } catch (\Throwable) {
             return [];
         }
+    }
+
+    /** The staff name printed on the receipt (`orders.created_user_id`). */
+    public function userName(int $userId): string
+    {
+        if ($userId <= 0) {
+            return '';
+        }
+
+        try {
+            $name = $this->db()->fetchOne('SELECT fullname FROM users WHERE id = ? LIMIT 1', [$userId]);
+        } catch (\Throwable) {
+            return '';
+        }
+
+        return \is_string($name) ? $name : '';
+    }
+
+    /**
+     * The latest sale edit, when the table exists. The receipt uses it to explain
+     * how an edit changed the money (collected, credited, refunded or moved to the account).
+     *
+     * @return array<string,mixed>|null
+     */
+    public function latestEdit(int $orderId): ?array
+    {
+        try {
+            $row = $this->db()->fetchAssociative(
+                'SELECT * FROM sale_edits WHERE order_id = ? ORDER BY id DESC LIMIT 1',
+                [$orderId]
+            );
+        } catch (\Throwable) {
+            return null;
+        }
+
+        return $row === false ? null : $row;
     }
 
     /* ------------------------------------------------- today's sales (Sales screen) */

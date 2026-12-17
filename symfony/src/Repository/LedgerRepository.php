@@ -192,6 +192,65 @@ final class LedgerRepository
     }
 
     /**
+     * The balance as it stood at a moment in time — the receipt fallback for a sale
+     * that predates the frozen `orders.current_balance` figure. Same rule as
+     * `Constant_model::customer_balance_parts($id, $asOf)`.
+     */
+    public function balanceAsOf(int $customerId, string $asOf): float
+    {
+        if ($customerId <= 0 || $asOf === '') {
+            return $this->balance($customerId);
+        }
+
+        $carry = $this->carry($customerId);
+
+        if ($carry !== null && !empty($carry->carried_datetime) && (string) $carry->carried_datetime > $asOf) {
+            $carry = null;
+        }
+
+        $carryAmount = $carry ? (float) $carry->carry_amount : 0.0;
+        $orderWhere = $carry
+            ? "customer_id = ? AND status = '1' AND id > " . (int) $carry->order_id_mark
+            : "customer_id = ? AND status = '1' AND vt_status = '0'";
+
+        try {
+            $due = (float) $this->db()->fetchOne(
+                'SELECT COALESCE(SUM(' . str_replace('o.', '', CustomerBalance::ORDER_DUE_AMOUNT) . '), 0)'
+                . ' FROM orders WHERE ' . $orderWhere . ' AND ordered_datetime <= ?',
+                [$customerId, $asOf]
+            );
+        } catch (\Throwable) {
+            $due = 0.0;
+        }
+
+        $debits = 0.0;
+        $credits = 0.0;
+
+        try {
+            $row = $this->db()->fetchAssociative(
+                'SELECT COALESCE(SUM(CASE WHEN entry_type = \'debit\' THEN amount ELSE 0 END), 0) AS debits,'
+                . ' COALESCE(SUM(CASE WHEN entry_type = \'credit\' THEN amount ELSE 0 END), 0) AS credits'
+                . ' FROM customer_ledger WHERE customer_id = ? AND deleted_at IS NULL AND created_datetime <= ?',
+                [$customerId, $asOf]
+            );
+
+            if (\is_array($row)) {
+                $debits = (float) $row['debits'];
+                $credits = (float) $row['credits'];
+            }
+        } catch (\Throwable) {
+            // No ledger table: only the order side contributes.
+        }
+
+        return CustomerBalance::balance([
+            'carry' => $carryAmount,
+            'orders_due' => $due,
+            'ledger_debits' => $debits,
+            'ledger_credits' => $credits,
+        ]);
+    }
+
+    /**
      * Credit available to spend: a NEGATIVE balance is money the shop is holding.
      * Outstanding balances and carries leave nothing to spend.
      */

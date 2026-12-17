@@ -1,92 +1,262 @@
-{% extends 'pos/layout.html.twig' %}
+{# The 80 mm receipt — a direct port of application/views/print_invoice.php. #}
+{% set t = strings %}
+{% set lang = receipt_lang %}
+<!doctype html>
+<html lang="{{ lang|slice(0,2) }}" dir="{{ lang == 'arabic' ? 'rtl' : 'ltr' }}">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sale No : {{ order.id }}</title>
+    <link rel="stylesheet" href="/assets/css/app.css?v={{ css_ver }}">
+    <script src="/assets/js/html2canvas.min.js"></script>
+    <style>
+        #receipt { width: 90mm; max-width: 100%; margin-left: auto; margin-right: auto; font-weight: 700; }
+        #receipt, #receipt * { font-weight: 700; color: #000; }
+        #receipt { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        #receipt b, #receipt strong, #receipt .font-bold, #receipt .font-black { font-weight: 700; }
+        @media print {
+            @page { size: 90mm auto; margin: 0; }
+            html, body { width: 90mm; margin: 0 !important; padding: 0 !important; background: #fff !important; }
+            body * { visibility: hidden; }
+            #receipt, #receipt * { visibility: visible; }
+            #receipt { position: absolute; left: 0; top: 0; width: 90mm; border: none !important; border-radius: 0 !important; box-shadow: none !important; padding: 4mm !important; font-size: 10px; font-weight: 700; text-transform: uppercase; }
+            .no-print { display: none !important; }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-900">
+<div class="no-print mb-4 flex flex-wrap justify-center gap-2 px-4 pt-4">
+    <button type="button" onclick="printReceipt()" class="rounded-lg bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-700">{{ t.print_small_receipt }}</button>
+    <button type="button" onclick="shareReceipt()" class="rounded-lg bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-500">{{ t.share }}</button>
+    <a href="/pos" class="rounded-lg bg-blue-700 px-4 py-2 text-sm font-medium text-white hover:bg-blue-600">{{ t.back_to_pos }}</a>
+    {% if user.role == 1 %}
+        <a href="/pos/edit_sale?id={{ order.id }}" class="rounded-lg bg-amber-500 px-4 py-2 text-sm font-medium text-white hover:bg-amber-600">{{ t.edit }} {{ t.sale_id }}</a>
+    {% endif %}
+    <a href="/pos/view_invoice_a4?id={{ order.id }}" class="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">{{ t.print_a4 }}</a>
+    <form method="get" action="/pos/view_invoice" class="flex items-center">
+        <input type="hidden" name="id" value="{{ order.id }}" />
+        <select name="lang" onchange="this.form.submit()" class="rounded-lg border border-gray-300 bg-white px-2 py-2 text-sm text-gray-700">
+            <option value="english"{{ lang == 'english' ? ' selected' : '' }}>English</option>
+            <option value="french"{{ lang == 'french' ? ' selected' : '' }}>Français</option>
+            <option value="arabic"{{ lang == 'arabic' ? ' selected' : '' }}>العربية</option>
+        </select>
+    </form>
+</div>
 
-{% block body %}
-{% set o = order %}
-<div class="mx-auto max-w-lg p-3 sm:p-6">
-
-    <div class="mb-3 flex items-center justify-between print:hidden">
-        <a href="/pos{% if user.role == 1 %}?outlet={{ o.outlet_id }}{% endif %}" class="rounded-lg border border-gray-300 px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">← {{ t.back }}</a>
-        <button type="button" onclick="window.print()" class="rounded-lg bg-accent px-4 py-2 text-sm font-bold text-white hover:bg-accent-dark">{{ t.print }}</button>
-    </div>
-
-    <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:p-5">
-        <div class="text-center">
-            <p class="text-base font-bold text-gray-900">{{ o.outlet_name ?: shop.name }}</p>
-            {% if o.outlet_address %}<p class="text-xs text-gray-500">{{ o.outlet_address }}</p>{% endif %}
-            {% if o.outlet_contact %}<p class="text-xs text-gray-500">{{ t.telephone }}: {{ o.outlet_contact }}</p>{% endif %}
+<div id="receipt" class="relative mx-auto w-full overflow-hidden rounded-2xl border border-gray-200 bg-white p-4 shadow-lg">
+    <div class="relative">
+        <div class="border-x border-t border-black">
+            <div class="flex items-center justify-center gap-2 border-b border-black px-2 py-2">
+                {% if logo_url %}
+                    <img src="{{ logo_url }}" alt="Logo" style="height:44px;width:44px;object-fit:contain;-webkit-print-color-adjust:exact;print-color-adjust:exact;" />
+                {% endif %}
+                <h2 class="text-[14px] font-black leading-tight">{{ order.outlet_name }}</h2>
+            </div>
+            <div class="px-2 py-1 text-[10px] leading-snug">
+                <div class="text-center">{{ order.outlet_address }}</div>
+                <div class="text-center">{{ order.outlet_contact }}</div>
+                <div class="flex items-baseline justify-between gap-1">
+                    <span class="whitespace-nowrap">{{ t.sale_id }} : {{ order.id }}</span>
+                    <span class="text-right">{{ t.date }} : {{ ordered_dtm }}</span>
+                </div>
+                <div class="text-left">{{ t.customer_name }} : {{ order.customer_name }}</div>
+                <div class="text-left">{{ t.mobile }} : {{ order.customer_mobile ?: '-' }}</div>
+                <div class="text-left">{{ t.sales_person }} : {{ staff_name }}</div>
+            </div>
         </div>
 
-        <div class="my-3 border-t border-dashed border-gray-300"></div>
-
-        <div class="space-y-0.5 text-xs text-gray-600">
-            <div class="flex justify-between"><span>{{ t.invoice }}</span><span class="font-semibold text-gray-900">#{{ o.id }}</span></div>
-            <div class="flex justify-between"><span>{{ t.date }}</span><span>{{ o.ordered_datetime }}</span></div>
-            <div class="flex justify-between"><span>{{ t.customers }}</span><span class="max-w-[60%] truncate text-right">{{ o.customer_name }}</span></div>
-            {% if o.customer_mobile %}<div class="flex justify-between"><span>{{ t.customer_mobile }}</span><span>{{ o.customer_mobile }}</span></div>{% endif %}
+        <div class="border-x border-black">
+            <div class="border-y border-dashed border-black px-2 py-1 text-center text-[11px] font-black uppercase tracking-[0.25em]">{{ doc_title }}</div>
         </div>
 
-        <div class="my-3 border-t border-dashed border-gray-300"></div>
-
-        <table class="w-full text-left text-xs">
-            <thead class="text-gray-500">
-                <tr>
-                    <th class="pb-1 font-semibold">{{ t.products }}</th>
-                    <th class="pb-1 text-right font-semibold">{{ t.qty }}</th>
-                    <th class="pb-1 text-right font-semibold">{{ t.total }}</th>
+        <table class="w-full border-collapse border border-black text-[10px]" style="table-layout:fixed;">
+            <colgroup>
+                <col style="width:8%;" />
+                <col style="width:44%;" />
+                <col style="width:12%;" />
+                <col style="width:18%;" />
+                <col style="width:18%;" />
+            </colgroup>
+            <thead>
+                <tr class="uppercase">
+                    <th class="border border-black px-1 py-1 text-center">#</th>
+                    <th class="border border-black px-1 py-1 text-left">{{ t.products }}</th>
+                    <th class="border border-black px-1 py-1 text-center">{{ t.qty }}</th>
+                    <th class="border border-black px-1 py-1 text-center">{{ t.per_item }}</th>
+                    <th class="border border-black px-1 py-1 text-right">{{ t.total }}</th>
                 </tr>
             </thead>
             <tbody>
-                {% for item in items %}
+                {% for item in grouped_items %}
                     <tr>
-                        <td class="py-0.5 text-gray-800">{{ item.product_name }}</td>
-                        <td class="py-0.5 text-right text-gray-700">{{ item.qty }}</td>
-                        <td class="py-0.5 text-right font-medium text-gray-900">{{ currency }} {{ (item.price * item.qty)|number_format(2) }}</td>
+                        <td class="border border-black px-1 py-1 text-center" style="word-break:break-word;">{{ loop.index }}</td>
+                        <td class="border border-black px-1 py-1 text-left" style="word-break:break-word; overflow-wrap:anywhere; white-space:normal;">{{ item.product_name }}</td>
+                        <td class="border border-black px-1 py-1 text-center" style="word-break:break-word;">{{ item.qty_display }}</td>
+                        <td class="border border-black px-1 py-1 text-center" style="word-break:break-word;">{{ item.price|number_format(0) }}</td>
+                        <td class="border border-black px-1 py-1 text-right font-bold" style="word-break:break-word;">{{ item.line_total|number_format(0) }}</td>
                     </tr>
                 {% endfor %}
             </tbody>
         </table>
 
-        <div class="my-3 border-t border-dashed border-gray-300"></div>
-
-        <div class="space-y-0.5 text-xs">
-            <div class="flex justify-between text-gray-600"><span>{{ t.total }}</span><span>{{ currency }} {{ o.subtotal|number_format(2) }}</span></div>
-            {% if o.discount_total > 0 %}
-                <div class="flex justify-between text-gray-600"><span>{{ t.discount }}</span><span>− {{ currency }} {{ o.discount_total|number_format(2) }}</span></div>
-            {% endif %}
-            {% if o.tax > 0 %}
-                <div class="flex justify-between text-gray-600"><span>{{ t.tax }}</span><span>{{ currency }} {{ o.tax|number_format(2) }}</span></div>
-            {% endif %}
-            <div class="mt-1 flex justify-between border-t border-gray-200 pt-1 text-sm font-bold text-gray-900">
-                <span>{{ t.total_payable }}</span><span>{{ currency }} {{ o.grandtotal|number_format(2) }}</span>
-            </div>
-            <div class="flex justify-between text-gray-700"><span>{{ t.paid_amt }}</span><span>{{ currency }} {{ o.paid_amt|number_format(2) }}</span></div>
-            {% if o.return_change > 0 %}
-                <div class="flex justify-between text-gray-700"><span>{{ t.return_change }}</span><span>{{ currency }} {{ o.return_change|number_format(2) }}</span></div>
-            {% endif %}
-            {% if o.vt_status != '1' %}
-                <div class="flex justify-between font-semibold text-amber-800">
-                    <span>{{ t.balance }}</span>
-                    <span>{{ currency }} {{ (o.grandtotal - o.paid_amt)|abs|number_format(2) }}</span>
-                </div>
-            {% endif %}
-        </div>
-
-        {% if payments is not empty %}
-            <div class="my-3 border-t border-dashed border-gray-300"></div>
-            <div class="space-y-0.5 text-xs text-gray-600">
-                {% for p in payments %}
-                    <div class="flex justify-between"><span>{{ p.payment_method_name }}</span><span>{{ currency }} {{ p.payment_amount|number_format(2) }}</span></div>
+        <table class="w-full border-collapse border-x border-b border-black text-[10px]">
+            <tbody>
+                <tr>
+                    <td class="px-1 py-1 text-left">{{ t.total_items }}</td>
+                    <td class="border-r border-black px-1 py-1 text-right font-bold">{{ total_item_qty_display }}</td>
+                    <td class="px-1 py-1 text-left">{{ t.total }}</td>
+                    <td class="px-1 py-1 text-right font-bold">{{ total_item_amt|number_format(2) }}</td>
+                </tr>
+                {% if discount_total > 0 %}
+                    <tr>
+                        <td class="px-1 py-1"></td>
+                        <td class="border-r border-black px-1 py-1"></td>
+                        <td class="px-1 py-1 text-left">{{ t.discount }}{% if discount_percentage %} ({{ discount_percentage }}){% endif %}</td>
+                        <td class="px-1 py-1 text-right font-bold">-{{ discount_total|number_format(2) }}</td>
+                    </tr>
+                {% endif %}
+                <tr>
+                    <td class="px-1 py-1">&nbsp;</td>
+                    <td class="border-r border-black px-1 py-1">&nbsp;</td>
+                    <td class="px-1 py-1 text-left">{{ t.sub_total }}</td>
+                    <td class="px-1 py-1 text-right font-bold">{{ sub_total|number_format(2) }}</td>
+                </tr>
+                <tr>
+                    <td class="px-1 py-1">&nbsp;</td>
+                    <td class="border-r border-black px-1 py-1">&nbsp;</td>
+                    <td class="px-1 py-1 text-left">{{ t.tax }}</td>
+                    <td class="px-1 py-1 text-right font-bold">{{ tax_amt|number_format(2) }}</td>
+                </tr>
+                <tr>
+                    <td colspan="2" class="border-t border-black px-1 py-1 text-left font-bold">{{ t.grand_total }}</td>
+                    <td colspan="2" class="border-t border-black px-1 py-1 text-right font-bold">{{ grand_total|number_format(2) }}</td>
+                </tr>
+                <tr>
+                    <td colspan="2" class="px-1 py-1 text-left font-bold">{{ t.paid_amt }}</td>
+                    <td colspan="2" class="px-1 py-1 text-right font-bold">{{ total_paid_amt|number_format(2) }}</td>
+                </tr>
+                {% if refund_amt > 0 %}
+                    <tr>
+                        <td colspan="2" class="px-1 py-1 text-left font-bold">{{ t.refunded_to_customer }}</td>
+                        <td colspan="2" class="px-1 py-1 text-right font-bold">-{{ refund_amt|number_format(2) }}</td>
+                    </tr>
+                    <tr>
+                        <td colspan="2" class="border-t border-black px-1 py-1 text-left font-bold">{{ t.net_paid }}</td>
+                        <td colspan="2" class="border-t border-black px-1 py-1 text-right font-bold">{{ net_paid_amt|number_format(2) }}</td>
+                    </tr>
+                {% endif %}
+                {% if return_change > 0 %}
+                    <tr>
+                        <td colspan="2" class="px-1 py-1 text-left font-bold">{{ t.return_change }}</td>
+                        <td colspan="2" class="px-1 py-1 text-right font-bold">{{ return_change|number_format(2) }}</td>
+                    </tr>
+                {% endif %}
+                {% if sale_balance > 0 %}
+                    <tr>
+                        <td colspan="2" class="px-1 py-1 text-left font-bold">{{ t.unpaid_amount }}</td>
+                        <td colspan="2" class="px-1 py-1 text-right font-bold">{{ sale_balance|number_format(2) }}</td>
+                    </tr>
+                {% endif %}
+                {% for p in payment_rows %}
+                    <tr>
+                        <td colspan="3" class="border-t border-black px-1 py-1 text-left font-bold">{{ t.paid_by }} : {{ p.method_name }} [{{ p.date }}]{% if p.display_number %} [{{ p.display_number }}]{% endif %}</td>
+                        <td class="border-t border-black px-1 py-1 text-right font-bold">{{ p.amount|number_format(2) }}</td>
+                    </tr>
                 {% endfor %}
+            </tbody>
+        </table>
+
+        {% if settle_label is not empty %}
+            <div class="mt-2 rounded-lg border border-black px-2 py-2 text-[10px]">
+                {% if edit_settle_mode is not empty %}
+                    <div class="mb-1 text-center text-[9px] font-bold">{{ t.sale_adjusted_note }}</div>
+                {% endif %}
+                <div class="flex items-center justify-between font-bold">
+                    <span>{{ settle_label }}</span>
+                    <span>{{ currency }} {{ settle_amount|number_format(2) }}</span>
+                </div>
+                {% if settle_caption is not empty %}
+                    <div class="mt-1 text-center text-[9px] font-bold">{{ settle_caption }}</div>
+                {% endif %}
             </div>
         {% endif %}
 
-        {# The shop's own receipt footer, as the shop wrote it (the legacy print views
-           echo it raw too). When it is empty the till still thanks the customer. #}
-        {% if o.outlet_receipt_footer %}
-            <div class="mt-4 text-center text-[11px] leading-relaxed text-gray-500">{{ o.outlet_receipt_footer|raw }}</div>
-        {% else %}
-            <p class="mt-4 text-center text-[11px] text-gray-500">{{ t.thank_you }}</p>
+        {% if total_unpaid_amt != 0 %}
+            <div class="mt-2 rounded-lg border border-dashed px-2 py-2 {{ total_unpaid_amt > 0 ? 'border-amber-400 bg-amber-50' : 'border-green-300 bg-green-50' }}">
+                <div class="flex items-center justify-between text-[10px] font-bold">
+                    <span>{{ t.account_balance }}</span>
+                    <span class="{{ total_unpaid_amt > 0 ? 'text-amber-700' : 'text-green-700' }}">{{ currency }} {{ total_unpaid_amt|number_format(2) }}</span>
+                </div>
+                <div class="mt-1 text-[10px] font-medium {{ total_unpaid_amt > 0 ? 'text-amber-600' : 'text-green-600' }}">
+                    {{ total_unpaid_amt > 0 ? t.outstanding_amount_due : t.deposit_credit_note }}
+                </div>
+            </div>
         {% endif %}
+
+        <div class="border-t border-black px-1 py-1 text-center text-[10px]">{{ order.outlet_receipt_footer|raw }}</div>
+        <div class="border-t border-black px-1 py-2 text-center text-[10px]"><img src="/assets/img/logo/favicon.svg" width="12" height="12" alt="{{ brand }}" style="display:inline-block;vertical-align:-1px;margin-right:3px;-webkit-print-color-adjust:exact;print-color-adjust:exact;" />{{ brand }}.ng | 08066620283</div>
     </div>
 </div>
-{% endblock %}
+
+<input type="hidden" id="id" value="{{ order.id }}" />
+
+<script>
+    function backToPos() {
+        if (window.__posReturning) { return; }
+        window.__posReturning = true;
+        window.location.href = '/pos';
+    }
+    function printReceipt() {
+        const started = Date.now();
+        window.print();
+        if (Date.now() - started > 200) { backToPos(); }
+    }
+    window.addEventListener('afterprint', backToPos);
+    window.addEventListener('load', function () { printReceipt(); });
+
+    document.addEventListener('keydown', function (event) {
+        if ((event.ctrlKey || event.metaKey) && (event.key === "p" || event.keyCode === 80)) {
+            event.preventDefault();
+            return false;
+        }
+        if (event.key === "F5" || event.keyCode === 116) {
+            event.preventDefault();
+            return false;
+        }
+        if ((event.ctrlKey || event.metaKey) && (event.key === "r" || event.keyCode === 82)) {
+            event.preventDefault();
+            return false;
+        }
+    });
+
+    function shareReceipt() {
+        var el = document.getElementById('receipt');
+        html2canvas(el, { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false }).then(function (canvas) {
+            canvas.toBlob(function (blob) {
+                var ref = '{{ order.id }}';
+                var file = new File([blob], 'sale-' + ref + '.png', { type: 'image/png' });
+                if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                    navigator.share({ files: [file], title: 'Sale Receipt', text: 'Sale #' + ref }).catch(function () {
+                        downloadReceipt(blob, ref);
+                    });
+                } else {
+                    downloadReceipt(blob, ref);
+                }
+            }, 'image/png');
+        });
+    }
+
+    function downloadReceipt(blob, ref) {
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = 'sale-' + ref + '.png';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    }
+</script>
+</body>
+</html>
+

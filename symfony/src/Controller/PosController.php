@@ -6,6 +6,8 @@ use App\Http\AppPayload;
 use App\Http\Csrf;
 use App\Http\Json;
 use App\Repository\HoldRepository;
+use App\Repository\LedgerRepository;
+use App\Repository\PaymentMethodRepository;
 use App\Repository\PosRepository;
 use App\Repository\SaleRepository;
 use App\Repository\SetRepository;
@@ -13,8 +15,11 @@ use App\Repository\SettingRepository;
 use App\Security\Ci3SessionBridge;
 use App\Security\Permissions;
 use App\Ui\LocaleOverride;
+use App\Ui\LogoStore;
 use App\Ui\Translator;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\Cookie;
+use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -55,6 +60,16 @@ final class PosController extends AbstractController
         'print_sales_report', 'summary_only', 'with_items',
         'remove_set', 'set_out_of_stock',
         'linked_business', 'supply_sale_hint',
+        // Receipt and A4 invoice (print_invoice.php / print_invoice_a4.php).
+        'payment_receipt', 'sale_invoice', 'sales_person', 'generated_by',
+        'authorized_sign_stamp', 'outstanding_balance', 'account_balance',
+        'outstanding_amount_due', 'deposit_credit_note', 'sale_adjusted_note',
+        'difference_collected', 'credited_to_account', 'refunded_to_customer',
+        'added_to_account', 'amount_to_pay', 'net_paid', 'print_a4', 'share',
+        'back_to_pos', 'print_small_receipt', 'email', 'unpaid_amount', 'sub_total',
+        'grand_total', 'sale_id', 'mobile', 'description', 'walk_in_customer_name',
+        'pos_amount', 'transfer_amount', 'available_deposit', 'use_deposit',
+        'gift_card_number', 'walk_in_no_debit', 'edit', 'pos_card_not_valid',
     ];
 
     public function __construct(
@@ -69,6 +84,9 @@ final class PosController extends AbstractController
         private readonly Csrf $csrf,
         private readonly LocaleOverride $locale,
         private readonly Translator $translator,
+        private readonly PaymentMethodRepository $methods,
+        private readonly LedgerRepository $ledger,
+        private readonly LogoStore $logo,
     ) {
     }
 
@@ -88,23 +106,38 @@ final class PosController extends AbstractController
         $user = $this->locale->apply($user, $request);
 
         $outlets = $this->pos->outlets();
-        $outletId = (int) $request->query->get('outlet', '0');
+        $queryOutlet = $request->query->get('outlet');
+        $outletId = 0;
+        $rememberOutlet = false;
 
-        // Head office must CHOOSE a branch; a branch operator sells from their own
-        // and never sees the chooser (same rule as Pos::index()).
-        if ($user->role === 1 && $outletId === 0) {
-            $data = $this->payload->shell($user, 'choose_outlet', 'pos', self::STRINGS);
-            $data += [
-                'csrf' => $this->csrf->token($request),
-                'outlets' => $outlets,
-                'pageJs' => '',
-            ];
-            $data['app_json'] = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        if ($user->role === 1) {
+            // Same rule as Pos::index(): a head-office operator remembers the
+            // selected outlet in the `outlet` cookie (three hours) and goes
+            // straight to that till on the next visit.
+            if ($queryOutlet !== null) {
+                $outletId = (int) $queryOutlet;
+                if ($outletId > 0) { $rememberOutlet = true; }
+            }
 
-            return $this->render('pos/choose_outlet.html.twig', $data);
-        }
+            if ($outletId <= 0 && $queryOutlet === null) {
+                $cookieOutlet = (int) $request->cookies->get('outlet', 0);
+                if ($cookieOutlet > 0 && $this->pos->outlet($cookieOutlet) !== null) {
+                    $outletId = $cookieOutlet;
+                }
+            }
 
-        if ($outletId === 0) {
+            if ($outletId <= 0) {
+                $data = $this->payload->shell($user, 'choose_outlet', 'pos', self::STRINGS);
+                $data += [
+                    'csrf' => $this->csrf->token($request),
+                    'outlets' => $outlets,
+                    'pageJs' => '',
+                ];
+                $data['app_json'] = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+                return $this->render('pos/choose_outlet.html.twig', $data);
+            }
+        } else {
             $outletId = $user->outlet;
         }
 
@@ -130,27 +163,88 @@ final class PosController extends AbstractController
             'collection_sale' => $collectionOn,
             'sets' => array_values($collectionOn ? $this->sets->forOutlet($outletId) : []),
             'allow_add_customer' => $this->permissions->can($user, 'customers.add'),
+            'payment_methods' => array_values(array_map(
+                static fn (array $m): array => ['id' => (string) $m['id'], 'name' => (string) $m['name']],
+                array_filter($this->methods->all(), static fn (array $m): bool => (string) $m['status'] === '1')
+            )),
             'pageJs' => '/assets/js/pages/pos.js',
         ];
         $data['app_json'] = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
-        return $this->csrf->attach($this->render('pos/till.html.twig', $data), $token);
+        $response = $this->csrf->attach($this->render('pos/till.html.twig', $data), $token);
+
+        if ($rememberOutlet) {
+            $this->rememberOutlet($response, $outletId);
+        }
+
+        return $response;
+    }
+
+    /** Legacy `Pos::updateOwnerOutlet`: remember the outlet cookie, then go to the till. */
+    #[Route('/pos/updateOwnerOutlet', name: 'pos_update_owner_outlet', methods: ['GET'])]
+    public function updateOwnerOutlet(Request $request): Response
+    {
+        $user = $this->session->user($request);
+
+        if ($user === null) {
+            return $this->redirect('/');
+        }
+
+        if ($user->role !== 1) {
+            return $this->redirect('/pos');
+        }
+
+        $outletId = (int) $request->query->get('outlet_id', '0');
+
+        if ($outletId <= 0 || $this->pos->outlet($outletId) === null) {
+            return $this->redirect('/pos');
+        }
+
+        $response = new RedirectResponse('/pos');
+
+        return $this->rememberOutlet($response, $outletId);
+    }
+
+    private function rememberOutlet(Response $response, int $outletId): Response
+    {
+        $response->headers->setCookie(
+            Cookie::create('outlet', (string) $outletId, time() + 10800, '/', null, false, false)
+        );
+
+        return $response;
     }
 
     /**
-     * The receipt for a sale just rung up.
+     * The 80 mm receipt for a sale just rung up.
      *
      * Deliberately reads the order's own stored figures (including the frozen
      * `current_balance`), never a recomputation: a reprinted receipt must show the
-     * balance as of that sale, not today's.
+     * balance as of that sale, not today's. The markup, print CSS and terms are a
+     * direct port of the CodeIgniter `print_invoice.php`.
      */
     #[Route('/pos/view_invoice', name: 'pos_view_invoice', methods: ['GET'])]
     public function receipt(Request $request): Response
     {
-        // The SAME URL the legacy till prints (D5: routes are never renamed). When the
-        // till switches over, a bookmark to a receipt still resolves.
-        $id = (int) $request->query->get('id', '0');
+        return $this->invoiceView($request, 'pos/receipt.html.twig', $this->translator->t('receipt', $this->localeFromRequest($request)));
+    }
 
+    /** A4 sale document — port of the legacy `print_invoice_a4.php`. */
+    #[Route('/pos/view_invoice_a4', name: 'pos_view_invoice_a4', methods: ['GET'])]
+    public function invoiceA4(Request $request): Response
+    {
+        return $this->invoiceView($request, 'pos/print_invoice_a4.html.twig', $this->translator->t('print_a4', $this->localeFromRequest($request)));
+    }
+
+    private function localeFromRequest(Request $request): string
+    {
+        $lang = $request->query->get('lang');
+
+        return \is_string($lang) && \in_array($lang, Translator::SUPPORTED, true) ? $lang : 'english';
+    }
+
+    private function invoiceView(Request $request, string $template, string $title): Response
+    {
+        $id = (int) $request->query->get('id', '0');
         $user = $this->session->user($request);
 
         if ($user === null) {
@@ -165,13 +259,175 @@ final class PosController extends AbstractController
 
         $user = $this->locale->apply($user, $request);
         $token = $this->csrf->token($request);
+        $locale = $user->locale;
+        $dateFormat = (string) $this->setting->get('datetime_format', 'd-m-Y') ?: 'd-m-Y';
+        $currency = $this->setting->currencySymbol();
 
-        $data = $this->payload->shell($user, 'receipt', 'pos', self::STRINGS);
+        $items = $this->sales->orderItems($id);
+        $payments = $this->sales->orderPayments($id);
+
+        // The 80 mm receipt groups duplicate product codes (as the legacy slip does).
+        $grouped = [];
+        foreach ($items as $item) {
+            $code = (string) $item['product_code'];
+            if (isset($grouped[$code])) {
+                $grouped[$code]['qty'] += (float) $item['qty'];
+            } else {
+                $grouped[$code] = [
+                    'product_code' => $code,
+                    'product_name' => (string) $item['product_name'],
+                    'price' => (float) $item['price'],
+                    'qty' => (float) $item['qty'],
+                ];
+            }
+        }
+        ksort($grouped);
+
+        $totalItemAmt = 0.0;
+        $totalItemQty = 0.0;
+        foreach ($grouped as &$g) {
+            $g['qty_display'] = self::qtyToFraction((float) $g['qty']);
+            $g['line_total'] = (float) $g['qty'] * (float) $g['price'];
+            $totalItemAmt += $g['line_total'];
+            $totalItemQty += (float) $g['qty'];
+        }
+        unset($g);
+
+        foreach ($items as &$it) {
+            $it['qty_display'] = self::qtyToFraction((float) $it['qty']);
+            $it['line_total'] = (float) $it['qty'] * (float) $it['price'];
+        }
+        unset($it);
+
+        $totalPaidAmt = 0.0;
+        $paymentRows = [];
+        foreach ($payments as $payment) {
+            $amount = (float) $payment['payment_amount'];
+            $totalPaidAmt += $amount;
+
+            if ($amount <= 0) {
+                continue;
+            }
+
+            $number = (string) ($payment['number'] ?? '');
+            $methodId = (string) ($payment['payment_method_id'] ?? '');
+            $displayNumber = '';
+
+            if (\in_array($methodId, ['3', '4'], true)) {
+                $displayNumber = 'Card Number : ' . $number;
+            } elseif ($methodId === '5') {
+                $displayNumber = 'Cheque Number : ' . $number;
+            } elseif ($methodId === '7') {
+                $displayNumber = 'Gift Card Number : ' . $number;
+            }
+
+            $created = (string) ($payment['created_datetime'] ?? '');
+            $paymentRows[] = [
+                'method_name' => (string) ($payment['payment_method_name'] ?? ''),
+                'amount' => $amount,
+                'number' => $number,
+                'display_number' => $displayNumber,
+                'date' => $created !== '' ? date($dateFormat, (int) strtotime($created)) : '',
+            ];
+        }
+
+        $grandTotal = (float) $order['grandtotal'];
+        $subTotal = (float) $order['subtotal'];
+        $discountTotal = (float) ($order['discount_total'] ?? 0);
+        $tax = (float) ($order['tax'] ?? 0);
+        $returnChange = (float) ($order['return_change'] ?? 0);
+        $discountPercentage = (string) ($order['discount_percentage'] ?? '');
+        $payMethodId = (string) ($order['payment_method'] ?? '');
+        $payMethodName = (string) ($order['payment_method_name'] ?? '');
+        $customerId = (int) ($order['customer_id'] ?? 0);
+
+        $edit = $this->sales->latestEdit($id);
+        $editDiff = 0.0;
+        $editSettleMode = '';
+        if ($edit !== null) {
+            $editDiff = round((float) ($edit['new_grandtotal'] ?? 0) - (float) ($edit['old_grandtotal'] ?? 0), 2);
+            $editSettleMode = (string) ($edit['settle_mode'] ?? '');
+            if ($editSettleMode === '') {
+                $note = strtolower((string) ($edit['note'] ?? ''));
+                if (strpos($note, 'refunded') !== false) {
+                    $editSettleMode = 'refund';
+                } elseif (strpos($note, 'credit') !== false) {
+                    $editSettleMode = 'credit';
+                } elseif (strpos($note, 'collected') !== false) {
+                    $editSettleMode = 'collect';
+                } elseif (strpos($note, 'balance') !== false) {
+                    $editSettleMode = 'account';
+                }
+            }
+        }
+
+        $refundAmt = ($editSettleMode === 'refund' && $editDiff < 0) ? abs($editDiff) : 0.0;
+        $netPaidAmt = round($totalPaidAmt - $refundAmt, 2);
+        $unpaidAmt = $netPaidAmt - $grandTotal;
+        $saleBalance = round($grandTotal - $netPaidAmt, 2);
+
+        $storedBalance = trim((string) ($order['current_balance'] ?? ''));
+        $totalUnpaidAmt = $storedBalance !== ''
+            ? (float) $storedBalance
+            : $this->ledger->balanceAsOf($customerId, (string) ($order['ordered_datetime'] ?? ''));
+
+        $settleLabel = '';
+        $settleAmount = 0.0;
+        $settleCaption = '';
+        $tr = fn (string $key): string => $this->translator->t($key, $locale);
+
+        if ($editSettleMode === 'collect' && $editDiff > 0) {
+            $settleLabel = $tr('difference_collected');
+            $settleAmount = $editDiff;
+        } elseif ($editSettleMode === 'credit' && $editDiff < 0) {
+            $settleLabel = $tr('credited_to_account');
+            $settleAmount = abs($editDiff);
+        } elseif ($editSettleMode === 'refund' && $editDiff < 0) {
+            $settleLabel = $tr('refunded_to_customer');
+            $settleAmount = abs($editDiff);
+        } elseif ($saleBalance > 0) {
+            $settleLabel = $tr('amount_to_pay');
+            $settleAmount = $saleBalance;
+            if ($editSettleMode === 'account') {
+                $settleCaption = $tr('added_to_account');
+            }
+        }
+
+        $staffName = $this->sales->userName((int) ($order['created_user_id'] ?? 0));
+        $orderedDtm = date($dateFormat . ' H:i A', (int) strtotime((string) $order['ordered_datetime']));
+        $docTitle = $payMethodId === '6' ? $tr('sale_invoice') : $tr('payment_receipt');
+
+        $data = $this->payload->shell($user, $title, 'pos', self::STRINGS);
         $data += [
             'order' => $order,
-            'items' => $this->sales->orderItems($id),
-            'payments' => $this->sales->orderPayments($id),
-            'currency' => $this->setting->currencySymbol(),
+            'items' => $items,
+            'grouped_items' => $grouped,
+            'payment_rows' => $paymentRows,
+            'currency' => $currency,
+            'receipt_lang' => $locale,
+            'logo_url' => $this->logo->url((string) $this->setting->get('site_logo', '')),
+            'ordered_dtm' => $orderedDtm,
+            'staff_name' => $staffName,
+            'doc_title' => $docTitle,
+            'pay_method_name' => $payMethodName,
+            'grand_total' => $grandTotal,
+            'sub_total' => $subTotal,
+            'discount_total' => $discountTotal,
+            'discount_percentage' => $discountPercentage,
+            'tax_amt' => $tax,
+            'return_change' => $returnChange,
+            'total_paid_amt' => $totalPaidAmt,
+            'refund_amt' => $refundAmt,
+            'net_paid_amt' => $netPaidAmt,
+            'unpaid_amt' => $unpaidAmt,
+            'sale_balance' => $saleBalance,
+            'total_unpaid_amt' => $totalUnpaidAmt,
+            'total_item_amt' => $totalItemAmt,
+            'total_item_qty_display' => self::qtyToFraction($totalItemQty),
+            'edit_settle_mode' => $editSettleMode,
+            'settle_label' => $settleLabel,
+            'settle_amount' => $settleAmount,
+            'settle_caption' => $settleCaption,
             'shop' => [
                 'name' => (string) $this->setting->get('site_name', ''),
                 'logo' => (string) $this->setting->get('site_logo', ''),
@@ -182,7 +438,47 @@ final class PosController extends AbstractController
         ];
         $data['app_json'] = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
-        return $this->render('pos/receipt.html.twig', $data);
+        return $this->render($template, $data);
+    }
+
+    /** Quantity as a shop writes it: 0.5 -> 1/2, 1.5 -> 1 1/2 (port of qty_to_fraction). */
+    private static function qtyToFraction(float $qty): string
+    {
+        $sign = $qty < 0 ? '-' : '';
+        $value = abs($qty);
+
+        if ($value < 0.0001) {
+            return '0';
+        }
+
+        if (abs($value - round($value)) < 0.0001) {
+            return $sign . (string) (int) round($value);
+        }
+
+        $whole = (int) floor($value);
+        $frac = $value - $whole;
+
+        foreach ([2, 3, 4, 5, 6, 8] as $den) {
+            $num = (int) round($frac * $den);
+            if ($num < 1 || $num >= $den) {
+                continue;
+            }
+            if (abs($frac - ($num / $den)) > 0.01) {
+                continue;
+            }
+            $a = $num;
+            $b = $den;
+            while ($b !== 0) {
+                $t = $a % $b;
+                $a = $b;
+                $b = $t;
+            }
+            $gcd = $a ?: 1;
+
+            return $sign . ($whole > 0 ? $whole . ' ' : '') . ($num / $gcd) . '/' . ($den / $gcd);
+        }
+
+        return $sign . rtrim(rtrim(number_format($value, 3, '.', ''), '0'), '.');
     }
 
     /**

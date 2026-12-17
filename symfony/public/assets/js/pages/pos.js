@@ -50,11 +50,18 @@
                 linkedTenant: '',
                 walkInLabel: '',
                 walkInName: '',
-                paidBy: '1',
-                cash: 0,
+                paymentMethods: (A.payment_methods && A.payment_methods.length)
+                    ? A.payment_methods.map((m) => ({ id: String(m.id), name: String(m.name) }))
+                    : [{ id: '1', name: 'Cash' }, { id: '6', name: 'Debit' }, { id: '8', name: 'Transfer' }, { id: '10', name: 'POS' }],
+                paidBy: '',
+                paid: 0,
                 posAmount: 0,
                 bankAmount: 0,
-                useDeposit: false,
+                cheque: '',
+                cardNumb: '',
+                addiCardNumb: '',
+                depositUsed: 0,
+                selectedDeposit: 0,
                 depositAvailable: 0,
 
                 /* ---- ui ---- */
@@ -92,6 +99,11 @@
                 init() {
                     this.customerId = String(A.walk_in_id || '0');
                     this.customerName = '';
+
+                    if (!this.paidBy && this.paymentMethods.length) {
+                        this.paidBy = String(this.paymentMethods[0].id);
+                    }
+                    this.syncPaymentMethod();
 
                     // A walk-in buyer is the common case; the till opens on it, exactly
                     // like the legacy screen, so nobody has to pick a customer to sell
@@ -311,9 +323,11 @@
                     this.linkedCustomer = false;
                     this.linkedTenant = '';
                     this.customerOpen = false;
-                    this.paidBy = '1';
-                    this.useDeposit = false;
+                    this.walkInName = '';
+                    this.selectedDeposit = 0;
+                    this.depositUsed = 0;
                     this.depositAvailable = 0;
+                    this.syncPaymentMethod();
                 },
 
                 async chooseCustomer(c) {
@@ -322,18 +336,25 @@
                     this.linkedCustomer = !!c.is_linked;
                     this.linkedTenant = c.linked_tenant || '';
                     this.customerOpen = false;
-                    this.useDeposit = false;
-                    this.depositAvailable = 0;
+                    this.selectedDeposit = 0;
+                    this.depositUsed = 0;
+                    this.depositAvailable = c.cust_deposit !== undefined
+                        ? (Number(c.cust_deposit) || 0)
+                        : 0;
 
                     // A named customer owns the sale: clear any walk-in name typed
                     // earlier so the payment dialog and the receipt show the customer.
                     if (!this.isWalkIn) { this.walkInName = ''; }
 
-                    if (this.isWalkIn) {
-                        this.paidBy = '1';
-                    } else {
-                        await this.loadCredit(c.id);
+                    if (!this.isWalkIn) {
+                        if (c.cust_deposit === undefined) {
+                            await this.loadCredit(c.id);
+                        } else {
+                            this.selectedDeposit = this.depositAvailable;
+                            this.applyDeposit();
+                        }
                     }
+                    this.syncPaymentMethod();
                 },
 
                 async loadCredit(id) {
@@ -343,9 +364,38 @@
                         const data = await window.App.request('/api/customers?q=' + encodeURIComponent(this.customerName));
                         const row = (data.customers || []).find((c) => Number(c.id) === Number(id));
                         this.depositAvailable = row && row.balance < 0 ? Math.abs(row.balance) : 0;
+                        this.selectedDeposit = this.isWalkIn ? 0 : this.depositAvailable;
+                        this.applyDeposit();
                     } catch (e) {
                         this.depositAvailable = 0;
+                        this.selectedDeposit = 0;
                     }
+                },
+
+                visiblePaymentMethods() {
+                    const walkIn = this.isWalkIn;
+
+                    return this.paymentMethods.filter((pm) => {
+                        if (String(pm.id) === '6') { return !walkIn; }
+
+                        return true;
+                    });
+                },
+
+                syncPaymentMethod() {
+                    const shown = this.visiblePaymentMethods();
+                    if (shown.some((pm) => String(pm.id) === String(this.paidBy))) { return; }
+                    this.paidBy = shown.length ? String(shown[0].id) : '';
+                },
+
+                onPaymentMethodChange() {
+                    // Legacy behavior: switching method clears the tendered amounts.
+                    this.paid = 0;
+                    this.posAmount = 0;
+                    this.bankAmount = 0;
+                    this.cheque = '';
+                    this.cardNumb = '';
+                    this.addiCardNumb = '';
                 },
 
                 /* ---------------------------------------------------------- payment */
@@ -354,19 +404,72 @@
                     if (this.items.length === 0) { return; }
 
                     this.error = '';
-                    this.cash = Math.round(this.grandTotal() * 100) / 100;
+                    this.paid = Math.round(this.grandTotal() * 100) / 100;
                     this.posAmount = 0;
                     this.bankAmount = 0;
-                    this.useDeposit = false;
+                    this.cheque = '';
+                    this.cardNumb = '';
+                    this.addiCardNumb = '';
+                    this.depositUsed = 0;
+                    this.selectedDeposit = this.isWalkIn ? 0 : (Number(this.depositAvailable) || 0);
+                    this.applyDeposit();
                     this.payOpen = true;
+                    this.syncPaymentMethod();
+                },
 
-                    if (this.isWalkIn) { this.paidBy = '1'; }
+                applyDeposit() {
+                    if (!this.selectedDeposit || this.selectedDeposit <= 0) {
+                        this.depositUsed = 0;
+                        return;
+                    }
+                    const gt = this.grandTotal();
+                    this.depositUsed = Math.min(this.selectedDeposit, gt);
+                    this.paid = Math.max(0, gt - this.depositUsed);
+                },
+
+                onDepositChange() {
+                    const dep = Math.min(Math.max(Number(this.depositUsed) || 0, 0), Number(this.selectedDeposit) || 0);
+                    this.depositUsed = dep;
+                    const gt = this.grandTotal();
+                    const other = (Number(this.posAmount) || 0) + (Number(this.bankAmount) || 0);
+                    this.paid = Math.max(0, gt - dep - other);
                 },
 
                 change() {
-                    if (this.paidBy !== '1') { return 0; }
+                    const dep = Number(this.depositUsed) || 0;
+                    if (String(this.paidBy) === '6') { return 0; }
+                    if (String(this.paidBy) === '7') {
+                        const gv = Number(this.paid) || 0;
+                        return gv >= this.grandTotal() ? 0 : this.grandTotal() - gv - dep;
+                    }
+                    const allPaid = (Number(this.paid) || 0) + (Number(this.posAmount) || 0)
+                        + (Number(this.bankAmount) || 0) + dep;
 
-                    return Math.max(0, (Number(this.cash) || 0) - this.grandTotal() + (this.useDeposit ? this.depositAvailable : 0));
+                    return this.grandTotal() - allPaid;
+                },
+
+                canSubmit() {
+                    if (this.items.length === 0) { return false; }
+
+                    return Math.round(this.change() * 100) === 0;
+                },
+
+                async checkGiftCard() {
+                    if (!this.cardNumb || String(this.paidBy) !== '7') { return; }
+
+                    try {
+                        const data = await window.App.request('/api/pos/gift-card?number=' + encodeURIComponent(this.cardNumb));
+                        if (data && data.value !== undefined) {
+                            this.paid = parseFloat(data.value) || 0;
+                        } else {
+                            this.paid = 0;
+                            this.cardNumb = '';
+                            this.toast(A.strings?.pos_card_not_valid || 'That gift card cannot be used.', 'error');
+                        }
+                    } catch (e) {
+                        this.paid = 0;
+                        this.toast(e.message, 'error');
+                    }
                 },
 
                 async submit() {
@@ -374,14 +477,10 @@
                     this.error = '';
 
                     const total = Math.round(this.grandTotal() * 100) / 100;
-                    const cash = this.paidBy === '1' ? (Number(this.cash) || 0) : 0;
-                    const posAmount = this.paidBy === '10' ? (Number(this.posAmount) || 0) : 0;
-                    const bankAmount = this.paidBy === '8' ? (Number(this.bankAmount) || 0) : 0;
-                    const deposit = this.useDeposit ? Math.min(this.depositAvailable, total) : 0;
-
-                    // A debit sale takes no cash now; everything else is what the cashier
-                    // actually took. The server clamps the deposit again.
-                    const paid = this.paidBy === '6' ? 0 : Math.max(cash, 0);
+                    const paid = Math.max(Number(this.paid) || 0, 0);
+                    const posAmount = Math.max(Number(this.posAmount) || 0, 0);
+                    const bankAmount = Math.max(Number(this.bankAmount) || 0, 0);
+                    const deposit = Math.min(Math.max(Number(this.depositUsed) || 0, 0), total, Number(this.selectedDeposit) || 0);
 
                     try {
                         const data = await window.App.request('/api/pos/sale', {
@@ -400,6 +499,9 @@
                                 deposit_used: deposit,
                                 return_change: String(Math.round(this.change() * 100) / 100),
                                 walk_in_name: this.walkInName || '',
+                                card_number: this.addiCardNumb || '',
+                                gift_card: this.cardNumb || '',
+                                cheque: this.cheque || '',
                                 outlet: A.outlet ? A.outlet.id : 0,
                                 suspend_id: this.suspendId || '0',
                             }
@@ -426,8 +528,20 @@
                     this.walkInName = '';
                     this.customerId = String(A.walk_in_id || '0');
                     this.customerName = '';
+                    this.linkedCustomer = false;
+                    this.linkedTenant = '';
                     this.suspendId = '0';
                     this.payOpen = false;
+                    this.depositAvailable = 0;
+                    this.selectedDeposit = 0;
+                    this.depositUsed = 0;
+                    this.paid = 0;
+                    this.posAmount = 0;
+                    this.bankAmount = 0;
+                    this.cheque = '';
+                    this.cardNumb = '';
+                    this.addiCardNumb = '';
+                    this.syncPaymentMethod();
                 },
 
                 /* ------------------------------------------------- collection sets */

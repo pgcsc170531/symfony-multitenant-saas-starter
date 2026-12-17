@@ -383,6 +383,7 @@ symfony:
   - /api/pnl/graph
   - /api/pnl/report
   - /api/pos/customers
+  - /api/pos/gift-card
   - /api/pos/hold
   - /api/pos/hold
   - /api/pos/hold/discard
@@ -498,8 +499,10 @@ symfony:
   - /pnl/pnl_graph_view
   - /pnl/pnl_report
   - /pos
+  - /pos/updateOwnerOutlet
   - /pos/view_hold
   - /pos/view_invoice
+  - /pos/view_invoice_a4
   - /products
   - /products/addproduct
   - /products/addproductcategory
