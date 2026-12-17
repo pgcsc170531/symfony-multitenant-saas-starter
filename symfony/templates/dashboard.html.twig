@@ -32,19 +32,20 @@
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="min-w-0">
                 <p class="font-semibold">
-                    {{ t.supply_incoming }} ({{ supply_requests|length }})
+                    {{ t.supply_request_alert }} ({{ supply_requests|length }})
                 </p>
+                {% for r in supply_requests %}
                 <p class="mt-0.5">
-                    {% for r in supply_requests %}
-                        <span class="font-medium">{{ r.counterpart_name }}</span>
-                        <span class="font-mono text-[11px] opacity-70">{{ r.counterpart_key }}</span>{% if not loop.last %}, {% endif %}
-                    {% endfor %}
-                    — {{ t.supply_request_alert_hint }}
+                    <span class="font-medium">{{ r.counterpart_name }}</span>
+                    <span class="font-mono text-[11px] opacity-70">{{ r.counterpart_key }}</span>
+                    {{ t.supply_request_wants }}
                 </p>
+                {% endfor %}
+                <p class="mt-0.5 text-xs opacity-80">{{ t.supply_request_alert_hint }}</p>
             </div>
             <a href="/setting/branches#supply-links" data-testid="supply-request-open"
                class="inline-flex min-h-[44px] shrink-0 items-center rounded-lg bg-amber-900 px-4 text-sm font-semibold text-white hover:bg-amber-950">
-                {{ t.supply_request_open }}
+                {{ t.supply_request_review }}
             </a>
         </div>
     </div>
@@ -291,7 +292,7 @@
                 <div class="space-y-4 text-sm">
                     <div x-show="(notif.supply_requests || []).length > 0" data-testid="notif-supply-requests">
                         <p class="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">
-                            {{ t.supply_incoming }} (<span x-text="(notif.supply_requests || []).length"></span>)
+                            {{ t.supply_request_alert }} (<span x-text="(notif.supply_requests || []).length"></span>)
                         </p>
                         <ul class="space-y-1">
                             <template x-for="r in (notif.supply_requests || [])" :key="r.id">
@@ -299,10 +300,11 @@
                                     <a href="/setting/branches#supply-links" @click="notifOpen = false"
                                        class="flex items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900 hover:bg-amber-100">
                                         <span class="min-w-0">
-                                            <span class="block truncate font-medium" x-text="r.counterpart_name"></span>
-                                            <span class="block truncate font-mono text-[11px] opacity-70" x-text="r.counterpart_key"></span>
+                                            <span class="block truncate font-medium"
+                                                  x-text="r.counterpart_name + ' (' + r.counterpart_key + ') ' + '{{ t.supply_request_wants|e('js') }}'"></span>
+                                            <span class="block text-[11px] opacity-80">{{ t.supply_request_alert_hint }}</span>
                                         </span>
-                                        <span class="shrink-0 text-[11px] font-semibold">{{ t.supply_request_open }} →</span>
+                                        <span class="shrink-0 text-[11px] font-semibold">{{ t.supply_request_review }} →</span>
                                     </a>
                                 </li>
                             </template>

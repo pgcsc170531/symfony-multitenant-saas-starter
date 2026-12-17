@@ -35,7 +35,8 @@ final class DashboardController extends AbstractController
         'pending_purchase_orders', 'recent_activity', 'notifications', 'close',
         'your_sales_only', 'expiring', 'last_payment', 'customer_name', 'amount',
         'search_product', 'supply_incoming', 'supply_request_alert_hint',
-        'supply_request_open',
+        'supply_request_open', 'supply_request_alert', 'supply_request_wants',
+        'supply_request_review',
         // Short labels for the phone tab strip (the same keys the legacy
         // dashboard uses, so the two can never say different things).
         'pulse_sales', 'pulse_stock_in', 'pulse_cash',
