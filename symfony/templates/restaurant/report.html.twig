@@ -1,3 +1,164 @@
 {# F5.5 — Restaurant running cost · /restaurant/report · legacy view: restaurant_running_report.php #}
-{# STATUS: scaffold only. Extend layout.html.twig, render the first page in Twig,
-   then wire the Alpine component in assets/js/pages/restaurant.js. #}
+{% extends 'layout.html.twig' %}
+{% set t = strings %}
+{% block content %}
+<div class="w-full">
+    <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
+        <div class="min-w-0">
+            <h1 class="text-2xl font-semibold text-gray-900">{{ t.running_cost_report }}</h1>
+            <p class="mt-1 text-sm text-gray-500">{{ t.restaurant }} &middot; {{ t.running_cost }}</p>
+        </div>
+        <a href="/restaurant/running_cost?outlet={{ outlet_id }}&date={{ to }}"
+           class="inline-flex min-h-[44px] w-full items-center justify-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-medium text-gray-700 hover:bg-gray-50 sm:w-auto">{{ t.open_sheet }}</a>
+    </div>
+
+    <form method="get" action="/restaurant/report"
+          class="mb-4 flex flex-wrap items-end gap-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+        <div>
+            <label class="block text-xs font-medium uppercase tracking-wide text-gray-500" for="rr-from">{{ t.from }}</label>
+            <input id="rr-from" type="date" name="from" value="{{ from }}"
+                   class="mt-1 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-gray-500 focus:outline-none" />
+        </div>
+        <div>
+            <label class="block text-xs font-medium uppercase tracking-wide text-gray-500" for="rr-to">{{ t.to }}</label>
+            <input id="rr-to" type="date" name="to" value="{{ to }}"
+                   class="mt-1 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-gray-500 focus:outline-none" />
+        </div>
+        {% if outlets|length > 1 %}
+        <div class="w-full min-w-0 sm:w-auto">
+            <label class="block text-xs font-medium uppercase tracking-wide text-gray-500" for="rr-outlet">{{ t.outlet }}</label>
+            <select id="rr-outlet" name="outlet"
+                    class="mt-1 w-full min-w-0 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-gray-500 focus:outline-none sm:w-auto sm:max-w-xs">
+                {% for o in outlets %}
+                <option value="{{ o.id }}" {% if o.id == outlet_id %}selected{% endif %}>{{ o.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        {% endif %}
+        <button type="submit" class="rounded-lg bg-accent px-5 py-2 text-sm font-medium text-white hover:bg-accent-dark">{{ t.apply }}</button>
+    </form>
+
+    {% if report.dupes.count > 0 %}
+    <div class="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+        {{ t.running_cost_expense_warning }}
+        <span class="font-semibold">{{ currency }} {{ report.dupes.total|number_format(2) }}</span>
+        <span class="text-amber-700">({{ report.dupes.count }})</span>
+        <a href="/expenses/view" class="ms-2 font-medium underline">{{ t.expenses }}</a>
+    </div>
+    {% endif %}
+
+    <div class="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+            <div class="text-xs font-medium uppercase tracking-wide text-gray-500">{{ t.net_sales }}</div>
+            <div class="mt-1 text-2xl font-bold text-gray-900">{{ currency }} {{ report.sales.net_sales|number_format(2) }}</div>
+            <div class="mt-0.5 text-xs text-gray-400">{{ t.sales }} {{ report.sales.sales|number_format(2) }} &minus; {{ t.return_order }} {{ report.sales.returns|number_format(2) }}</div>
+        </div>
+        <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+            <div class="text-xs font-medium uppercase tracking-wide text-gray-500">{{ t.running_cost }}</div>
+            <div class="mt-1 text-2xl font-bold text-gray-900">{{ currency }} {{ report.running_cost|number_format(2) }}</div>
+            <div class="mt-0.5 text-xs text-gray-400">{{ report.days_entered }} {{ t.running_cost_days_entered }}</div>
+        </div>
+        <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+            <div class="text-xs font-medium uppercase tracking-wide text-gray-500">{{ t.margin }}</div>
+            <div class="mt-1 text-2xl font-bold {{ report.margin >= 0 ? 'text-emerald-700' : 'text-red-600' }}">
+                {{ currency }} {{ report.margin|number_format(2) }}
+            </div>
+            <div class="mt-0.5 text-xs text-gray-400">{{ report.margin_pct|number_format(2) }}% {{ t.margin_percent }}</div>
+        </div>
+        <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+            <div class="text-xs font-medium uppercase tracking-wide text-gray-500">{{ t.net_profit }}</div>
+            <div class="mt-1 text-2xl font-bold {{ report.net >= 0 ? 'text-emerald-700' : 'text-red-600' }}">
+                {{ currency }} {{ report.net|number_format(2) }}
+            </div>
+            <div class="mt-0.5 text-xs text-gray-400">{{ t.overheads }} {{ report.overheads|number_format(2) }} {{ t.expenses }}</div>
+        </div>
+    </div>
+
+    {% if report.missing_days > 0 and report.period_days > 1 %}
+    <div class="mb-4 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-600">
+        <span class="font-semibold text-gray-800">{{ report.missing_days }}</span>
+        {{ t.running_cost_days_missing }}
+    </div>
+    {% endif %}
+
+    {% if not has_data %}
+    <div class="rounded-xl border border-gray-200 bg-white px-4 py-10 text-center text-sm text-gray-500">{{ t.running_cost_no_data }}</div>
+    {% else %}
+    <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div class="rounded-xl border border-gray-200 bg-white shadow-sm">
+            <div class="border-b border-gray-100 px-4 py-3 text-sm font-semibold text-gray-900">{{ t.running_cost_by_category }}</div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                    <thead class="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
+                        <tr>
+                            <th class="px-3 py-2 text-start font-medium">{{ t.category }}</th>
+                            <th class="px-3 py-2 text-end font-medium">{{ t.amount }}</th>
+                            <th class="w-28 px-3 py-2 text-end font-medium">{{ t.share }}</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        {% for row in report.by_category %}
+                        <tr>
+                            <td class="px-3 py-2">
+                                <div class="{{ row.unitemised ? 'italic text-gray-500' : 'text-gray-800' }}">
+                                    {{ row.unitemised ? t.running_cost_unitemised : row.category_name }}
+                                </div>
+                                <div class="mt-1 h-1.5 w-full rounded bg-gray-100">
+                                    <div class="h-1.5 rounded bg-gray-800" style="width: {{ min(100, row.share) }}%"></div>
+                                </div>
+                            </td>
+                            <td class="px-3 py-2 text-end font-medium text-gray-900">{{ row.amount|number_format(2) }}</td>
+                            <td class="px-3 py-2 text-end text-gray-500">{{ row.share|number_format(2) }}%</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot class="border-t border-gray-200 bg-gray-50">
+                        <tr>
+                            <td class="px-3 py-3 text-sm font-medium text-gray-700">{{ t.total }}</td>
+                            <td class="px-3 py-3 text-end text-base font-bold text-gray-900">{{ report.running_cost|number_format(2) }}</td>
+                            <td class="px-3 py-3"></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+
+        <div class="rounded-xl border border-gray-200 bg-white shadow-sm">
+            <div class="border-b border-gray-100 px-4 py-3 text-sm font-semibold text-gray-900">{{ t.running_cost_by_day }}</div>
+            <div class="max-h-[32rem] overflow-auto">
+                <table class="w-full text-sm">
+                    <thead class="sticky top-0 bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
+                        <tr>
+                            <th class="px-3 py-2 text-start font-medium">{{ t.date }}</th>
+                            <th class="px-3 py-2 text-end font-medium">{{ t.sales }}</th>
+                            <th class="px-3 py-2 text-end font-medium">{{ t.running_cost }}</th>
+                            <th class="px-3 py-2 text-end font-medium">{{ t.margin }}</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        {% for d in report.days %}
+                        <tr>
+                            <td class="px-3 py-2 text-gray-700">{{ d.date }}</td>
+                            <td class="px-3 py-2 text-end text-gray-700">{{ d.sales|number_format(2) }}</td>
+                            <td class="px-3 py-2 text-end">
+                                {% if d.entered %}
+                                <span class="text-gray-900">{{ d.cost|number_format(2) }}</span>
+                                {% else %}
+                                <a href="/restaurant/running_cost?outlet={{ outlet_id }}&date={{ d.date }}"
+                                   class="text-xs font-medium text-amber-700 underline">{{ t.running_cost_today }}</a>
+                                {% endif %}
+                            </td>
+                            <td class="px-3 py-2 text-end font-medium {{ d.margin >= 0 ? 'text-emerald-700' : 'text-red-600' }}">
+                                {{ d.margin|number_format(2) }}
+                                <span class="ms-1 text-xs text-gray-400">{{ d.margin_pct|number_format(2) }}%</span>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

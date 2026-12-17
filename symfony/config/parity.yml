@@ -201,11 +201,11 @@ ci3:
   reports/sales_report_json: retired
   reports/sold_by_products: retired
   reports/sold_by_products_json: retired
-  restaurant/index: screen
-  restaurant/report: screen
-  restaurant/running_cost: screen
-  restaurant/save: screen
-  restaurant/sheet_json: screen
+  restaurant/index: retired
+  restaurant/report: retired
+  restaurant/running_cost: retired
+  restaurant/save: retired
+  restaurant/sheet_json: retired
   returnorder/checkpcode: screen
   returnorder/confirmation: screen
   returnorder/create_return: screen
@@ -429,6 +429,8 @@ symfony:
   - /api/reports/sales/export
   - /api/reports/sold-by-products
   - /api/reports/sold-by-products/export
+  - /api/restaurant/sheet
+  - /api/restaurant/sheet
   - /api/return-orders
   - /api/roles
   - '/api/roles/{id}'
@@ -554,6 +556,9 @@ symfony:
   - /reports/retail_sales
   - /reports/sales_report
   - /reports/sold_by_products
+  - /restaurant
+  - /restaurant/report
+  - /restaurant/running_cost
   - /returnorder
   - /returnorder/confirmation
   - /returnorder/create_return
@@ -711,3 +716,8 @@ moved:
   products/print_label: /products/print_label
   products/printbarcode: /products/printBarcode
   products/print_price_list: /products/print_price_list
+  restaurant/index: /restaurant
+  restaurant/running_cost: /restaurant/running_cost
+  restaurant/report: /restaurant/report
+  restaurant/sheet_json: /api/restaurant/sheet
+  restaurant/save: /api/restaurant/sheet

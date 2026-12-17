@@ -87,6 +87,10 @@ final class Nav
             $rail[] = $this->group('expenses', $items, true);
         }
 
+        if ($can('restaurant.view') || $can('running_cost')) {
+            $rail[] = $this->link('running_cost', '/restaurant/running_cost', 'running_cost', true);
+        }
+
         if ($can('inventory.view') || $can('inventory')) {
             $rail[] = $this->group('stock', [
                 $this->link('inventory', '/inventory/view', 'inventory', true),

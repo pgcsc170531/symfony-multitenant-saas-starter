@@ -30,6 +30,7 @@ final class DailyReportRepository
     public function __construct(
         private readonly TenantContext $tenant,
         private readonly CustomerRepository $customers,
+        private readonly RestaurantRepository $restaurant,
     ) {
     }
 
@@ -332,6 +333,21 @@ final class DailyReportRepository
                 $this->itemLedger($date, $outletId),
                 JSON_UNESCAPED_UNICODE
             );
+        }
+
+        // 19) Running cost + margin — restaurant mode only (legacy
+        // Dailyreport_model::compile step 19). The kitchen's running cost is a
+        // separate book from expenses, so the day's margin is net sales minus
+        // the day's running-cost sheet.
+        if ($this->hasColumn('daily_reports', 'running_cost') && $this->restaurant->isRestaurantMode()) {
+            $sheet = $this->restaurant->sheet($outletId, $date);
+            $runningCost = $sheet !== null ? (float) $sheet['total'] : 0.0;
+            $netSales = $sales - $returns;
+            $margin = round($netSales - $runningCost, 2);
+
+            $data['running_cost'] = $runningCost;
+            $data['gross_margin'] = $margin;
+            $data['margin_pct'] = $netSales > 0 ? round(($margin / $netSales) * 100, 2) : 0.0;
         }
 
         $existing = $this->db()->fetchAssociative(

@@ -1,3 +1,154 @@
 {# F5.5 — Restaurant running cost · /restaurant/running_cost · legacy view: restaurant_running_cost.php #}
-{# STATUS: scaffold only. Extend layout.html.twig, render the first page in Twig,
-   then wire the Alpine component in assets/js/pages/restaurant.js. #}
+{% extends 'layout.html.twig' %}
+{% set t = strings %}
+{% block content %}
+<div class="w-full" x-data="restaurantPage()" data-restaurant-boot="{{ boot_json|e('html_attr') }}">
+    <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
+        <div class="min-w-0">
+            <h1 class="text-2xl font-semibold text-gray-900">{{ t.running_cost }}</h1>
+            <p class="mt-1 text-sm text-gray-500">{{ t.running_cost_hint }}</p>
+        </div>
+        <div class="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+            {% if outlets|length > 1 %}
+            <form method="get" action="/restaurant/running_cost" class="flex min-w-0 flex-1 items-center gap-2 sm:flex-none">
+                <label class="shrink-0 text-sm text-gray-600" for="rc-outlet">{{ t.outlet }}</label>
+                <select id="rc-outlet" name="outlet" onchange="this.form.submit()"
+                        class="w-full min-w-0 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-gray-500 focus:outline-none sm:w-auto sm:max-w-xs">
+                    {% for o in outlets %}
+                    <option value="{{ o.id }}" {% if o.id == outlet_id %}selected{% endif %}>{{ o.name }}</option>
+                    {% endfor %}
+                </select>
+            </form>
+            {% endif %}
+            <a href="/restaurant/report?outlet={{ outlet_id }}&from={{ view_date }}&to={{ view_date }}"
+               class="inline-flex min-h-[44px] w-full items-center justify-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-medium text-gray-700 hover:bg-gray-50 sm:w-auto">{{ t.running_cost_report }}</a>
+        </div>
+    </div>
+
+    {% if dupe_count > 0 %}
+    <div class="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+        {{ t.running_cost_expense_warning }}
+        <span class="font-semibold">{{ currency }} {{ dupe_total|number_format(2) }}</span>
+        <span class="text-amber-700">({{ dupe_count }})</span>
+        <a href="/expenses/view" class="ms-2 font-medium underline">{{ t.expenses }}</a>
+    </div>
+    {% endif %}
+
+    <div class="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+            <div class="text-xs font-medium uppercase tracking-wide text-gray-500">{{ t.sales }}</div>
+            <div class="mt-1 text-2xl font-bold text-gray-900">{{ currency }} <span x-text="money(daySales)"></span></div>
+            <div class="mt-0.5 text-xs text-gray-400" x-text="date"></div>
+        </div>
+        <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+            <div class="text-xs font-medium uppercase tracking-wide text-gray-500">{{ t.running_cost }}</div>
+            <div class="mt-1 text-2xl font-bold text-gray-900">{{ currency }} <span x-text="money(total())"></span></div>
+            <div class="mt-0.5 text-xs" x-text="entered ? '{{ t.running_cost_entered }}' : '{{ t.running_cost_not_entered }}'"
+                 :class="entered ? 'text-emerald-600' : 'text-amber-600'"></div>
+        </div>
+        <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+            <div class="text-xs font-medium uppercase tracking-wide text-gray-500">{{ t.margin }}</div>
+            <div class="mt-1 text-2xl font-bold" :class="margin() >= 0 ? 'text-emerald-700' : 'text-red-600'">
+                {{ currency }} <span x-text="money(margin())"></span>
+            </div>
+            <div class="mt-0.5 text-xs text-gray-400"><span x-text="marginPct()"></span>% {{ t.margin_percent }}</div>
+        </div>
+    </div>
+
+    <div class="rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 px-4 py-3">
+            <div class="flex flex-wrap items-center gap-3">
+                <label class="text-sm font-medium text-gray-700" for="rc-date">{{ t.date }}</label>
+                <input id="rc-date" type="date" x-model="date" @change="onDateChange()" :max="today"
+                       class="rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-gray-500 focus:outline-none">
+                <button type="button" @click="date = today; onDateChange();"
+                        class="text-xs font-medium text-gray-500 underline hover:text-gray-800">{{ t.today_sales }}</button>
+            </div>
+            <div class="text-xs text-gray-500">
+                {{ t.running_cost_month }}:
+                <span class="font-semibold text-gray-800">{{ currency }} <span x-text="money(monthTotal)"></span></span>
+                <span class="mx-1 text-gray-300">|</span>
+                <span x-text="monthEntered"></span> {{ t.running_cost_days_entered }}
+            </div>
+        </div>
+
+        <div class="relative border-b border-gray-100 px-4 py-3" @click.outside="resultsOpen = false">
+            <label for="rc-search" class="mb-1 block text-xs font-medium uppercase tracking-wide text-gray-500">{{ t.running_cost_find }}</label>
+            <input id="rc-search" type="search" x-ref="search" x-model="query" autocomplete="off" enterkeyhint="done"
+                   @focus="resultsOpen = true" @input="resultsOpen = true; highlight = 0"
+                   @keydown.down.prevent="move(1)" @keydown.up.prevent="move(-1)"
+                   @keydown.enter.prevent="choose()" @keydown.escape="resultsOpen = false"
+                   placeholder="{{ t.running_cost_search_placeholder }}"
+                   class="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-base focus:border-gray-500 focus:outline-none sm:text-sm" />
+            <div x-show="resultsOpen" x-cloak
+                 class="absolute inset-x-4 z-30 mt-1 max-h-72 overflow-auto rounded-lg border border-gray-200 bg-white shadow-lg">
+                <template x-for="(c, i) in results()" :key="'r' + c.key">
+                    <button type="button" @click="pick(c)" @mouseenter="highlight = i"
+                            :class="highlight === i ? 'bg-gray-100' : ''"
+                            class="flex w-full items-center justify-between gap-3 px-4 py-3 text-start text-sm">
+                        <span class="truncate" :class="c.onSheet ? 'text-gray-400' : 'text-gray-800'" x-text="c.name"></span>
+                        <span x-show="c.onSheet" x-cloak class="shrink-0 text-xs font-semibold text-emerald-600">&check;</span>
+                    </button>
+                </template>
+                <p x-show="results().length === 0" class="px-4 py-4 text-sm text-gray-400">{{ t.no_match_found }}</p>
+            </div>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead class="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
+                    <tr>
+                        <th class="px-3 py-2 text-start font-medium sm:px-4">{{ t.category }}</th>
+                        <th class="w-28 px-3 py-2 text-end font-medium sm:w-40 sm:px-4">{{ t.amount }}</th>
+                        <th class="w-12 px-2 py-2 sm:w-16 sm:px-4"></th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    <template x-for="(l, i) in lines" :key="'l' + i">
+                        <tr>
+                            <td class="px-3 py-2.5 sm:px-4">
+                                <span class="block break-words text-gray-800" :class="l.category_id === '' ? 'italic text-gray-500' : ''" x-text="label(l)"></span>
+                            </td>
+                            <td class="px-3 py-2.5 sm:px-4">
+                                <input type="number" step="0.01" min="0" inputmode="decimal" x-model="l.amount"
+                                       :data-amt="i" @keydown.enter.prevent="focusSearch()"
+                                       class="w-full rounded-md border border-gray-300 px-2 py-2 text-end text-base focus:border-gray-500 focus:outline-none sm:text-sm" />
+                            </td>
+                            <td class="px-2 py-2.5 text-end sm:px-4">
+                                <button type="button" @click="removeLine(i)"
+                                        class="rounded p-2 text-lg leading-none text-red-500 hover:bg-red-50 hover:text-red-700"
+                                        aria-label="{{ t.delete }}">&times;</button>
+                            </td>
+                        </tr>
+                    </template>
+                    <tr x-show="lines.length === 0">
+                        <td colspan="3" class="px-4 py-8 text-center text-sm text-gray-400">
+                            <span x-show="categories.length === 0">{{ t.running_cost_no_categories }}</span>
+                            <span x-show="categories.length > 0">{{ t.running_cost_empty_hint }}</span>
+                        </td>
+                    </tr>
+                </tbody>
+                <tfoot class="border-t border-gray-200 bg-gray-50">
+                    <tr>
+                        <td class="px-3 py-3 text-sm font-medium text-gray-700 sm:px-4">{{ t.total }}</td>
+                        <td class="px-3 py-3 text-end text-base font-bold text-gray-900 sm:px-4" x-text="money(total())"></td>
+                        <td class="px-2 py-3 sm:px-4"></td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+
+        <div class="flex flex-col gap-2 border-t border-gray-100 px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+            <span x-show="entered" x-cloak class="order-2 sm:order-1">
+                <button type="button" @click="clearDay()"
+                        class="w-full rounded-lg border border-red-200 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50 sm:w-auto">{{ t.clear }}</button>
+            </span>
+            <button type="button" @click="save()" :disabled="saving"
+                    class="order-1 w-full rounded-lg bg-accent px-5 py-2.5 text-sm font-medium text-white hover:bg-accent-dark disabled:opacity-50 sm:order-2 sm:ms-auto sm:w-auto">
+                <span x-show="!saving">{{ t.save }}</span>
+                <span x-show="saving" x-cloak>&hellip;</span>
+            </button>
+        </div>
+    </div>
+</div>
+{% endblock %}

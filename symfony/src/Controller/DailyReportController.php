@@ -5,6 +5,7 @@ namespace App\Controller;
 use App\Http\AppPayload;
 use App\Http\Csrf;
 use App\Repository\DailyReportRepository;
+use App\Repository\RestaurantRepository;
 use App\Repository\PosRepository;
 use App\Repository\SettingRepository;
 use App\Security\Ci3SessionBridge;
@@ -33,6 +34,7 @@ final class DailyReportController extends AbstractController
     public function __construct(
         private readonly Ci3SessionBridge $session,
         private readonly DailyReportRepository $reports,
+        private readonly RestaurantRepository $restaurant,
         private readonly SettingRepository $setting,
         private readonly LocaleOverride $locale,
         private readonly Translator $translator,
@@ -173,6 +175,7 @@ final class DailyReportController extends AbstractController
             'reason', 'customer', 'paid_by', 'returned_items', 'purchase_orders_created',
             'po_number', 'supplier', 'top_customers', 'no_records', 'margin',
             'margin_percent', 'running_cost', 'purchase_orders_created', 'po_number',
+            'open_sheet', 'running_cost_today', 'running_cost_not_today',
             'supplier', 'top_customers', 'sold_items', 'stock_in_items', 'unit_cost',
         'daily_stock', 'product_name', 'price', 'current_qty', 'value', 'get_report',
         ];
@@ -192,6 +195,8 @@ final class DailyReportController extends AbstractController
             'outlet_label' => $outletId > 0 ? ($this->outletName($outletId) ?? ('Outlet #' . $outletId)) : null,
             'pos_total' => (float) ($report['pos_total'] ?? 0),
             'other_rest' => (float) ($report['other_payment_total'] ?? 0) - (float) ($report['pos_total'] ?? 0),
+            'restaurant_mode' => $this->restaurant->isRestaurantMode(),
+            'restaurant_entered' => $outletId > 0 && $this->restaurant->sheet($outletId, $date) !== null,
         ]), $token);
     }
 

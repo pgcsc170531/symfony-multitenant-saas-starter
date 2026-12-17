@@ -198,6 +198,12 @@ moves:
   'products/print_label': '/products/print_label'
   'products/printbarcode': '/products/printBarcode'
   'products/print_price_list': '/products/print_price_list'
+  # F5.5: restaurant running cost sheet + report.
+  'restaurant/index': '/restaurant'
+  'restaurant/running_cost': '/restaurant/running_cost'
+  'restaurant/report': '/restaurant/report'
+  'restaurant/sheet_json': '/api/restaurant/sheet'
+  'restaurant/save': '/api/restaurant/sheet'
 
 # Overlaps kept ON PURPOSE while both apps are live.
 #

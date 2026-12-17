@@ -41,7 +41,7 @@ final class AppPayload
         'purchase_product_report', 'setting', 'outlets', 'users',
         'business_profile', 'payment_methods', 'roles', 'branches',
         'stock_transfers', 'gift_card', 'add_gift_card',
-        'expense_order', 'add_expense_order',
+        'expense_order', 'add_expense_order', 'restaurant', 'running_cost',
     ];
 
     /** Permission keys the rail and the top bar ask about. */
@@ -55,6 +55,7 @@ final class AppPayload
         'settings.branches', 'stock.transfer.view', 'stock.transfer.send',
         'stock.transfer.receive', 'gift_card.view', 'gift_card.add',
         'expense_order.view', 'expense_order.add',
+        'restaurant.view', 'restaurant.manage',
     ];
 
     public function __construct(
