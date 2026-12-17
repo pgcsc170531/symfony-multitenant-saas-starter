@@ -43,9 +43,11 @@ row shows **Active**.
 
 **Free for any business**, with or without the Branches capability.
 
-Request a link by entering the other business's **address or owner email**. They see the
-request under *Requests received* and can accept or reject it. Once accepted, the link
+Request a link by entering the other business's **address or owner email**. They see a
+notification on their dashboard the next time they sign in; clicking it opens this screen
+at *Requests received*, where they can accept or reject it. Once accepted, the link
 appears under *Active supply links* on both sides and either side can pause or remove it.
+A removed or rejected link can be requested again later.
 
 Once a link is active, either side can send [stock transfers](help/stock-transfers)
 to the other. This screen manages the relationship; goods move from the Stock

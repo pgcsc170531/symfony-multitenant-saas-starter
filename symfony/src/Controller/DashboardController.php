@@ -34,7 +34,8 @@ final class DashboardController extends AbstractController
         'show_value', 'hide_value', 'refresh', 'customers', 'outstanding_balances',
         'pending_purchase_orders', 'recent_activity', 'notifications', 'close',
         'your_sales_only', 'expiring', 'last_payment', 'customer_name', 'amount',
-        'search_product',
+        'search_product', 'supply_incoming', 'supply_request_alert_hint',
+        'supply_request_open',
         // Short labels for the phone tab strip (the same keys the legacy
         // dashboard uses, so the two can never say different things).
         'pulse_sales', 'pulse_stock_in', 'pulse_cash',
@@ -73,6 +74,7 @@ final class DashboardController extends AbstractController
         }
 
         $token = $this->csrf->token($request);
+        $supplyRequests = $this->dashboard->supplyRequestsFor($user);
         $data = $this->payload->shell($user, 'dashboard', 'dashboard', self::STRINGS);
 
         // What the Alpine layer needs, and nothing else. The figures stay out of it:
@@ -89,6 +91,7 @@ final class DashboardController extends AbstractController
         $response = $this->render('dashboard.html.twig', $app + [
             'app_json' => json_encode($app, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
             'metrics' => $this->dashboard->overview($user),
+            'supply_requests' => $supplyRequests,
             'values_hidden' => $app['valuesHidden'],
             'currency' => $app['currency'],
         ]);

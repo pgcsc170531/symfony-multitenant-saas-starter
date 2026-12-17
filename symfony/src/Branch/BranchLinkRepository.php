@@ -123,7 +123,7 @@ final class BranchLinkRepository
 
         $owner = trim((string) ($input['owner'] ?? '')) ?: 'Owner';
         $url = trim((string) ($input['url'] ?? ''));
-        $url = $url !== '' ? $url : 'https://' . $key . '.' . $this->baseDomain;
+        $url = $url !== '' ? $url : $this->publicBase($key);
         $dbName = 'sp_' . str_replace('-', '_', $key);
         $now = date('Y-m-d H:i:s');
 
@@ -427,6 +427,32 @@ final class BranchLinkRepository
         return $scheme . '://' . $host . ($port !== null ? ':' . $port : '');
     }
 
+    /**
+     * A tenant's public base URL, keeping the scheme and explicit port of the
+     * current request. Production has no port and HTTPS; the dev stack runs on
+     * :8091 and `localhost` subdomains, so a plain `https://key.base` would be
+     * unreachable there.
+     */
+    private function publicBase(string $tenantKey): string
+    {
+        $scheme = (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off')
+            ? 'https'
+            : 'http';
+        $forwarded = (string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '');
+
+        if ($forwarded !== '') {
+            $scheme = strtolower(trim(explode(',', $forwarded)[0]));
+        }
+
+        $port = '';
+
+        if (!empty($_SERVER['HTTP_HOST']) && str_contains((string) $_SERVER['HTTP_HOST'], ':')) {
+            $port = ':' . explode(':', (string) $_SERVER['HTTP_HOST'], 2)[1];
+        }
+
+        return $scheme . '://' . $tenantKey . '.' . $this->baseDomain . $port;
+    }
+
     /** @return array{link_id:int,status:string} */
     public function requestSupply(string $target): array
     {
@@ -457,32 +483,42 @@ final class BranchLinkRepository
             throw new \InvalidArgumentException('You cannot create a supply link with yourself.');
         }
 
-        $exists = $this->db()->fetchOne(
-            'SELECT id FROM tenant_links WHERE (supplier_tenant_id = ? AND buyer_tenant_id = ?)
+        $existing = $this->db()->fetchAssociative(
+            'SELECT id, status FROM tenant_links WHERE (supplier_tenant_id = ? AND buyer_tenant_id = ?)
                 OR (supplier_tenant_id = ? AND buyer_tenant_id = ?) LIMIT 1',
             [$me, $targetId, $targetId, $me]
         );
 
-        if ($exists !== false) {
+        if ($existing !== false && !\in_array((string) $existing['status'], ['revoked', 'rejected'], true)) {
             throw new \InvalidArgumentException('A link with that business already exists.');
         }
 
         $now = date('Y-m-d H:i:s');
         $token = $this->tokens->generate();
-
-        $this->db()->insert('tenant_links', [
+        $fields = [
             'supplier_tenant_id' => $targetId,
             'buyer_tenant_id' => $me,
             'status' => 'invited',
             'grade' => 'network',
-            'api_base_url' => 'https://' . $row['tenant_key'] . '.' . $this->baseDomain,
+            'api_base_url' => $this->publicBase((string) $row['tenant_key']),
             'api_token_cipher' => $this->tokens->encrypt($token),
             'api_token_hash' => $this->tokens->hash($token),
             'api_token_rotated_at' => $now,
             'api_scopes' => 'documents:read,status:read',
             'requested_by' => $me,
-            'created_datetime' => $now,
+            'approved_by' => null,
+            'approved_datetime' => null,
             'updated_datetime' => $now,
+        ];
+
+        if (\is_array($existing)) {
+            $this->db()->update('tenant_links', $fields, ['id' => (int) $existing['id']]);
+
+            return ['link_id' => (int) $existing['id'], 'status' => 'invited'];
+        }
+
+        $this->db()->insert('tenant_links', $fields + [
+            'created_datetime' => $now,
         ]);
 
         return ['link_id' => (int) $this->db()->lastInsertId(), 'status' => 'invited'];

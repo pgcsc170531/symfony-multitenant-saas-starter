@@ -2,6 +2,7 @@
 
 namespace App\Repository;
 
+use App\Branch\BranchLinkRepository;
 use App\Security\Permissions;
 use App\Security\SessionUser;
 use App\Tenancy\TenantContext;
@@ -30,6 +31,7 @@ final class DashboardRepository
         private readonly SettingRepository $setting,
         private readonly CustomerRepository $customers,
         private readonly Permissions $permissions,
+        private readonly BranchLinkRepository $links,
     ) {
     }
 
@@ -158,6 +160,7 @@ final class DashboardRepository
 
         return [
             'currency' => $this->setting->currencySymbol(),
+            'supply_requests' => $this->supplyRequestsFor($user),
             'today_sales' => (float) $this->one(
                 'SELECT COALESCE(SUM(grandtotal), 0) FROM orders WHERE DATE(ordered_datetime) = ?',
                 [$today]
@@ -168,6 +171,28 @@ final class DashboardRepository
             'recent_activity' => $this->recentSales(),
             'can_see_margin' => $user->isSuperAdmin() || $this->hasPermission($user, 'dashboard.gross_margin'),
         ];
+    }
+
+    /**
+     * Supply link requests waiting for this business to accept. Shown as a
+     * dashboard alert and inside the admin notification modal; clicking goes to
+     * Settings → Branches (supply links).
+     *
+     * @return list<array<string,mixed>>
+     */
+    public function supplyRequestsFor(SessionUser $user): array
+    {
+        if (!$this->permissions->can($user, 'settings.branches')) {
+            return [];
+        }
+
+        try {
+            $incoming = $this->links->supplyLinks()['incoming'] ?? [];
+        } catch (\Throwable) {
+            return [];
+        }
+
+        return array_slice(array_values($incoming), 0, 10);
     }
 
     /* --------------------------------------------------------------- internals */

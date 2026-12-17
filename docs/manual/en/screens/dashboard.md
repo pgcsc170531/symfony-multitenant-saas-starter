@@ -53,6 +53,10 @@ order waiting, a payment to confirm, a sale edited. Press it to read, or
 **View all** for the full list. An admin also gets a summary popup on the first
 login of the day.
 
+When another business requests a **supply link** with you, a banner at the top of
+the dashboard and an entry in that popup say so. Click either one to open
+*Settings → Branches* and accept or reject the request.
+
 ## Common mistakes
 
 - Reading **Today's Sales** as profit. It is turnover; cost of goods is on

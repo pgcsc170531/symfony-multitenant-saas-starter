@@ -36,6 +36,20 @@ test.describe('B2 Branches and supply links', () => {
         expect(Array.isArray(data.supply.active)).toBe(true);
     });
 
+    test('the notifications endpoint carries supply link requests', async ({ page }) => {
+        await login(page);
+
+        const response = await page.request.get('/api/dashboard/notifications', {
+            headers: { Accept: 'application/json' }
+        });
+
+        expect(response.ok(), '/api/dashboard/notifications answered ' + response.status()).toBeTruthy();
+
+        const data = (await response.json()).data;
+
+        expect(Array.isArray(data.supply_requests)).toBe(true);
+    });
+
     test('phones do not scroll sideways', async ({ page }) => {
         await login(page);
 
