@@ -1,3 +1,37 @@
 {# F4.4 — Product printing and photos · /products/printBarcode · legacy view: print_barcode.php #}
-{# STATUS: scaffold only. Extend layout.html.twig, render the first page in Twig,
-   then wire the Alpine component in assets/js/pages/products.js. #}
+{% set t = strings %}
+<!doctype html>
+<html lang="{{ locale|slice(0,2) }}" dir="{{ dir }}">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{ t.print_price_tag }} : {{ product.code }}</title>
+    <link rel="stylesheet" href="/assets/css/app.css?v={{ css_ver }}">
+    <style>
+        .price-tag { width: 70mm; max-width: 100%; margin: 0 auto; text-align: center; border: 2px dashed #333; border-radius: 8px; padding: 8px 4px; box-sizing: border-box; }
+        @media print {
+            .no-print { display: none !important; }
+            body { background: #fff !important; margin: 0; }
+            .price-tag { border-color: #000; margin: 0; }
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-gray-100 p-4 text-black">
+<div class="no-print mb-4 flex justify-center gap-2">
+    <button type="button" onclick="window.print()" class="inline-flex min-h-[44px] items-center rounded-lg bg-gray-900 px-4 text-sm font-medium text-white hover:bg-gray-700">{{ t.print }}</button>
+    <a href="/products/list_products" class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-medium text-gray-700 hover:bg-gray-50">{{ t.close }}</a>
+</div>
+
+<div class="price-tag" data-barcode-code="{{ product.code }}">
+    <div class="border-b border-gray-700 pb-1 text-sm font-bold uppercase tracking-wide">{{ outlet_name }}</div>
+    <div class="my-2 text-base font-bold break-words">{{ product.name }}</div>
+    <div class="my-2 [&_svg]:mx-auto [&_svg]:max-w-full">{{ barcode_svg|raw }}</div>
+    <div class="text-xs font-medium">{{ product.code }}</div>
+    <div class="my-2 text-xl font-bold">{{ currency }}{{ shown_price }}</div>
+</div>
+
+<script>
+    window.addEventListener('load', function () { window.print(); });
+</script>
+</body>
+</html>

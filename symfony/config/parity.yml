@@ -146,9 +146,9 @@ ci3:
   products/insertproduct: screen
   products/insertproductcategory: screen
   products/list_products: screen
-  products/print_label: screen
-  products/print_price_list: screen
-  products/printbarcode: screen
+  products/print_label: retired
+  products/print_price_list: retired
+  products/printbarcode: retired
   products/product_category: screen
   products/product_json: screen
   products/searchproduct: screen
@@ -409,6 +409,7 @@ symfony:
   - /api/products/lookup
   - '/api/products/{id}'
   - '/api/products/{id}'
+  - '/api/products/{id}/image'
   - /api/purchase-orders
   - /api/purchase-orders/lookup
   - /api/purchase-orders/product-report
@@ -529,6 +530,10 @@ symfony:
   - /products/editproduct
   - /products/editproductcategory
   - /products/list_products
+  - /products/printBarcode
+  - /products/print_label
+  - /products/print_price_list
+  - /products/printbarcode
   - /products/product_category
   - /products/sets
   - /purchase_order
@@ -703,3 +708,6 @@ moved:
   expenseorder/index: /expenseorder
   expenseorder/create_expense: /expenseorder/create_expense
   expenseorder/confirmation: /expenseorder/confirmation
+  products/print_label: /products/print_label
+  products/printbarcode: /products/printBarcode
+  products/print_price_list: /products/print_price_list

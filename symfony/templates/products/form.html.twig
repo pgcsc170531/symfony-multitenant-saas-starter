@@ -21,7 +21,8 @@
         roundToTen: {{ round_to_ten ? 'true' : 'false' }},
         purchase: '{{ p.purchase_price ?? '' }}',
         percentage: '{{ p.percentage ?? '' }}',
-        retail: '{{ p.retail_price ?? '' }}'
+        retail: '{{ p.retail_price ?? '' }}',
+        thumbnailUrl: '{% if mode == 'edit' and (p.thumbnail ?? '') != '' and p.thumbnail != 'no_image.jpg' %}/assets/upload/products/xsmall/{{ p.code }}/{{ p.thumbnail }}{% endif %}'
      })">
 
     <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
@@ -144,11 +145,20 @@
             </div>
         </div>
 
-        {% if mode == 'edit' and (p.thumbnail ?? '') != '' and p.thumbnail != 'no_image.jpg' %}
-        <div class="flex items-center gap-3">
-            <span class="text-sm text-gray-500">{{ t.image }}</span>
-            <img src="/assets/upload/products/xsmall/{{ p.code }}/{{ p.thumbnail }}" alt=""
-                 class="h-16 w-16 rounded-lg border border-gray-200 object-cover">
+        {% if mode == 'edit' %}
+        <div class="rounded-lg border border-gray-200 p-4">
+            <label class="mb-2 block text-sm font-medium text-gray-700" for="pf-image">{{ t.product_image }}</label>
+            <div class="flex flex-wrap items-center gap-4">
+                <img x-show="thumbnailUrl" :src="thumbnailUrl" alt=""
+                     class="h-20 w-20 rounded-lg border border-gray-200 object-cover" x-cloak>
+                <div class="min-w-[12rem] flex-1">
+                    <input id="pf-image" type="file" accept="image/jpeg,image/png"
+                           @change="uploadImage($event)" :disabled="uploading"
+                           class="block w-full text-sm text-gray-700 file:me-3 file:min-h-[44px] file:rounded-lg file:border-0 file:bg-gray-100 file:px-4 file:text-sm file:font-medium file:text-gray-700 hover:file:bg-gray-200">
+                    <p class="mt-1 text-xs text-gray-500">{{ t.product_image }} · JPG / PNG</p>
+                    <p x-show="imageError" x-cloak x-text="imageError" class="mt-1 text-sm text-red-600"></p>
+                </div>
+            </div>
         </div>
         {% endif %}
 

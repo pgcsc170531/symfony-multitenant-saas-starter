@@ -1,3 +1,73 @@
 {# F4.4 — Product printing and photos · /products/print_price_list · legacy view: print_price_list.php #}
-{# STATUS: scaffold only. Extend layout.html.twig, render the first page in Twig,
-   then wire the Alpine component in assets/js/pages/products.js. #}
+{% set t = strings %}
+<!doctype html>
+<html lang="{{ locale|slice(0,2) }}" dir="{{ dir }}">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{ t.print_price_list }} : {{ site_name }}</title>
+    <link rel="stylesheet" href="/assets/css/app.css?v={{ css_ver }}">
+    <style>
+        @media print {
+            .no-print { display: none !important; }
+            body { background: #fff !important; }
+            .page { box-shadow: none !important; border-radius: 0 !important; max-width: none !important; margin: 0 !important; }
+            @page { margin: 12mm; }
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-gray-100 p-4 text-gray-900">
+<button type="button" class="no-print fixed end-4 top-4 rounded-lg bg-gray-900 px-4 py-2 text-sm font-semibold text-white shadow hover:bg-gray-700" onclick="window.print()">{{ t.print }}</button>
+
+<div class="page mx-auto max-w-4xl overflow-hidden rounded-xl bg-white shadow-lg">
+    <div class="bg-gray-900 px-6 py-6 text-center text-white">
+        <div class="text-2xl font-extrabold uppercase tracking-wide">{{ site_name }}</div>
+        <div class="mt-1 text-xs uppercase tracking-[0.3em] text-gray-300">{{ t.print_price_list }}</div>
+    </div>
+
+    <div class="flex flex-wrap justify-between gap-2 border-b border-gray-200 bg-gray-50 px-6 py-3 text-xs text-gray-600">
+        <span>{{ currency }}</span>
+        <span>{{ date }}</span>
+    </div>
+
+    <div class="overflow-x-auto">
+        <table class="min-w-full text-sm">
+            <thead class="bg-gray-100 text-left text-xs uppercase tracking-wide text-gray-600">
+                <tr>
+                    <th class="px-4 py-3">#</th>
+                    <th class="px-4 py-3">{{ t.name }}</th>
+                    <th class="px-4 py-3">{{ t.category }}</th>
+                    {% if show_wholesale %}
+                    <th class="px-4 py-3 text-right">{{ t.wholesale_price }}</th>
+                    {% endif %}
+                    <th class="px-4 py-3 text-right">{{ t.retail_price }}</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-100">
+                {% for row in rows %}
+                <tr>
+                    <td class="px-4 py-3 text-gray-500">{{ loop.index }}</td>
+                    <td class="px-4 py-3 font-semibold text-gray-900">{{ row.name }}</td>
+                    <td class="px-4 py-3 text-gray-600">{{ row.category_name ?: '—' }}</td>
+                    {% if show_wholesale %}
+                    <td class="px-4 py-3 text-right text-gray-700">{{ currency }} {{ row.wholesale_price|number_format(2) }}</td>
+                    {% endif %}
+                    <td class="px-4 py-3 text-right font-bold text-gray-900">{{ currency }} {{ row.retail_price|number_format(2) }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="{{ show_wholesale ? 5 : 4 }}" class="px-4 py-10 text-center text-gray-400">{{ t.no_records }}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div class="border-t border-gray-200 bg-gray-50 px-6 py-4 text-center text-xs text-gray-500">
+        {{ brand }}.ng | 08066620283
+    </div>
+</div>
+
+<script>
+    window.addEventListener('load', function () { window.setTimeout(function () { window.print(); }, 400); });
+</script>
+</body>
+</html>

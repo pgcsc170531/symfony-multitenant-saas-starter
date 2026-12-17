@@ -194,6 +194,10 @@ moves:
   'expenseorder/confirmation': '/expenseorder/confirmation'
   'expenseorder/printReturn': '/expenseorder/printReturn'
   'expenseorder/insertReturnOrder': '/api/expense-orders'
+  # F4.4: product print screens and the photo upload.
+  'products/print_label': '/products/print_label'
+  'products/printbarcode': '/products/printBarcode'
+  'products/print_price_list': '/products/print_price_list'
 
 # Overlaps kept ON PURPOSE while both apps are live.
 #

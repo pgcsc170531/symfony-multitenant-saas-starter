@@ -13,3 +13,6 @@ composer.phar
 /playwright-report/
 /test-results/
 /playwright/.cache/
+
+# Client-uploaded product photos (runtime data, never source).
+/public/assets/upload/

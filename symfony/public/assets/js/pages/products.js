@@ -307,8 +307,48 @@
                 purchase: config.purchase || '',
                 percentage: config.percentage || '',
                 retail: config.retail || '',
+                thumbnailUrl: config.thumbnailUrl || '',
+                uploading: false,
+                imageError: '',
                 saving: false,
                 error: '',
+
+                async uploadImage(event) {
+                    const file = event.target && event.target.files && event.target.files[0];
+
+                    if (!file || !this.id) { return; }
+
+                    this.uploading = true;
+                    this.imageError = '';
+
+                    const body = new FormData();
+                    body.append('uploadFile', file);
+
+                    try {
+                        const response = await fetch('/api/products/' + this.id + '/image', {
+                            method: 'POST',
+                            headers: {
+                                'X-Requested-With': 'XMLHttpRequest',
+                                'Accept': 'application/json',
+                                'X-CSRF-Token': A.csrf || ''
+                            },
+                            credentials: 'same-origin',
+                            body: body
+                        });
+                        const payload = await response.json();
+
+                        if (!response.ok || !payload || !payload.ok) {
+                            throw new Error((payload && payload.message) || 'Could not upload the image.');
+                        }
+
+                        this.thumbnailUrl = payload.data.url;
+                        window.Alpine.store('shell')?.toast(payload.message || 'Product image updated.', 'ok');
+                    } catch (e) {
+                        this.imageError = e.message || 'Could not upload the image.';
+                    } finally {
+                        this.uploading = false;
+                    }
+                },
 
                 calcRetail() {
                     if (!this.showPercentage) { return; }
