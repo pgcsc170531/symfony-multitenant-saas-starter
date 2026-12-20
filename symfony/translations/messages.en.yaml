@@ -137,6 +137,9 @@ close: Close
 closing: Closing
 code: Code
 collected_today: 'Collected today'
+compiled_at: 'Compiled on'
+complete_credit_sale: 'Complete credit sale'
+deposit_auto_applied: 'The customer''s deposit will be used automatically.'
 collection_sale: 'Collection Sale (sets of products)'
 collection_sale_hint: "Sell groups of products as one set. A set never has stock or a price of its own - each item's own inventory is deducted and each item keeps its own price."
 collection_sets: 'Collection Sets'
@@ -219,7 +222,9 @@ delivery_fee: 'Delivery fee'
 demo_edit: 'Demo Version is not Allow to do Edit!'
 deposit: Deposit
 deposit_credit_note: 'Deposit — credit in your favour'
-deposit_list: 'Repayment List'
+on_credit: 'On credit'
+proceed_to_complete_sale: 'Proceed to complete sale'
+deposit_list: 'Receive Payment List'
 deposit_used: 'Deposit used'
 description: Description
 difference_collected: 'Difference collected'
@@ -234,6 +239,8 @@ discount_enabled_hint: 'Allow discounts on sales.'
 discount_max_allowed: 'Largest discount allowed'
 dismiss: Dismiss
 does_not_reconcile: 'Does not reconcile with sales'
+document_genuine: 'Genuine document'
+document_not_genuine: 'Not verified'
 done: Done
 download_file: 'Download File'
 due_on: Due
@@ -401,6 +408,7 @@ less_than: 'Less than'
 lg_already_reversed: 'This receipt is not reversed, so there is nothing to restore.'
 lg_customer_not_found: 'That customer no longer exists.'
 lg_delete_failed: 'Could not reverse the receipt.'
+lg_debit_not_allowed: 'Debit is a credit sale, not money. Choose Cash, Transfer or POS for a deposit.'
 lg_deleted: 'Receipt reversed. The entry stays in the ledger, marked as reversed.'
 lg_enter_amount: 'Enter an amount greater than zero.'
 lg_enter_customer: 'Select a customer first.'
@@ -592,6 +600,9 @@ outstanding_amount_due: 'Outstanding — amount due'
 outstanding_balance: Outstanding
 outstanding_balances: 'Outstanding Balances'
 overheads: Overheads
+owed_by_customers: 'Outstanding Balance'
+owed_by_customers_note: 'Balances as at the moment this report was compiled — not just today. Outstanding Balance is everything customers still owe (earlier days included); Customer Deposits is money customers have left with the shop, which the till spends on their next sale.'
+customer_deposits: 'Customer Deposits'
 owner_name: 'Owner Name'
 page: Page
 pagination_per_page: 'Pagination Per Page'
@@ -795,8 +806,8 @@ refunded_to_customer: 'Refunded to customer in cash'
 remark: Remark
 remove: Remove
 remove_set: 'Remove set'
-repayment_list: 'Repayment List'
-repayments_received: 'Repayments received'
+repayment_list: 'Receive Payment History'
+repayments_received: 'Payments received'
 replace: Replace
 reports: Reports
 required_per_set: 'Needed per set'
@@ -883,12 +894,13 @@ sales_price: 'Sales Price'
 sales_report: 'Sales Report'
 sales_report_scope_note: 'Sales only — customer repayments are not included here; see'
 sales_value: 'Sales Value'
-sales_vs_money_note: 'Total and Debit are the SALES recorded today. Cash, Transfer and POS are the MONEY received today, which also includes older balances being settled — the two are not meant to be equal. Repayments received is that part (it is already inside Cash/Transfer/POS). Refunds paid out today are taken off Collected. Deposit used brings no new money; Debit has not been paid at all.'
+sales_vs_money_note: 'Total Sales and Debit are the SALES recorded today. Cash, Transfer and POS are the MONEY received today, which also includes older balances being settled — the two are not meant to be equal. Repayments received is that part (it is already inside Cash/Transfer/POS). Refunds paid out today are taken off Collected. Deposit used brings no new money; Debit has not been paid at all.'
 save: Save
 save_to_opened_bill: 'Save to Opened Bills'
 saved: Saved
 saving: Saving...
 scan_barcode: 'Scan your barcode'
+scan_to_verify: 'Scan to verify'
 search: Search
 search_by_name: 'Search by product name'
 search_customer: 'Search Customers'
@@ -1049,6 +1061,7 @@ update_package: 'Update package (.zip)'
 update_purchase_order: 'Update Purchase Order'
 update_system_setting: 'Update System Setting'
 update_title: 'Software update'
+take_deposit_first: 'Take a deposit first'
 use_deposit: 'Use Deposit'
 used: Used
 user: 'User'
@@ -1077,6 +1090,9 @@ variance: Variance
 variance_value: 'Variance Value (Loss/Gain)'
 vat: VAT
 verified_document: 'Verification code'
+verify_document: 'Verify document'
+verify_genuine_note: 'This report is on file for this business. Compare the date and the figures below with the paper in your hand.'
+verify_not_genuine_note: 'This link does not match any report on file. The paper may have been changed, or the link may be mistyped.'
 view: View
 view_all: 'View All'
 view_document: View

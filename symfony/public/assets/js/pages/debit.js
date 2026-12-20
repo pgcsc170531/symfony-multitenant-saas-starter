@@ -41,7 +41,10 @@
                 looked: false,
                 selected: pre ? { id: pre.id, fullname: pre.name, balance: pre.balance } : null,
                 balance: pre ? Number(pre.balance) : 0,
-                amount: '',
+                returnToPos: !!opts.returnToPos,
+                amount: (opts.preselectAmount && Number(opts.preselectAmount) > 0)
+                    ? String(Number(opts.preselectAmount))
+                    : '',
                 payment_method_id: '0',
                 note: '',
                 saving: false,
@@ -120,6 +123,7 @@
                     this.note = '';
                     this.receipt = null;
                     this.error = '';
+                    this.returnToPos = false;
                 },
 
                 async submit() {

@@ -1,0 +1,99 @@
+{#
+    The page a scanned QR mark opens — public, no login.
+
+    It answers one question for the person holding the paper: was this end-of-day
+    report produced by this business for this day? The answer is yes only when
+    the signature in the link matches the report on file; then the date, the
+    outlet and the headline figures are shown so they can be compared with the
+    sheet in hand. A mismatch does not say why (edited paper or mistyped link).
+#}
+<!doctype html>
+<html lang="{{ locale|slice(0,2) }}" dir="{{ dir }}">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>{{ t.verify_document }} — {{ shop }}</title>
+    <link rel="stylesheet" href="/assets/css/app.css?v={{ css_ver }}" />
+</head>
+<body class="bg-gray-100 text-gray-900">
+<main class="mx-auto w-full max-w-xl px-4 py-8 sm:py-12">
+
+    <div class="mb-5 flex items-center gap-3">
+        <img src="/assets/img/logo/favicon.svg" width="28" height="28" alt="" />
+        <div class="min-w-0">
+            <p class="text-sm font-bold leading-tight text-gray-900">{{ shop }}</p>
+            <p class="text-xs text-gray-500">{{ t.verify_document }} · Salepoint.ng</p>
+        </div>
+    </div>
+
+    <div class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+        {% if verified %}
+        <div class="border-b border-emerald-100 bg-emerald-50 px-5 py-4">
+            <p class="flex items-center gap-2 text-base font-bold text-emerald-800">
+                <span class="inline-flex h-5 w-5 items-center justify-center rounded-full bg-emerald-600 text-[11px] font-black text-white" aria-hidden="true">✓</span>
+                {{ t.document_genuine }}
+            </p>
+            <p class="mt-1 text-sm leading-snug text-emerald-900/80">{{ t.verify_genuine_note }}</p>
+        </div>
+        {% else %}
+        <div class="border-b border-red-100 bg-red-50 px-5 py-4">
+            <p class="flex items-center gap-2 text-base font-bold text-red-800">
+                <span class="inline-flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-[11px] font-black text-white" aria-hidden="true">!</span>
+                {{ t.document_not_genuine }}
+            </p>
+            <p class="mt-1 text-sm leading-snug text-red-900/80">{{ t.verify_not_genuine_note }}</p>
+        </div>
+        {% endif %}
+
+        <dl class="divide-y divide-gray-100 px-5 text-sm">
+            <div class="flex items-baseline justify-between gap-4 py-3">
+                <dt class="text-gray-500">{{ t.end_of_day_report }}</dt>
+                <dd class="font-semibold text-gray-900">{{ date ?: '—' }}</dd>
+            </div>
+            <div class="flex items-baseline justify-between gap-4 py-3">
+                <dt class="text-gray-500">{{ t.outlet }}</dt>
+                <dd class="font-semibold text-gray-900">{{ outlet_label }}</dd>
+            </div>
+            {% if verified %}
+            <div class="flex items-baseline justify-between gap-4 py-3">
+                <dt class="text-gray-500">{{ t.compiled_at }}</dt>
+                <dd class="font-semibold tabular-nums text-gray-900">{{ compiled_at }}</dd>
+            </div>
+            <div class="flex items-baseline justify-between gap-4 py-3">
+                <dt class="text-gray-500">{{ t.verified_document }}</dt>
+                <dd class="font-mono text-[13px] font-bold uppercase tracking-widest text-gray-900">{{ code }}</dd>
+            </div>
+            {% endif %}
+        </dl>
+
+        {% if verified and figures is not empty %}
+        <div class="border-t border-gray-200 bg-gray-50 px-5 py-4">
+            <table class="w-full text-sm">
+                <tbody class="divide-y divide-gray-200">
+                    <tr>
+                        <td class="py-2 text-gray-600">{{ t.today_sales }}</td>
+                        <td class="py-2 text-end font-semibold tabular-nums text-gray-900">{{ currency }} {{ figures.total_sales|number_format(2) }}</td>
+                    </tr>
+                    <tr>
+                        <td class="py-2 text-gray-600">{{ t.repayments_received }}</td>
+                        <td class="py-2 text-end font-semibold tabular-nums text-gray-900">{{ currency }} {{ figures.total_repayments|number_format(2) }}</td>
+                    </tr>
+                    <tr>
+                        <td class="py-2 text-gray-600">{{ t.owed_by_customers }}</td>
+                        <td class="py-2 text-end font-semibold tabular-nums text-gray-900">{{ currency }} {{ figures.owed|number_format(2) }}</td>
+                    </tr>
+                    <tr>
+                        <td class="py-2 text-gray-600">{{ t.customer_deposits }}</td>
+                        <td class="py-2 text-end font-semibold tabular-nums text-gray-900">{{ currency }} {{ figures.deposits|number_format(2) }}</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+    </div>
+
+    <p class="mt-4 text-center text-[11px] text-gray-400">Salepoint.ng | 08066620283</p>
+</main>
+</body>
+</html>

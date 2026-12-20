@@ -39,8 +39,13 @@ test.describe('F3.2 Sales reports', () => {
 
         for (const row of sales.rows) {
             expect(row.due).toBeCloseTo(row.grandtotal - row.paid, 2);
-            grand += row.grandtotal;
-            paid += row.paid;
+
+            // Return documents (status 2) are listed as their own rows but never
+            // feed the sales totals; the summary is the sum of sale rows only.
+            if (row.type !== 'return') {
+                grand += row.grandtotal;
+                paid += row.paid;
+            }
         }
 
         expect(sales.totals.grand).toBeCloseTo(grand, 2);
@@ -57,7 +62,11 @@ test.describe('F3.2 Sales reports', () => {
         // The screen shows the figures it was given.
         await goto(page, '/reports/sold_by_products?' + RANGE);
         await expect(page.getByTestId('sold-row')).toHaveCount(sold.rows.length);
-        await expect(page.getByTestId('sold-amount')).toContainText(Math.abs(sold.summary.total_amount).toFixed(2));
+        const amount = Math.abs(sold.summary.total_amount).toLocaleString('en-GB', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+        });
+        await expect(page.getByTestId('sold-amount')).toContainText(amount);
     });
 
     test('the date range is inclusive on both ends', async ({ page }) => {

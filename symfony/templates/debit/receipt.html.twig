@@ -1,6 +1,7 @@
 {#
-    The 80 mm payment receipt — the paper the customer is handed when they pay
-    something off their account.
+    The 90 mm receipt for a payment received — the same paper design as the sale
+    receipt (/pos/view_invoice): boxed header, dashed PAYMENT RECEIPT banner,
+    bordered table and the drafting-lattice watermark.
 
     The balance it prints is the one RECORDED on the ledger row (`balance_after`),
     so a reprint next month still shows the figure the customer was given. A row
@@ -11,92 +12,174 @@
     software's line sits once in the footer, next to its generated mark.
 #}
 {% set t = strings %}
-<!doctype html>
+<!DOCTYPE html>
 <html lang="{{ locale|slice(0,2) }}" dir="{{ dir }}">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{{ t.payment_receipt }} — {{ site.site_name|default('') }}</title>
     <link rel="stylesheet" href="/assets/css/app.css?v={{ css_ver }}">
+    <script src="/assets/js/html2canvas.min.js"></script>
     <style>
-        #receipt { width: 80mm; max-width: 100%; margin-left: auto; margin-right: auto; font-weight: 700; }
+        #receipt { width: 90mm; max-width: 100%; margin-left: auto; margin-right: auto; font-weight: 700; }
         #receipt, #receipt * { font-weight: 700; color: #000; }
         #receipt { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        #receipt b, #receipt strong, #receipt .font-bold, #receipt .font-black { font-weight: 700; }
+        /*
+           Architectural watermark: the same light drafting lattice as the sale
+           receipt — a diamond cross-hatch over a square blueprint grid, inside a
+           hairline sheet frame. No lettering, no imagery, no shadow on the text.
+        */
+        .receipt-watermark {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+            pointer-events: none;
+            z-index: 0;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+            background-image:
+                repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.03) 0 1px, transparent 1px 18px),
+                repeating-linear-gradient(-45deg, rgba(0, 0, 0, 0.03) 0 1px, transparent 1px 18px),
+                repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.02) 0 1px, transparent 1px 24px),
+                repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.02) 0 1px, transparent 1px 24px);
+        }
+        .receipt-watermark::after {
+            content: "";
+            position: absolute;
+            inset: 3px;
+            border: 1px solid rgba(0, 0, 0, 0.05);
+        }
+        .receipt-body { position: relative; z-index: 1; }
         @media print {
-            @page { size: 80mm auto; margin: 0; }
-            html, body { width: 80mm; margin: 0 !important; padding: 0 !important; background: #fff !important; }
+            @page { size: 90mm auto; margin: 0; }
+            html, body { width: 90mm; margin: 0 !important; padding: 0 !important; background: #fff !important; }
             body * { visibility: hidden; }
             #receipt, #receipt * { visibility: visible; }
-            #receipt { position: absolute; left: 0; top: 0; width: 80mm; border: none !important; border-radius: 0 !important; box-shadow: none !important; padding: 4mm !important; font-size: 10px; text-transform: uppercase; }
+            #receipt { position: absolute; left: 0; top: 0; width: 90mm; border: none !important; border-radius: 0 !important; box-shadow: none !important; padding: 4mm !important; font-size: 10px; font-weight: 700; text-transform: uppercase; }
             .no-print { display: none !important; }
         }
     </style>
 </head>
 <body class="bg-gray-100 text-gray-900">
-<div class="no-print mb-4 flex flex-wrap justify-center gap-2 px-4 pt-4">
-    <button type="button" onclick="window.print()"
-            class="rounded-lg bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-700">{{ t.print }}</button>
-    <a href="/debit/deposit_today"
-       class="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-dark">{{ t.back }}</a>
-</div>
-
-<div id="receipt" class="relative mx-auto w-full overflow-hidden rounded-2xl border border-gray-200 bg-white p-4 shadow-lg">
-    <div class="border-x border-t border-black">
-        <div class="border-b border-black px-2 py-2 text-center">
-            <h2 class="text-[14px] font-black leading-tight">{{ site.site_name|default('') }}</h2>
-            {% if site.business_address %}<div class="text-[10px]">{{ site.business_address }}</div>{% endif %}
-            {% if site.business_phone %}<div class="text-[10px]">{{ site.business_phone }}</div>{% endif %}
-        </div>
-
-        <div class="border-b border-black px-2 py-1 text-center text-[12px]">{{ t.payment_receipt }}</div>
-
-        <div class="px-2 py-1 text-[10px] leading-snug">
-            <div>{{ t.receipt_no }} : {{ entry.reference_id|default('—') }}</div>
-            <div>{{ t.date }} : {{ entry.created_datetime }}</div>
-            <div>{{ t.received_from }} : {{ entry.customer_name|default('—') }}</div>
-            {% if entry.payment_method_name %}<div>{{ t.payment_method }} : {{ entry.payment_method_name }}</div>{% endif %}
-            {% if entry.received_by %}<div>{{ t.received_by }} : {{ entry.received_by }}</div>{% endif %}
-        </div>
-
-        <table class="w-full border-collapse text-[10px]">
-            <tbody>
-                <tr>
-                    <td class="border border-black px-1 py-1 text-left">{{ t.amount_paid }}</td>
-                    <td class="border border-black px-1 py-1 text-right">{{ currency }} {{ entry.amount|number_format(2) }}</td>
-                </tr>
-                <tr>
-                    <td class="border border-black px-1 py-1 text-left">{{ t.account_balance }}</td>
-                    <td class="border border-black px-1 py-1 text-right">{{ currency }} {{ balance|number_format(2) }}</td>
-                </tr>
-            </tbody>
-        </table>
-
-        <div class="border-x border-black px-2 py-1 text-[10px]">
-            {% if balance > 0 %}
-                {{ t.outstanding_amount_due }} : {{ currency }} {{ balance|number_format(2) }}
-            {% elseif balance < 0 %}
-                {{ t.deposit_credit_note }} : {{ currency }} ({{ (0 - balance)|number_format(2) }})
-            {% else %}
-                {{ t.account_settled }}
-            {% endif %}
-        </div>
-
-        {% if entry.note %}
-            <div class="border-x border-black px-2 py-1 text-[10px]">{{ t.note }} : {{ entry.note }}</div>
-        {% endif %}
-
-        {% if entry.deleted_at %}
-            <div class="border-x border-black px-2 py-1 text-center text-[10px]">** {{ t.reversed }} **</div>
-        {% endif %}
-
-        <div class="border border-black px-2 py-2 text-center text-[10px]">{{ t.thank_you_payment }}</div>
+    <div class="no-print mb-4 flex flex-wrap justify-center gap-2 px-4 pt-4">
+        <button type="button" onclick="window.print()" class="rounded-lg bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-700">{{ t.print }}</button>
+        <button type="button" onclick="shareReceipt()" class="rounded-lg bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-500">{{ t.share }}</button>
+        <button type="button" onclick="closeReceipt()" class="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">{{ t.close }}</button>
+        <form method="get" action="/debit/print_receipt" class="flex items-center">
+            <input type="hidden" name="id" value="{{ entry.id }}" />
+            <select name="lang" onchange="this.form.submit()" class="rounded-lg border border-gray-300 bg-white px-2 py-2 text-sm text-gray-700">
+                <option value="english"{{ locale == 'english' ? ' selected' : '' }}>English</option>
+                <option value="french"{{ locale == 'french' ? ' selected' : '' }}>Français</option>
+                <option value="arabic"{{ locale == 'arabic' ? ' selected' : '' }}>العربية</option>
+            </select>
+        </form>
     </div>
 
-    <div class="mt-2 border border-black px-1 py-2 text-center text-[10px]">{{ brand }}.ng | 08066620283</div>
-</div>
+    <div id="receipt" class="relative mx-auto w-full overflow-hidden rounded-2xl border border-gray-200 bg-white p-4 shadow-lg">
+        {# Architectural watermark — drafting lattice (no text, no imagery). #}
+        <div class="receipt-watermark" aria-hidden="true"></div>
 
-<script>
-    window.addEventListener('load', function () { window.print(); });
-</script>
+        <div class="receipt-body">
+            <div class="border-x border-t border-black">
+                <div class="border-b border-black px-2 py-2 text-center">
+                    {% if logo_url %}
+                        <img src="{{ logo_url }}" alt="Logo" style="height:38px;width:38px;object-fit:contain;margin:0 auto 4px;-webkit-print-color-adjust:exact;print-color-adjust:exact;" />
+                    {% endif %}
+                    <h2 class="text-[14px] font-black uppercase leading-tight">{{ site.site_name|default('') }}</h2>
+                </div>
+                <div class="px-2 py-1 text-[10px] leading-snug">
+                    {% if site.business_address %}<div class="text-center">{{ site.business_address }}</div>{% endif %}
+                    {% if site.business_phone %}<div class="text-center">{{ site.business_phone }}</div>{% endif %}
+                    <div class="mt-1 text-right">{{ t.receipt_no }} : {{ entry.reference_id }}</div>
+                    <div class="text-left">{{ t.date }} : {{ created_display }}</div>
+                    <div class="text-left">{{ t.received_from }} : {{ entry.customer_name|default('') }}</div>
+                    <div class="text-left">{{ t.received_by }} : {{ entry.received_by|default('') }}</div>
+                </div>
+            </div>
+
+            <div class="border-x border-black">
+                <div class="border-y-2 border-dashed border-black px-2 py-1 text-center text-[11px] font-black uppercase tracking-[0.25em]">{{ t.payment_receipt }}</div>
+            </div>
+
+            <table class="w-full border-collapse border border-black text-[10px]">
+                <tbody>
+                    <tr>
+                        <td class="px-1 py-1 text-left font-bold">{{ t.amount_paid }}</td>
+                        <td class="px-1 py-1 text-right text-[13px] font-black">{{ currency }} {{ entry.amount|number_format(2) }}</td>
+                    </tr>
+                    <tr>
+                        <td class="border-t border-black px-1 py-1 text-left">{{ t.payment_method }}</td>
+                        <td class="border-t border-black px-1 py-1 text-right font-bold">{{ payment_method_name is not empty ? payment_method_name : '—' }}</td>
+                    </tr>
+                    <tr>
+                        <td class="border-t border-black px-1 py-1 text-left font-bold">{{ t.account_balance }}</td>
+                        <td class="border-t border-black px-1 py-1 text-right font-bold">{{ currency }} {{ balance|number_format(2) }}</td>
+                    </tr>
+                    <tr>
+                        <td colspan="2" class="border-t border-black px-1 py-1 text-center">
+                            {% if balance > 0 %}{{ t.outstanding_amount_due }}{% elseif balance < 0 %}{{ t.deposit_credit_note }}{% else %}{{ t.account_settled }}{% endif %}
+                        </td>
+                    </tr>
+                    {% if entry.note %}
+                        <tr>
+                            <td class="border-t border-black px-1 py-1 text-left">{{ t.note }}</td>
+                            <td class="border-t border-black px-1 py-1 text-right">{{ entry.note }}</td>
+                        </tr>
+                    {% endif %}
+                    {% if entry.deleted_at %}
+                        <tr>
+                            <td colspan="2" class="border-t border-black px-1 py-1 text-center font-bold">** {{ t.reversed }} **</td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+
+            <div class="border-x border-b border-black px-1 py-1 text-center text-[10px]">{{ t.thank_you_payment }}</div>
+            <div class="border-x border-b border-black px-1 py-2 text-center text-[10px]"><img src="/assets/img/logo/favicon.svg" width="12" height="12" alt="{{ brand }}" style="display:inline-block;vertical-align:-1px;margin-right:3px;-webkit-print-color-adjust:exact;print-color-adjust:exact;" />{{ brand }}.ng | 08066620283</div>
+        </div>
+    </div>
+
+    <script>
+        function shareReceipt() {
+            var el = document.getElementById('receipt');
+            html2canvas(el, { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false }).then(function (canvas) {
+                canvas.toBlob(function (blob) {
+                    var ref = '{{ entry.reference_id|e('js') }}';
+                    var file = new File([blob], 'receipt-' + ref + '.png', { type: 'image/png' });
+                    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                        navigator.share({
+                            files: [file],
+                            title: 'Payment Receipt',
+                            text: 'Receipt ' + ref
+                        }).catch(function () {
+                            downloadReceipt(blob, ref);
+                        });
+                    } else {
+                        downloadReceipt(blob, ref);
+                    }
+                }, 'image/png');
+            });
+        }
+
+        function downloadReceipt(blob, ref) {
+            var url = URL.createObjectURL(blob);
+            var a = document.createElement('a');
+            a.href = url;
+            a.download = 'receipt-' + ref + '.png';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        function closeReceipt() {
+            if (window.history.length > 1) {
+                window.history.back();
+            } else {
+                window.location.href = '/dashboard';
+            }
+        }
+    </script>
 </body>
 </html>

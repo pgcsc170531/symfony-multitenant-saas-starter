@@ -20,7 +20,7 @@ test.describe('F0.3 In-app manual and help', () => {
         await login(page);
         await goto(page, '/help');
 
-        await page.locator('aside').getByRole('link', { name: 'Customers', exact: true }).click();
+        await page.getByRole('main').locator('aside').getByRole('link', { name: 'Customers', exact: true }).click();
 
         await expect(page).toHaveURL(/\/help\/customers/);
         await expect(page.locator('#help-article h1')).toContainText('Customers');

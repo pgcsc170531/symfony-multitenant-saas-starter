@@ -23,6 +23,7 @@
                 rows: [],
                 categories: [],
                 summary: { today: 0, month: 0, total: 0 },
+                summaryTab: 'today',
                 number: '',
                 category: '-',
                 outlet: cfg.isOwner ? '-' : String(cfg.ownOutlet || ''),
@@ -63,7 +64,7 @@
                     });
 
                     try {
-                        const data = await window.App.request('/expenses/view_json?' + params.toString());
+                        const data = await window.App.request('/api/expenses/search?' + params.toString());
 
                         this.summary = data.summary || this.summary;
                         this.categories = data.categories || [];
@@ -77,6 +78,19 @@
 
                 search() {
                     this.load();
+                },
+
+                // The workbook follows the same filters as the table.
+                exportUrl() {
+                    const params = new URLSearchParams({
+                        expenses_numb: this.number,
+                        search_category: this.category || '-',
+                        outlet: this.outlet || '-',
+                        start_date: this.start,
+                        end_date: this.end
+                    });
+
+                    return '/api/expenses/export?' + params.toString();
                 },
 
                 // A card is a filter, and clicking the same one clears it.

@@ -59,14 +59,20 @@ test.describe('F1.5 Business profile', () => {
         expect(await accent(page)).toBe('15 118 110');   // #0F766E
 
         await page.locator('#primary_color').fill(PROBE_COLOUR);
-        await page.locator('button[type="submit"]').first().click();
+        await Promise.all([
+            page.waitForNavigation({ waitUntil: 'domcontentloaded' }),
+            page.locator('button[type="submit"]').first().click(),
+        ]);
 
         await expect(page).toHaveURL(/\/setting\/business_profile/);
         await expect.poll(() => accent(page)).toBe('124 58 237');   // #7C3AED
 
         // Put it back so the demo shop keeps its own colour.
         await page.locator('#primary_color').fill(DEFAULT_COLOUR);
-        await page.locator('button[type="submit"]').first().click();
+        await Promise.all([
+            page.waitForNavigation({ waitUntil: 'domcontentloaded' }),
+            page.locator('button[type="submit"]').first().click(),
+        ]);
         await expect.poll(() => accent(page)).toBe('15 118 110');
     });
 

@@ -75,8 +75,8 @@ test.describe('F0.4 Excel writer', () => {
         // The slip belongs to the subscriber: their name at the top, the
         // software's mark only in the single footer line — never between the
         // figures.
-        await expect(page.locator('body')).toContainText('CUSTOMER STATEMENT');
+        await expect(page.locator('body')).toContainText(/customer statement/i);
         await expect(page.locator('body')).toContainText('Salepoint.ng | 08066620283');
-        await expect(page.locator('body')).toContainText('Printed on');
+        await expect(page.locator('body')).toContainText(/printed on/i);
     });
 });

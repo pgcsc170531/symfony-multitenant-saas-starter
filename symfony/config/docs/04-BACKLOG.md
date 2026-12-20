@@ -4,7 +4,7 @@
 before `application/` and `system/` can be deleted. It supersedes the "not started" rows in
 `00-PLAN.md` §10; the phase names there still describe the gates.
 
-**State:** 38 features. **Wave 1 is complete, and F2.1–F2.3 and F3.1–F3.4 are built** — F0.1, F0.2, F0.3, F0.4, F1.1–F1.6, F2.1, F2.2, F2.3, F3.1, F3.2, F3.3 and F3.4 are built (2026-12-13); the other 21 are scaffolded. A scaffold is
+**State:** 38 features. **Waves 0–3 are complete; F4.1 (part), F4.4, F5.1–F5.7 are built** — F0.1–F0.4, F1.1–F1.6, F2.1–F2.3 and F3.1–F3.4 (2026-12-13); F4.1 receipts/A4/payment fields, F4.4, F5.1, F5.3–F5.5 (2026-12-17); F5.2, F5.6, F5.7 and F3.5 (2026-12-20). Remaining: the rest of F4.1 (deposit), F4.2, F4.3, waves 6–8. A scaffold is
 **not** a port: the controller and repository stubs register **no routes**, so the legacy app still
 owns every remaining URL and `config/parity.yml` stays truthful.
 
@@ -182,18 +182,18 @@ Update the **State** column as each feature moves. States: `scaffold` → `build
 | 3 | F3.2 sales reports | built 2026-12-13 |
 | 3 | F3.3 inventory reports | built 2026-12-13 |
 | 3 | F3.4 multi-branch | built 2026-12-13 |
-| 3 | F3.5 daily report PDF | scaffold |
-| 4 | F4.1 POS deposit/A4 | scaffold |
+| 3 | F3.5 daily report PDF | built 2026-12-20 |
+| 4 | F4.1 POS deposit/A4 | building 2026-12-17 (receipt, A4, payment fields done; /pos/deposit pending) |
 | 4 | F4.2 POS edit sale | scaffold |
 | 4 | F4.3 POS offline | scaffold |
-| 4 | F4.4 product printing/photos | scaffold |
-| 5 | F5.1 gift cards | scaffold |
-| 5 | F5.2 POS extras | scaffold |
-| 5 | F5.3 notifications | scaffold |
-| 5 | F5.4 expense orders | scaffold |
-| 5 | F5.5 restaurant | scaffold |
-| 5 | F5.6 expenses close-out | scaffold |
-| 5 | F5.7 sales close-out | scaffold |
+| 4 | F4.4 product printing/photos | built 2026-12-17 |
+| 5 | F5.1 gift cards | built 2026-12-17 |
+| 5 | F5.2 POS extras | built 2026-12-20 |
+| 5 | F5.3 notifications | built 2026-12-17 |
+| 5 | F5.4 expense orders | built 2026-12-17 |
+| 5 | F5.5 restaurant | built 2026-12-17 |
+| 5 | F5.6 expenses close-out | built 2026-12-20 |
+| 5 | F5.7 sales close-out | built 2026-12-20 |
 | 6 | F6.1 storefront | scaffold |
 | 6 | F6.2 store admin | scaffold |
 | 7 | F7.1 landlord auth | scaffold |

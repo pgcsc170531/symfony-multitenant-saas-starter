@@ -76,7 +76,8 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.5 20.25a7.5 7.5 0 0 1 15 0" />
                             </svg>
                             <input type="text" x-model="customerQ" @focus="openCustomers()" @click="openCustomers()"
-                                   @input="searchCustomers()" @keydown.escape="customerOpen = false" autocomplete="off"
+                                   @input="typeCustomer()" @keydown.escape="closeCustomers()" @blur="closeCustomers()"
+                                   autocomplete="off"
                                    placeholder="{{ t.customers }}" aria-label="{{ t.customers }}"
                                    class="h-11 w-full rounded-lg border border-gray-300 bg-white ps-9 pe-9 text-sm text-gray-800 shadow-sm transition placeholder:text-gray-400 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
                             <button type="button" x-show="customerQ" x-cloak @click="clearCustomer()"
@@ -326,6 +327,21 @@
                 <p x-show="isWalkIn" x-cloak class="mt-1 text-xs leading-relaxed text-gray-500">{{ t.walk_in_no_debit }}</p>
             </div>
 
+            {# Debit is credit, not a tender: no amount field, just what will remain owed,
+               plus the optional "take a deposit first" round trip through Receive Payment. #}
+            <div x-show="String(paidBy) === '6'" x-cloak class="mb-3 space-y-2">
+                <div class="flex justify-between rounded-lg bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900">
+                    <span>{{ t.on_credit }} :</span>
+                    <span data-testid="pos-pay-on-credit" x-text="money(creditAmount())"></span>
+                </div>
+                <button type="button" x-show="!isWalkIn && depositAvailable <= 0" @click="takeDepositFirst()" :disabled="saving"
+                        data-testid="pos-take-deposit-first"
+                        class="min-h-[44px] w-full rounded-lg border border-accent px-4 text-sm font-semibold text-accent hover:bg-accent-soft disabled:opacity-50">
+                    {{ t.take_deposit_first }}
+                </button>
+                <p x-show="!isWalkIn && depositAvailable > 0" class="text-xs leading-relaxed text-gray-600">{{ t.deposit_auto_applied }}</p>
+            </div>
+
             <div x-show="String(paidBy) === '5'" class="mb-3">
                 <label class="mb-1 block text-xs font-semibold uppercase tracking-wide text-gray-500" for="pf-cheque">{{ t.cheque_number }} :</label>
                 <input id="pf-cheque" type="text" x-model="cheque"
@@ -344,7 +360,7 @@
                        class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none">
             </div>
 
-            <div class="mb-3">
+            <div class="mb-3" x-show="String(paidBy) !== '6'">
                 <label class="mb-1 block text-xs font-semibold uppercase tracking-wide text-gray-500" for="pf-amount">{{ t.amount }} :</label>
                 <input id="pf-amount" type="number" step="0.01" min="0" inputmode="decimal"
                        data-testid="pos-pay-amount"
@@ -379,8 +395,9 @@
                 <button type="button" @click="payOpen = false"
                         class="min-h-[48px] rounded-lg border border-gray-300 px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50">{{ t.cancel }}</button>
                 <button type="submit" x-show="canSubmit()" :disabled="saving"
+                        data-testid="pos-pay-submit"
                         class="min-h-[48px] rounded-lg bg-accent px-5 text-sm font-bold text-white hover:bg-accent-dark disabled:opacity-50"
-                        x-text="saving ? '{{ t.loading }}' : '{{ t.submit }}'"></button>
+                        x-text="saving ? '{{ t.loading }}' : (String(paidBy) === '6' ? '{{ t.complete_credit_sale }}' : '{{ t.submit }}')"></button>
             </div>
         </form>
     </div>

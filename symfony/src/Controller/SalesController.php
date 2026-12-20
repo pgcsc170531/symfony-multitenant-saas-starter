@@ -2,6 +2,7 @@
 
 namespace App\Controller;
 
+use App\Export\ExcelWriter;
 use App\Http\AppPayload;
 use App\Http\Csrf;
 use App\Http\Json;
@@ -35,10 +36,10 @@ use Symfony\Component\Routing\Attribute\Route;
 final class SalesController extends AbstractController
 {
     private const STRINGS = [
-        'today_sales', 'all_outlets', 'orders', 'collected_today', 'total_amount',
+        'today_sales', 'all_outlets', 'orders', 'collected_today', 'total_amount', 'total_sales',
         'discount', 'cash', 'pos_amount', 'transfer_bank', 'deposit_used',
         'debit_unpaid', 'total_return', 'repayments_received', 'total_margin',
-        'gross_margin', 'sales_vs_money_note', 'search_sales', 'search', 'reset',
+        'gross_margin', 'search_sales', 'search', 'reset',
         'export_to_excel', 'loading', 'date', 'sale_id', 'type', 'outlets',
         'customer', 'items', 'sub_total', 'tax', 'grand_total', 'action',
         'no_match_found', 'print', 'receipt', 'edit', 'delete', 'sale', 'return',
@@ -60,6 +61,7 @@ final class SalesController extends AbstractController
         private readonly Translator $translator,
         private readonly TenantContext $tenant,
         private readonly HoldRepository $holds,
+        private readonly ExcelWriter $excel,
     ) {
     }
 
@@ -195,6 +197,123 @@ final class SalesController extends AbstractController
             'rows' => $this->sales->todayRows($start, $end, $outletId, $search, $user->id, $ownOnly, $marginVisible, $dateFormat),
             'totals' => $this->sales->dayTotals($start, $end, $outletId, $user->id, $ownOnly, $marginVisible),
         ]);
+    }
+
+    /**
+     * F5.7 — today's sales workbook, port of `Sales::exportSales()`.
+     *
+     * Same period, same filters and same role rules as the screen: a cashier
+     * sees what they rang up, everyone else sees the shop (or the outlet they
+     * picked), and the search box narrows both. The rows are therefore the
+     * sheet, and the bold line sums exactly what was exported.
+     */
+    #[Route('/api/sales/export', name: 'api_sales_export', methods: ['GET'])]
+    public function export(Request $request): Response
+    {
+        $user = $this->requireUser($request);
+
+        if ($user instanceof Response) {
+            return Json::fail($this->translator->t('err_session', 'english'), [], Json::UNAUTHENTICATED);
+        }
+
+        if (!$this->can($user)) {
+            return Json::fail('You do not have permission to do that.', [], Json::FORBIDDEN);
+        }
+
+        $outletId = (int) $request->query->get('outlet_id', '0');
+        $search = trim((string) $request->query->get('search', ''));
+        $start = date('Y-m-d 00:00:00');
+        $end = date('Y-m-d 23:59:59');
+        $dateFormat = (string) $this->setting->get('datetime_format', 'Y-m-d');
+        $marginVisible = $this->permissions->can($user, 'sales.gross_margin');
+        $ownOnly = (int) $user->role >= 3;
+
+        $records = $this->sales->todayRows($start, $end, $outletId, $search, $user->id, $ownOnly, $marginVisible, $dateFormat);
+
+        $t = fn (string $key): string => $this->translator->t($key, $user->locale);
+        $rows = [];
+        $subTotal = 0.0;
+        $taxTotal = 0.0;
+        $grandTotal = 0.0;
+
+        foreach ($records as $row) {
+            $subTotal += (float) $row['subtotal'];
+            $taxTotal += (float) $row['tax'];
+            $grandTotal += (float) $row['grandtotal'];
+            $rows[] = [
+                (string) $row['datetime'],
+                (int) $row['id'],
+                (string) $row['type_code'] === '2' ? $t('return') : $t('sale'),
+                (string) $row['outlet_name'],
+                (string) $row['customer_name'],
+                (int) $row['total_items'],
+                (float) $row['subtotal'],
+                (float) $row['tax'],
+                (float) $row['grandtotal'],
+            ];
+        }
+
+        $options = [
+            'title' => trim((string) ($this->setting->row()['site_name'] ?? '')),
+            'sheet' => $t('sales_report'),
+            'subtitle' => $t('export') . ' ' . date('Y-m-d H:i'),
+            'money' => [6, 7, 8],
+            'quantity' => [5],
+            'widths' => [22, 10, 12, 22, 26, 12, 14, 12, 16],
+        ];
+
+        if ($rows !== []) {
+            $options['total'] = [
+                $t('total'), null, null, null, null, null,
+                round($subTotal, 2), round($taxTotal, 2), round($grandTotal, 2),
+            ];
+        }
+
+        return $this->excel->download(
+            'sales-report-' . date('Y-m-d') . '.xlsx',
+            [$t('date'), $t('sale_id'), $t('type'), $t('outlet'), $t('customer'),
+                $t('total_items'), $t('sub_total'), $t('tax'), $t('grand_total')],
+            $rows,
+            $options
+        );
+    }
+
+    /**
+     * F5.7 — discard a held bill, port of `Sales::deleteSuspended()`.
+     *
+     * A held bill never touched stock (HoldRepository freezes only the cart),
+     * so closing it must leave every shelf count exactly as it was. The rows
+     * stay behind with `status = 1` so a reference can never be re-used.
+     */
+    #[Route('/api/sales/{id}/suspended', name: 'api_sales_delete_suspended', methods: ['DELETE'], requirements: ['id' => '\\d+'])]
+    public function deleteSuspended(Request $request, int $id): Response
+    {
+        $user = $this->requireUser($request);
+
+        if ($user instanceof Response) {
+            return Json::fail('Your session has ended. Sign in again to continue.', [], Json::UNAUTHENTICATED);
+        }
+
+        if (!$this->permissions->can($user, 'sales.opened_bill')) {
+            return Json::fail('You do not have permission to do that.', [], Json::FORBIDDEN);
+        }
+
+        if ($this->tenant->isReadOnly()) {
+            return Json::fail('This shop is read-only right now, so nothing can be saved.', [], Json::FORBIDDEN);
+        }
+
+        $this->csrf->assert($request);
+
+        if (!$this->holds->discard($id, $user->id)) {
+            return Json::fail('That bill is no longer open.', [], Json::NOT_FOUND);
+        }
+
+        return Json::ok(
+            ['id' => $id],
+            'Successfully Deleted Opened Bill.',
+            [],
+            '/sales/opened_bill'
+        );
     }
 
     /**

@@ -198,6 +198,63 @@ final class CustomerRepository
     }
 
     /**
+     * Every customer who is not settled, with their name — the debtors list and
+     * the depositors list are both cut from this, so a list can never disagree
+     * with the total printed under it.
+     *
+     * Positive balance = the customer owes the shop; negative = the shop holds
+     * their money (a deposit).
+     *
+     * @return array<int,array{id:int, fullname:string, mobile:string, balance:float}>
+     */
+    public function balances(): array
+    {
+        $totals = $this->totals();
+
+        if ($totals === []) {
+            return [];
+        }
+
+        /*
+         * Walk the TOTALS, not the customers table: a carried balance can outlive
+         * its customer row (the legacy data has such rows). Such an account still
+         * owes the money and must appear — without its name — or the list would not
+         * add up to the figure printed under it.
+         */
+        $names = [];
+
+        try {
+            foreach ($this->db()->fetchAllAssociative('SELECT id, fullname, mobile FROM customers') as $row) {
+                $names[(int) $row['id']] = [
+                    'fullname' => (string) $row['fullname'],
+                    'mobile' => (string) ($row['mobile'] ?? ''),
+                ];
+            }
+        } catch (\Throwable) {
+            // names stay empty: the balances are still right
+        }
+
+        $out = [];
+
+        foreach ($totals as $id => $parts) {
+            $balance = (float) ($parts['balance'] ?? 0);
+
+            if (CustomerBalance::isSettled($balance)) {
+                continue;
+            }
+
+            $out[] = [
+                'id' => (int) $id,
+                'fullname' => $names[(int) $id]['fullname'] ?? '',
+                'mobile' => $names[(int) $id]['mobile'] ?? '',
+                'balance' => $balance,
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
      * One page of customers.
      *
      * The POS walk-in account sorts FIRST even while paging, because it is a real

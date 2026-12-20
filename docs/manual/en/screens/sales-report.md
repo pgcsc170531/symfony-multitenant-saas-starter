@@ -39,7 +39,7 @@ nothing arrived.
 ## What is NOT in this report
 
 Customer **repayments** against old balances. They are money in, but they are not
-sales, so they live on [Repayment List](help/repayment-list). The footnote under the
+sales, so they live on [Receive Payment List](help/repayment-list). The footnote under the
 mix says so on screen.
 
 ## Filters
@@ -71,7 +71,7 @@ that is what the customer owes, not a missing payment row.
 
 ## Related
 
-- [Repayment List](help/repayment-list)
+- [Receive Payment List](help/repayment-list)
 - [Sold By Products](help/sold-by-products)
 - [Retail Sales](help/retail-sales)
 - [Reports](help/reports)

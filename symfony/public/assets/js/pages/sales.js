@@ -14,6 +14,40 @@
     const A = window.APP || {};
 
     document.addEventListener('alpine:init', function () {
+        /* ------------------------------------------------------- opened bills */
+
+        Alpine.data('openedBills', function (config) {
+            const cfg = config || {};
+
+            return {
+                discarded: [],
+
+                async discard(id) {
+                    if (!window.confirm(cfg.confirm_delete || 'Delete this opened bill?')) { return; }
+
+                    try {
+                        const res = await window.App.requestEnvelope('/api/sales/' + id + '/suspended', {
+                            method: 'DELETE',
+                            headers: { 'X-CSRF-Token': A.csrf || '' }
+                        });
+
+                        this.discarded.push(id);
+                        this.toast(res.message || 'Deleted.', 'ok');
+                    } catch (e) {
+                        this.toast(e.message, 'error');
+                    }
+                },
+
+                toast(message, kind) {
+                    const root = document.querySelector('[x-data^="shell"]');
+
+                    if (root && window.Alpine) {
+                        try { Alpine.$data(root).toast(message, kind || 'ok'); } catch (e) { /* no shell */ }
+                    }
+                }
+            };
+        });
+
         Alpine.data('todaySales', function (config) {
             const cfg = config || {};
 
@@ -44,10 +78,48 @@
                     });
                 },
 
+                // The workbook follows the same filters as the table.
+                exportUrl() {
+                    const params = new URLSearchParams();
+
+                    if (this.selected) { params.set('outlet_id', this.selected); }
+                    if (this.search.trim()) { params.set('search', this.search.trim()); }
+
+                    const q = params.toString();
+
+                    return '/api/sales/export' + (q ? '?' + q : '');
+                },
+
                 totalOrders() {
                     return this.outlets.reduce(function (sum, outlet) {
                         return sum + (outlet.count || 0);
                     }, 0);
+                },
+
+                // The outlet tab under the strip: null means "All Outlets".
+                activeOutlet() {
+                    if (!this.selected) { return null; }
+                    return this.outlets.find(function (outlet) { return outlet.id === this.selected; }, this) || null;
+                },
+
+                activeTotal() {
+                    const outlet = this.activeOutlet();
+                    return outlet ? Number(outlet.total || 0) : Number(this.grand_total_all || 0);
+                },
+
+                activeMargin() {
+                    const outlet = this.activeOutlet();
+                    return outlet ? Number(outlet.margin || 0) : Number(this.grand_margin || 0);
+                },
+
+                activeMarginPercent() {
+                    const outlet = this.activeOutlet();
+                    return outlet ? outlet.margin_percent : this.grand_margin_percent;
+                },
+
+                activeOrders() {
+                    const outlet = this.activeOutlet();
+                    return outlet ? Number(outlet.count || 0) : this.totalOrders();
                 },
 
                 async load() {

@@ -53,6 +53,10 @@ figures are right; they describe different things.
 Date range (with presets: today, last 7 days, this month…), outlet, sales person
 and payment method. The last set you used is remembered in this browser.
 
+**Export To Excel** downloads today's sales with the outlet and search filters
+currently on screen, with a total line. It only ever contains the outlet the
+export is for.
+
 ## Editing a sale
 
 Editing goes back into the POS with that cart loaded. Change the items, then save.

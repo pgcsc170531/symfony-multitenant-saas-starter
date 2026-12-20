@@ -53,9 +53,11 @@ test.describe('F2.2 Customer statement', () => {
 
         // The screen prints it too, unchanged.
         await goto(page, '/customers/customer_history?cust_id=' + customer.id);
-        await expect(page.getByTestId('statement-balance')).toContainText(
-            Math.abs(statement.balance).toFixed(2)
-        );
+        const shown = Math.abs(statement.balance).toLocaleString('en-GB', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+        });
+        await expect(page.getByTestId('statement-balance')).toContainText(shown);
     });
 
     test('history pages with the same page size as legacy', async ({ page }) => {

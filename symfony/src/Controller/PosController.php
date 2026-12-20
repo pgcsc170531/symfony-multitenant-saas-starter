@@ -70,6 +70,8 @@ final class PosController extends AbstractController
         'grand_total', 'sale_id', 'mobile', 'description', 'walk_in_customer_name',
         'pos_amount', 'transfer_amount', 'available_deposit', 'use_deposit',
         'gift_card_number', 'walk_in_no_debit', 'edit', 'pos_card_not_valid',
+        // Debit sales: on-credit figure and the deposit-first round trip.
+        'on_credit', 'complete_credit_sale', 'take_deposit_first', 'deposit_auto_applied',
     ];
 
     public function __construct(
@@ -507,25 +509,57 @@ final class PosController extends AbstractController
 
         $user = $this->locale->apply($user, $request);
         $token = $this->csrf->token($request);
+        $dateFormat = (string) $this->setting->get('datetime_format', 'd-m-Y') ?: 'd-m-Y';
 
-        $data = $this->payload->shell(
-            $user,
-            $this->translator->t('order_bill', $user->locale) . ' #' . $id,
-            'pos',
-            self::STRINGS
-        );
+        // Same lookups as print_hold.php: the outlet header/footer, the live
+        // customer (falling back to the name frozen on the hold), the person who
+        // held the bill, and the legacy product_cat map read with the product code.
+        $outlet = $this->pos->outlet((int) ($bill['outlet_id'] ?? 0)) ?? [];
+        $customer = $this->holds->customer((int) ($bill['customer_id'] ?? 0));
+        $categoryMap = $this->holds->categoryNames();
+
+        $items = $this->holds->items($id);
+        $totalItemAmt = 0.0;
+        $totalItemQty = 0.0;
+        foreach ($items as &$item) {
+            $item['qty_display'] = self::qtyToFraction((float) $item['qty']);
+            $item['line_total'] = (float) $item['qty'] * (float) $item['price'];
+            $item['category_name'] = $categoryMap[(string) $item['code']] ?? '';
+            $totalItemAmt += $item['line_total'];
+            $totalItemQty += (float) $item['qty'];
+        }
+        unset($item);
+
+        $grandTotal = (float) ($bill['grandtotal'] ?? 0);
+        $title = ($this->translator->t('bill_number', $user->locale) ?: 'Bill No') . ' : ' . (string) ($bill['ref_number'] ?? '');
+
+        $data = $this->payload->shell($user, $title, 'pos', self::STRINGS);
         $data += [
             'bill' => $bill,
-            'items' => $this->holds->items($id),
-            'currency' => $this->setting->currencySymbol(),
-            'shop' => [
-                'name' => (string) $this->setting->get('site_name', ''),
-                'logo' => (string) $this->setting->get('site_logo', ''),
+            'items' => $items,
+            'outlet' => [
+                'name' => (string) ($outlet['name'] ?? ''),
+                'address' => (string) ($outlet['address'] ?? ''),
+                'contact_number' => (string) ($outlet['contact_number'] ?? ''),
+                'receipt_footer' => (string) ($outlet['receipt_footer'] ?? ''),
             ],
+            'customer_name' => (string) ($customer['fullname'] ?? $bill['fullname'] ?? ''),
+            'customer_mobile' => (string) ($customer['mobile'] ?? $bill['mobile'] ?? ''),
+            'staff_name' => $this->sales->userName((int) ($bill['created_user_id'] ?? 0)),
+            'ordered_dtm' => date($dateFormat . ' H:i A', (int) strtotime((string) $bill['created_datetime'])),
+            'logo_url' => $this->logo->url((string) $this->setting->get('site_logo', '')),
+            'total_item_qty_display' => self::qtyToFraction($totalItemQty),
+            'total_item_amt' => $totalItemAmt,
+            'discount_total' => (float) ($bill['discount_total'] ?? 0),
+            'sub_total' => (float) ($bill['subtotal'] ?? 0),
+            'tax_amt' => (float) ($bill['tax'] ?? 0),
+            'grand_total' => $grandTotal,
+            'total_paid_amt' => 0.0,
+            'return_change' => 0.0,
+            'unpaid_amt' => 0.0 - $grandTotal,
             'pageJs' => '',
             'csrf' => $token,
         ];
-        $data['app_json'] = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
         return $this->render('pos/hold_slip.html.twig', $data);
     }

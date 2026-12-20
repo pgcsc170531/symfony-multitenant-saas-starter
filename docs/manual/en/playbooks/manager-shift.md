@@ -64,4 +64,4 @@ logged.
 - [Sales Report](help/sales-report)
 - [Daily Report](help/daily-report)
 - [Stock Take](help/stock-take)
-- [Repayment List](help/repayment-list)
+- [Receive Payment List](help/repayment-list)

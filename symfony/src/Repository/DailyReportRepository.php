@@ -186,11 +186,48 @@ final class DailyReportRepository
             [...$window, ...$outletBind]
         );
 
-        // 8) Total outstanding — the same one rule the dashboard uses.
+        // 8) Total outstanding — the same one rule the dashboard uses. It is the
+        // NET of every customer's balance, and it also splits in two: what
+        // customers owe the shop (debtors) and what the shop holds for them
+        // (deposits). A balance sheet never nets one customer's deposit against
+        // another customer's debt, so each side is snapshotted on its own.
         $outstanding = 0.0;
+        $owedByCustomers = 0.0;
+        $customerDeposits = 0.0;
+
         foreach ($this->customers->totals() as $parts) {
-            $outstanding += CustomerBalance::balance($parts);
+            $balance = CustomerBalance::balance($parts);
+
+            $outstanding += $balance;
+
+            if ($balance > 0) {
+                $owedByCustomers += $balance;
+            } else {
+                $customerDeposits += abs($balance);
+            }
         }
+
+        // Who makes up those two figures, biggest first — the paper names them.
+        $outstandingItems = [];
+        $depositItems = [];
+
+        foreach ($this->customers->balances() as $row) {
+            $entry = [
+                'id' => $row['id'],
+                'name' => $row['fullname'],
+                'mobile' => $row['mobile'],
+                'balance' => round(abs((float) $row['balance']), 2),
+            ];
+
+            if ((float) $row['balance'] > 0) {
+                $outstandingItems[] = $entry;
+            } else {
+                $depositItems[] = $entry;
+            }
+        }
+
+        usort($outstandingItems, static fn (array $a, array $b): int => $b['balance'] <=> $a['balance']);
+        usort($depositItems, static fn (array $a, array $b): int => $b['balance'] <=> $a['balance']);
 
         // 9) Items sold, by product.
         $salesItems = $all(
@@ -323,6 +360,18 @@ final class DailyReportRepository
         // Additive columns: write only what this install actually has.
         if ($this->hasColumn('daily_reports', 'pos_total')) {
             $data['pos_total'] = $pos;
+        }
+
+        // The receivables / customer-deposit split (db_upgrade_051).
+        if ($this->hasColumn('daily_reports', 'owed_by_customers')) {
+            $data['owed_by_customers'] = round($owedByCustomers, 2);
+            $data['customer_deposits'] = round($customerDeposits, 2);
+        }
+
+        // The customer lists behind those two figures (db_upgrade_052).
+        if ($this->hasColumn('daily_reports', 'outstanding_items')) {
+            $data['outstanding_items'] = json_encode($outstandingItems, JSON_UNESCAPED_UNICODE);
+            $data['deposit_items'] = json_encode($depositItems, JSON_UNESCAPED_UNICODE);
         }
 
         // 18b) The per-product ledger the slip's opening/sold/closing block prints.
@@ -657,7 +706,7 @@ final class DailyReportRepository
         foreach ([
             'sales_items', 'stock_in_items', 'expense_items', 'repayment_items',
             'payment_methods', 'return_items', 'po_created_items', 'top_customers',
-            'cashier_data', 'item_ledger',
+            'cashier_data', 'item_ledger', 'outstanding_items', 'deposit_items',
         ] as $key) {
             if (!\array_key_exists($key, $row)) {
                 continue;

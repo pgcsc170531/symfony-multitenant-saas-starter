@@ -2,6 +2,7 @@
 
 namespace App\Controller;
 
+use App\Export\ExcelWriter;
 use App\Http\AppPayload;
 use App\Http\Csrf;
 use App\Http\Json;
@@ -45,7 +46,8 @@ final class ExpensesController extends AbstractController
         'expenses_kind', 'expenses_kind_hint', 'expenses_kind_running',
         'expenses_kind_overhead', 'active', 'inactive', 'this_month',
         'start_date', 'end_date', 'get_report', 'all', 'view',
-        'status', 'update', 'cancel', 'name', 'add',
+        'status', 'update', 'cancel', 'name', 'add', 'export_to_excel',
+        'today',
     ];
 
     public function __construct(
@@ -59,6 +61,7 @@ final class ExpensesController extends AbstractController
         private readonly LocaleOverride $locale,
         private readonly Translator $translator,
         private readonly TenantContext $tenant,
+        private readonly ExcelWriter $excel,
         private readonly string $assetDir,
     ) {
     }
@@ -328,6 +331,110 @@ final class ExpensesController extends AbstractController
             $this->day((string) $request->query->get('end_date', '')) ?? '',
             (string) $this->setting->get('datetime_format', 'Y-m-d')
         ));
+    }
+
+    /**
+     * F5.6 — the legacy `searchExpenses` screen. It reads the same filters as
+     * the list (number, category, outlet, date range) and pins a cashier to
+     * their own outlet; the rows, the figures and the cards come from one
+     * `screen()` call so they cannot disagree.
+     */
+    #[Route('/api/expenses/search', name: 'api_expenses_search', methods: ['GET'])]
+    public function jsonSearch(Request $request): Response
+    {
+        $user = $this->requireUser($request);
+
+        if ($user instanceof Response) {
+            return Json::fail('Your session has ended. Sign in again to continue.', [], Json::UNAUTHENTICATED);
+        }
+
+        if (!$this->permissions->can($user, 'expenses.view')) {
+            return Json::fail('You do not have permission to do that.', [], Json::FORBIDDEN);
+        }
+
+        return Json::ok($this->expenses->screen(
+            (int) $user->role,
+            (int) $user->outlet,
+            trim((string) $request->query->get('expenses_numb', '')),
+            (string) $request->query->get('search_category', ''),
+            (string) $request->query->get('outlet', ''),
+            $this->day((string) $request->query->get('start_date', '')) ?? '',
+            $this->day((string) $request->query->get('end_date', '')) ?? '',
+            (string) $this->setting->get('datetime_format', 'Y-m-d')
+        ));
+    }
+
+    /**
+     * F5.6 — one workbook for both legacy exports (`exportExpenses` and
+     * `exportSearchExpenses`): the filters decide the rows, so the sheet is
+     * whatever the screen shows. An empty range exports the column titles only.
+     */
+    #[Route('/api/expenses/export', name: 'api_expenses_export', methods: ['GET'])]
+    public function export(Request $request): Response
+    {
+        $user = $this->requireUser($request);
+
+        if ($user instanceof Response) {
+            return Json::fail($this->translator->t('err_session', 'english'), [], Json::UNAUTHENTICATED);
+        }
+
+        if (!$this->permissions->can($user, 'expenses.view')) {
+            return Json::fail('You do not have permission to do that.', [], Json::FORBIDDEN);
+        }
+
+        $from = $this->day((string) $request->query->get('start_date', '')) ?? '';
+        $to = $this->day((string) $request->query->get('end_date', '')) ?? '';
+
+        $report = $this->expenses->screen(
+            (int) $user->role,
+            (int) $user->outlet,
+            trim((string) $request->query->get('expenses_numb', '')),
+            (string) $request->query->get('search_category', ''),
+            (string) $request->query->get('outlet', ''),
+            $from,
+            $to,
+            (string) $this->setting->get('datetime_format', 'Y-m-d')
+        );
+
+        $t = fn (string $key): string => $this->translator->t($key, $user->locale);
+        $total = 0.0;
+        $rows = [];
+
+        foreach ($report['rows'] as $row) {
+            $amount = (float) $row['amount'];
+            $total += $amount;
+            $rows[] = [
+                (string) $row['number'],
+                (string) $row['category'],
+                (string) $row['outlet'],
+                (string) $row['date'],
+                (string) $row['reason'],
+                $amount,
+            ];
+        }
+
+        $options = [
+            'title' => trim((string) ($this->setting->row()['site_name'] ?? '')),
+            'sheet' => $t('expenses_report'),
+            'subtitle' => $t('export') . ' ' . date('Y-m-d H:i')
+                . ($from !== '' && $to !== '' ? ' · ' . $from . ' → ' . $to : ''),
+            'money' => [5],
+            'widths' => [24, 24, 22, 16, 38, 14],
+        ];
+
+        if ($rows !== []) {
+            $options['total'] = [$t('total'), null, null, null, null, round($total, 2)];
+        }
+
+        $period = $from !== '' && $to !== '' ? $from . '_' . $to : date('Y-m-d');
+
+        return $this->excel->download(
+            'expenses-report-' . $period . '.xlsx',
+            [$t('expenses_number'), $t('expenses_category'), $t('outlet'), $t('date'),
+                $t('reason'), $t('amount')],
+            $rows,
+            $options
+        );
     }
 
     #[Route('/api/expenses', name: 'api_expenses_create', methods: ['POST'])]

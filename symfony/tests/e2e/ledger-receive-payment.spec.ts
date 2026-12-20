@@ -10,11 +10,22 @@ import { goto, login } from './helpers';
  * (the first one the API returns), never from an assumption about seeding.
  */
 async function csrf(page: Page): Promise<string> {
-    return page.evaluate(() => {
+    // Print windows carry no APP payload, but the double-submit cookie survives
+    // navigation, so fall back to `sp_csrf` when the page has no token.
+    const fromPage = await page.evaluate(() => {
         const app = (window as unknown as { APP?: { csrf?: string } }).APP;
+        const meta = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
 
-        return (app && app.csrf) || '';
+        return (app && app.csrf) || meta || '';
     });
+
+    if (fromPage) {
+        return fromPage;
+    }
+
+    const cookies = await page.context().cookies();
+
+    return cookies.find((cookie) => cookie.name === 'sp_csrf')?.value || '';
 }
 
 async function firstCustomer(page: Page): Promise<{ id: number; fullname: string; balance: number }> {

@@ -248,8 +248,24 @@ final class HoldRepository
         return true;
     }
 
+    /**
+     * `product_cat.code => category_name` — the map the legacy hold bill builds and
+     * then reads with the PRODUCT code (`print_hold.php`), so the lookup is kept
+     * exactly as the legacy slip did it.
+     *
+     * @return array<string,string>
+     */
+    public function categoryNames(): array
+    {
+        try {
+            return $this->db()->fetchAllKeyValue('SELECT code, category_name FROM product_cat');
+        } catch (\Throwable) {
+            return [];
+        }
+    }
+
     /** @return array<string,mixed>|null */
-    private function customer(int $id): ?array
+    public function customer(int $id): ?array
     {
         if ($id <= 0) {
             return null;

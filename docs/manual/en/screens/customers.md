@@ -88,4 +88,4 @@ customer account with a real history — not a placeholder:
 
 - [Customer Statement](help/customer-statement)
 - [Receive Payment](help/receive-payment)
-- [Repayment List](help/repayment-list)
+- [Receive Payment List](help/repayment-list)

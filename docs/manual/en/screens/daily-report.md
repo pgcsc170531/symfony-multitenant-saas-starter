@@ -1,6 +1,6 @@
 ---
 title: Daily Report
-route: dailyreport, dailyreport/view, dailyreport/compile, dailyreport/sales_slip
+route: dailyreport, dailyreport/view, dailyreport/compile, dailyreport/sales_slip, dailyreport/pdf
 permission: reports.view
 summary: The end-of-day summary — compile it, read it, print or export it.
 ---
@@ -27,13 +27,64 @@ compile it again.
 | Sales total | Matches the Sales Report for the same date and outlet |
 | Cash | Matches the counted drawer (the report's cash line is sale cash only — repayments and refunds are listed separately) |
 | Transfers / card | Match the bank alerts and the POS slips |
-| Repayments | Match the money actually handed over |
+| Payments received | Match the money actually handed over (including payments against earlier days' credit) |
 | Expenses | Every payment made today is in, with a reason |
 | Returns | Every returned item is recorded, with the goods back on the shelf |
-| Outstanding balance | Matches the sum of every customer's balance (debtors report) |
+| Outstanding Balance | Matches the total owed by customers on the Customers screen — the whole business's debt, not today's; the list under it must add up to it |
+| Customer Deposits | Matches the total credit balances on the Customers screen (what the till offers as **Available Deposit**) |
 | Till verification | The banner reads **All tills reported**. If it names a till, that till still holds unsynced sales and the figures are incomplete. |
 
 Anything that does not match must be explained on the day.
+
+## Printing the end-of-day report
+
+**Print / PDF** produces the day's paper as a **PDF file** — A4, one document, as many
+pages as the day needs. It prints the same compiled snapshot as this page, laid out as
+accounting pages. The file can be printed, or kept and sent on (email, WhatsApp) exactly
+as it was produced: the same day always produces the same paper.
+
+- a **ledger** at the top, grouped into **Sales**, **Payments** and **Expenses**:
+  - **Debit Sales** is the new credit you gave **today** (they took goods, they have not
+    paid yet);
+  - **Payments received** is the money customers actually handed over **today** — it
+    covers payments against a sale from days ago as well as a deposit paid ahead;
+  - **Outstanding Balance** is not a figure for the day. It is the whole business's
+    receivables at the moment the report was compiled: everything every customer still
+    owes, earlier days included. A credit sale today raises it, a payment today lowers
+    it;
+  - **Customer Deposits** is the other side of the same coin: money customers have left
+    with you (advance payments) that the till spends on their next sale. It is kept on
+    its own line rather than netted against the debts, because one customer's deposit
+    is not another customer's payment;
+- **the two lists behind those figures** — every customer who owes and every customer
+  whose money is on deposit, each with their phone number, the amount, and a **Total**
+  that foots to the line above. An account whose customer record was deleted still
+  shows, as `#<id>`: the money is still owed;
+- a **table for each section of the day** — items sold, stock received, payment
+  methods, expenses, repayments, returns, purchase orders, top customers, cashier
+  accountability — each footed with a **Total** of the rows above it. A section with
+  nothing in it is still printed, marked *No records*, so nothing can be left out of
+  the paper unnoticed;
+- a **prepared by** and an **approved by** line at the foot of the last page, to be
+  signed by hand;
+- the footer of **every** page carries the software's line, **Page n of m** and a **QR
+  mark**.
+
+## Checking a printed report
+
+The QR mark in the footer is the paper's authenticity check. Scanning it opens a public
+page (no login) that answers one question: **was this report produced by this business
+for this day?**
+
+- **Genuine document** — the report is on file; the page shows the date, the outlet, when
+  it was compiled and the headline figures so they can be compared with the sheet in
+  hand.
+- **Not verified** — the link does not match any report on file. The paper may have been
+  edited, or the link mistyped.
+
+The page never shows customer names or the full report — only that the sheet is yours
+and what its totals were. Compiling the same day again produces a new code, so a sheet
+printed before the recompile will no longer verify: print it again after recompiling.
 
 ## Printing the owner's sales slip
 
@@ -62,5 +113,5 @@ here.
 ## Related
 
 - [Sales Report](help/sales-report)
-- [Repayment List](help/repayment-list)
+- [Receive Payment List](help/repayment-list)
 - [Manager — supervise a shift](help/manager-shift)

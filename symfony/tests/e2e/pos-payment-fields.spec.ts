@@ -62,7 +62,12 @@ test.describe('POS payment fields', () => {
             expect(deposit).toBeGreaterThanOrEqual(100);
 
             await page.locator('#pf-method').selectOption('6');
-            await expect(page.getByRole('button', { name: 'Submit' })).toBeVisible();
+
+            // Debit is credit, not a tender: the amount box goes away, the on-credit
+            // figure takes its place, and the button names the act it will perform.
+            await expect(page.getByTestId('pos-pay-amount')).toBeHidden();
+            await expect(page.getByTestId('pos-pay-on-credit')).toBeVisible();
+            await expect(page.getByRole('button', { name: 'Complete credit sale' })).toBeVisible();
             await expect(page.getByTestId('pos-pay-change')).toHaveText('0.00');
         } finally {
             await page.request.delete('/api/ledger/payments/' + receipt.id, {

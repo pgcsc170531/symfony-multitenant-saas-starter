@@ -28,7 +28,7 @@ ci3:
   customers/view: retired
   dailyreport/compile: retired
   dailyreport/index: retired
-  dailyreport/pdf: screen
+  dailyreport/pdf: retired
   dailyreport/sales_slip: retired
   dailyreport/view: retired
   dashboard/dashboard_data: screen
@@ -108,7 +108,7 @@ ci3:
   pnl/pnl_graph_view: retired
   pnl/pnl_report: retired
   pnl/pnl_report_json: retired
-  pos/addnewcustomer: screen
+  pos/addnewcustomer: retired
   pos/deposit: screen
   pos/device_ping: screen
   pos/device_save: screen
@@ -119,8 +119,8 @@ ci3:
   pos/getsetdetail: screen
   pos/index: screen
   pos/insertsale: retired
-  pos/loadcustomer: screen
-  pos/loadgiftcardvalue: screen
+  pos/loadcustomer: retired
+  pos/loadgiftcardvalue: retired
   pos/loadtodaysales: screen
   pos/offline_bootstrap: screen
   pos/offline_conflicts: screen
@@ -129,8 +129,8 @@ ci3:
   pos/offline_sync: screen
   pos/ping: screen
   pos/sale_edits: screen
-  pos/send_invoice: screen
-  pos/updateowneroutlet: screen
+  pos/send_invoice: retired
+  pos/updateowneroutlet: retired
   pos/updatesale: screen
   pos/view_hold: screen
   pos/view_invoice: screen
@@ -218,8 +218,8 @@ ci3:
   returnorder/return_report_json: retired
   returnorder/searchproduct: screen
   sales/deletesale: screen
-  sales/deletesuspended: screen
-  sales/exportsales: screen
+  sales/deletesuspended: retired
+  sales/exportsales: retired
   sales/index: screen
   sales/list_sales: retired
   sales/list_sales_json: retired
@@ -363,6 +363,8 @@ symfony:
   - /api/expense-orders
   - '/api/expense-orders/{id}/return'
   - /api/expenses
+  - /api/expenses/export
+  - /api/expenses/search
   - '/api/expenses/{id}'
   - '/api/expenses/{id}'
   - /api/gift-cards
@@ -392,13 +394,17 @@ symfony:
   - /api/pnl/graph
   - /api/pnl/report
   - /api/pos/customers
+  - /api/pos/customers
   - /api/pos/gift-card
+  - '/api/pos/gift-cards/{number}'
   - /api/pos/hold
   - /api/pos/hold
   - /api/pos/hold/discard
   - /api/pos/holds
+  - /api/pos/owner-outlet
   - /api/pos/products
   - /api/pos/sale
+  - /api/pos/send-invoice
   - /api/pos/today
   - /api/product-categories
   - /api/product-categories
@@ -435,7 +441,9 @@ symfony:
   - /api/roles
   - '/api/roles/{id}'
   - '/api/roles/{id}'
+  - /api/sales/export
   - '/api/sales/{id}'
+  - '/api/sales/{id}/suspended'
   - /api/session
   - /api/sets
   - /api/sets/lookup
@@ -479,6 +487,7 @@ symfony:
   - '/customers/view/{offset}'
   - /dailyreport
   - /dailyreport/compile
+  - /dailyreport/pdf
   - /dailyreport/sales_slip
   - /dailyreport/view
   - /dashboard
@@ -596,6 +605,7 @@ symfony:
   - /stock_take/start_new
   - /stock_take/view_report
   - /stock_transfers
+  - /verify/daily-report
   - '/{path}'
 moved:
   auth/index: /auth
@@ -679,10 +689,16 @@ moved:
   reports/sold_by_products: /reports/sold_by_products
   reports/sold_by_products_json: /api/reports/sold-by-products
   pos/insertsale: /api/pos/sale
+  pos/addnewcustomer: /api/pos/customers
+  pos/loadcustomer: /api/pos/customers
+  pos/loadgiftcardvalue: '/api/pos/gift-cards/{number}'
+  pos/send_invoice: /api/pos/send-invoice
+  pos/updateowneroutlet: /pos/updateOwnerOutlet
   dailyreport/index: /dailyreport
   dailyreport/compile: /dailyreport/compile
   dailyreport/view: /dailyreport/view
   dailyreport/sales_slip: /dailyreport/sales_slip
+  dailyreport/pdf: /dailyreport/pdf
   reports/daily_stock: /reports/daily_stock
   inventory/updateinventoryqty: /api/inventory/adjust
   stock_take/save_count: /api/stock-take/count
@@ -701,6 +717,8 @@ moved:
   sales/list_sales: /sales/list_sales
   sales/list_sales_json: /sales/list_sales_json
   sales/opened_bill: /sales/opened_bill
+  sales/exportsales: /api/sales/export
+  sales/deletesuspended: '/api/sales/{id}/suspended'
   returnorder/return_report_json: /returnorder/return_report_json
   expenses/view_json: /expenses/view_json
   purchase_order/get_po_json: /api/purchase-orders/lookup

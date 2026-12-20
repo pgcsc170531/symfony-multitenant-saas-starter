@@ -13,6 +13,8 @@
 {% block content %}
 <div class="w-full" x-data="receivePayment({{ {
         preselect: preselect,
+        preselectAmount: preselect_amount,
+        returnToPos: return_to_pos,
         currency: currency,
         strings: {
             owes: t.balance_owes,
@@ -120,7 +122,7 @@
 
                 <dl class="space-y-2 text-sm">
                     <div class="flex justify-between gap-3">
-                        <dt class="text-gray-600">{{ t.select_customer }}</dt>
+                        <dt class="text-gray-600">{{ t.customer }}</dt>
                         <dd class="text-end font-medium text-gray-900" x-text="receipt ? receipt.customer_name : ''"></dd>
                     </div>
                     <div class="flex justify-between gap-3">
@@ -128,11 +130,14 @@
                         <dd class="text-end font-semibold text-gray-900" x-text="receipt ? money(receipt.amount_paid) : ''"></dd>
                     </div>
                     <div class="flex justify-between gap-3 border-t border-gray-100 pt-2">
-                        <dt class="text-gray-600">{{ t.outstanding_balance }}</dt>
+                        <dt class="text-gray-600">{{ t.account_balance }}</dt>
                         <dd class="text-end font-semibold"
                             :class="receipt && receipt.outstanding > 0 ? 'text-amber-700' : (receipt && receipt.outstanding < 0 ? 'text-emerald-700' : 'text-gray-900')"
-                            x-text="receipt ? money(receipt.outstanding) : ''"></dd>
+                            x-text="receipt ? money(Math.abs(receipt.outstanding)) : ''"></dd>
                     </div>
+                    <div class="text-end text-[11px] text-gray-500" x-show="receipt && receipt.outstanding > 0">{{ t.outstanding_amount_due }}</div>
+                    <div class="text-end text-[11px] text-gray-500" x-show="receipt && receipt.outstanding < 0">{{ t.deposit_credit_note }}</div>
+                    <div class="text-end text-[11px] text-gray-500" x-show="receipt && receipt.outstanding == 0">{{ t.account_settled }}</div>
                     <div class="flex justify-between gap-3">
                         <dt class="text-gray-600">{{ t.payment_method }}</dt>
                         <dd class="text-end text-gray-900" x-text="receipt ? (receipt.payment_method || '—') : ''"></dd>
@@ -148,6 +153,10 @@
                 </dl>
 
                 <div class="mt-4 flex flex-wrap gap-2">
+                    <a x-show="receipt && returnToPos" x-cloak href="/pos" data-testid="proceed-to-sale"
+                       class="inline-flex min-h-[44px] items-center rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-dark">
+                        {{ t.proceed_to_complete_sale }}
+                    </a>
                     <a :href="receipt ? receipt.receipt_url : '#'" target="_blank" rel="noopener"
                        class="inline-flex min-h-[44px] items-center rounded-lg bg-gray-900 px-4 text-sm font-medium text-white hover:bg-gray-700">
                         {{ t.print }}

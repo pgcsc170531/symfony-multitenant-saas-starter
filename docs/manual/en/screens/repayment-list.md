@@ -1,11 +1,11 @@
 ---
-title: Repayment List
+title: Receive Payment List
 route: debit/deposit_today, debit/repayment_list
 permission: debit.deposit_list
 summary: Every payment received against customer balances — today's, or any range.
 ---
 
-# Repayment List
+# Receive Payment List
 
 The money customers paid against their balances. It is the record behind the
 "Repayments" figure on the dashboard and the sales report footnote.

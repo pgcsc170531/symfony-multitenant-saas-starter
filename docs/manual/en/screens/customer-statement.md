@@ -70,4 +70,4 @@ account can still be explained later.
 
 - [Customers](help/customers)
 - [Receive Payment](help/receive-payment)
-- [Repayment List](help/repayment-list)
+- [Receive Payment List](help/repayment-list)

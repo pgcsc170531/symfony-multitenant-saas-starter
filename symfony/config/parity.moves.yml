@@ -135,12 +135,20 @@ moves:
   'reports/sold_by_products_json': '/api/reports/sold-by-products'
   # P3a: the sale WRITE moved; the till screen itself is still CI3's.
   'pos/insertsale': '/api/pos/sale'
+  # F5.2: the till's customer, gift-card, invoice and owner-outlet actions.
+  'pos/addnewcustomer': '/api/pos/customers'
+  'pos/loadcustomer': '/api/pos/customers'
+  'pos/loadgiftcardvalue': '/api/pos/gift-cards/{number}'
+  'pos/send_invoice': '/api/pos/send-invoice'
+  'pos/updateowneroutlet': '/pos/updateOwnerOutlet'
   # P3c/P3d: the daily report is Symfony's — compiled from the same snapshot and
   # checked equal to CI3's numbers before the move.
   'dailyreport/index': '/dailyreport'
   'dailyreport/compile': '/dailyreport/compile'
   'dailyreport/view': '/dailyreport/view'
   'dailyreport/sales_slip': '/dailyreport/sales_slip'
+  # F3.5: the day's printed paper, paged with a measured footer.
+  'dailyreport/pdf': '/dailyreport/pdf'
   'reports/daily_stock': '/reports/daily_stock'
   # P4: the stock WRITE moved. The inventory screens are Symfony's; the legacy
   # method stays behind as the rollback.
@@ -170,6 +178,9 @@ moves:
   'sales/list_sales_json': '/sales/list_sales_json'
   'sales/deleteSale': '/api/sales/{id}'
   'sales/opened_bill': '/sales/opened_bill'
+  # F5.7: today's sales workbook and the discarded held bill.
+  'sales/exportsales': '/api/sales/export'
+  'sales/deletesuspended': '/api/sales/{id}/suspended'
   # P6b: customer returns.
   'returnorder/insertReturnOrder': '/api/return-orders'
   'returnorder/return_report_json': '/returnorder/return_report_json'
@@ -178,6 +189,12 @@ moves:
   'expenses/insertNewExpenses': '/api/expenses'
   'expenses/deleteExpenses': '/api/expenses/{id}'
   'expenses/insertExpenseCategory': '/api/expense-categories'
+  # F5.6: the legacy search screen and its two workbooks became one JSON search
+  # and one filtered workbook. The filters are the same, so the export is
+  # whatever the screen shows.
+  'expenses/searchExpenses': '/api/expenses/search'
+  'expenses/exportExpenses': '/api/expenses/export'
+  'expenses/exportSearchExpenses': '/api/expenses/export'
   # P5d: returns of goods to the supplier.
   'purchase_order/insertReturnPO': '/api/purchase-orders/returns'
   'purchase_order/get_po_json': '/api/purchase-orders/lookup'

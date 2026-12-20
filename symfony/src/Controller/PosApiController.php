@@ -295,50 +295,6 @@ final class PosApiController extends AbstractController
     /** The product grid, filtered by name or code (a scanner types into the same box). */
     #[Route('/api/pos/products', name: 'api_pos_products', methods: ['GET'])]
 
-    /** Gift card balance lookup for the till (legacy `Pos::loadGiftCardValue`). */
-    #[Route('/api/pos/gift-card', name: 'api_pos_gift_card', methods: ['GET'])]
-    public function giftCard(Request $request): Response
-    {
-        $user = $this->session->user($request);
-
-        if ($user === null) {
-            return Json::fail('Your session has ended. Sign in again to continue.', [], Json::UNAUTHENTICATED);
-        }
-
-        $number = trim((string) $request->query->get('number', ''));
-
-        if ($number === '') {
-            return Json::fail('Enter a gift card number.', [], Json::INVALID);
-        }
-
-        try {
-            $card = $this->tenant->db()->fetchAssociative(
-                'SELECT value, expiry_date, status FROM gift_card WHERE card_number = ? LIMIT 1',
-                [$number]
-            );
-        } catch (\Throwable) {
-            $card = false;
-        }
-
-        if ($card === false) {
-            return Json::fail('Gift card not found.', [], Json::NOT_FOUND);
-        }
-
-        if ((string) $card['status'] === '1') {
-            return Json::fail('This gift card has already been used.', [], Json::CONFLICT);
-        }
-
-        $today = date('Y-m-d');
-        if (!empty($card['expiry_date']) && (string) $card['expiry_date'] < $today) {
-            return Json::fail('This gift card has expired.', [], Json::INVALID);
-        }
-
-        return Json::ok([
-            'value' => round((float) $card['value'], 2),
-            'expiry' => (string) ($card['expiry_date'] ?? ''),
-        ]);
-    }
-
     /** The customer picker behind "Change customer". */
     #[Route('/api/pos/customers', name: 'api_pos_customers', methods: ['GET'])]
     public function customers(Request $request): Response

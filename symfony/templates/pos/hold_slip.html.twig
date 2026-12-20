@@ -1,74 +1,243 @@
-{% extends 'pos/layout.html.twig' %}
+{# The 80 mm held-bill slip — a direct port of application/views/print_hold.php. #}
+{% set t = strings %}
+<!doctype html>
+<html lang="{{ locale|slice(0,2) }}" dir="{{ dir }}">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{ t.bill_number }} : {{ bill.ref_number }}</title>
+    <link rel="stylesheet" href="/assets/css/app.css?v={{ css_ver }}">
+    <script src="/assets/js/html2canvas.min.js"></script>
+    <style>
+        #receipt { width: 80mm; max-width: 100%; margin-left: auto; margin-right: auto; font-weight: 700; }
+        #receipt, #receipt * { font-weight: 700; color: #000; }
+        #receipt { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        #receipt b, #receipt strong, #receipt .font-bold, #receipt .font-black { font-weight: 700; }
+        /*
+           Architectural watermark: a light drafting lattice — a fine diamond
+           cross-hatch over a square blueprint grid, inside a hairline sheet frame.
+           No lettering, no imagery, and no shadow on the text: the lines are kept
+           pale so the bold black text always reads first. Sits UNDER the text
+           (z-index 0) and prints as a pale grey halftone (print-color-adjust).
+        */
+        .receipt-watermark {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+            pointer-events: none;
+            z-index: 0;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+            background-image:
+                repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.03) 0 1px, transparent 1px 18px),
+                repeating-linear-gradient(-45deg, rgba(0, 0, 0, 0.03) 0 1px, transparent 1px 18px),
+                repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.02) 0 1px, transparent 1px 24px),
+                repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.02) 0 1px, transparent 1px 24px);
+        }
+        .receipt-watermark::after {
+            content: "";
+            position: absolute;
+            inset: 3px;
+            border: 1px solid rgba(0, 0, 0, 0.05);
+        }
+        .receipt-body { position: relative; z-index: 1; }
+        @media print {
+            @page { size: 80mm auto; margin: 0; }
+            html, body { width: 80mm; margin: 0 !important; padding: 0 !important; background: #fff !important; }
+            body * { visibility: hidden; }
+            #receipt, #receipt * { visibility: visible; }
+            #receipt { position: absolute; left: 0; top: 0; width: 80mm; border: none !important; border-radius: 0 !important; box-shadow: none !important; padding: 4mm !important; font-size: 10px; font-weight: 700; text-transform: uppercase; }
+            .no-print { display: none !important; }
+        }
+    </style>
+</head>
 
-{% block body %}
-{% set b = bill %}
-<div class="mx-auto max-w-lg p-3 sm:p-6">
-
-    <div class="mb-3 flex items-center justify-between gap-2 print:hidden">
-        <a href="/pos{% if user.role == 1 %}?outlet={{ b.outlet_id }}{% endif %}"
-           class="rounded-lg border border-gray-300 px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50">← {{ t.back }}</a>
-        <button type="button" onclick="window.print()" class="rounded-lg bg-accent px-4 py-2 text-sm font-bold text-white hover:bg-accent-dark">{{ t.print }}</button>
+<body class="bg-gray-100 text-gray-900">
+    <div class="no-print mb-4 flex flex-wrap justify-center gap-2 px-4 pt-4">
+        <button type="button" onclick="window.print()" class="rounded-lg bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-700">{{ t.print_small_receipt }}</button>
+        <button type="button" onclick="shareReceipt()" class="rounded-lg bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-500">{{ t.share }}</button>
+        <a href="/pos" class="rounded-lg bg-blue-700 px-4 py-2 text-sm font-medium text-white hover:bg-blue-600">{{ t.back_to_pos }}</a>
+        <form method="get" action="/pos/view_hold" class="flex items-center">
+            <input type="hidden" name="id" value="{{ bill.id }}" />
+            <select name="lang" onchange="this.form.submit()" class="rounded-lg border border-gray-300 bg-white px-2 py-2 text-sm text-gray-700">
+                <option value="english"{{ locale == 'english' ? ' selected' : '' }}>English</option>
+                <option value="french"{{ locale == 'french' ? ' selected' : '' }}>Français</option>
+                <option value="arabic"{{ locale == 'arabic' ? ' selected' : '' }}>العربية</option>
+            </select>
+        </form>
     </div>
 
-    <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:p-5">
-        <div class="text-center">
-            <p class="text-base font-bold text-gray-900">{{ shop.name }}</p>
-            <p class="mt-1 inline-block rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest text-amber-800">
-                {{ t.order_bill }} — {{ t.hold }}
-            </p>
-        </div>
+    <div id="receipt" class="relative mx-auto w-full overflow-hidden rounded-2xl border border-gray-200 bg-white p-4 shadow-lg">
+        {# Architectural watermark — drafting lattice (no text, no imagery). #}
+        <div class="receipt-watermark" aria-hidden="true"></div>
 
-        <div class="my-3 border-t border-dashed border-gray-300"></div>
-
-        <div class="space-y-0.5 text-xs text-gray-600">
-            <div class="flex justify-between"><span>{{ t.hold_ref_number }}</span><span class="font-semibold text-gray-900">{{ b.ref_number ?: '—' }}</span></div>
-            <div class="flex justify-between"><span>{{ t.bill_number }}</span><span class="font-semibold text-gray-900">#{{ b.id }}</span></div>
-            <div class="flex justify-between"><span>{{ t.date }}</span><span>{{ b.created_datetime }}</span></div>
-            <div class="flex justify-between"><span>{{ t.customer_name }}</span><span class="max-w-[60%] truncate text-right">{{ b.fullname }}</span></div>
-            {% if b.mobile %}<div class="flex justify-between"><span>{{ t.customer_mobile }}</span><span>{{ b.mobile }}</span></div>{% endif %}
-            {% if b.des_text %}<div class="flex justify-between"><span>{{ t.note }}</span><span class="max-w-[60%] truncate text-right">{{ b.des_text }}</span></div>{% endif %}
-        </div>
-
-        <div class="my-3 border-t border-dashed border-gray-300"></div>
-
-        <table class="w-full text-left text-xs">
-            <thead class="text-gray-500">
-                <tr>
-                    <th class="pb-1 font-semibold">{{ t.products }}</th>
-                    <th class="pb-1 text-right font-semibold">{{ t.qty }}</th>
-                    <th class="pb-1 text-right font-semibold">{{ t.total }}</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for item in items %}
-                    <tr>
-                        <td class="py-0.5 text-gray-800">{{ item.name }}</td>
-                        <td class="py-0.5 text-right text-gray-700">{{ item.qty }}</td>
-                        <td class="py-0.5 text-right font-medium text-gray-900">{{ currency }} {{ (item.price * item.qty)|number_format(2) }}</td>
-                    </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-
-        <div class="my-3 border-t border-dashed border-gray-300"></div>
-
-        <div class="space-y-0.5 text-xs">
-            <div class="flex justify-between text-gray-600"><span>{{ t.total }}</span><span>{{ currency }} {{ b.subtotal|number_format(2) }}</span></div>
-            {% if b.discount_total > 0 %}
-                <div class="flex justify-between text-gray-600"><span>{{ t.discount }}</span><span>− {{ currency }} {{ b.discount_total|number_format(2) }}</span></div>
-            {% endif %}
-            {% if b.tax > 0 %}
-                <div class="flex justify-between text-gray-600"><span>{{ t.tax }}</span><span>{{ currency }} {{ b.tax|number_format(2) }}</span></div>
-            {% endif %}
-            <div class="mt-1 flex justify-between border-t border-gray-200 pt-1 text-sm font-bold text-gray-900">
-                <span>{{ t.total_payable }}</span><span>{{ currency }} {{ b.grandtotal|number_format(2) }}</span>
+        <div class="receipt-body">
+            <div class="border-x border-t border-black">
+                <div class="flex items-center justify-center gap-2 border-b border-black px-2 py-2">
+                    {% if logo_url %}
+                        <img src="{{ logo_url }}" alt="Logo" style="height:56px;width:56px;object-fit:contain;-webkit-print-color-adjust:exact;print-color-adjust:exact;" />
+                    {% endif %}
+                    <h2 class="text-[14px] font-black leading-tight">{{ outlet.name }}</h2>
+                </div>
+                <div class="px-2 py-1 text-[10px] leading-snug">
+                    <div class="text-center">{{ outlet.address }}</div>
+                    <div class="text-center">{{ outlet.contact_number }}</div>
+                    <div class="text-left">{{ t.bill_number }} : {{ bill.ref_number }}</div>
+                    <div class="text-left">{{ t.date }} : {{ ordered_dtm }}</div>
+                    <div class="text-left">{{ t.customer_name }} : {{ customer_name }}</div>
+                    <div class="text-left">{{ t.mobile }} : {{ customer_mobile is not empty ? customer_mobile : '-' }}</div>
+                    <div class="text-left">{{ t.sales_person }} : {{ staff_name }}</div>
+                </div>
             </div>
-            <div class="flex justify-between text-gray-500"><span>{{ t.total_items }}</span><span>{{ b.total_items }}</span></div>
-        </div>
 
-        {# Nothing has been paid: a held bill is not a sale, so there is no tender block
-           and no balance. Printing one would look like a receipt for money taken. #}
-        <p class="mt-4 text-center text-[11px] leading-relaxed text-gray-500">{{ t.opened_hold }}</p>
+            <div class="border-x border-black">
+                <div class="border-y border-dashed border-black px-2 py-1 text-center text-[11px] font-black uppercase tracking-[0.25em]">{{ t.order_bill }}</div>
+            </div>
+
+            <table class="w-full border-collapse border border-black text-[10px]" style="table-layout:fixed;">
+                <colgroup>
+                    <col style="width:8%;" />
+                    <col style="width:44%;" />
+                    <col style="width:12%;" />
+                    <col style="width:18%;" />
+                    <col style="width:18%;" />
+                </colgroup>
+                <thead>
+                    <tr class="uppercase">
+                        <th class="border border-black px-1 py-1 text-center">#</th>
+                        <th class="border border-black px-1 py-1 text-left">{{ t.products }}</th>
+                        <th class="border border-black px-1 py-1 text-center">{{ t.qty }}</th>
+                        <th class="border border-black px-1 py-1 text-center">{{ t.per_item }}</th>
+                        <th class="border border-black px-1 py-1 text-right">{{ t.total }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in items %}
+                        <tr>
+                            <td class="border border-black px-1 py-1 text-center" style="word-break:break-word;">{{ loop.index }}</td>
+                            <td class="border border-black px-1 py-1 text-left" style="word-break:break-word; overflow-wrap:anywhere; white-space:normal;">
+                                {{ item.name }}
+                                {% if item.category_name is not empty %}<br /><span class="text-[9px] text-gray-600">{{ item.category_name }}</span>{% endif %}
+                            </td>
+                            <td class="border border-black px-1 py-1 text-center" style="word-break:break-word;">{{ item.qty_display }}</td>
+                            <td class="border border-black px-1 py-1 text-center" style="word-break:break-word;">{{ item.price|number_format(0) }}</td>
+                            <td class="border border-black px-1 py-1 text-right font-bold" style="word-break:break-word;">{{ item.line_total|number_format(0) }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+
+            <table class="w-full border-collapse border-x border-b border-black text-[10px]">
+                <tbody>
+                    <tr>
+                        <td class="px-1 py-1 text-left">{{ t.total_items }}</td>
+                        <td class="border-r border-black px-1 py-1 text-right font-bold">{{ total_item_qty_display }}</td>
+                        <td class="px-1 py-1 text-left">{{ t.total }}</td>
+                        <td class="px-1 py-1 text-right font-bold">{{ total_item_amt|number_format(0) }}</td>
+                    </tr>
+                    {% if discount_total > 0 %}
+                        <tr>
+                            <td class="px-1 py-1"></td>
+                            <td class="border-r border-black px-1 py-1"></td>
+                            <td class="px-1 py-1 text-left">{{ t.discount }}</td>
+                            <td class="px-1 py-1 text-right font-bold">-{{ discount_total|number_format(0) }}</td>
+                        </tr>
+                    {% endif %}
+                    <tr>
+                        <td class="px-1 py-1">&nbsp;</td>
+                        <td class="border-r border-black px-1 py-1">&nbsp;</td>
+                        <td class="px-1 py-1 text-left">{{ t.sub_total }}</td>
+                        <td class="px-1 py-1 text-right font-bold">{{ sub_total|number_format(0) }}</td>
+                    </tr>
+                    <tr>
+                        <td class="px-1 py-1">&nbsp;</td>
+                        <td class="border-r border-black px-1 py-1">&nbsp;</td>
+                        <td class="px-1 py-1 text-left">{{ t.tax }}</td>
+                        <td class="px-1 py-1 text-right font-bold">{{ tax_amt|number_format(2) }}</td>
+                    </tr>
+                    <tr>
+                        <td colspan="2" class="border-t border-black px-1 py-1 text-left font-bold">{{ t.grand_total }}</td>
+                        <td colspan="2" class="border-t border-black px-1 py-1 text-right font-bold">{{ grand_total|number_format(2) }}</td>
+                    </tr>
+                    <tr>
+                        <td colspan="2" class="px-1 py-1 text-left font-bold">{{ t.paid_amt }}</td>
+                        <td colspan="2" class="px-1 py-1 text-right font-bold">{{ total_paid_amt|number_format(2) }}</td>
+                    </tr>
+                    {% if return_change > 0 %}
+                        <tr>
+                            <td colspan="2" class="px-1 py-1 text-left font-bold">{{ t.return_change }}</td>
+                            <td colspan="2" class="px-1 py-1 text-right font-bold">{{ return_change|number_format(2) }}</td>
+                        </tr>
+                    {% endif %}
+                    {% if unpaid_amt < 0 %}
+                        <tr>
+                            <td colspan="2" class="px-1 py-1 text-left font-bold">{{ t.amount_to_pay }}</td>
+                            <td colspan="2" class="px-1 py-1 text-right font-bold">{{ (0 - unpaid_amt)|number_format(2) }}</td>
+                        </tr>
+                    {% endif %}
+                    {% if bill.des_text is defined and bill.des_text is not empty %}
+                        <tr>
+                            <td colspan="4" class="border-t border-black px-1 py-1 text-left font-bold">{{ t.description }}</td>
+                        </tr>
+                        <tr>
+                            <td colspan="4" class="px-1 py-1 text-left" style="white-space:pre-line;">{{ bill.des_text }}</td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+
+            <div class="border-t border-black px-1 py-1 text-center text-[10px]">{{ outlet.receipt_footer|raw }}</div>
+            <div class="border-t border-black px-1 py-2 text-center text-[10px]"><img src="/assets/img/logo/favicon.svg" width="12" height="12" alt="{{ brand }}" style="display:inline-block;vertical-align:-1px;margin-right:3px;-webkit-print-color-adjust:exact;print-color-adjust:exact;" />{{ brand }}.ng | 08066620283</div>
+        </div>
     </div>
-</div>
-{% endblock %}
+
+<script>
+    window.addEventListener('load', function () {
+        window.print();
+    });
+
+    document.addEventListener('keydown', function (event) {
+        if ((event.ctrlKey || event.metaKey) && (event.key === 'p' || event.keyCode === 80)) {
+            event.preventDefault();
+            return false;
+        }
+        if (event.key === 'F5' || event.keyCode === 116) {
+            event.preventDefault();
+            return false;
+        }
+        if ((event.ctrlKey || event.metaKey) && (event.key === 'r' || event.keyCode === 82)) {
+            event.preventDefault();
+            return false;
+        }
+    });
+
+    function shareReceipt() {
+        var el = document.getElementById('receipt');
+        html2canvas(el, { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false }).then(function (canvas) {
+            canvas.toBlob(function (blob) {
+                var ref = '{{ bill.ref_number|e('js') }}';
+                var file = new File([blob], 'hold-bill-' + ref + '.png', { type: 'image/png' });
+                if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                    navigator.share({ files: [file], title: 'Hold Bill', text: 'Hold Bill #' + ref }).catch(function () {
+                        downloadReceipt(blob, ref);
+                    });
+                } else {
+                    downloadReceipt(blob, ref);
+                }
+            }, 'image/png');
+        });
+    }
+
+    function downloadReceipt(blob, ref) {
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = 'hold-bill-' + ref + '.png';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    }
+</script>
+</body>
+</html>

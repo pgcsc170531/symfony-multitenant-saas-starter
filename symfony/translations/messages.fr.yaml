@@ -137,6 +137,9 @@ close: Fermer
 closing: Clôture
 code: Code
 collected_today: "Encaissé aujourd'hui"
+compiled_at: 'Compilé le'
+complete_credit_sale: 'Valider la vente à crédit'
+deposit_auto_applied: 'L''acompte du client sera utilisé automatiquement.'
 collection_sale: 'Vente par lots (ensembles de produits)'
 collection_sale_hint: "Vendez des groupes de produits comme un seul ensemble. Un ensemble n'a jamais de stock ni de prix propre : le stock de chaque article est déduit et chaque article garde son prix."
 collection_sets: Ensembles
@@ -219,7 +222,9 @@ delivery_fee: 'Frais de livraison'
 demo_edit: 'La version de démonstration ne permet pas de modifier !'
 deposit: Avoir
 deposit_credit_note: 'Avoir — crédit en votre faveur'
-deposit_list: 'Liste des règlements'
+deposit_list: 'Liste des paiements reçus'
+on_credit: 'À crédit'
+proceed_to_complete_sale: 'Continuer pour finaliser la vente'
 deposit_used: 'Acompte utilisé'
 description: Description
 difference_collected: 'Différence encaissée'
@@ -234,6 +239,8 @@ discount_enabled_hint: 'Autoriser les remises sur les ventes.'
 discount_max_allowed: 'Remise maximale autorisée'
 dismiss: Masquer
 does_not_reconcile: 'Ne concorde pas avec les ventes'
+document_genuine: 'Document authentique'
+document_not_genuine: 'Non vérifié'
 done: Terminé
 download_file: 'Télécharger le fichier'
 due_on: Échéance
@@ -401,6 +408,7 @@ less_than: 'Inférieur à'
 lg_already_reversed: "Ce reçu n'a pas été annulé, il n'y a donc rien à rétablir."
 lg_customer_not_found: "Ce client n'existe plus."
 lg_delete_failed: "Impossible d'annuler le reçu."
+lg_debit_not_allowed: "« Débit » est une vente à crédit, pas de l'argent. Choisissez Espèces, Virement ou POS pour un acompte."
 lg_deleted: "Reçu annulé. L'écriture reste dans le grand livre, marquée comme annulée."
 lg_enter_amount: 'Saisissez un montant supérieur à zéro.'
 lg_enter_customer: "Sélectionnez d'abord un client."
@@ -592,6 +600,9 @@ outstanding_amount_due: 'Restant dû — montant à payer'
 outstanding_balance: 'Solde dû'
 outstanding_balances: 'Soldes impayés'
 overheads: 'Frais généraux'
+owed_by_customers: 'Solde dû'
+owed_by_customers_note: 'Soldes au moment de l’établissement de ce rapport — pas seulement aujourd’hui. « Solde dû » est tout ce que les clients doivent encore (jours précédents inclus) ; « Dépôts des clients » est l’argent que les clients ont laissé à la boutique, que la caisse utilise sur leur prochaine vente.'
+customer_deposits: 'Dépôts des clients'
 owner_name: 'Nom du propriétaire'
 page: Page
 pagination_per_page: 'Pagination par page'
@@ -795,8 +806,8 @@ refunded_to_customer: 'Remboursé au client en espèces'
 remark: Remarque
 remove: Retirer
 remove_set: "Retirer l'ensemble"
-repayment_list: 'Liste des remboursements'
-repayments_received: Dépôt
+repayment_list: 'Historique des paiements reçus'
+repayments_received: 'Paiements reçus'
 replace: Remplacer
 reports: Rapports
 required_per_set: 'Requis par ensemble'
@@ -883,12 +894,13 @@ sales_price: 'Prix de vente'
 sales_report: 'Rapport des ventes'
 sales_report_scope_note: 'Ventes uniquement : les règlements clients ne sont pas inclus ici ; voir'
 sales_value: 'Valeur de vente'
-sales_vs_money_note: "Total et Débit correspondent aux ventes enregistrées aujourd'hui. Espèces, Virement et POS correspondent à l'argent reçu aujourd'hui, y compris le règlement d'anciens soldes : les deux ne sont pas censés être égaux. Règlements reçus en est la part (déjà comprise dans Espèces/Virement/POS). Les remboursements payés aujourd'hui sont déduits de Encaissé. L'acompte utilisé n'apporte pas d'argent nouveau ; le débit n'est pas payé du tout."
+sales_vs_money_note: "Total des ventes et Débit correspondent aux ventes enregistrées aujourd'hui. Espèces, Virement et POS correspondent à l'argent reçu aujourd'hui, y compris le règlement d'anciens soldes : les deux ne sont pas censés être égaux. Règlements reçus en est la part (déjà comprise dans Espèces/Virement/POS). Les remboursements payés aujourd'hui sont déduits de Encaissé. L'acompte utilisé n'apporte pas d'argent nouveau ; le débit n'est pas payé du tout."
 save: Enregistrer
 save_to_opened_bill: 'Enregistrer dans les factures ouvertes'
 saved: Enregistré
 saving: Enregistrement...
 scan_barcode: 'Scannez votre code-barres'
+scan_to_verify: 'Scanner pour vérifier'
 search: Rechercher
 search_by_name: 'Rechercher par nom de produit'
 search_customer: 'Rechercher des clients'
@@ -1049,6 +1061,7 @@ update_package: 'Paquet de mise a jour (.zip)'
 update_purchase_order: 'Mettre à jour le bon de commande'
 update_system_setting: 'Mettre à jour les paramètres'
 update_title: 'Mise a jour logicielle'
+take_deposit_first: 'Encaisser un acompte d''abord'
 use_deposit: "Utiliser l'avoir"
 used: Utilisée
 user: 'Utilisateur'
@@ -1077,6 +1090,9 @@ variance: Écart
 variance_value: "Valeur de l'écart (Perte/Gain)"
 vat: TVA
 verified_document: 'Code de vérification'
+verify_document: 'Vérifier le document'
+verify_genuine_note: 'Ce rapport est enregistré pour cette entreprise. Comparez la date et les chiffres ci-dessous avec le document que vous avez en main.'
+verify_not_genuine_note: 'Ce lien ne correspond à aucun rapport enregistré. Le document a peut-être été modifié, ou le lien comporte une erreur.'
 view: Voir
 view_all: 'Tout voir'
 view_document: Voir

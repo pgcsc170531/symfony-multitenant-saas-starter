@@ -1,3 +1,422 @@
-{# F3.5 — Daily report PDF · /dailyreport/pdf · legacy view: daily_report_print.php #}
-{# STATUS: scaffold only. Extend layout.html.twig, render the first page in Twig,
-   then wire the Alpine component in assets/js/pages/.js. #}
+{#
+    The day's paper — a real A4 PDF, rendered by `App\Export\PdfWriter` (mPDF).
+
+    This template is the *document*, not a screen page: mPDF has no flexbox and
+    no grid, so everything here is tables and plain CSS. It is fed to the
+    renderer, never served to a browser.
+
+    It prints the WHOLE day and runs to as many A4 pages as that takes — one
+    block after another, with mPDF paginating where a section does not fit. The
+    letterhead is on the first page only; every page carries the footer (the
+    software's line, the QR mark, "Page n of m") and the one-sided accent band
+    down the left edge (PdfBackdrop), which sits behind the text.
+#}
+{% set r = report %}
+<!doctype html>
+<html lang="{{ lang }}" dir="{{ dir }}">
+<head>
+    <meta charset="utf-8" />
+    <title>{{ t.end_of_day_report }} — {{ date|date('d M Y') }}</title>
+    <style>
+        /* No @page rule here on purpose: mPDF treats an @page box as page ONE's
+           box, and every later page then falls back to a default box with no
+           footer. Paper size comes from PdfWriter (A4 portrait). */
+        body { font-family: "dejavusans", sans-serif; font-size: 9pt; color: #111827; }
+        table { border-collapse: collapse; width: 100%; }
+        .small { font-size: 7.5pt; }
+        .num { text-align: right; white-space: nowrap; }
+        .empty { text-align: center; color: #9ca3af; padding: 4pt 5pt; }
+
+        /* ---- footer (every page) ---- */
+        .foot { font-size: 7.5pt; color: #64748b; border-top: 0.6pt solid #cbd5e1; }
+        .foot td { padding: 4pt 0 0; vertical-align: bottom; }
+        .foot .who { line-height: 1.35; }
+        .foot .brand { font-weight: bold; color: #0f172a; letter-spacing: 0.3pt; }
+        .foot .qr-cell { text-align: right; width: 22%; }
+        .foot .page-cell { text-align: center; width: 26%; font-weight: bold; color: #0f172a; }
+
+        /* ---- letterhead (first page only): the shop's identity on the left,
+           the report on the right, an accent rule above and a double rule
+           below — an accounting sheet, not a flyer ---- */
+        .lh-top { border-top: 3pt solid {{ accent }}; margin-top: 0; }
+        .letterhead { margin-top: 6pt; }
+        .letterhead td { padding: 0; vertical-align: top; }
+        .letterhead .mark-cell { width: 48pt; padding-right: 9pt; }
+        .letterhead .logo { height: 40pt; }
+        .letterhead table.chip { width: 38pt; border-collapse: collapse; }
+        .letterhead table.chip td { width: 38pt; height: 38pt; background-color: {{ accent }}; color: #ffffff; text-align: center; vertical-align: middle; font-size: 17pt; font-weight: bold; }
+        .letterhead .shop { font-size: 17pt; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5pt; line-height: 1.08; color: #0f172a; }
+        .letterhead .meta { font-size: 8pt; color: #4b5563; margin-top: 1.5pt; }
+        .letterhead .what { text-align: right; }
+        .letterhead .doctype { font-size: 8.5pt; font-weight: bold; text-transform: uppercase; letter-spacing: 1.2pt; color: {{ accent }}; }
+        .letterhead .date { font-size: 13pt; font-weight: bold; color: #0f172a; margin-top: 1pt; }
+        .letterhead .outlet { font-size: 8pt; color: #4b5563; margin-top: 1pt; }
+        .lh-rule { border-bottom: 1.4pt solid #0f172a; margin-top: 6pt; }
+        .lh-rule-thin { border-bottom: 0.5pt solid #94a3b8; margin-top: 1.6pt; }
+
+        /* ---- ledger ---- */
+        .ledger { margin-top: 10pt; }
+        .ledger th { font-size: 7pt; text-transform: uppercase; letter-spacing: 0.4pt; color: #64748b; border-bottom: 0.8pt solid #0f172a; padding: 2pt 5pt; text-align: left; }
+        .ledger th.num { text-align: right; }
+        .ledger td { padding: 2.2pt 5pt; border-bottom: 0.4pt solid #e5e7eb; }
+        .ledger tr.group td { background: #f1f5f9; font-size: 7pt; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5pt; color: #334155; }
+        .ledger tr.balance-title td { border-top: 1.4pt solid #0f172a; background: #f1f5f9; font-size: 7pt; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5pt; color: #334155; }
+        .ledger tr.balance td { font-weight: bold; }
+        .note { margin-top: 3pt; font-size: 7.5pt; color: #6b7280; line-height: 1.35; }
+
+        /* ---- detail sections ---- */
+        .section { margin-top: 11pt; }
+        .section h3 { margin: 0; padding: 0 0 2pt; font-size: 7.5pt; font-weight: bold; text-transform: uppercase; letter-spacing: 0.6pt; color: #0f172a; border-bottom: 0.8pt solid #0f172a; }
+        .section table { margin-top: 1.5pt; }
+        .section th { background: #f1f5f9; border: 0.4pt solid #cbd5e1; padding: 2pt 5pt; font-size: 7pt; font-weight: bold; text-transform: uppercase; letter-spacing: 0.3pt; color: #475569; text-align: left; }
+        .section th.num { text-align: right; }
+        .section td { border: 0.4pt solid #d1d5db; padding: 1.8pt 5pt; font-size: 8.5pt; color: #1f2937; }
+        .section tr.total td { background: #f8fafc; font-weight: bold; border-top: 0.8pt solid #94a3b8; }
+
+        /* ---- sign-off: signing space, a ruled line, the role underneath —
+           pinned to the foot of the last page, inside the text margins. Two
+           separate rules (a 14 mm gutter keeps them apart), no brackets. ---- */
+        .signoff { position: absolute; bottom: 26mm; left: 14mm; width: 182mm; }
+        .signoff table { width: 100%; border-collapse: collapse; }
+        .signoff td { padding: 0; vertical-align: bottom; }
+        .signoff td.sg-space { width: 84mm; height: 34pt; }
+        .signoff td.sg-gap { width: 14mm; }
+        .signoff td.sg-role { width: 84mm; border-top: 0.6pt solid #4b5563; padding-top: 3pt; text-align: center; font-size: 8.5pt; color: #374151; }
+    </style>
+</head>
+<body>
+
+{# ---- the footer on every page: brand, QR mark, page count ---- #}
+<htmlpagefooter name="docFoot">
+    <table class="foot">
+        <tr>
+            <td class="who">
+                <span class="brand">Salepoint.ng</span> | 08066620283<br />
+                <span class="small">{{ shop.name }} · {{ t.end_of_day_report }} · {{ date|date('d M Y') }}</span>
+            </td>
+            <td class="page-cell">{{ t.page }} {PAGENO} {{ t.of }} {nbpg}</td>
+            <td class="qr-cell">
+                {# mPDF ignores a CSS width on an image: the size is pinned in points. #}
+                <img src="{{ qr }}" style="width:30pt;height:30pt" alt="{{ t.scan_to_verify }}" /><br />
+                <span class="small">{{ t.scan_to_verify }}</span>
+            </td>
+        </tr>
+    </table>
+</htmlpagefooter>
+<sethtmlpagefooter name="docFoot" value="on" />
+
+{# ---- letterhead (first page): the shop's mark and details on the left, the
+   report and its day on the right; an accent rule above, a double rule below ---- #}
+<div class="lh-top"></div>
+<table class="letterhead">
+    <tr>
+        <td class="mark-cell">
+            {% if logo_data %}
+            <img src="{{ logo_data }}" class="logo" style="height:40pt" alt="" />
+            {% else %}
+            <table class="chip"><tr><td>{{ initial }}</td></tr></table>
+            {% endif %}
+        </td>
+        <td>
+            <div class="shop">{{ shop.name|upper }}</div>
+            {% if shop.address %}<div class="meta">{{ shop.address }}</div>{% endif %}
+            {% if shop.phone %}<div class="meta">{{ shop.phone }}</div>{% endif %}
+        </td>
+        <td class="what">
+            <div class="doctype">{{ t.end_of_day_report|upper }}</div>
+            <div class="date">{{ date|date('d M Y') }}</div>
+            <div class="outlet">{{ outlet_label }}</div>
+        </td>
+    </tr>
+</table>
+<div class="lh-rule"></div>
+<div class="lh-rule-thin"></div>
+
+{# ---- the day's ledger ---- #}
+<table class="ledger">
+    <thead>
+        <tr>
+            <th>{{ t.description }}</th>
+            <th class="num">{{ t.amount }}</th>
+        </tr>
+    </thead>
+    <tbody>
+        <tr class="group"><td colspan="2">{{ t.sales }}</td></tr>
+        <tr><td>{{ t.today_sales }}</td><td class="num">{{ currency }} {{ r.total_sales|number_format(2) }}</td></tr>
+        <tr><td>{{ t.returns }}</td><td class="num">{{ currency }} {{ r.total_returns|number_format(2) }}</td></tr>
+        {% if r.total_tax|default(0) != 0 %}
+        <tr><td>{{ t.tax }}</td><td class="num">{{ currency }} {{ r.total_tax|number_format(2) }}</td></tr>
+        {% endif %}
+        <tr><td>{{ t.credit_sales_today }}</td><td class="num">{{ currency }} {{ r.total_debits|number_format(2) }}</td></tr>
+
+        <tr class="group"><td colspan="2">{{ t.payments }}</td></tr>
+        <tr><td>{{ t.cash }}</td><td class="num">{{ currency }} {{ r.cash_total|number_format(2) }}</td></tr>
+        <tr><td>{{ t.transfer_bank }}</td><td class="num">{{ currency }} {{ r.transfer_total|number_format(2) }}</td></tr>
+        <tr><td>{{ t.others }}</td><td class="num">{{ currency }} {{ r.other_payment_total|number_format(2) }}</td></tr>
+        <tr><td>{{ t.repayments_received }}</td><td class="num">{{ currency }} {{ r.total_repayments|number_format(2) }}</td></tr>
+
+        <tr class="group"><td colspan="2">{{ t.expenses }}</td></tr>
+        <tr><td>{{ t.today_purchases }}</td><td class="num">{{ currency }} {{ r.total_stock_in|number_format(2) }}</td></tr>
+        <tr><td>{{ t.expenses }}</td><td class="num">{{ currency }} {{ r.total_expenses|number_format(2) }}</td></tr>
+
+        {% if restaurant_mode %}
+        <tr class="group"><td colspan="2">{{ t.running_cost }}</td></tr>
+        <tr><td>{{ t.running_cost }}</td><td class="num">{{ currency }} {{ (r.running_cost|default(0))|number_format(2) }}</td></tr>
+        <tr><td>{{ t.margin }}</td><td class="num">{{ currency }} {{ (r.gross_margin|default(0))|number_format(2) }} ({{ (r.margin_pct|default(0))|number_format(1) }}%)</td></tr>
+        {% endif %}
+
+        {# Balances, not movements of the day: what customers owe the shop and what
+           the shop holds for them, kept on separate lines (db_upgrade_051). #}
+        <tr class="balance-title"><td colspan="2">{{ t.balance }}</td></tr>
+        {% if balances.split %}
+        <tr class="balance"><td>{{ t.owed_by_customers }}</td><td class="num">{{ currency }} {{ balances.owed|number_format(2) }}</td></tr>
+        <tr class="balance"><td>{{ t.customer_deposits }}</td><td class="num">{{ currency }} {{ balances.deposits|number_format(2) }}</td></tr>
+        {% else %}
+        <tr class="balance"><td>{{ t.outstanding_balance }}</td><td class="num">{{ currency }} {{ balances.net|number_format(2) }}</td></tr>
+        {% endif %}
+    </tbody>
+</table>
+<p class="note">{{ t.owed_by_customers_note }}</p>
+
+{# ---- who makes up the two balances (db_upgrade_052) ---- #}
+<div class="section">
+    <h3>{{ t.owed_by_customers }}</h3>
+    {% set list_total = 0 %}
+    <table>
+        <thead>
+            <tr>
+                <th>{{ t.customer }}</th>
+                <th>{{ t.mobile }}</th>
+                <th class="num">{{ t.amount }}</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for it in outstanding_items %}
+            {% set list_total = list_total + it.balance %}
+            <tr>
+                <td>{{ it.name ?: ('#' ~ it.id) }}</td>
+                <td>{{ it.mobile ?: '-' }}</td>
+                <td class="num">{{ currency }} {{ it.balance|number_format(2) }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="3" class="empty" style="border:0.4pt solid #d1d5db">{{ t.no_records }}</td></tr>
+            {% endfor %}
+        </tbody>
+        {% if outstanding_items|length > 0 %}
+        <tfoot>
+            <tr class="total">
+                <td>{{ t.total }}</td>
+                <td></td>
+                <td class="num">{{ currency }} {{ list_total|number_format(2) }}</td>
+            </tr>
+        </tfoot>
+        {% endif %}
+    </table>
+</div>
+
+<div class="section">
+    <h3>{{ t.customer_deposits }}</h3>
+    {% set list_total = 0 %}
+    <table>
+        <thead>
+            <tr>
+                <th>{{ t.customer }}</th>
+                <th>{{ t.mobile }}</th>
+                <th class="num">{{ t.amount }}</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for it in deposit_items %}
+            {% set list_total = list_total + it.balance %}
+            <tr>
+                <td>{{ it.name ?: ('#' ~ it.id) }}</td>
+                <td>{{ it.mobile ?: '-' }}</td>
+                <td class="num">{{ currency }} {{ it.balance|number_format(2) }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="3" class="empty" style="border:0.4pt solid #d1d5db">{{ t.no_records }}</td></tr>
+            {% endfor %}
+        </tbody>
+        {% if deposit_items|length > 0 %}
+        <tfoot>
+            <tr class="total">
+                <td>{{ t.total }}</td>
+                <td></td>
+                <td class="num">{{ currency }} {{ list_total|number_format(2) }}</td>
+            </tr>
+        </tfoot>
+        {% endif %}
+    </table>
+</div>
+
+{# ---- the day's movements, every section, empty ones included ---- #}
+<div class="section">
+    <h3>{{ t.sold_items }}</h3>
+    <table>
+        <thead><tr><th>{{ t.name }}</th><th class="num">{{ t.qty }}</th><th class="num">{{ t.total_amount }}</th></tr></thead>
+        <tbody>
+            {% for si in r.sales_items|default([]) %}
+            <tr><td>{{ si.name }}</td><td class="num">{{ si.qty|number_format(0) }}</td><td class="num">{{ currency }} {{ si.amount|number_format(2) }}</td></tr>
+            {% else %}
+            <tr><td colspan="3" class="empty" style="border:0.4pt solid #d1d5db">{{ t.no_records }}</td></tr>
+            {% endfor %}
+        </tbody>
+        {% if (r.sales_items|default([]))|length > 0 %}
+        <tfoot><tr class="total"><td>{{ t.total }}</td><td class="num">{{ sums.sold_qty|number_format(0) }}</td><td class="num">{{ currency }} {{ sums.sold_amount|number_format(2) }}</td></tr></tfoot>
+        {% endif %}
+    </table>
+</div>
+
+<div class="section">
+    <h3>{{ t.stock_in_items }}</h3>
+    <table>
+        <thead><tr><th>{{ t.name }}</th><th class="num">{{ t.qty }}</th><th class="num">{{ t.unit_cost }}</th><th class="num">{{ t.total_amount }}</th></tr></thead>
+        <tbody>
+            {% for si in r.stock_in_items|default([]) %}
+            <tr><td>{{ si.name }}</td><td class="num">{{ si.qty|number_format(0) }}</td><td class="num">{{ si.cost|number_format(2) }}</td><td class="num">{{ currency }} {{ si.total|number_format(2) }}</td></tr>
+            {% else %}
+            <tr><td colspan="4" class="empty" style="border:0.4pt solid #d1d5db">{{ t.no_records }}</td></tr>
+            {% endfor %}
+        </tbody>
+        {% if (r.stock_in_items|default([]))|length > 0 %}
+        <tfoot><tr class="total"><td>{{ t.total }}</td><td class="num">{{ sums.stock_qty|number_format(0) }}</td><td></td><td class="num">{{ currency }} {{ sums.stock_total|number_format(2) }}</td></tr></tfoot>
+        {% endif %}
+    </table>
+</div>
+
+<div class="section">
+    <h3>{{ t.payment_methods }}</h3>
+    <table>
+        <thead><tr><th>{{ t.payment_method }}</th><th class="num">{{ t.amount }}</th></tr></thead>
+        <tbody>
+            {% for pm in r.payment_methods|default([]) %}
+            <tr><td>{{ pm.method }}</td><td class="num">{{ currency }} {{ pm.amount|number_format(2) }}</td></tr>
+            {% else %}
+            <tr><td colspan="2" class="empty" style="border:0.4pt solid #d1d5db">{{ t.no_records }}</td></tr>
+            {% endfor %}
+        </tbody>
+        {% if (r.payment_methods|default([]))|length > 0 %}
+        <tfoot><tr class="total"><td>{{ t.total }}</td><td class="num">{{ currency }} {{ sums.methods_amount|number_format(2) }}</td></tr></tfoot>
+        {% endif %}
+    </table>
+</div>
+
+<div class="section">
+    <h3>{{ t.expense_details }}</h3>
+    <table>
+        <thead><tr><th>{{ t.category }}</th><th>{{ t.reason }}</th><th class="num">{{ t.amount }}</th></tr></thead>
+        <tbody>
+            {% for ei in r.expense_items|default([]) %}
+            <tr><td>{{ ei.category }}</td><td>{{ ei.reason }}</td><td class="num">{{ currency }} {{ ei.amount|number_format(2) }}</td></tr>
+            {% else %}
+            <tr><td colspan="3" class="empty" style="border:0.4pt solid #d1d5db">{{ t.no_records }}</td></tr>
+            {% endfor %}
+        </tbody>
+        {% if (r.expense_items|default([]))|length > 0 %}
+        <tfoot><tr class="total"><td>{{ t.total }}</td><td></td><td class="num">{{ currency }} {{ sums.expenses_amount|number_format(2) }}</td></tr></tfoot>
+        {% endif %}
+    </table>
+</div>
+
+<div class="section">
+    <h3>{{ t.repayments_received }}</h3>
+    <table>
+        <thead><tr><th>{{ t.customer }}</th><th>{{ t.paid_by }}</th><th class="num">{{ t.amount }}</th></tr></thead>
+        <tbody>
+            {% for ri in r.repayment_items|default([]) %}
+            <tr><td>{{ ri.customer }}</td><td>{{ ri.method }}</td><td class="num">{{ currency }} {{ ri.amount|number_format(2) }}</td></tr>
+            {% else %}
+            <tr><td colspan="3" class="empty" style="border:0.4pt solid #d1d5db">{{ t.no_records }}</td></tr>
+            {% endfor %}
+        </tbody>
+        {% if (r.repayment_items|default([]))|length > 0 %}
+        <tfoot><tr class="total"><td>{{ t.total }}</td><td></td><td class="num">{{ currency }} {{ sums.repayments_amount|number_format(2) }}</td></tr></tfoot>
+        {% endif %}
+    </table>
+</div>
+
+<div class="section">
+    <h3>{{ t.returned_items }}</h3>
+    <table>
+        <thead><tr><th>{{ t.name }}</th><th class="num">{{ t.qty }}</th><th class="num">{{ t.amount }}</th></tr></thead>
+        <tbody>
+            {% for ri in r.return_items|default([]) %}
+            <tr><td>{{ ri.name }}</td><td class="num">{{ ri.qty|number_format(0) }}</td><td class="num">{{ currency }} {{ ri.amount|number_format(2) }}</td></tr>
+            {% else %}
+            <tr><td colspan="3" class="empty" style="border:0.4pt solid #d1d5db">{{ t.no_records }}</td></tr>
+            {% endfor %}
+        </tbody>
+        {% if (r.return_items|default([]))|length > 0 %}
+        <tfoot><tr class="total"><td>{{ t.total }}</td><td class="num">{{ sums.returns_qty|number_format(0) }}</td><td class="num">{{ currency }} {{ sums.returns_amount|number_format(2) }}</td></tr></tfoot>
+        {% endif %}
+    </table>
+</div>
+
+<div class="section">
+    <h3>{{ t.purchase_orders_created }}</h3>
+    <table>
+        <thead><tr><th>{{ t.po_number }}</th><th>{{ t.supplier }}</th><th class="num">{{ t.total }}</th></tr></thead>
+        <tbody>
+            {% for po in r.po_created_items|default([]) %}
+            <tr><td>{{ po.number }}</td><td>{{ po.supplier }}</td><td class="num">{{ currency }} {{ po.total|number_format(2) }}</td></tr>
+            {% else %}
+            <tr><td colspan="3" class="empty" style="border:0.4pt solid #d1d5db">{{ t.no_records }}</td></tr>
+            {% endfor %}
+        </tbody>
+        {% if (r.po_created_items|default([]))|length > 0 %}
+        <tfoot><tr class="total"><td>{{ t.total }}</td><td></td><td class="num">{{ currency }} {{ sums.po_total|number_format(2) }}</td></tr></tfoot>
+        {% endif %}
+    </table>
+</div>
+
+<div class="section">
+    <h3>{{ t.top_customers }}</h3>
+    <table>
+        <thead><tr><th>{{ t.customer }}</th><th class="num">{{ t.total }}</th></tr></thead>
+        <tbody>
+            {% for tc in r.top_customers|default([]) %}
+            <tr><td>{{ tc.name }}</td><td class="num">{{ currency }} {{ tc.total|number_format(2) }}</td></tr>
+            {% else %}
+            <tr><td colspan="2" class="empty" style="border:0.4pt solid #d1d5db">{{ t.no_records }}</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<div class="section">
+    <h3>{{ t.cashier_accountability }}</h3>
+    <table>
+        <thead><tr><th>{{ t.sales_person }}</th><th class="num">{{ t.orders }}</th><th class="num">{{ t.total_amount }}</th></tr></thead>
+        <tbody>
+            {% for c in r.cashier_data|default([]) %}
+            <tr><td>{{ c.name }}</td><td class="num">{{ c.orders }}</td><td class="num">{{ currency }} {{ c.sales|number_format(2) }}</td></tr>
+            {% else %}
+            <tr><td colspan="3" class="empty" style="border:0.4pt solid #d1d5db">{{ t.no_records }}</td></tr>
+            {% endfor %}
+        </tbody>
+        {% if (r.cashier_data|default([]))|length > 0 %}
+        <tfoot><tr class="total"><td>{{ t.total }}</td><td class="num">{{ sums.cashier_orders }}</td><td class="num">{{ currency }} {{ sums.cashier_sales|number_format(2) }}</td></tr></tfoot>
+        {% endif %}
+    </table>
+</div>
+
+{# ---- sign-off, at the foot of the last page: room to sign, a ruled line, the
+   role underneath. No brackets, no filler, and no "thank you" — this sheet is
+   the owner's record, not a customer's receipt. ---- #}
+<div class="signoff">
+    <table>
+        <tr>
+            <td class="sg-space">&nbsp;</td>
+            <td class="sg-gap">&nbsp;</td>
+            <td class="sg-space">&nbsp;</td>
+        </tr>
+        <tr>
+            <td class="sg-role">{{ t.prepared_by }}</td>
+            <td class="sg-gap">&nbsp;</td>
+            <td class="sg-role">{{ t.approved_by }}</td>
+        </tr>
+    </table>
+</div>
+
+</body>
+</html>

@@ -54,7 +54,10 @@ test.describe('F3.1 Profit and loss', () => {
         // The screen prints the same figures (they are server-rendered).
         await goto(page, '/pnl/pnl_report' + RANGE);
 
-        const money = (value: number) => Math.abs(value).toFixed(2);
+        const money = (value: number) => Math.abs(value).toLocaleString('en-GB', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+        });
 
         await expect(page.getByTestId('pnl-sales')).toContainText(money(data.totals.grand));
         await expect(page.getByTestId('pnl-margin')).toContainText(money(data.totals.margin));

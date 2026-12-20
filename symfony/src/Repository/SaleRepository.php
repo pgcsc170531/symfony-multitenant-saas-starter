@@ -842,7 +842,12 @@ final class SaleRepository
         $availableCredit = $this->ledger->availableCredit((int) $customerId);
         $depositUsed = $sale->cappedDeposit($availableCredit);
 
-        $allPaid = round($sale->paidCash + $sale->paidPos + $sale->paidBank + $depositUsed, 2);
+        // Debit (method 6) is credit, not money: an amount typed against it is not a
+        // tender and must never shrink the customer's debt. Only real tenders —
+        // POS, bank transfer, the deposit and cash on any other method — count.
+        $tendered = $sale->isDebit() ? 0.0 : $sale->paidCash;
+
+        $allPaid = round($tendered + $sale->paidPos + $sale->paidBank + $depositUsed, 2);
         $vtStatus = $allPaid >= $sale->payable() ? '1' : '0';
         $unpaidAfter = max(0.0, round($sale->payable() - $allPaid, 2));
         $payName = $this->paymentMethodName($sale->paidBy);
@@ -905,7 +910,7 @@ final class SaleRepository
             }
 
             $tenders = [
-                [$sale->paidBy, $payName, $sale->paidCash, $payNumber],
+                [$sale->paidBy, $payName, $tendered, $payNumber],
                 ['10', 'POS', $sale->paidPos, $payNumber],
                 ['8', 'BANK TRANSFER', $sale->paidBank, $payNumber],
                 ['99', 'DEPOSIT', $depositUsed, ''],

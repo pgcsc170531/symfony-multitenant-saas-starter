@@ -67,6 +67,10 @@
                 /* ---- ui ---- */
                 customerOpen: false,
                 customerQ: '',
+                // The name the field shows when it is not being typed in, and whether
+                // the cashier is searching right now (the field is cleared for them).
+                customerLabel: '',
+                customerEditing: false,
                 customerResults: [],
                 customerSearchSeq: 0,
                 payOpen: false,
@@ -96,7 +100,14 @@
                 // this the hold would stay open and could be sold twice.
                 suspendId: '0',
 
+                // Alpine already calls init(); the template also has x-init="init()",
+                // so this guard keeps the second call from wiping restored state.
+                _inited: false,
+
                 init() {
+                    if (this._inited) { return; }
+                    this._inited = true;
+
                     this.customerId = String(A.walk_in_id || '0');
                     this.customerName = '';
 
@@ -113,8 +124,15 @@
                             (c) => String(c.id) === String(A.walk_in_id || '0')
                         );
                         this.walkInLabel = walkIn ? walkIn.fullname : '';
-                        if (this.walkInLabel) { this.customerQ = this.walkInLabel; }
+                        // Only label the field while the sale really is a walk-in: a late
+                        // answer must not overwrite a restored or chosen customer.
+                        if (this.walkInLabel && this.isWalkIn) {
+                            this.customerLabel = this.walkInLabel;
+                            if (!this.customerEditing) { this.customerQ = this.walkInLabel; }
+                        }
                     });
+
+                    this.restoreAfterDeposit();
                 },
 
                 /* ------------------------------------------------------- catalogue */
@@ -276,20 +294,43 @@
                     return String(this.customerId) === String(A.walk_in_id || '0');
                 },
 
+                /*
+                 * Opening the field empties it: the cashier should be able to type a
+                 * name straight away instead of backspacing over "Walk-in Customer".
+                 * The name that was there is kept so it can be put back if they give up.
+                 */
                 openCustomers() {
                     this.customerOpen = true;
-                    const typed = this.customerQ;
+
+                    if (!this.customerEditing) {
+                        if (this.customerQ) { this.customerLabel = this.customerQ; }
+                        this.customerQ = '';
+                        this.customerEditing = true;
+                    }
+
                     this.searchCustomers().then(() => {
                         const walkIn = (this.customerResults || []).find(
                             (c) => String(c.id) === String(A.walk_in_id || '0')
                         );
-                        this.walkInLabel = walkIn ? walkIn.fullname : '';
-                        // Show the walk-in label only when the cashier has not started
-                        // typing; a late answer must not overwrite what they typed.
-                        if (this.isWalkIn && this.customerQ === typed && this.walkInLabel) {
-                            this.customerQ = this.walkInLabel;
-                        }
+                        if (walkIn) { this.walkInLabel = walkIn.fullname; }
                     });
+                },
+
+                /* Keystrokes in the field: search as they type. */
+                typeCustomer() {
+                    this.customerEditing = true;
+                    this.customerOpen = true;
+                    this.searchCustomers();
+                },
+
+                /* Left the field without choosing: show the customer again. */
+                closeCustomers() {
+                    this.customerOpen = false;
+
+                    if (this.customerEditing) {
+                        this.customerEditing = false;
+                        this.customerQ = this.customerLabel || this.walkInLabel || '';
+                    }
                 },
 
                 async searchCustomers() {
@@ -310,14 +351,18 @@
 
                 /* Tap a row in the inline list: the field becomes the name. */
                 pickCustomer(c) {
+                    this.customerEditing = false;
                     this.customerQ = c.fullname || '';
+                    this.customerLabel = this.customerQ;
                     this.customerOpen = false;
                     this.chooseCustomer(c);
                 },
 
                 /* The X inside the field returns the till to a walk-in sale. */
                 clearCustomer() {
+                    this.customerEditing = false;
                     this.customerQ = this.walkInLabel || '';
+                    this.customerLabel = this.customerQ;
                     this.customerId = String(A.walk_in_id || '0');
                     this.customerName = '';
                     this.linkedCustomer = false;
@@ -424,7 +469,8 @@
                     }
                     const gt = this.grandTotal();
                     this.depositUsed = Math.min(this.selectedDeposit, gt);
-                    this.paid = Math.max(0, gt - this.depositUsed);
+                    // Debit is credit: nothing is "tendered" against it.
+                    this.paid = String(this.paidBy) === '6' ? 0 : Math.max(0, gt - this.depositUsed);
                 },
 
                 onDepositChange() {
@@ -432,7 +478,90 @@
                     this.depositUsed = dep;
                     const gt = this.grandTotal();
                     const other = (Number(this.posAmount) || 0) + (Number(this.bankAmount) || 0);
-                    this.paid = Math.max(0, gt - dep - other);
+                    this.paid = String(this.paidBy) === '6' ? 0 : Math.max(0, gt - dep - other);
+                },
+
+                // What stays on the customer's account for a Debit sale: the payable
+                // less the deposit applied and any real tender (POS / transfer).
+                creditAmount() {
+                    const gt = this.grandTotal();
+                    const dep = Number(this.depositUsed) || 0;
+                    const other = (Number(this.posAmount) || 0) + (Number(this.bankAmount) || 0);
+
+                    return Math.max(0, Math.round((gt - dep - other) * 100) / 100);
+                },
+
+                /*
+                 * "Take a deposit first": keep the basket in the tab, send the cashier to
+                 * Receive Payment with this customer and the credit amount prefilled. The
+                 * payment receipt carries "Proceed to complete sale" back to the till, where
+                 * restoreAfterDeposit() puts the basket back and reopens the payment dialog
+                 * with the new deposit already applied.
+                 */
+                async takeDepositFirst() {
+                    if (this.saving || this.items.length === 0) { return; }
+                    this.saving = true;
+                    this.error = '';
+
+                    try {
+                        const snapshot = {
+                            outlet: String(A.outlet ? A.outlet.id : ''),
+                            items: this.items,
+                            discount: this.discount,
+                            customerId: String(this.customerId),
+                            customerName: this.customerName,
+                            walkInName: this.walkInName || '',
+                            suspendId: this.suspendId || '0'
+                        };
+                        window.sessionStorage.setItem('pos_deposit_resume', JSON.stringify(snapshot));
+
+                        const suggested = this.creditAmount();
+                        let url = '/debit/receive_payment?customer_id=' + encodeURIComponent(this.customerId)
+                            + '&return=pos';
+                        if (suggested > 0) { url += '&amount=' + encodeURIComponent(String(suggested)); }
+
+                        window.location.href = url;
+                    } catch (e) {
+                        this.error = e.message;
+                        this.toast(e.message, 'error');
+                        this.saving = false;
+                    }
+                },
+
+                async restoreAfterDeposit() {
+                    let raw = null;
+
+                    try {
+                        raw = window.sessionStorage.getItem('pos_deposit_resume');
+                        if (raw) { window.sessionStorage.removeItem('pos_deposit_resume'); }
+                    } catch (e) {
+                        return;
+                    }
+
+                    if (!raw) { return; }
+
+                    let snap = null;
+
+                    try { snap = JSON.parse(raw); } catch (e) { return; }
+
+                    if (!snap || !Array.isArray(snap.items) || snap.items.length === 0) { return; }
+                    if (String(snap.outlet) !== String(A.outlet ? A.outlet.id : '')) { return; }
+
+                    this.items = snap.items;
+                    this.discount = snap.discount || '0';
+                    this.customerId = String(snap.customerId || A.walk_in_id || '0');
+                    this.customerName = snap.customerName || '';
+                    this.customerEditing = false;
+                    this.customerQ = this.customerName;
+                    this.customerLabel = this.customerName;
+                    this.walkInName = snap.walkInName || '';
+                    this.suspendId = snap.suspendId || '0';
+
+                    await this.loadCredit(this.customerId);
+
+                    this.openPayment();
+                    this.paidBy = '6';
+                    this.paid = 0;
                 },
 
                 change() {
@@ -458,7 +587,7 @@
                     if (!this.cardNumb || String(this.paidBy) !== '7') { return; }
 
                     try {
-                        const data = await window.App.request('/api/pos/gift-card?number=' + encodeURIComponent(this.cardNumb));
+                        const data = await window.App.request('/api/pos/gift-cards/' + encodeURIComponent(this.cardNumb));
                         if (data && data.value !== undefined) {
                             this.paid = parseFloat(data.value) || 0;
                         } else {
@@ -477,7 +606,8 @@
                     this.error = '';
 
                     const total = Math.round(this.grandTotal() * 100) / 100;
-                    const paid = Math.max(Number(this.paid) || 0, 0);
+                    // Debit is credit, never a tender: whatever the hidden field holds is ignored.
+                    const paid = String(this.paidBy) === '6' ? 0 : Math.max(Number(this.paid) || 0, 0);
                     const posAmount = Math.max(Number(this.posAmount) || 0, 0);
                     const bankAmount = Math.max(Number(this.bankAmount) || 0, 0);
                     const deposit = Math.min(Math.max(Number(this.depositUsed) || 0, 0), total, Number(this.selectedDeposit) || 0);
@@ -759,13 +889,13 @@
                     this.savingCustomer = true;
 
                     try {
-                        const data = await window.App.request('/api/customers', {
+                        const data = await window.App.request('/api/pos/customers', {
                             method: 'POST',
                             headers: { 'X-CSRF-Token': A.csrf || '' },
                             body: {
-                                fullname: this.newCust.fullname,
-                                email: this.newCust.email,
-                                mobile: this.newCust.mobile,
+                                fn: this.newCust.fullname,
+                                em: this.newCust.email,
+                                mb: this.newCust.mobile,
                             }
                         });
 
@@ -775,7 +905,9 @@
                         this.addCustomerOpen = false;
 
                         if (customer) {
+                            this.customerEditing = false;
                             this.customerQ = customer.fullname || '';
+                            this.customerLabel = this.customerQ;
                             await this.chooseCustomer(customer);
                             this.customerOpen = false;
                             this.toast((data && data.message) || customer.fullname, 'ok');
@@ -852,6 +984,9 @@
                         this.suspendId = String(hold.id);
                         this.customerId = String(hold.customer_id || A.walk_in_id || '0');
                         this.customerName = hold.customer || '';
+                        this.customerEditing = false;
+                        this.customerQ = this.customerName;
+                        this.customerLabel = this.customerName;
                         this.holdsOpen = false;
                         this.error = '';
                         this.toast(hold.ref || ('#' + hold.id), 'ok');

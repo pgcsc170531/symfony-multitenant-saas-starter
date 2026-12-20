@@ -11,7 +11,12 @@ import { defineConfig, devices } from '@playwright/test';
  *   npx playwright install chromium
  *   E2E_EMAIL=... E2E_PASSWORD=... npm run test:e2e
  *
- * Point E2E_BASE_URL at a running instance (default: the dev container on 8091).
+ * The three surfaces are separated by HOSTNAME on the same port (8091):
+ *   tenant   = http://demo.localhost:8091  (this baseURL)
+ *   landlord = http://app.localhost:8091   (`landlordGoto` / `landlordLogin`)
+ *   apex     = http://localhost:8091       (`apexGoto`: marketing + signup)
+ * Point E2E_BASE_URL at another tenant host if needed; never use a bare
+ * `localhost` URL for a tenant spec.
  */
 export default defineConfig({
     testDir: './tests/e2e',

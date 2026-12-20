@@ -17,7 +17,8 @@ One form, one job: a customer hands you money against what they owe.
 1. **Search** the customer by name or phone and pick them.
 2. The screen shows the **outstanding balance** before this payment.
 3. Type the **amount paid** — part payments are allowed.
-4. Choose the **payment method** (cash, transfer, card…).
+4. Choose the **payment method** — Cash, Transfer or POS. *Debit* is a credit
+   sale, not money, so it is never offered for a deposit.
 5. Add a note if it helps later ("paid at the counter, counted by Aisha").
 6. **Submit**.
 
@@ -42,8 +43,9 @@ balance printed is the one recorded at that moment, never today's.
 ## Overpaying
 
 Paying more than the balance is allowed: the account goes into credit and the
-customer's next purchase can use the **deposit**. The receipt shows a negative
-outstanding, which reads as "we owe them".
+customer's next purchase can use the **deposit**. The receipt labels the balance
+"Deposit — credit in your favour" so the shop sees it as money they hold for the
+customer, not a debt.
 
 ## Common mistakes
 
@@ -70,6 +72,6 @@ did it) next to the original note. Both moves are visible on the receipt.
 
 ## Related
 
-- [Repayment List](help/repayment-list)
+- [Receive Payment List](help/repayment-list)
 - [Customer Statement](help/customer-statement)
 - [Customers](help/customers)

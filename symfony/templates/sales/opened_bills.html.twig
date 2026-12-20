@@ -4,12 +4,12 @@
 {#
   Opened Bills — port of `list_bills.php`.
 
-  The carts the till put aside. Nothing is written here: a bill is resumed or
-  discarded from the till itself, so this screen only says what is waiting and for
-  how much.
+  The carts the till put aside. Each row can be brought back into the till or
+  discarded (the row is closed and kept for the reference trail).
 #}
 {% block content %}
-<div class="w-full">
+<div class="w-full"
+     x-data="openedBills({{ { confirm_delete: t.confirm_to_delete_bill }|json_encode|e('html_attr') }})">
     <div class="mb-4">
         <h1 class="text-2xl font-bold uppercase tracking-wide text-gray-900">{{ t.opened_bill }}</h1>
     </div>
@@ -40,7 +40,7 @@
                 </thead>
                 <tbody class="divide-y divide-gray-100">
                     {% for bill in bills %}
-                        <tr>
+                        <tr x-show="!discarded.includes({{ bill.id }})">
                             <td class="whitespace-nowrap px-4 py-3 text-gray-900">{{ bill.shown_date }}</td>
                             <td class="px-4 py-3 text-gray-900">{{ bill.fullname ?: '—' }}</td>
                             <td class="px-4 py-3 text-gray-900">{{ bill.ref_number }}</td>
@@ -54,9 +54,18 @@
                                        class="rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-white hover:bg-accent-dark">{{ t.bring_to_pos }}</a>
                                     <a href="/pos/view_hold?id={{ bill.id }}" target="_blank" rel="noopener"
                                        class="rounded-md bg-gray-100 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-200">{{ t.view }}</a>
+                                    {% if bills is not empty %}
+                                        <button type="button" @click="discard({{ bill.id }})"
+                                                class="rounded-md bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-500">{{ t.delete }}</button>
+                                    {% endif %}
                                 </div>
                             </td>
                         </tr>
+                        {% if loop.last %}
+                            <tr x-show="discarded.length === {{ bills|length }}" x-cloak>
+                                <td colspan="8" class="px-4 py-8 text-center text-gray-400">{{ t.no_match_found }}</td>
+                            </tr>
+                        {% endif %}
                     {% else %}
                         <tr>
                             <td colspan="8" class="px-4 py-8 text-center text-gray-400">{{ t.no_match_found }}</td>

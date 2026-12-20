@@ -120,7 +120,7 @@
     </form>
 
     {# ---- phone: one tab per pane ---- #}
-    <div class="mb-2 grid grid-cols-3 gap-1 rounded-lg bg-gray-100 p-1" data-testid="movement-tabs">
+    <div class="mb-2 grid grid-cols-3 gap-1 rounded-lg bg-gray-100 p-1 lg:hidden" data-testid="movement-tabs">
         <button type="button" @click="pane = 'products'"
                 class="min-h-[40px] rounded-md px-1 text-xs font-semibold leading-tight"
                 :class="pane === 'products' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500'">{{ t.by_product }}</button>
@@ -167,7 +167,7 @@
 
     {# ---- what moved, per product ---- #}
     <section x-show="pane === 'products'" data-testid="pane-products"
-             class="mb-3 flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+             class="mb-3 flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm lg:!flex lg:max-h-56">
         <div class="flex items-center justify-between gap-2 border-b border-gray-200 px-3 py-2">
             <h2 class="text-sm font-semibold text-gray-900">{{ t.by_product }}</h2>
             <span class="text-[11px] text-gray-500" x-text="byProduct.length"></span>
@@ -210,10 +210,10 @@
     </section>
 
     {# ---- the two flows, side by side ---- #}
-    <div class="grid min-h-[200px] flex-1 grid-cols-1 gap-3">
+    <div class="grid min-h-[200px] flex-1 grid-cols-1 gap-3 lg:grid-cols-3">
 
         <section x-show="pane === 'sale'" data-testid="pane-sale"
-                 class="flex min-h-0 flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+                 class="flex min-h-0 flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm lg:col-span-2 lg:!flex">
             <div class="flex items-center justify-between gap-2 border-b border-gray-200 px-3 py-2">
                 <h2 class="text-sm font-semibold text-gray-900">{{ t.sale_out }}</h2>
                 <span class="text-[11px] text-gray-500" x-text="saleRows.length"></span>
@@ -270,7 +270,7 @@
         </section>
 
         <section x-show="pane === 'stock'" data-testid="pane-stock"
-                 class="flex min-h-0 flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+                 class="flex min-h-0 flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm lg:col-span-1 lg:!flex">
             <div class="flex items-center justify-between gap-2 border-b border-gray-200 px-3 py-2">
                 <h2 class="text-sm font-semibold text-gray-900">{{ t.stock_in }}</h2>
                 <span class="text-[11px] text-gray-500" x-text="stockRows.length"></span>

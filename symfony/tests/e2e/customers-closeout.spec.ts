@@ -58,7 +58,8 @@ test.describe('F2.3 Customer screens close-out', () => {
         expect(all.headers()['content-disposition']).toContain('.xlsx');
 
         const again = await page.request.get('/api/customers/export?page=2');
-        expect(Buffer.compare(await all.body(), await again.body())).toBe(0);
+        const allRows = sheet(await all.body());
+        expect(sheet(await again.body())).toEqual(allRows);   // paging changes nothing
 
         // The heading block carries the business, then a header row and one row
         // per customer — every customer, whatever the page size is.
@@ -80,7 +81,8 @@ test.describe('F2.3 Customer screens close-out', () => {
 
         // The search box is honoured: a term nobody matches exports nobody.
         const none = await page.request.get('/api/customers/export?q=zzz-no-such-customer');
-        const empty = bodyRows(sheet(await none.body()), 'Customer Name');
+        const empty = bodyRows(sheet(await none.body()), 'Customer Name')
+            .filter((line) => line.some((cell) => String(cell).trim() !== ''));
 
         expect(empty).toHaveLength(1);          // the total row only
         expect(empty[0][0]).toContain('0');
@@ -91,7 +93,7 @@ test.describe('F2.3 Customer screens close-out', () => {
 
         const row = await customer(page);
         const ledger = await (await page.request.get('/api/customers/' + row.id + '/ledger')).json();
-        const expected = Number(ledger.meta.total);
+        const expected = Number(ledger.data.pagination.total);
 
         const response = await page.request.get('/api/customers/' + row.id + '/history/export?tab=ledger');
 

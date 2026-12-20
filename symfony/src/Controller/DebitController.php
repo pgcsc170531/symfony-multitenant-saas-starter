@@ -15,6 +15,7 @@ use App\Security\Permissions;
 use App\Security\SessionUser;
 use App\Tenancy\TenantContext;
 use App\Ui\LocaleOverride;
+use App\Ui\LogoStore;
 use App\Ui\Translator;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -48,7 +49,8 @@ final class DebitController extends AbstractController
         'receive_payment', 'select_customer', 'customer', 'amount',
         'payment_method', 'note', 'submit_payment', 'receipt', 'amount_paid',
         'outstanding_balance', 'received_by', 'date_time', 'no_match_found',
-        'balance_owes', 'balance_in_credit', 'account_settled', 'deposit_list',
+        'balance_owes', 'balance_in_credit', 'account_settled', 'account_balance',
+        'deposit_credit_note', 'outstanding_amount_due', 'deposit_list',
         'repayment_list', 'customer_name', 'description', 'payment_amount',
         'date', 'date_from', 'date_to', 'search', 'print', 'back', 'total',
         'please_wait', 'showing', 'entries', 'previous', 'next', 'page', 'of',
@@ -58,7 +60,8 @@ final class DebitController extends AbstractController
         'lg_enter_customer', 'lg_enter_amount', 'lg_received', 'lg_updated',
         'lg_deleted', 'lg_restored', 'lg_payment_not_found', 'lg_receive_failed',
         'lg_update_failed', 'lg_delete_failed', 'lg_restore_failed',
-        'lg_customer_not_found', 'lg_already_reversed',
+        'lg_customer_not_found', 'lg_already_reversed', 'lg_debit_not_allowed',
+        'proceed_to_complete_sale',
     ];
 
     public function __construct(
@@ -72,6 +75,7 @@ final class DebitController extends AbstractController
         private readonly Csrf $csrf,
         private readonly LocaleOverride $locale,
         private readonly Translator $translator,
+        private readonly LogoStore $logo,
         private readonly string $assetDir = '',
     ) {
     }
@@ -117,7 +121,7 @@ final class DebitController extends AbstractController
 
         $response = $this->render('debit/receive_payment.html.twig', $app + [
             'app_json' => json_encode($app, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
-            'payment_methods' => $this->methods->all(),
+            'payment_methods' => $this->depositMethods(),
             'currency' => $this->setting->currencySymbol(),
             'preselect' => $customer !== null
                 ? [
@@ -126,6 +130,10 @@ final class DebitController extends AbstractController
                     'balance' => $this->ledger->balance($customerId),
                 ]
                 : null,
+            // Arriving from the till's "Take a deposit first": the suggested amount
+            // is the credit part of that sale, and the receipt offers the way back.
+            'preselect_amount' => round((float) $request->query->get('amount', 0), 2),
+            'return_to_pos' => $request->query->get('return', '') === 'pos',
             'today' => date('Y-m-d'),
         ]);
 
@@ -246,8 +254,8 @@ final class DebitController extends AbstractController
         $keys = [
             'payment_receipt', 'receipt_no', 'date', 'received_from',
             'payment_method', 'received_by', 'amount_paid', 'account_balance',
-            'outstanding_amount_due', 'deposit_credit_note', 'note',
-            'thank_you_payment', 'print', 'back', 'reversed',
+            'outstanding_amount_due', 'deposit_credit_note', 'account_settled', 'note',
+            'thank_you_payment', 'print', 'back', 'share', 'close', 'reversed',
         ];
         $strings = [];
 
@@ -259,6 +267,18 @@ final class DebitController extends AbstractController
             ? (float) $entry['balance_after']
             : $this->ledger->balance((int) $entry['customer_id']);
 
+        // print_ledger_receipt.php names the method from the row; fall back to the
+        // payment_method table by id (the legacy join used the stored name).
+        $methodName = trim((string) ($entry['payment_method_name'] ?? ''));
+
+        if ($methodName === '' && !empty($entry['payment_method_id'])) {
+            $method = $this->methods->find((int) $entry['payment_method_id']);
+            $methodName = $method !== null ? (string) $method['name'] : '';
+        }
+
+        $site = $this->setting->row();
+        $created = strtotime((string) ($entry['created_datetime'] ?? ''));
+
         return $this->render('debit/receipt.html.twig', [
             'brand' => 'Salepoint',
             'locale' => $user->locale,
@@ -266,7 +286,10 @@ final class DebitController extends AbstractController
             'strings' => $strings,
             'entry' => $entry,
             'balance' => $balance,
-            'site' => $this->setting->row(),
+            'site' => $site,
+            'logo_url' => $this->logo->url((string) ($site['site_logo'] ?? '')),
+            'payment_method_name' => $methodName,
+            'created_display' => $created === false ? (string) ($entry['created_datetime'] ?? '') : date('d M Y, h:i A', $created),
             'currency' => $this->setting->currencySymbol(),
             'css_ver' => $this->cssVersion(),
         ]);
@@ -341,6 +364,11 @@ final class DebitController extends AbstractController
 
         $methodId = (int) ($input['payment_method_id'] ?? 0);
         $method = $methodId > 0 ? $this->methods->find($methodId) : null;
+
+        if ($methodId > 0 && !$this->isDepositMethod($methodId)) {
+            return Json::fail($this->translator->t('lg_debit_not_allowed', $locale), [], Json::BAD_REQUEST);
+        }
+
         $note = trim(strip_tags((string) ($input['note'] ?? '')));
         $before = $this->ledger->balance($customerId);
 
@@ -417,6 +445,10 @@ final class DebitController extends AbstractController
 
         $methodId = (int) ($input['payment_method_id'] ?? 0);
         $method = $methodId > 0 ? $this->methods->find($methodId) : null;
+
+        if ($methodId > 0 && !$this->isDepositMethod($methodId)) {
+            return Json::fail($this->translator->t('lg_debit_not_allowed', $locale), [], Json::BAD_REQUEST);
+        }
 
         try {
             $this->ledger->updatePayment($id, [
@@ -632,6 +664,37 @@ final class DebitController extends AbstractController
         }
 
         return empty($entry['deleted_at']);
+    }
+
+    /**
+     * The methods a counter may take a deposit with: the credit-sale pseudo-tender
+     * ("Debit", legacy id 6) is not money and may never be chosen when a customer
+     * is paying their account.
+     *
+     * @return array<int,array<string,mixed>>
+     */
+    private function depositMethods(): array
+    {
+        return array_values(array_filter(
+            $this->methods->all(),
+            fn (array $method): bool => $this->isDepositMethodRow($method)
+        ));
+    }
+
+    private function isDepositMethod(int $id): bool
+    {
+        $method = $this->methods->find($id);
+
+        return $method !== null && $this->isDepositMethodRow($method);
+    }
+
+    /** @param array<string,mixed> $method */
+    private function isDepositMethodRow(array $method): bool
+    {
+        $id = (int) ($method['id'] ?? 0);
+        $name = strtolower(trim((string) ($method['name'] ?? '')));
+
+        return $id !== 6 && $name !== 'debit';
     }
 
     /**

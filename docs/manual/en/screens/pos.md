@@ -41,9 +41,11 @@ you do on this screen reaches the books until you press **Payment → Submit** (
 
 ## Choosing the customer
 
-The **Customer** field sits at the top of the cart. Type a name or number and the
-list narrows as you type; tap the row to bill that customer. The **×** on the
-right goes back to a walk-in.
+The **Customer** field sits at the top of the cart. Click it and the name that
+was there clears itself, so you can type a name or number straight away; the list
+narrows as you type and tapping the row bills that customer. Leaving the field
+without choosing puts the previous name back, and the **×** on the right goes
+back to a walk-in.
 
 The till **opens on Walk-in customer** and returns to it after every completed
 sale. That is deliberate: most counter sales go to a face, not to a file, and a
@@ -83,8 +85,15 @@ the payment methods your shop has enabled.
 | **Cash** | Type the money received; change is shown. |
 | **Transfer** | Record the amount that landed in the bank/account. |
 | **POS / Card** | Record the card amount. |
-| **Debit** | The customer does **not** pay now — the sale goes on their account and shows in **Repayment List** until settled. |
+| **Debit** | The customer does **not** pay now — the whole sale goes on their account, the dialog shows **On credit** and the button reads **Complete credit sale**. A deposit the customer already holds is applied automatically first. |
 | **Deposit used** | Pay from the customer's existing balance. Nothing new arrives; the balance goes down. |
+
+**Taking a deposit before a debit sale.** With **Debit** chosen and no deposit on
+the account, **Take a deposit first** saves the basket, opens **Receive Payment**
+with the customer chosen and the credit amount filled in. Record the payment,
+print its receipt, then press **Proceed to complete sale** — the till comes back
+with the basket restored, the dialog open on Debit and the deposit already
+applied; the **On credit** line shows only what remains owed.
 
 > **Watch the deposit field.** If *Use Deposit* already holds the full amount, the
 > sale is being paid entirely from the customer's balance. Paying cash on top of

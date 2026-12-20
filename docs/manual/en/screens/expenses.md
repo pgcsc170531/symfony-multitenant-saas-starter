@@ -16,6 +16,12 @@ separate from stock purchases so the profit figure means something.
 - Each row shows the date, category, reason, amount and who recorded it.
 - **Add**, **Edit** and **Delete** are separate permissions.
 
+## Export
+
+**Export To Excel** downloads the expenses that match the current filters —
+number, category, outlet and date range — with a total line at the foot. A range
+with no expenses gives the column headings only.
+
 ## Recording an expense
 
 1. **Add Expense** → pick the **category** from the search list (typing filters it; you

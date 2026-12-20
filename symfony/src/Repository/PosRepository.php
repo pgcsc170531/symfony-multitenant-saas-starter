@@ -29,7 +29,7 @@ final class PosRepository
     public function outlets(): array
     {
         try {
-            return $this->db()->fetchAllAssociative('SELECT id, name, address, contact_number FROM outlets ORDER BY id ASC');
+            return $this->db()->fetchAllAssociative('SELECT id, name, address, contact_number, receipt_footer FROM outlets ORDER BY id ASC');
         } catch (\Throwable) {
             return [];
         }

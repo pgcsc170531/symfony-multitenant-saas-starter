@@ -8,6 +8,8 @@
         "ext-pdo": "*",
         "ext-pdo_mysql": "*",
         "doctrine/dbal": "^4.2",
+        "endroid/qr-code": "^6.0",
+        "mpdf/mpdf": "^8.3",
         "phpoffice/phpspreadsheet": "^5.12",
         "symfony/asset": "7.4.*",
         "symfony/console": "7.4.*",

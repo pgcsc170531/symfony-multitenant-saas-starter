@@ -22,89 +22,105 @@
         <p class="mt-1 text-sm text-gray-500">{{ today }}</p>
     </div>
 
-    <!-- Outlet cards: one for the whole shop, then one per outlet that took money -->
-    <div class="mb-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-        <div role="button" tabindex="0" @click="select(0)" @keydown.enter="select(0)"
-             :class="selected === 0 ? 'ring-2 ring-gray-900' : 'ring-1 ring-gray-200'"
-             class="cursor-pointer rounded-xl bg-white p-4 text-left shadow-sm transition hover:shadow">
-            <div class="text-xs font-medium uppercase tracking-wide text-gray-500">{{ t.all_outlets }}</div>
-            <div class="mt-1 text-2xl font-bold text-gray-900"><span x-text="money(grand_total_all)"></span></div>
-            {% if margin_visible %}
-                <div class="mt-0.5 text-[11px] font-semibold"
-                     :class="grand_margin < 0 ? 'text-red-600' : 'text-emerald-600'"
-                     x-text="labels.margin + ': ' + money(grand_margin) + ' (' + grand_margin_percent + '%)'"></div>
-            {% endif %}
-            <div class="mt-1 text-xs text-gray-500"><span x-text="totalOrders()"></span> {{ t.orders }}</div>
+    <!-- Outlet tabs: "All Outlets" plus one tab per outlet that took money.
+         Picking a tab filters the list below — the same select() the cards used. -->
+    <div class="mb-4 rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div class="flex flex-wrap items-center gap-1 border-b border-gray-200 px-2 py-2 sm:px-3" role="tablist">
+            <button type="button" role="tab" @click="select(0)"
+                    :aria-selected="selected === 0 ? 'true' : 'false'"
+                    :class="selected === 0 ? 'bg-accent-soft text-accent ring-1 ring-accent' : 'text-gray-600 hover:bg-gray-50'"
+                    class="inline-flex min-h-[44px] shrink-0 items-center rounded-lg px-2 text-[13px] font-semibold sm:px-3 sm:text-sm md:min-h-[36px]">{{ t.all_outlets }}</button>
+            <template x-for="outlet in outlets" :key="outlet.id">
+                <button type="button" role="tab" @click="select(outlet.id)"
+                        :aria-selected="selected === outlet.id ? 'true' : 'false'"
+                        :class="selected === outlet.id ? 'bg-accent-soft text-accent ring-1 ring-accent' : 'text-gray-600 hover:bg-gray-50'"
+                        class="inline-flex min-h-[44px] shrink-0 items-center rounded-lg px-2 text-[13px] font-semibold sm:px-3 sm:text-sm md:min-h-[36px]"
+                        x-text="outlet.name"></button>
+            </template>
         </div>
+        <div class="p-4">
+            <table class="w-full text-sm">
+                <thead class="text-xs font-medium uppercase tracking-wide text-gray-500">
+                    <tr>
+                        <th class="pb-2 text-left">{{ t.today_sales }}</th>
+                        {% if margin_visible %}
+                            <th class="pb-2 text-right">{{ t.gross_margin }}</th>
+                        {% endif %}
+                        <th class="pb-2 text-right">{{ t.orders }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td class="pt-1 text-lg font-bold text-gray-900" x-text="money(activeTotal())"></td>
+                        {% if margin_visible %}
+                            <td class="whitespace-nowrap pt-1 text-right font-semibold"
+                                :class="activeMargin() < 0 ? 'text-red-600' : 'text-emerald-600'"
+                                x-text="'(' + activeMarginPercent() + '%) ' + money(activeMargin())"></td>
+                        {% endif %}
+                        <td class="pt-1 text-right text-gray-600" x-text="activeOrders()"></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
 
-        <template x-for="outlet in outlets" :key="outlet.id">
-            <div role="button" tabindex="0" @click="select(outlet.id)" @keydown.enter="select(outlet.id)"
-                 :class="selected === outlet.id ? 'ring-2 ring-gray-900' : 'ring-1 ring-gray-200'"
-                 class="cursor-pointer rounded-xl bg-white p-4 text-left shadow-sm transition hover:shadow">
-                <div class="text-xs font-medium uppercase tracking-wide text-gray-500" x-text="outlet.name"></div>
-                <div class="mt-1 text-2xl font-bold text-gray-900" x-text="money(outlet.total)"></div>
+    <!-- The day's figures — one compact key/value table; each row hides when its figure is zero. -->
+    <div class="mb-4 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+        <table class="w-full text-sm">
+            <tbody class="divide-y divide-gray-100">
+                <tr x-show="totals.total_amount > 0">
+                    <th scope="row" class="px-4 py-2.5 text-left font-normal text-gray-600">{{ t.total_sales }}</th>
+                    <td class="whitespace-nowrap px-4 py-2.5 text-right font-semibold text-gray-900" x-text="money(totals.total_amount)"></td>
+                </tr>
+                <tr x-show="totals.discount > 0">
+                    <th scope="row" class="px-4 py-2.5 text-left font-normal text-gray-600">{{ t.discount }}</th>
+                    <td class="whitespace-nowrap px-4 py-2.5 text-right font-semibold text-gray-900" x-text="money(totals.discount)"></td>
+                </tr>
+                <tr x-show="totals.cash > 0">
+                    <th scope="row" class="px-4 py-2.5 text-left font-normal text-gray-600">{{ t.cash }}</th>
+                    <td class="whitespace-nowrap px-4 py-2.5 text-right font-semibold text-gray-900" x-text="money(totals.cash)"></td>
+                </tr>
+                <tr x-show="totals.pos_amount > 0">
+                    <th scope="row" class="px-4 py-2.5 text-left font-normal text-gray-600">{{ t.pos_amount }}</th>
+                    <td class="whitespace-nowrap px-4 py-2.5 text-right font-semibold text-gray-900" x-text="money(totals.pos_amount)"></td>
+                </tr>
+                <tr x-show="totals.transfer > 0">
+                    <th scope="row" class="px-4 py-2.5 text-left font-normal text-gray-600">{{ t.transfer_bank }}</th>
+                    <td class="whitespace-nowrap px-4 py-2.5 text-right font-semibold text-gray-900" x-text="money(totals.transfer)"></td>
+                </tr>
+                <tr x-show="totals.deposit > 0">
+                    <th scope="row" class="px-4 py-2.5 text-left font-normal text-gray-600">{{ t.deposit_used }}</th>
+                    <td class="whitespace-nowrap px-4 py-2.5 text-right font-semibold text-gray-900" x-text="money(totals.deposit)"></td>
+                </tr>
+                <tr x-show="totals.debit > 0">
+                    <th scope="row" class="px-4 py-2.5 text-left font-normal text-gray-600">{{ t.debit_unpaid }}</th>
+                    <td class="whitespace-nowrap px-4 py-2.5 text-right font-semibold text-gray-900" x-text="money(totals.debit)"></td>
+                </tr>
+                <tr x-show="totals.returns > 0">
+                    <th scope="row" class="px-4 py-2.5 text-left font-normal text-gray-600">{{ t.total_return }}</th>
+                    <td class="whitespace-nowrap px-4 py-2.5 text-right font-semibold text-gray-900" x-text="money(totals.returns)"></td>
+                </tr>
+                <tr x-show="totals.repayment > 0">
+                    <th scope="row" class="px-4 py-2.5 text-left font-normal text-gray-600">{{ t.repayments_received }}</th>
+                    <td class="whitespace-nowrap px-4 py-2.5 text-right font-semibold text-gray-900" x-text="money(totals.repayment)"></td>
+                </tr>
                 {% if margin_visible %}
-                    <div class="mt-0.5 text-[11px] font-semibold"
-                         :class="outlet.margin < 0 ? 'text-red-600' : 'text-emerald-600'"
-                         x-text="labels.margin + ': ' + money(outlet.margin) + ' (' + outlet.margin_percent + '%)'"></div>
+                    <tr x-show="totals.total_amount > 0">
+                        <th scope="row" class="px-4 py-2.5 text-left font-normal text-gray-600">{{ t.total_margin }}</th>
+                        <td class="whitespace-nowrap px-4 py-2.5 text-right font-semibold"
+                            :class="totals.margin < 0 ? 'text-red-600' : 'text-emerald-600'">
+                            <span class="text-xs font-normal text-gray-400" x-text="'(' + totals.margin_percent + '%)'"></span>
+                            <span class="ms-1" x-text="money(totals.margin)"></span>
+                        </td>
+                    </tr>
                 {% endif %}
-                <div class="mt-1 text-xs text-gray-500"><span x-text="outlet.count"></span> {{ t.orders }}</div>
-            </div>
-        </template>
+                <tr x-show="totals.collected > 0" class="bg-accent text-white">
+                    <th scope="row" class="px-4 py-3 text-left font-semibold">{{ t.collected_today }}</th>
+                    <td class="whitespace-nowrap px-4 py-3 text-right text-base font-bold" x-text="money(totals.collected)"></td>
+                </tr>
+            </tbody>
+        </table>
     </div>
-
-    <!-- The day's figures -->
-    <div class="mb-3 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-        <div class="rounded-xl bg-accent p-4 text-white shadow-sm" x-show="totals.collected > 0">
-            <div class="text-xs font-medium uppercase tracking-wide text-white/80">{{ t.collected_today }}</div>
-            <div class="mt-1 text-2xl font-bold" x-text="money(totals.collected)"></div>
-        </div>
-        <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm" x-show="totals.total_amount > 0">
-            <div class="text-xs font-medium uppercase tracking-wide text-gray-500">{{ t.total_amount }}</div>
-            <div class="mt-1 text-xl font-bold text-gray-900" x-text="money(totals.total_amount)"></div>
-        </div>
-        <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm" x-show="totals.discount > 0">
-            <div class="text-xs font-medium uppercase tracking-wide text-gray-500">{{ t.discount }}</div>
-            <div class="mt-1 text-xl font-bold text-gray-900" x-text="money(totals.discount)"></div>
-        </div>
-        <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm" x-show="totals.cash > 0">
-            <div class="text-xs font-medium uppercase tracking-wide text-gray-500">{{ t.cash }}</div>
-            <div class="mt-1 text-xl font-bold text-gray-900" x-text="money(totals.cash)"></div>
-        </div>
-        <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm" x-show="totals.pos_amount > 0">
-            <div class="text-xs font-medium uppercase tracking-wide text-gray-500">{{ t.pos_amount }}</div>
-            <div class="mt-1 text-xl font-bold text-gray-900" x-text="money(totals.pos_amount)"></div>
-        </div>
-        <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm" x-show="totals.transfer > 0">
-            <div class="text-xs font-medium uppercase tracking-wide text-gray-500">{{ t.transfer_bank }}</div>
-            <div class="mt-1 text-xl font-bold text-gray-900" x-text="money(totals.transfer)"></div>
-        </div>
-        <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm" x-show="totals.deposit > 0">
-            <div class="text-xs font-medium uppercase tracking-wide text-gray-500">{{ t.deposit_used }}</div>
-            <div class="mt-1 text-xl font-bold text-gray-900" x-text="money(totals.deposit)"></div>
-        </div>
-        <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm" x-show="totals.debit > 0">
-            <div class="text-xs font-medium uppercase tracking-wide text-gray-500">{{ t.debit_unpaid }}</div>
-            <div class="mt-1 text-xl font-bold text-gray-900" x-text="money(totals.debit)"></div>
-        </div>
-        <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm" x-show="totals.returns > 0">
-            <div class="text-xs font-medium uppercase tracking-wide text-gray-500">{{ t.total_return }}</div>
-            <div class="mt-1 text-xl font-bold text-gray-900" x-text="money(totals.returns)"></div>
-        </div>
-        <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm" x-show="totals.repayment > 0">
-            <div class="text-xs font-medium uppercase tracking-wide text-gray-500">{{ t.repayments_received }}</div>
-            <div class="mt-1 text-xl font-bold text-gray-900" x-text="money(totals.repayment)"></div>
-        </div>
-        {% if margin_visible %}
-            <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm" x-show="totals.total_amount > 0">
-                <div class="text-xs font-medium uppercase tracking-wide text-gray-500">{{ t.total_margin }}</div>
-                <div class="mt-1 text-xl font-bold" :class="totals.margin < 0 ? 'text-red-600' : 'text-emerald-600'" x-text="money(totals.margin)"></div>
-                <div class="mt-0.5 text-[11px] font-semibold" :class="totals.margin < 0 ? 'text-red-600' : 'text-emerald-600'" x-text="totals.margin_percent + '%'"></div>
-            </div>
-        {% endif %}
-    </div>
-
-    <p class="mb-4 text-[11px] leading-relaxed text-gray-400">{{ t.sales_vs_money_note }}</p>
 
     <!-- Search + table -->
     <div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
@@ -118,7 +134,7 @@
                 <button type="button" @click="resetFilters()"
                         class="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">{{ t.reset }}</button>
             </div>
-            <a href="/sales/exportSales"
+            <a href="/api/sales/export" :href="exportUrl()"
                class="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">{{ t.export_to_excel }}</a>
         </div>
 
@@ -162,8 +178,8 @@
                                 <td class="whitespace-nowrap px-4 py-3 text-right">
                                     <template x-if="row.margin !== null && row.margin !== undefined">
                                         <span class="font-semibold" :class="row.margin < 0 ? 'text-red-600' : 'text-emerald-600'">
-                                            <span x-text="money(row.margin)"></span>
-                                            <span class="ms-1 text-xs font-normal text-gray-400" x-text="'(' + row.margin_percent + '%)'"></span>
+                                            <span class="text-xs font-normal text-gray-400" x-text="'(' + row.margin_percent + '%)'"></span>
+                                            <span class="ms-1" x-text="money(row.margin)"></span>
                                         </span>
                                     </template>
                                     <template x-if="row.margin === null || row.margin === undefined">

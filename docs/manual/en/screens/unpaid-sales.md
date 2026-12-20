@@ -49,5 +49,5 @@ the statement and the repayment list all read.
 ## Related
 
 - [Receive Payment](help/receive-payment)
-- [Repayment List](help/repayment-list)
+- [Receive Payment List](help/repayment-list)
 - [Customer Statement](help/customer-statement)
