@@ -108,8 +108,8 @@ return array(
     'Everything the counter actually needs.' => 'Tout ce dont le comptoir a réellement besoin.',
     'Salepoint was built in real shops, one screen at a time — the till, the store room, the credit book, the supplier and the month-end question. Nothing here is a demo feature; each one is somebody\'s daily job.'
         => 'Salepoint a été construit dans de vraies boutiques, écran par écran — la caisse, la réserve, le cahier de crédit, le fournisseur et la question de fin de mois. Rien ici n’est une fonction de démonstration : chaque écran est le travail quotidien de quelqu’un.',
-    'Also inside: return orders, gift cards, held bills, a supplier ledger, a printable price list and an optional online storefront for your customers.'
-        => 'Aussi inclus : retours, cartes cadeaux, tickets en attente, grand livre fournisseurs, liste de prix imprimable et boutique en ligne optionnelle pour vos clients.',
+    'Also inside: return orders, gift cards, held bills, a supplier ledger, expense orders, restaurant running-cost sheets and an optional online storefront for your customers.'
+        => 'Aussi inclus : retours, cartes cadeaux, tickets en attente, grand livre fournisseurs, ordres de dépense, fiches de coûts d’exploitation des restaurants et boutique en ligne optionnelle pour vos clients.',
 
     /* --- how it works ----------------------------------------------- */
     'From an empty screen to a closed day, in four moves.' => 'D’un écran vide à une journée clôturée, en quatre étapes.',
@@ -162,11 +162,13 @@ return array(
     /* --- multi outlet ----------------------------------------------- */
     'More than one shop' => 'Plus d’une boutique',
     'One sign-in. Every branch, kept apart.' => 'Une connexion. Chaque branche, séparée.',
-    'Pick the outlet when you sign in and everything that follows belongs to it: the sales, the stock, the cash drawer, the credit book and the staff on duty. Owners get the multi-branch view; each branch manager gets only their own.'
-        => 'Choisissez la succursale à la connexion et tout ce qui suit lui appartient : les ventes, le stock, la caisse, le cahier de crédit et le personnel en service. Le propriétaire voit toutes les branches ; chaque responsable ne voit que la sienne.',
+    'Pick the outlet when you sign in and everything that follows belongs to it: the sales, the stock, the cash drawer, the credit book and the staff on duty. A branch that keeps its own books can be linked as its own business — its own database, products and staff — with stock transfers, supply from head office and one combined report for the owner.'
+        => 'Choisissez la succursale à la connexion et tout ce qui suit lui appartient : les ventes, le stock, la caisse, le cahier de crédit et le personnel en service. Une branche qui tient ses propres comptes peut être liée comme sa propre entreprise — sa base de données, ses produits et son personnel — avec transferts de stock, approvisionnement depuis le siège et un rapport combiné pour le propriétaire.',
     'Stock moved per branch' => 'Stock géré par branche',
     'Separate cash and credit per outlet' => 'Espèces et crédit séparés par succursale',
     'Branch-level staff and roles' => 'Personnel et rôles par branche',
+    'Branches linked as their own business' => 'Branches liées comme leur propre entreprise',
+    'Stock transfers and supply from head office' => 'Transferts de stock et approvisionnement depuis le siège',
     'One combined report for the owner' => 'Un rapport combiné pour le propriétaire',
     'Choose an outlet' => 'Choisir une succursale',
     'Main shop' => 'Boutique principale',
@@ -215,7 +217,7 @@ return array(
     'Construction' => 'Construction',
     'Costs' => 'Coûts',
     'Counter selling' => 'Vente au comptoir',
-    'Counter-first ordering, so service never waits for a table plan.' => 'Commande au comptoir d’abord, pour que le service n’attende jamais un plan de salle.',
+    'Counter-first ordering and a daily running-cost sheet and report, so service never waits for a table plan.' => 'Commande au comptoir d’abord et fiche de coûts d’exploitation quotidienne avec son rapport, pour que le service n’attende jamais un plan de salle.',
     'Credit ledger' => 'Grand livre de crédit',
     'Credit sales and repayments in one running balance per customer, with a receipt that shows what is still owed.' => 'Ventes à crédit et remboursements dans un seul solde courant par client, avec un reçu qui montre ce qui reste dû.',
     'Customer credit ledger' => 'Grand livre de crédit clients',
@@ -244,7 +246,7 @@ return array(
     'Or call 0806 662 0283 — the same number on every printed receipt.' => 'Ou appelez le 0806 662 0283 — le même numéro sur chaque reçu imprimé.',
     'Permissions' => 'Autorisations',
     'Pharmacy' => 'Pharmacie',
-    'Print barcodes and shelf price labels straight from the product list.' => 'Imprimez codes-barres et étiquettes de prix directement depuis la liste des produits.',
+    'Print barcodes, shelf price tags and the full price list straight from the product list, and give every product a photo.' => 'Imprimez codes-barres, étiquettes de rayon et la liste de prix complète directement depuis la liste des produits, et ajoutez une photo à chaque produit.',
     'Printing' => 'Impression',
     'Profit & loss' => 'Résultat',
     'Provisions · household' => 'Épicerie · maison',
@@ -260,7 +262,7 @@ return array(
     'Sale · hold · receipt' => 'Vente · attente · reçu',
     'Salepoint — Point of sale, stock and customer credit' => 'Salepoint — Caisse, stock et crédit clients',
     'Sales minus cost minus expenses, per outlet and per period, without opening a spreadsheet.' => 'Ventes moins coût moins dépenses, par succursale et par période, sans ouvrir de tableur.',
-    'Sales, cash, credit, expenses and profit for the day — per outlet, per cashier — before you switch off the light.' => 'Ventes, espèces, crédit, dépenses et bénéfice du jour — par succursale, par caissier — avant d’éteindre la lumière.',
+    'Sales, cash, credit, expenses and profit for the day — per outlet, per cashier — printed as a PDF on your letterhead with a QR code that verifies it, before you switch off the light.' => 'Ventes, espèces, crédit, dépenses et bénéfice du jour — par succursale, par caissier — imprimés en PDF sur votre en-tête avec un code QR qui le vérifie, avant d’éteindre la lumière.',
     'Scan or search, pick retail or wholesale, take the payment — or post the sale to the customer’s credit in one tap.' => 'Scannez ou cherchez, choisissez détail ou gros, encaissez — ou passez la vente au crédit du client en un geste.',
     'Search or scan a product, hold a bill, take cash or transfer — or send the whole sale to the customer’s credit.' => 'Cherchez ou scannez un produit, mettez un ticket en attente, encaissez espèces ou virement — ou envoyez toute la vente au crédit du client.',
     'Sell at the counter' => 'Vendez au comptoir',
@@ -275,4 +277,15 @@ return array(
     'Wholesale price first, customer credit and supplier balances in front.' => 'Le prix de gros d’abord, crédit clients et soldes fournisseurs en tête.',
     'Yes — English, French and Arabic, with the Arabic screens laid out right to left. Amounts stay in the format you already use.' => 'Oui — anglais, français et arabe, avec les écrans arabes disposés de droite à gauche. Les montants gardent le format que vous utilisez déjà.',
     'Yes. It is a web app, so it runs in any modern browser on a phone, tablet or laptop — and it can be installed on the home screen so it opens like the rest of your apps.' => 'Oui. C’est une application web : elle tourne dans tout navigateur moderne sur téléphone, tablette ou ordinateur — et peut être installée sur l’écran d’accueil pour s’ouvrir comme vos autres applications.',
+    'Branch network' => 'Réseau de branches',
+    'Daily report' => 'Rapport journalier',
+    'Notifications' => 'Notifications',
+    'Linked branches' => 'Branches liées',
+    'Link a branch as its own business — its own books, products and staff — then move stock between branches or supply it from head office.' => 'Liez une branche comme sa propre entreprise — ses comptes, produits et personnel — puis transférez du stock entre branches ou approvisionnez-la depuis le siège.',
+    'A day you can verify' => 'Une journée vérifiable',
+    'Close the day into a PDF on your letterhead. Every printed copy carries a signed QR code that opens a verification page.' => 'Clôturez la journée dans un PDF sur votre en-tête. Chaque copie imprimée porte un code QR signé qui ouvre une page de vérification.',
+    'Alerts that find you' => 'Des alertes qui vous trouvent',
+    'Low-stock, high-expense and end-of-day alerts land in a bell and a notification feed you can open from any screen.' => 'Les alertes de stock faible, de forte dépense et de fin de journée arrivent dans une cloche et un fil de notifications accessible depuis chaque écran.',
+    'Can my branches keep their own books?' => 'Mes branches peuvent-elles tenir leurs propres comptes ?',
+    'Yes. A branch can be its own business on the platform — its own database, products and staff — linked to head office for stock transfers and supply. The owner still gets one combined report.' => 'Oui. Une branche peut être sa propre entreprise sur la plateforme — sa base de données, ses produits et son personnel — liée au siège pour les transferts de stock et l’approvisionnement. Le propriétaire garde un rapport combiné.',
 );

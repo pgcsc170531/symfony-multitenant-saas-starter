@@ -102,8 +102,8 @@ return array(
     'Everything the counter actually needs.' => 'كل ما يحتاجه الكاونتر فعلًا.',
     'Salepoint was built in real shops, one screen at a time — the till, the store room, the credit book, the supplier and the month-end question. Nothing here is a demo feature; each one is somebody\'s daily job.'
         => 'بُني Salepoint في متاجر حقيقية، شاشة بعد شاشة — الصندوق والمخزن ودفتر الأجل والمورّد وسؤال نهاية الشهر. لا شيء هنا ميزة عرض؛ كل شاشة هي عمل يومي لشخص ما.',
-    'Also inside: return orders, gift cards, held bills, a supplier ledger, a printable price list and an optional online storefront for your customers.'
-        => 'ويشمل أيضًا: المرتجعات وبطاقات الهدايا والفواتير المعلّقة ودفتر الموردين وقائمة أسعار قابلة للطباعة ومتجرًا إلكترونيًا اختياريًا لعملائك.',
+    'Also inside: return orders, gift cards, held bills, a supplier ledger, expense orders, restaurant running-cost sheets and an optional online storefront for your customers.'
+        => 'ويشمل أيضًا: المرتجعات وبطاقات الهدايا والفواتير المعلّقة ودفتر الموردين وأوامر المصروفات وكشوف التكاليف التشغيلية للمطاعم ومتجرًا إلكترونيًا اختياريًا لعملائك.',
 
     /* --- how it works ----------------------------------------------- */
     'From an empty screen to a closed day, in four moves.' => 'من شاشة فارغة إلى يوم مُقفل، في أربع خطوات.',
@@ -156,11 +156,13 @@ return array(
     /* --- multi outlet ----------------------------------------------- */
     'More than one shop' => 'أكثر من متجر',
     'One sign-in. Every branch, kept apart.' => 'دخول واحد. كل فرع منفصل.',
-    'Pick the outlet when you sign in and everything that follows belongs to it: the sales, the stock, the cash drawer, the credit book and the staff on duty. Owners get the multi-branch view; each branch manager gets only their own.'
-        => 'اختر الفرع عند الدخول، وسيتبع له كل ما بعد ذلك: المبيعات والمخزون والصندوق ودفتر الأجل والموظفون المناوبون. يرى المالك كل الفروع، ويرى كل مدير فرع فرعه فقط.',
+    'Pick the outlet when you sign in and everything that follows belongs to it: the sales, the stock, the cash drawer, the credit book and the staff on duty. A branch that keeps its own books can be linked as its own business — its own database, products and staff — with stock transfers, supply from head office and one combined report for the owner.'
+        => 'اختر الفرع عند الدخول، وسيتبع له كل ما بعد ذلك: المبيعات والمخزون والصندوق ودفتر الأجل والموظفون المناوبون. والفرع الذي يحتفظ بحساباته يمكن ربطه كنشاط مستقل — بقاعدة بياناته ومنتجاته وموظفيه — مع نقل المخزون والتزويد من الإدارة الرئيسية وتقرير واحد مجمّع للمالك.',
     'Stock moved per branch' => 'حركة المخزون لكل فرع',
     'Separate cash and credit per outlet' => 'نقد وأجل منفصلان لكل فرع',
     'Branch-level staff and roles' => 'موظفون وأدوار لكل فرع',
+    'Branches linked as their own business' => 'فروع مرتبطة كنشاط مستقل',
+    'Stock transfers and supply from head office' => 'تحويل المخزون والتزويد من الإدارة الرئيسية',
     'One combined report for the owner' => 'تقرير واحد مجمّع للمالك',
     'Choose an outlet' => 'اختر فرعًا',
     'Main shop' => 'المتجر الرئيسي',
@@ -209,7 +211,7 @@ return array(
     'Construction' => 'الإنشاءات',
     'Costs' => 'التكاليف',
     'Counter selling' => 'البيع على الكاونتر',
-    'Counter-first ordering, so service never waits for a table plan.' => 'الطلب من الكاونتر أولًا، حتى لا تنتظر الخدمة مخطط الطاولات.',
+    'Counter-first ordering and a daily running-cost sheet and report, so service never waits for a table plan.' => 'الطلب من الكاونتر أولًا مع كشف تكاليف تشغيلية يومي وتقريره، حتى لا تنتظر الخدمة مخطط الطاولات.',
     'Credit ledger' => 'دفتر الأجل',
     'Credit sales and repayments in one running balance per customer, with a receipt that shows what is still owed.' => 'المبيعات بالأجل والسداد في رصيد جارٍ واحد لكل عميل، مع إيصال يوضح ما تبقّى مستحقًا.',
     'Customer credit ledger' => 'دفتر أجل العملاء',
@@ -238,7 +240,7 @@ return array(
     'Or call 0806 662 0283 — the same number on every printed receipt.' => 'أو اتصل على 0806 662 0283 — الرقم نفسه على كل إيصال مطبوع.',
     'Permissions' => 'الصلاحيات',
     'Pharmacy' => 'صيدلية',
-    'Print barcodes and shelf price labels straight from the product list.' => 'اطبع الباركود وملصقات الأسعار مباشرة من قائمة المنتجات.',
+    'Print barcodes, shelf price tags and the full price list straight from the product list, and give every product a photo.' => 'اطبع الباركود وملصقات أسعار الرف وقائمة الأسعار الكاملة مباشرة من قائمة المنتجات، وأضف صورة لكل منتج.',
     'Printing' => 'الطباعة',
     'Profit & loss' => 'الأرباح والخسائر',
     'Provisions · household' => 'بقالة · منزل',
@@ -254,7 +256,7 @@ return array(
     'Sale · hold · receipt' => 'بيع · تعليق · إيصال',
     'Salepoint — Point of sale, stock and customer credit' => 'Salepoint — نقطة بيع ومخزون وأجل العملاء',
     'Sales minus cost minus expenses, per outlet and per period, without opening a spreadsheet.' => 'المبيعات ناقص التكلفة ناقص المصروفات، لكل فرع ولكل فترة، دون فتح جدول بيانات.',
-    'Sales, cash, credit, expenses and profit for the day — per outlet, per cashier — before you switch off the light.' => 'المبيعات والنقد والأجل والمصروفات والربح لليوم — لكل فرع ولكل أمين صندوق — قبل إطفاء النور.',
+    'Sales, cash, credit, expenses and profit for the day — per outlet, per cashier — printed as a PDF on your letterhead with a QR code that verifies it, before you switch off the light.' => 'المبيعات والنقد والأجل والمصروفات والربح لليوم — لكل فرع ولكل أمين صندوق — مطبوعة في PDF بترويسة متجرك مع رمز QR للتحقق منها، قبل إطفاء النور.',
     'Scan or search, pick retail or wholesale, take the payment — or post the sale to the customer’s credit in one tap.' => 'امسح أو ابحث، اختر التجزئة أو الجملة، حصّل الدفع — أو حوّل البيع إلى أجل العميل بلمسة.',
     'Search or scan a product, hold a bill, take cash or transfer — or send the whole sale to the customer’s credit.' => 'ابحث أو امسح منتجًا، علّق فاتورة، حصّل نقدًا أو تحويلًا — أو أرسل البيع كله إلى أجل العميل.',
     'Sell at the counter' => 'بِع على الكاونتر',
@@ -269,4 +271,15 @@ return array(
     'Wholesale price first, customer credit and supplier balances in front.' => 'سعر الجملة أولًا، وأجل العملاء وأرصدة الموردين في المقدمة.',
     'Yes — English, French and Arabic, with the Arabic screens laid out right to left. Amounts stay in the format you already use.' => 'نعم — الإنجليزية والفرنسية والعربية، مع شاشات عربية من اليمين إلى اليسار. وتبقى المبالغ بالتنسيق الذي تستخدمه.',
     'Yes. It is a web app, so it runs in any modern browser on a phone, tablet or laptop — and it can be installed on the home screen so it opens like the rest of your apps.' => 'نعم. إنه تطبيق ويب يعمل في أي متصفح حديث على الهاتف أو اللوحي أو الحاسوب — ويمكن تثبيته على الشاشة الرئيسية ليفتح كبقية تطبيقاتك.',
+    'Branch network' => 'شبكة الفروع',
+    'Daily report' => 'التقرير اليومي',
+    'Notifications' => 'الإشعارات',
+    'Linked branches' => 'فروع مرتبطة',
+    'Link a branch as its own business — its own books, products and staff — then move stock between branches or supply it from head office.' => 'اربط الفرع كنشاط مستقل — بحساباته ومنتجاته وموظفيه — ثم انقل المخزون بين الفروع أو زوّده من الإدارة الرئيسية.',
+    'A day you can verify' => 'يوم يمكن التحقق منه',
+    'Close the day into a PDF on your letterhead. Every printed copy carries a signed QR code that opens a verification page.' => 'أقفل اليوم في ملف PDF بترويسة متجرك. وكل نسخة مطبوعة تحمل رمز QR موقّعًا يفتح صفحة تحقق.',
+    'Alerts that find you' => 'تنبيهات تصل إليك',
+    'Low-stock, high-expense and end-of-day alerts land in a bell and a notification feed you can open from any screen.' => 'تنبيهات نقص المخزون والمصروفات الكبيرة وإقفال اليوم تظهر في جرس وموجز إشعارات يمكنك فتحه من أي شاشة.',
+    'Can my branches keep their own books?' => 'هل يمكن لفروعي الاحتفاظ بحساباتها الخاصة؟',
+    'Yes. A branch can be its own business on the platform — its own database, products and staff — linked to head office for stock transfers and supply. The owner still gets one combined report.' => 'نعم. يمكن أن يكون الفرع نشاطًا مستقلًا على المنصة — بقاعدة بياناته ومنتجاته وموظفيه — ومرتبطًا بالإدارة الرئيسية لنقل المخزون والتزويد. ويبقى للمالك تقرير واحد مجمّع.',
 );

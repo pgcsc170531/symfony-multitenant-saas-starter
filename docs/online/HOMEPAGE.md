@@ -80,11 +80,11 @@ Rules inherited from `AGENTS.md` §3.1 and enforced here:
 | 2 | Hero | The promise + the product | Dark grid, headline, two CTAs, four micro-proofs, markup mock of the till |
 | 3 | Proof strip | Three facts | 200+ shops · every outlet · 3 languages |
 | 4 | The daily reality | Recognition | Three leaks, each with the Salepoint answer in the card footer |
-| 5 | Features | Breadth | 9 cards: till, stock, credit, purchases, expenses, P&L, barcodes, outlets, roles (+ "also inside" line) |
+| 5 | Features | Breadth | 12 cards: till, stock, credit, purchases, expenses, P&L, barcodes/photos, outlets, roles, linked branches, daily-report verification, notifications (+ "also inside" line) |
 | 6 | How it works | Effort | 4 steps: set up → sell → collect → close the day, plus "for owner / cashier / customer" |
 | 7 | Customer credit | Differentiation | Copy + real receipt layout from `print_ledger_receipt.php` |
-| 8 | Multi-outlet | Scale | Outlet selector mock, owner-vs-branch view |
-| 9 | Your shop type | Fit | The six business types from `AGENTS.md` §7.4, phrased as *what the screens show* |
+| 8 | Multi-outlet | Scale | Outlet selector mock, owner-vs-branch view, linked branches (own database/staff), stock transfers and supply from head office |
+| 9 | Your shop type | Fit | The six business types from `AGENTS.md` §7.4, phrased as *what the screens show* (restaurant includes the daily running-cost sheet) |
 | 10 | Questions | Objections | `<details>` FAQ — works with no JavaScript |
 | 11 | Closing CTA | Conversion | WhatsApp demo + live demo |
 | 12 | Footer | Contact + separation of identity | Phone, WhatsApp, console link, "your shop keeps its own name, logo and prices" |
@@ -145,9 +145,11 @@ Verified in a browser at **1280**, **896**, **390** and **360** px:
 1. **Describe the counter, not the codebase.** "Take payment", "put on credit", "close the day" —
    the words a shopkeeper already uses.
 2. **Every claim must be a shipped feature.** Current true claims: offline selling with review,
-   barcodes/labels, expiry alerts, stock take, purchase orders + returns, supplier ledger, expenses,
-   P&L, multi-outlet, roles, gift cards, held bills, returns, three languages with RTL, installable
-   web app, one database per business.
+   barcodes/labels/price list/product photos, expiry alerts, stock take, purchase orders + returns,
+   supplier ledger, expenses + expense orders, P&L, multi-outlet, linked branches (own database/staff,
+   stock transfers, supply), roles, gift cards, held bills, returns, notifications, restaurant
+   running-cost sheets, daily-report PDF with signed QR verification, three languages with RTL,
+   installable web app, one database per business.
 3. **No unshipped promises.** Restaurant tables/kitchen, product variants and unit conversions are
    explicitly deferred by `AGENTS.md` §7.4 — the homepage says "counter-first ordering", not "table
    management".

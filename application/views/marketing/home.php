@@ -359,9 +359,12 @@
                     array('Purchases &amp; suppliers', 'Raise a purchase order, receive it into stock, return what arrived damaged, and see what each supplier is owed.', 'Purchase orders'),
                     array('Expenses', 'Rent, fuel, repairs, staff — recorded under your own categories, so “profit” means something.', 'Costs'),
                     array('Profit &amp; loss', 'Sales minus cost minus expenses, per outlet and per period, without opening a spreadsheet.', 'Reports'),
-                    array('Barcodes &amp; labels', 'Print barcodes and shelf price labels straight from the product list.', 'Printing'),
+                    array('Barcodes &amp; labels', 'Print barcodes, shelf price tags and the full price list straight from the product list, and give every product a photo.', 'Printing'),
                     array('Multi-outlet', 'Choose the outlet when you sign in; sales, stock and staff stay with the branch they belong to.', 'Branches'),
                     array('Roles &amp; staff', 'Cashiers sell, managers approve, owners see margins. Each person gets the screen their job needs.', 'Permissions'),
+                    array('Linked branches', 'Link a branch as its own business — its own books, products and staff — then move stock between branches or supply it from head office.', 'Branch network'),
+                    array('A day you can verify', 'Close the day into a PDF on your letterhead. Every printed copy carries a signed QR code that opens a verification page.', 'Daily report'),
+                    array('Alerts that find you', 'Low-stock, high-expense and end-of-day alerts land in a bell and a notification feed you can open from any screen.', 'Notifications'),
                 );
                 ?>
                 <?php foreach ($features as $f): ?>
@@ -374,8 +377,8 @@
             </div>
 
             <p class="mt-6 text-sm leading-6 text-gray-500">
-                Also inside: return orders, gift cards, held bills, a supplier ledger, a printable price
-                list and an optional online storefront for your customers.
+                Also inside: return orders, gift cards, held bills, a supplier ledger, expense orders,
+                restaurant running-cost sheets and an optional online storefront for your customers.
             </p>
         </div>
     </section>
@@ -400,7 +403,7 @@
                     array('01', 'Set up your shop', 'Business name, logo, currency, tax and the colour you want to see every day. Add products with purchase, wholesale and retail prices.', 'Business profile'),
                     array('02', 'Sell at the counter', 'Scan or search, pick retail or wholesale, take the payment — or post the sale to the customer’s credit in one tap.', 'The till'),
                     array('03', 'Collect what you are owed', 'Receive a payment from any customer and print a receipt that answers the only question that matters: how much is left?', 'Credit ledger'),
-                    array('04', 'Close the day', 'Sales, cash, credit, expenses and profit for the day — per outlet, per cashier — before you switch off the light.', 'Reports'),
+                    array('04', 'Close the day', 'Sales, cash, credit, expenses and profit for the day — per outlet, per cashier — printed as a PDF on your letterhead with a QR code that verifies it, before you switch off the light.', 'Reports'),
                 );
                 ?>
                 <?php foreach ($steps as $s): ?>
@@ -524,13 +527,17 @@
                 </h2>
                 <p class="mt-5 text-[17px] leading-8 text-gray-700">
                     Pick the outlet when you sign in and everything that follows belongs to it: the
-                    sales, the stock, the cash drawer, the credit book and the staff on duty. Owners
-                    get the multi-branch view; each branch manager gets only their own.
+                    sales, the stock, the cash drawer, the credit book and the staff on duty. A branch
+                    that keeps its own books can be linked as its own business — its own database,
+                    products and staff — with stock transfers, supply from head office and one
+                    combined report for the owner.
                 </p>
                 <ul class="mt-7 grid gap-2 text-sm text-gray-700 sm:grid-cols-2">
                     <li class="flex items-start gap-2"><span class="mt-0.5 text-brand-700">✓</span>Stock moved per branch</li>
                     <li class="flex items-start gap-2"><span class="mt-0.5 text-brand-700">✓</span>Separate cash and credit per outlet</li>
                     <li class="flex items-start gap-2"><span class="mt-0.5 text-brand-700">✓</span>Branch-level staff and roles</li>
+                    <li class="flex items-start gap-2"><span class="mt-0.5 text-brand-700">✓</span>Branches linked as their own business</li>
+                    <li class="flex items-start gap-2"><span class="mt-0.5 text-brand-700">✓</span>Stock transfers and supply from head office</li>
                     <li class="flex items-start gap-2"><span class="mt-0.5 text-brand-700">✓</span>One combined report for the owner</li>
                 </ul>
             </div>
@@ -597,7 +604,7 @@
                     array('General merchant', 'Every feature, unchanged — the default for a mixed shop.', 'Provisions · household'),
                     array('Pharmacy', 'Expiry and batch visibility, low-stock alerts and purchase returns brought forward.', 'Health'),
                     array('Wholesale &amp; distribution', 'Wholesale price first, customer credit and supplier balances in front.', 'Trade'),
-                    array('Restaurant &amp; food', 'Counter-first ordering, so service never waits for a table plan.', 'Food service'),
+                    array('Restaurant &amp; food', 'Counter-first ordering and a daily running-cost sheet and report, so service never waits for a table plan.', 'Food service'),
                     array('Fashion boutique', 'Flat product entry with barcodes and shelf labels — one item, one price.', 'Retail'),
                     array('Building materials', 'Large-ticket selling with the same simple product entry.', 'Construction'),
                 );
@@ -635,6 +642,10 @@
                     array(
                         'Is my shop’s data mixed with other shops?',
                         'No. Every business runs in its own database, under its own address, with its own staff accounts. Two shops on the platform never share a table.'
+                    ),
+                    array(
+                        'Can my branches keep their own books?',
+                        'Yes. A branch can be its own business on the platform — its own database, products and staff — linked to head office for stock transfers and supply. The owner still gets one combined report.'
                     ),
                     array(
                         'Can a cashier see my profit?',
