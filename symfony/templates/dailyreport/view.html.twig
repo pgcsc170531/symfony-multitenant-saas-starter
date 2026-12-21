@@ -17,7 +17,11 @@
             <h1 class="text-lg font-semibold leading-tight text-gray-900 sm:text-2xl">
                 {{ t.daily_report }} — {{ date|date('d M Y') }}
             </h1>
-            <p class="mt-1 text-sm text-gray-500">{{ outlet_label ?: t.all_outlets }}</p>
+            <p class="mt-1 text-sm text-gray-500">
+                {{ outlet_label ?: t.all_outlets }}
+                {# A compiled day is a snapshot: its age must be on the face of it. #}
+                {% if compiled_at %} · {{ t.compiled_at }} {{ compiled_at|date('d M Y H:i') }}{% endif %}
+            </p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
             <a href="/dailyreport" class="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">{{ t.back }}</a>
@@ -57,7 +61,17 @@
     {% macro card(label, value, currency) %}
     <div class="rounded-xl border border-gray-200 bg-white p-3 shadow-sm sm:p-4">
         <p class="text-[11px] font-semibold uppercase leading-tight tracking-wide text-gray-500">{{ label }}</p>
-        <p class="mt-1 text-base font-bold tabular-nums text-gray-900 sm:text-lg">{{ currency }} {{ value|number_format(2) }}</p>
+        <p class="mt-1 text-base font-bold tabular-nums sm:text-lg {{ value < 0 ? 'text-red-600' : 'text-gray-900' }}">{% if value < 0 %}-{% endif %}{{ currency }} {{ value|abs|number_format(2) }}</p>
+    </div>
+    {% endmacro %}
+
+    {# One figure of the money strip: its name over its amount, no box of its own
+       — nine figures in one card cost two lines, not three screens of cards.
+       Negative money reads -₦ 321.10, the way an accountant expects it. #}
+    {% macro stat(label, value, currency, strong = false) %}
+    <div class="min-w-0">
+        <p class="truncate text-[10px] font-semibold uppercase leading-tight tracking-wide text-gray-500">{{ label }}</p>
+        <p class="mt-0.5 whitespace-nowrap text-[15px] font-bold leading-tight tabular-nums {{ value < 0 ? 'text-red-600' : (strong ? 'text-gray-900' : 'text-gray-800') }}">{% if value < 0 %}-{% endif %}{{ currency }} {{ value|abs|number_format(2) }}</p>
     </div>
     {% endmacro %}
 
@@ -65,18 +79,25 @@
 
     {# ── MONEY ───────────────────────────────────────────────────────────── #}
     <div x-show="repTab === 'money'" class="space-y-3">
-        <div class="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
-            {{ ui.card(t.today_sales, r.total_sales, currency) }}
-            {{ ui.card(t.cash, r.cash_total, currency) }}
-            {{ ui.card(t.transfer_bank, r.transfer_total, currency) }}
-            {{ ui.card(t.pos, pos_total, currency) }}
-            {{ ui.card(t.others, other_rest, currency) }}
-            {{ ui.card(t.credit_sales_today, r.total_debits, currency) }}
-            {{ ui.card(t.returns, r.total_returns, currency) }}
-            {{ ui.card(t.tax, r.total_tax, currency) }}
-        </div>
+        <section class="rounded-xl border border-gray-200 bg-white px-3 py-3 shadow-sm sm:px-4">
+            <div class="grid grid-cols-2 gap-x-4 gap-y-2.5 sm:grid-cols-3 xl:grid-cols-5">
+                {{ ui.stat(t.today_sales, r.total_sales, currency, true) }}
+                {{ ui.stat(t.cash, r.cash_total, currency) }}
+                {{ ui.stat(t.transfer_bank, r.transfer_total, currency) }}
+                {{ ui.stat(t.pos, pos_total, currency) }}
+                {{ ui.stat(t.others, other_rest, currency) }}
+                {{ ui.stat(t.credit_sales_today, r.total_debits, currency) }}
+                {{ ui.stat(t.returns, r.total_returns, currency) }}
+                {# Gross sales less what came back is what the day actually earned. #}
+                {{ ui.stat(t.net_sales, r.total_sales - r.total_returns, currency, true) }}
+                {{ ui.stat(t.tax, r.total_tax, currency) }}
+            </div>
+        </section>
 
         <div class="grid grid-cols-1 gap-3 lg:grid-cols-2">
+            {# How the day's sales were settled: every tender by the name it was
+               taken under, then the credit that was handed out. The two must
+               add back to Today's Sales — that is what makes the day provable. #}
             <section class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
                 <h2 class="mb-2 text-sm font-semibold text-gray-900">{{ t.payment_methods }}</h2>
                 <div class="overflow-x-auto">
@@ -87,12 +108,28 @@
                         <tbody class="divide-y divide-gray-100">
                             {% for m in r.payment_methods %}
                             <tr><td class="py-1.5 text-gray-700">{{ m.method }}</td><td class="py-1.5 text-right tabular-nums">{{ currency }} {{ m.amount|number_format(2) }}</td></tr>
-                            {% else %}
-                            <tr><td colspan="2" class="py-4 text-center text-gray-400">{{ t.no_records }}</td></tr>
                             {% endfor %}
+                            {% if r.payment_methods|length == 0 %}
+                            <tr><td class="py-1.5 text-gray-700">{{ t.cash }}</td><td class="py-1.5 text-right tabular-nums">{{ currency }} 0.00</td></tr>
+                            {% endif %}
+                            <tr>
+                                <td class="py-1.5 text-gray-700">{{ t.credit_sales_today }}</td>
+                                <td class="py-1.5 text-right tabular-nums">{{ currency }} {{ settled.credit|number_format(2) }}</td>
+                            </tr>
                         </tbody>
+                        <tfoot>
+                            <tr class="border-t border-gray-200 font-semibold">
+                                <td class="py-1.5">{{ t.today_sales }}</td>
+                                <td class="py-1.5 text-right tabular-nums">{{ currency }} {{ settled.total|number_format(2) }}</td>
+                            </tr>
+                        </tfoot>
                     </table>
                 </div>
+                {% if settled.difference|abs > 0.005 %}
+                <p class="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                    {{ t.does_not_reconcile }}: {{ t.variance }} {{ currency }} {{ settled.difference|number_format(2) }}
+                </p>
+                {% endif %}
             </section>
 
             <section class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
@@ -110,7 +147,8 @@
                             {% for it in r.sales_items %}
                             <tr>
                                 <td class="py-1.5 text-gray-700">{{ it.name }}</td>
-                                <td class="py-1.5 text-right tabular-nums">{{ it.qty }}</td>
+                                {# qty is summed from a DECIMAL column: 3.000 is a count of three, not money #}
+                                <td class="py-1.5 text-right tabular-nums">{{ it.qty + 0 }}</td>
                                 <td class="py-1.5 text-right tabular-nums">{{ currency }} {{ it.amount|number_format(2) }}</td>
                             </tr>
                             {% else %}
@@ -172,16 +210,24 @@
         </section>
         {% endif %}
 
-        <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
-            {{ ui.card(t.expenses, r.total_expenses, currency) }}
-            {{ ui.card(t.repayments_received, r.total_repayments, currency) }}
-            {% if balances.split %}
-            {{ ui.card(t.owed_by_customers, balances.owed, currency) }}
-            {{ ui.card(t.customer_deposits, balances.deposits, currency) }}
-            {% else %}
-            {{ ui.card(t.owed_by_customers, balances.net, currency) }}
-            {% endif %}
-        </div>
+        <section class="rounded-xl border border-gray-200 bg-white px-3 py-3 shadow-sm sm:px-4">
+            <div class="grid grid-cols-2 gap-x-4 gap-y-2.5 sm:grid-cols-4">
+                {{ ui.stat(t.expenses, r.total_expenses, currency, true) }}
+                {{ ui.stat(t.repayments_received, r.total_repayments, currency, true) }}
+                {% if balances.split %}
+                {{ ui.stat(t.owed_by_customers, balances.owed, currency) }}
+                {{ ui.stat(t.customer_deposits, balances.deposits, currency) }}
+                {% else %}
+                {{ ui.stat(t.owed_by_customers, balances.net, currency) }}
+                {% endif %}
+            </div>
+        </section>
+
+        {# Two of those four are not movements of the day: they are the whole
+           business's position when the report was compiled. Say so on screen. #}
+        <p class="rounded-lg bg-gray-50 px-3 py-2 text-xs leading-relaxed text-gray-600">
+            {{ t.owed_by_customers_note }}
+        </p>
 
         <div class="grid grid-cols-1 gap-3 lg:grid-cols-2">
             <section class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
@@ -206,6 +252,15 @@
                             <tr><td colspan="3" class="py-4 text-center text-gray-400">{{ t.no_records }}</td></tr>
                             {% endfor %}
                         </tbody>
+                        {% if r.expense_items|length > 0 %}
+                        <tfoot>
+                            <tr class="border-t border-gray-200 font-semibold">
+                                <td class="py-1.5">{{ t.total }}</td>
+                                <td></td>
+                                <td class="py-1.5 text-right tabular-nums">{{ currency }} {{ r.total_expenses|number_format(2) }}</td>
+                            </tr>
+                        </tfoot>
+                        {% endif %}
                     </table>
                 </div>
             </section>
@@ -216,22 +271,34 @@
                     <table class="min-w-full text-sm">
                         <thead class="text-left text-xs uppercase text-gray-500">
                             <tr>
+                                <th class="py-1">{{ t.receipt_no }}</th>
                                 <th class="py-1">{{ t.customer }}</th>
                                 <th class="py-1">{{ t.paid_by }}</th>
+                                <th class="py-1">{{ t.time }}</th>
                                 <th class="py-1 text-right">{{ t.amount }}</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-gray-100">
                             {% for it in r.repayment_items %}
                             <tr>
+                                <td class="py-1.5 whitespace-nowrap text-gray-500">{{ it.reference|default('—') }}</td>
                                 <td class="py-1.5 text-gray-700">{{ it.customer }}</td>
-                                <td class="py-1.5 text-gray-600">{{ it.method }}</td>
+                                <td class="py-1.5 text-gray-600">{{ it.method|default('') ?: '—' }}</td>
+                                <td class="py-1.5 whitespace-nowrap text-gray-500">{{ it.at is defined and it.at ? it.at|date('H:i') : '—' }}</td>
                                 <td class="py-1.5 text-right tabular-nums">{{ currency }} {{ it.amount|number_format(2) }}</td>
                             </tr>
                             {% else %}
-                            <tr><td colspan="3" class="py-4 text-center text-gray-400">{{ t.no_records }}</td></tr>
+                            <tr><td colspan="5" class="py-4 text-center text-gray-400">{{ t.no_records }}</td></tr>
                             {% endfor %}
                         </tbody>
+                        {% if r.repayment_items|length > 0 %}
+                        <tfoot>
+                            <tr class="border-t border-gray-200 font-semibold">
+                                <td class="py-1.5" colspan="4">{{ t.total }}</td>
+                                <td class="py-1.5 text-right tabular-nums">{{ currency }} {{ r.total_repayments|number_format(2) }}</td>
+                            </tr>
+                        </tfoot>
+                        {% endif %}
                     </table>
                 </div>
             </section>
@@ -314,10 +381,12 @@
 
     {# ── STOCK ───────────────────────────────────────────────────────────── #}
     <div x-show="repTab === 'stock'" x-cloak class="space-y-3">
-        <div class="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
-            {{ ui.card(t.today_purchases, r.total_stock_in, currency) }}
-            {{ ui.card(t.returns, r.total_returns, currency) }}
-        </div>
+        <section class="rounded-xl border border-gray-200 bg-white px-3 py-3 shadow-sm sm:px-4">
+            <div class="grid grid-cols-2 gap-x-4 gap-y-2.5 sm:grid-cols-4">
+                {{ ui.stat(t.today_purchases, r.total_stock_in, currency, true) }}
+                {{ ui.stat(t.returns, r.total_returns, currency) }}
+            </div>
+        </section>
 
         <div class="grid grid-cols-1 gap-3 lg:grid-cols-2">
             <section class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
@@ -336,7 +405,8 @@
                             {% for it in r.stock_in_items %}
                             <tr>
                                 <td class="py-1.5 text-gray-700">{{ it.name }}</td>
-                                <td class="py-1.5 text-right tabular-nums">{{ it.qty }}</td>
+                                {# qty is summed from a DECIMAL column: 3.000 is a count of three, not money #}
+                                <td class="py-1.5 text-right tabular-nums">{{ it.qty + 0 }}</td>
                                 <td class="py-1.5 text-right tabular-nums">{{ currency }} {{ it.cost|number_format(2) }}</td>
                                 <td class="py-1.5 text-right tabular-nums">{{ currency }} {{ it.total|number_format(2) }}</td>
                             </tr>
@@ -363,7 +433,8 @@
                             {% for it in r.return_items %}
                             <tr>
                                 <td class="py-1.5 text-gray-700">{{ it.name }}</td>
-                                <td class="py-1.5 text-right tabular-nums">{{ it.qty }}</td>
+                                {# qty is summed from a DECIMAL column: 3.000 is a count of three, not money #}
+                                <td class="py-1.5 text-right tabular-nums">{{ it.qty + 0 }}</td>
                                 <td class="py-1.5 text-right tabular-nums">{{ currency }} {{ it.amount|number_format(2) }}</td>
                             </tr>
                             {% else %}

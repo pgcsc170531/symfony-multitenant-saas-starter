@@ -1,0 +1,223 @@
+{#
+    The owner's day, on paper — `GET /dailyreport/sales_slip?detail=1`.
+
+    A real A4 PDF (App\Export\PdfWriter / mPDF), so the sheet can be forwarded on
+    as it was produced. mPDF has no flexbox and no grid: everything here is
+    tables and plain CSS. It prints the COMPILED snapshot only.
+
+    Layout, top to bottom, and why it is this tight:
+      · letterhead      the shop on the left, the report on the right;
+      · the day's money eight figures in one ruled block, not eight boxes;
+      · the movement    opening / add / sold / closing footed across the width;
+      · the items       the ledger: opening, add, sold, closing, days of stock,
+                        value — one row per product, footed;
+      · sign-off        prepared by / approved by, ruled, at the foot.
+#}
+{% set r = report %}
+<!doctype html>
+<html lang="{{ lang }}" dir="{{ dir }}">
+<head>
+    <meta charset="utf-8" />
+    <title>{{ t.daily_sales_report }} — {{ date|date('d M Y') }}</title>
+    <style>
+        /* No @page rule here: mPDF treats an @page box as page ONE's box and
+           every later page then loses the footer. Paper size is PdfWriter's. */
+        body { font-family: "dejavusans", sans-serif; font-size: 8.5pt; color: #111827; }
+        table { border-collapse: collapse; width: 100%; }
+        .num { text-align: right; white-space: nowrap; }
+        .small { font-size: 7.5pt; }
+
+        /* ---- footer (every page) ---- */
+        .foot { font-size: 7.5pt; color: #64748b; border-top: 0.6pt solid #cbd5e1; }
+        .foot td { padding: 4pt 0 0; vertical-align: bottom; }
+        .foot .brand { font-weight: bold; color: #0f172a; letter-spacing: 0.3pt; }
+        .foot .page-cell { text-align: right; width: 30%; font-weight: bold; color: #0f172a; }
+
+        /* ---- letterhead ---- */
+        .lh-top { border-top: 3pt solid {{ accent }}; margin-top: 0; }
+        .letterhead { margin-top: 5pt; }
+        .letterhead td { padding: 0; vertical-align: top; }
+        .letterhead .mark-cell { width: 42pt; padding-right: 8pt; }
+        .letterhead table.chip { width: 32pt; border-collapse: collapse; }
+        .letterhead table.chip td { width: 32pt; height: 32pt; background-color: {{ accent }}; color: #ffffff; text-align: center; vertical-align: middle; font-size: 15pt; font-weight: bold; }
+        .letterhead .shop { font-size: 16pt; font-weight: bold; letter-spacing: 0.5pt; line-height: 1.08; color: #0f172a; }
+        .letterhead .meta { font-size: 7.5pt; color: #4b5563; margin-top: 1pt; }
+        .letterhead .what { text-align: right; }
+        .letterhead .doctype { font-size: 8.5pt; font-weight: bold; letter-spacing: 1.2pt; color: {{ accent }}; }
+        .letterhead .date { font-size: 12.5pt; font-weight: bold; color: #0f172a; margin-top: 1pt; }
+        .letterhead .outlet { font-size: 7.5pt; color: #4b5563; margin-top: 1pt; }
+        .lh-rule { border-bottom: 1.4pt solid #0f172a; margin-top: 5pt; }
+        .lh-rule-thin { border-bottom: 0.5pt solid #94a3b8; margin-top: 1.4pt; }
+
+        /* ---- the day's money: one ruled block, four figures to a row ---- */
+        .facts { margin-top: 9pt; }
+        .facts td { width: 25%; border: 0.5pt solid #cbd5e1; background-color: #f8fafc; padding: 3.5pt 6pt; vertical-align: top; }
+        .facts .k { font-size: 6.5pt; font-weight: bold; letter-spacing: 0.4pt; color: #64748b; }
+        .facts .v { font-size: 11pt; font-weight: bold; color: #0f172a; margin-top: 1pt; }
+        .facts .v.lead { color: {{ accent }}; }
+
+        /* ---- movement across the day ---- */
+        .move { margin-top: 8pt; }
+        .move td { width: 25%; border: 0.5pt solid #d1d5db; padding: 3pt 6pt; }
+        .move .k { font-size: 6.5pt; font-weight: bold; letter-spacing: 0.4pt; color: #64748b; }
+        .move .q { font-size: 10pt; font-weight: bold; color: #0f172a; margin-top: 1pt; }
+        .move .val { font-size: 7.5pt; color: #4b5563; }
+        .move td.close { background-color: #f1f5f9; border-color: #94a3b8; }
+
+        /* ---- the items: the day's ledger ---- */
+        .section { margin-top: 9pt; }
+        .section h3 { margin: 0; padding: 0 0 2pt; font-size: 7pt; font-weight: bold; letter-spacing: 0.6pt; color: #0f172a; border-bottom: 0.8pt solid #0f172a; }
+        .items { margin-top: 1.5pt; }
+        .items th { background-color: #f1f5f9; border: 0.4pt solid #cbd5e1; padding: 2pt 4pt; font-size: 6.5pt; font-weight: bold; letter-spacing: 0.3pt; color: #475569; text-align: left; }
+        .items th.num { text-align: right; }
+        .items td { border: 0.4pt solid #d1d5db; padding: 1.8pt 4pt; font-size: 8pt; color: #1f2937; }
+        .items tr.total td { background-color: #f8fafc; font-weight: bold; border-top: 0.8pt solid #94a3b8; }
+        .items .warn { color: #b91c1c; font-weight: bold; }
+        .note { margin-top: 3pt; font-size: 6.8pt; color: #6b7280; line-height: 1.35; }
+
+        /* ---- sign-off: the signing space is the rule's own cell (mPDF drops a
+           border-top on the cell below it when the table is collapsed) ---- */
+        .signoff { position: absolute; bottom: 24mm; left: 14mm; width: 182mm; }
+        .signoff table { width: 182mm; border-collapse: collapse; }
+        .signoff td { padding: 0; vertical-align: bottom; }
+        .signoff td.sg-role { width: 84mm; padding-top: 3pt; text-align: center; font-size: 8pt; color: #374151; }
+    </style>
+</head>
+<body>
+
+<htmlpagefooter name="slipFoot">
+    <table class="foot">
+        <tr>
+            <td class="brand-cell">
+                <span class="brand">Salepoint.ng</span> | 08066620283<br />
+                <span class="small">{{ shop.name }} · {{ t.daily_sales_report }} · {{ date|date('d M Y') }}</span>
+            </td>
+            <td class="page-cell">{{ t.page }} {PAGENO} {{ t.of }} {nbpg}</td>
+        </tr>
+    </table>
+</htmlpagefooter>
+<sethtmlpagefooter name="slipFoot" value="on" />
+
+{# ---- letterhead ---- #}
+<div class="lh-top"></div>
+<table class="letterhead">
+    <tr>
+        <td class="mark-cell">
+            {% if logo_data %}
+            <img src="{{ logo_data }}" style="height:32pt" alt="" />
+            {% else %}
+            <table class="chip"><tr><td>{{ initial }}</td></tr></table>
+            {% endif %}
+        </td>
+        <td>
+            <div class="shop">{{ shop.name|upper }}</div>
+            {% if shop.address %}<div class="meta">{{ shop.address }}</div>{% endif %}
+            {% if shop.phone %}<div class="meta">{{ shop.phone }}</div>{% endif %}
+        </td>
+        <td class="what">
+            <div class="doctype">{{ t.daily_sales_report|upper }}</div>
+            <div class="date">{{ date|date('d M Y') }}</div>
+            <div class="outlet">{{ outlet_label }}</div>
+            {# A compiled day is a snapshot: its age belongs on the face of it. #}
+            {% if r.created_datetime %}<div class="outlet">{{ t.compiled_at }} {{ r.created_datetime|date('d M Y H:i') }}</div>{% endif %}
+            {% if prepared_by %}<div class="outlet">{{ t.prepared_by }}: {{ prepared_by }}</div>{% endif %}
+        </td>
+    </tr>
+</table>
+<div class="lh-rule"></div>
+<div class="lh-rule-thin"></div>
+
+{# ---- the day's money: eight figures in one block ---- #}
+<table class="facts">
+    <tr>
+        <td><div class="k">{{ t.today_sales|upper }}</div><div class="v lead">{{ currency }} {{ r.total_sales|number_format(2) }}</div></td>
+        <td><div class="k">{{ t.cash|upper }}</div><div class="v">{{ currency }} {{ r.cash_total|number_format(2) }}</div></td>
+        <td><div class="k">{{ t.transfer_bank|upper }}</div><div class="v">{{ currency }} {{ r.transfer_total|number_format(2) }}</div></td>
+        <td><div class="k">{{ t.pos|upper }}</div><div class="v">{{ currency }} {{ pos_total|number_format(2) }}</div></td>
+    </tr>
+    <tr>
+        <td><div class="k">{{ t.others|upper }}</div><div class="v">{{ currency }} {{ other_rest|number_format(2) }}</div></td>
+        <td><div class="k">{{ t.credit_sales_today|upper }}</div><div class="v">{{ currency }} {{ r.total_debits|number_format(2) }}</div></td>
+        <td><div class="k">{{ t.sold_items|upper }}</div><div class="v">{{ units_sold|number_format(0) }}</div></td>
+        <td><div class="k">{{ t.orders|upper }}</div><div class="v">{{ order_count|number_format(0) }}</div></td>
+    </tr>
+</table>
+
+{% if item_ledger is not empty %}
+{# ---- what the shelf did: opening, add, sold, closing ---- #}
+<table class="move">
+    <tr>
+        <td><div class="k">{{ t.opening|upper }}</div><div class="q">{{ ledger_totals.open_qty + 0 }} {{ t.qty }}</div><div class="val">{{ currency }} {{ ledger_totals.open_val|number_format(2) }}</div></td>
+        <td><div class="k">+ {{ t.add|upper }}</div><div class="q">{{ ledger_totals.add_qty + 0 }} {{ t.qty }}</div><div class="val">{{ currency }} {{ ledger_totals.add_val|number_format(2) }}</div></td>
+        <td><div class="k">− {{ t.sold|upper }}</div><div class="q">{{ ledger_totals.sold_qty + 0 }} {{ t.qty }}</div><div class="val">{{ currency }} {{ ledger_totals.sold_val|number_format(2) }}</div></td>
+        <td class="close"><div class="k">{{ t.closing|upper }}</div><div class="q">{{ ledger_totals.close_qty + 0 }} {{ t.qty }}</div><div class="val">{{ currency }} {{ ledger_totals.close_val|number_format(2) }}</div></td>
+    </tr>
+</table>
+
+{# ---- the items ---- #}
+<div class="section">
+    <h3>{{ t.sold_items|upper }} — {{ t.opening|upper }} / {{ t.add|upper }} / {{ t.sold|upper }} / {{ t.closing|upper }}</h3>
+    <table class="items">
+        <thead>
+            <tr>
+                <th style="width:4%">#</th>
+                <th>{{ t.name }}</th>
+                <th class="num" style="width:9%">{{ t.opening }}</th>
+                <th class="num" style="width:8%">+ {{ t.add }}</th>
+                <th class="num" style="width:8%">− {{ t.sold }}</th>
+                <th class="num" style="width:9%">{{ t.closing }}</th>
+                <th class="num" style="width:13%">{{ t.stock_cover_days }}</th>
+                <th class="num" style="width:14%">{{ t.value }}</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for it in item_ledger %}
+            <tr>
+                <td>{{ loop.index }}</td>
+                <td>
+                    {{ it.name }}
+                    {% if it.variance is not null %}<span class="warn"> · {{ t.variance }}</span>{% endif %}
+                </td>
+                <td class="num">{{ it.opening + 0 }}</td>
+                <td class="num">{{ it.add + 0 }}</td>
+                <td class="num">{{ it.sold + 0 }}</td>
+                <td class="num">{{ it.closing + 0 }}</td>
+                <td class="num">{{ it.days_left is null ? '—' : it.days_left }}</td>
+                <td class="num">{{ currency }} {{ it.value|number_format(2) }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+        <tfoot>
+            <tr class="total">
+                <td colspan="2">{{ t.total }}</td>
+                <td class="num">{{ ledger_totals.open_qty + 0 }}</td>
+                <td class="num">{{ ledger_totals.add_qty + 0 }}</td>
+                <td class="num">{{ ledger_totals.sold_qty + 0 }}</td>
+                <td class="num">{{ ledger_totals.close_qty + 0 }}</td>
+                <td class="num">—</td>
+                <td class="num">{{ currency }} {{ ledger_totals.close_val|number_format(2) }}</td>
+            </tr>
+        </tfoot>
+    </table>
+    <p class="note">{{ t.stock_cover_note }}</p>
+</div>
+{% endif %}
+
+{# ---- sign-off: signing space, a ruled line, the role underneath ---- #}
+<div class="signoff">
+    <table>
+        <tr>
+            <td style="width:84mm;height:26pt;border-bottom:0.6pt solid #4b5563">&nbsp;</td>
+            <td style="width:14mm">&nbsp;</td>
+            <td style="width:84mm;height:26pt;border-bottom:0.6pt solid #4b5563">&nbsp;</td>
+        </tr>
+        <tr>
+            <td class="sg-role">{{ t.prepared_by }}</td>
+            <td>&nbsp;</td>
+            <td class="sg-role">{{ t.approved_by }}</td>
+        </tr>
+    </table>
+</div>
+
+</body>
+</html>

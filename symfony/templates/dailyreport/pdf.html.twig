@@ -75,13 +75,13 @@
 
         /* ---- sign-off: signing space, a ruled line, the role underneath —
            pinned to the foot of the last page, inside the text margins. Two
-           separate rules (a 14 mm gutter keeps them apart), no brackets. ---- */
+           separate rules (a 14 mm gutter keeps them apart), no brackets. The
+           rule is the border of the signing cell itself: mPDF drops a
+           border-top on the cell below it once the table is collapsed. ---- */
         .signoff { position: absolute; bottom: 26mm; left: 14mm; width: 182mm; }
-        .signoff table { width: 100%; border-collapse: collapse; }
+        .signoff table { width: 182mm; border-collapse: collapse; }
         .signoff td { padding: 0; vertical-align: bottom; }
-        .signoff td.sg-space { width: 84mm; height: 34pt; }
-        .signoff td.sg-gap { width: 14mm; }
-        .signoff td.sg-role { width: 84mm; border-top: 0.6pt solid #4b5563; padding-top: 3pt; text-align: center; font-size: 8.5pt; color: #374151; }
+        .signoff td.sg-role { width: 84mm; padding-top: 3pt; text-align: center; font-size: 8.5pt; color: #374151; }
     </style>
 </head>
 <body>
@@ -125,6 +125,8 @@
         <td class="what">
             <div class="doctype">{{ t.end_of_day_report|upper }}</div>
             <div class="date">{{ date|date('d M Y') }}</div>
+            {# A compiled day is a snapshot: its age belongs on the face of it. #}
+            {% if r.created_datetime %}<div class="outlet">{{ t.compiled_at }} {{ r.created_datetime|date('d M Y H:i') }}</div>{% endif %}
             <div class="outlet">{{ outlet_label }}</div>
         </td>
     </tr>
@@ -144,15 +146,24 @@
         <tr class="group"><td colspan="2">{{ t.sales }}</td></tr>
         <tr><td>{{ t.today_sales }}</td><td class="num">{{ currency }} {{ r.total_sales|number_format(2) }}</td></tr>
         <tr><td>{{ t.returns }}</td><td class="num">{{ currency }} {{ r.total_returns|number_format(2) }}</td></tr>
+        <tr class="balance"><td>{{ t.net_sales }}</td><td class="num">{{ currency }} {{ (r.total_sales - r.total_returns)|number_format(2) }}</td></tr>
         {% if r.total_tax|default(0) != 0 %}
         <tr><td>{{ t.tax }}</td><td class="num">{{ currency }} {{ r.total_tax|number_format(2) }}</td></tr>
         {% endif %}
         <tr><td>{{ t.credit_sales_today }}</td><td class="num">{{ currency }} {{ r.total_debits|number_format(2) }}</td></tr>
 
         <tr class="group"><td colspan="2">{{ t.payments }}</td></tr>
+        {# Every tender under the name it was taken under, so the paper and the
+           screen tell the same story and the lines foot to the tendered total.
+           Installs whose snapshot predates the full breakdown keep the lumped
+           cash / transfer / other lines. #}
+        {% for m in r.payment_methods|default([]) %}
+        <tr><td>{{ m.method }}</td><td class="num">{{ currency }} {{ m.amount|number_format(2) }}</td></tr>
+        {% else %}
         <tr><td>{{ t.cash }}</td><td class="num">{{ currency }} {{ r.cash_total|number_format(2) }}</td></tr>
         <tr><td>{{ t.transfer_bank }}</td><td class="num">{{ currency }} {{ r.transfer_total|number_format(2) }}</td></tr>
         <tr><td>{{ t.others }}</td><td class="num">{{ currency }} {{ r.other_payment_total|number_format(2) }}</td></tr>
+        {% endfor %}
         <tr><td>{{ t.repayments_received }}</td><td class="num">{{ currency }} {{ r.total_repayments|number_format(2) }}</td></tr>
 
         <tr class="group"><td colspan="2">{{ t.expenses }}</td></tr>
@@ -321,16 +332,22 @@
 <div class="section">
     <h3>{{ t.repayments_received }}</h3>
     <table>
-        <thead><tr><th>{{ t.customer }}</th><th>{{ t.paid_by }}</th><th class="num">{{ t.amount }}</th></tr></thead>
+        <thead><tr><th>{{ t.receipt_no }}</th><th>{{ t.customer }}</th><th>{{ t.paid_by }}</th><th>{{ t.time }}</th><th class="num">{{ t.amount }}</th></tr></thead>
         <tbody>
             {% for ri in r.repayment_items|default([]) %}
-            <tr><td>{{ ri.customer }}</td><td>{{ ri.method }}</td><td class="num">{{ currency }} {{ ri.amount|number_format(2) }}</td></tr>
+            <tr>
+                <td>{{ ri.reference|default('—') }}</td>
+                <td>{{ ri.customer }}</td>
+                <td>{{ ri.method|default('') ?: '—' }}</td>
+                <td>{{ ri.at is defined and ri.at ? ri.at|date('H:i') : '—' }}</td>
+                <td class="num">{{ currency }} {{ ri.amount|number_format(2) }}</td>
+            </tr>
             {% else %}
-            <tr><td colspan="3" class="empty" style="border:0.4pt solid #d1d5db">{{ t.no_records }}</td></tr>
+            <tr><td colspan="5" class="empty" style="border:0.4pt solid #d1d5db">{{ t.no_records }}</td></tr>
             {% endfor %}
         </tbody>
         {% if (r.repayment_items|default([]))|length > 0 %}
-        <tfoot><tr class="total"><td>{{ t.total }}</td><td></td><td class="num">{{ currency }} {{ sums.repayments_amount|number_format(2) }}</td></tr></tfoot>
+        <tfoot><tr class="total"><td>{{ t.total }}</td><td></td><td></td><td></td><td class="num">{{ currency }} {{ sums.repayments_amount|number_format(2) }}</td></tr></tfoot>
         {% endif %}
     </table>
 </div>
@@ -406,13 +423,13 @@
 <div class="signoff">
     <table>
         <tr>
-            <td class="sg-space">&nbsp;</td>
-            <td class="sg-gap">&nbsp;</td>
-            <td class="sg-space">&nbsp;</td>
+            <td style="width:84mm;height:30pt;border-bottom:0.6pt solid #4b5563">&nbsp;</td>
+            <td style="width:14mm">&nbsp;</td>
+            <td style="width:84mm;height:30pt;border-bottom:0.6pt solid #4b5563">&nbsp;</td>
         </tr>
         <tr>
             <td class="sg-role">{{ t.prepared_by }}</td>
-            <td class="sg-gap">&nbsp;</td>
+            <td>&nbsp;</td>
             <td class="sg-role">{{ t.approved_by }}</td>
         </tr>
     </table>

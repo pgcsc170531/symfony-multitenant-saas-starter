@@ -10,6 +10,10 @@ summary: The end-of-day summary — compile it, read it, print or export it.
 A fixed summary of one day: sales, payments, returns, expenses and cash. It is the
 document a manager signs at closing.
 
+The page always says when it was **compiled**. A compiled day is a snapshot: the
+figures do not move until you compile it again, so the time on the page is the age of
+the numbers you are signing.
+
 ## Compiling it
 
 1. Open **Daily Report** → choose the date and outlet.
@@ -25,6 +29,8 @@ compile it again.
 | Check | Passes when |
 |---|---|
 | Sales total | Matches the Sales Report for the same date and outlet |
+| Sales settlement | Every tender taken — cash, transfer, POS, any other method by name — **plus** the credit handed out equals **Today's Sales**. The **Payment Methods** table foots to it; if it cannot tie, an amber **Does not reconcile with sales** line names the difference |
+| Net sales | **Today's Sales** less **Returns** — what the day actually earned |
 | Cash | Matches the counted drawer (the report's cash line is sale cash only — repayments and refunds are listed separately) |
 | Transfers / card | Match the bank alerts and the POS slips |
 | Payments received | Match the money actually handed over (including payments against earlier days' credit) |
@@ -60,6 +66,11 @@ as it was produced: the same day always produces the same paper.
   whose money is on deposit, each with their phone number, the amount, and a **Total**
   that foots to the line above. An account whose customer record was deleted still
   shows, as `#<id>`: the money is still owed;
+- **tenders under their own names** — cash, transfer, POS, deposit and anything else the
+  shop accepts, each on its own line, so the Payment lines plus **Debit Sales** foot to
+  **Net Sales**;
+- **the payments received list** shows the receipt number and the time of every payment,
+  so any line can be traced back to its receipt;
 - a **table for each section of the day** — items sold, stock received, payment
   methods, expenses, repayments, returns, purchase orders, top customers, cashier
   accountability — each footed with a **Total** of the rows above it. A section with
@@ -88,18 +99,25 @@ printed before the recompile will no longer verify: print it again after recompi
 
 ## Printing the owner's sales slip
 
-The **Print Sales Report** button (here and on the till) prints the paper a cashier or
-manager hands the owner:
+The **Print Sales Report** button (here and on the till) gives the paper a cashier or
+manager hands the owner. Two forms, same figures:
 
-- **Summary only** — a small receipt with the day's sales, cash / transfer / POS, items
-  sold and orders, plus a prepared-by / approved-by line.
-- **With items** — an A4 page with the same summary plus one table per product:
-  **opening, add, sold, closing, days left and value**. Above the table the day's
-  **opening / sold / closing** totals are shown in quantity and retail value; the money
-  lines show cash, transfer, POS, other and credit. "Days left" is how many days the
-  closing stock lasts at the product's normal 7-day selling pace; new items show a dash.
-  A ⚠ appears when the numbers do not balance (for example after a stock-take or a manual
-  stock edit) — check that line before signing.
+- **Summary only** — an 80 mm receipt for the till's roll printer: the day's sales, cash
+  / transfer / POS, items sold and orders, then opening / sold / closing.
+- **With items** — an **A4 PDF** (`daily-sales-report-<date>.pdf`) that can be printed,
+  mailed or sent on WhatsApp as it came off the system: the same money figures in one
+  ruled block, the day's **opening / add / sold / closing** in quantity and retail value,
+  and a row per product — **opening, + add, − sold, closing, days of stock, value** —
+  footed to those totals. A **Prepared by / Approved by** line sits at the foot for
+  hand signatures.
+
+**Days of stock** is how long the closing quantity lasts at the product's own selling
+pace over the last 7 days (`closing ÷ average daily sales`). A product that sold nothing
+in that week shows a dash. It is **not** an expiry date — expiry dates live on the
+Expiry report, where the column really is days until the batch expires.
+
+A product whose figures do not balance (after a stock-take or a manual stock edit, for
+example) is marked **Variance** in its row — check that line before signing.
 
 The slip uses the same figures as this page, so what the owner reads is what you verify
 here.

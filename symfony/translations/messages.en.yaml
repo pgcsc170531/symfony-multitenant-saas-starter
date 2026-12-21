@@ -959,6 +959,8 @@ start_date: 'Start Date'
 start_new_stock_take: 'Start New Stock Take'
 status: Status
 stock: Stock
+stock_cover_days: 'Days of stock'
+stock_cover_note: 'Days of stock is how long the closing quantity lasts at the last 7 days'' selling pace. It is not an expiry date.'
 stock_in: 'Stock In'
 stock_in_items: 'Stock Received'
 stock_level: 'Stock Level'
@@ -1007,6 +1009,7 @@ telephone: Telephone
 thank_you: 'Thank you for your patronage.'
 thank_you_payment: 'Thank you for your payment.'
 this_month: 'This month'
+time: Time
 to: To
 today: Today
 today_purchases: 'Today Purchases (Stock-In)'

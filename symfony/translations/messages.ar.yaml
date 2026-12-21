@@ -959,6 +959,8 @@ start_date: 'تاريخ البداية'
 start_new_stock_take: 'بدء جرد جديد'
 status: الحالة
 stock: المخزون
+stock_cover_days: 'أيام المخزون'
+stock_cover_note: 'أيام المخزون تعني المدة التي تكفي فيها الكمية المتبقية بمعدل البيع في آخر 7 أيام. وهي ليست تاريخ انتهاء الصلاحية.'
 stock_in: 'المخزون الوارد'
 stock_in_items: 'البضاعة المستلمة'
 stock_level: 'مستوى المخزون'
@@ -1007,6 +1009,7 @@ telephone: الهاتف
 thank_you: 'شكراً لتعاملكم معنا.'
 thank_you_payment: 'شكراً على الدفع.'
 this_month: 'هذا الشهر'
+time: الوقت
 to: إلى
 today: اليوم
 today_purchases: 'مشتريات اليوم (وارد المخزون)'

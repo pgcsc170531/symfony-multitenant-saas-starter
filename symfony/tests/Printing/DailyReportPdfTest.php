@@ -47,7 +47,7 @@ final class DailyReportPdfTest extends TestCase
             'thank_you', 'running_cost', 'margin', 'page', 'of', 'all_outlets',
             'sales', 'payments', 'description', 'owed_by_customers',
             'owed_by_customers_note', 'customer_deposits', 'balance', 'mobile',
-            'scan_to_verify',
+            'scan_to_verify', 'compiled_at', 'receipt_no', 'time', 'net_sales',
         ] as $key) {
             $t[$key] = $key;
         }
@@ -56,6 +56,7 @@ final class DailyReportPdfTest extends TestCase
         $t['page'] = 'Page';
         $t['of'] = 'of';
         $t['total'] = 'Total';
+        $t['compiled_at'] = 'Compiled on';
 
         $outstanding = [
             ['id' => 128, 'name' => 'ahmad', 'mobile' => '', 'balance' => 1000.0],
@@ -63,14 +64,24 @@ final class DailyReportPdfTest extends TestCase
         ];
 
         $report = [
+            'created_datetime' => '2026-12-20 01:33:21',
             'total_sales' => 4500, 'total_returns' => 0, 'total_tax' => 0,
             'total_debits' => 2300, 'cash_total' => 1500, 'transfer_total' => 0,
             'other_payment_total' => 700, 'total_repayments' => 2175,
             'total_stock_in' => 0, 'total_expenses' => 0, 'outstanding_balance' => 1450,
             'sales_items' => [['name' => 'Demo Product', 'qty' => 3, 'amount' => 4500]],
             'stock_in_items' => [],
-            'payment_methods' => [['method' => 'Cash', 'amount' => 1500]],
-            'expense_items' => [], 'repayment_items' => [], 'return_items' => [],
+            'payment_methods' => [
+                ['method' => 'Cash', 'amount' => 1500],
+                ['method' => 'POS', 'amount' => 400],
+                ['method' => 'DEPOSIT', 'amount' => 300],
+            ],
+            'expense_items' => [],
+            'repayment_items' => [[
+                'customer' => 'ahmad', 'amount' => 75.0, 'method' => 'Cash',
+                'note' => null, 'reference' => 'RCP000061', 'at' => '2026-12-20 00:11:20',
+            ]],
+            'return_items' => [],
             'po_created_items' => [], 'top_customers' => [],
             'cashier_data' => [['name' => 'Demo Admin', 'orders' => 3, 'sales' => 4500]],
         ];
@@ -86,7 +97,7 @@ final class DailyReportPdfTest extends TestCase
             'restaurant_mode' => false,
             'sums' => [
                 'sold_qty' => 3, 'sold_amount' => 4500, 'stock_qty' => 0, 'stock_total' => 0,
-                'methods_amount' => 1500, 'expenses_amount' => 0, 'repayments_amount' => 0,
+                'methods_amount' => 2200, 'expenses_amount' => 0, 'repayments_amount' => 75,
                 'returns_qty' => 0, 'returns_amount' => 0, 'po_total' => 0,
                 'cashier_orders' => 3, 'cashier_sales' => 4500,
             ],
@@ -130,6 +141,21 @@ final class DailyReportPdfTest extends TestCase
         self::assertStringContainsString('1 Market Road', $html);
         self::assertStringContainsString('end_of_day_report', $html);
         self::assertStringContainsString('All Outlets', $html);
+    }
+
+    public function testThePaperSaysWhenItWasCompiledAndNamesEachReceipt(): void
+    {
+        $html = $this->template();
+
+        // A snapshot without its timestamp cannot be trusted or reconciled.
+        self::assertStringContainsString('Compiled on 20 Dec 2026 01:33', $html);
+
+        // The ledger lists the tenders under their own names — the deposit the
+        // customer spent is not hidden in an "Others" lump — and the payments
+        // list carries the receipt and the time so it can be traced back.
+        self::assertStringContainsString('DEPOSIT', $html);
+        self::assertStringContainsString('RCP000061', $html);
+        self::assertStringContainsString('00:11', $html);
     }
 
     public function testTheTemplateCarriesNoPageRuleBecauseItWouldDropTheFooter(): void

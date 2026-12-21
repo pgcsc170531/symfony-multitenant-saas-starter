@@ -192,6 +192,8 @@ final class DailyReportController extends AbstractController
         'daily_stock', 'product_name', 'price', 'current_qty', 'value', 'get_report',
         'all_outlets', 'owed_by_customers', 'owed_by_customers_note',
         'customer_deposits', 'balance', 'mobile',
+        'compiled_at', 'receipt_no', 'time', 'variance', 'does_not_reconcile',
+        'net_sales',
         ];
 
         $data = $this->payload->shell($user, $this->translator->t('daily_report', $user->locale), 'daily_report', $keys);
@@ -200,6 +202,17 @@ final class DailyReportController extends AbstractController
             'currency' => $this->setting->currencySymbol(),
             'pageJs' => '',
         ];
+
+        // Does the day add up? Every tender the customer paid with — whatever
+        // the method is called — plus the credit handed out must equal the
+        // sales recorded. The screen shows the sum so the reader can see it tie;
+        // when it cannot tie it says so instead of hiding the difference.
+        $tendered = 0.0;
+        foreach ((array) ($report['payment_methods'] ?? []) as $row) {
+            $tendered += (float) ($row['amount'] ?? 0);
+        }
+        $credit = (float) ($report['total_debits'] ?? 0);
+        $sales = (float) ($report['total_sales'] ?? 0);
 
         return $this->csrf->attach($this->render('dailyreport/view.html.twig', $data + [
             'app_json' => json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
@@ -212,6 +225,14 @@ final class DailyReportController extends AbstractController
             'balances' => $this->balances($report),
             'outstanding_items' => \is_array($report['outstanding_items'] ?? null) ? $report['outstanding_items'] : [],
             'deposit_items' => \is_array($report['deposit_items'] ?? null) ? $report['deposit_items'] : [],
+            'compiled_at' => (string) ($report['created_datetime'] ?? ''),
+            'settled' => [
+                'tenders' => round($tendered, 2),
+                'credit' => round($credit, 2),
+                'total' => round($tendered + $credit, 2),
+                'sales' => round($sales, 2),
+                'difference' => round($sales - $tendered - $credit, 2),
+            ],
             'restaurant_mode' => $this->restaurant->isRestaurantMode(),
             'restaurant_entered' => $outletId > 0 && $this->restaurant->sheet($outletId, $date) !== null,
         ]), $token);
@@ -317,17 +338,21 @@ final class DailyReportController extends AbstractController
         // The opening / sold / closing totals the slip prints above the itemised
         // table — computed from the SNAPSHOTTED ledger, never from live stock.
         $ledger = is_array($report['item_ledger'] ?? null) ? $report['item_ledger'] : [];
-        $tot = ['open_qty' => 0.0, 'open_val' => 0.0, 'sold_qty' => 0.0, 'sold_val' => 0.0,
+        $tot = ['open_qty' => 0.0, 'open_val' => 0.0, 'add_qty' => 0.0, 'add_val' => 0.0,
+                'sold_qty' => 0.0, 'sold_val' => 0.0,
                 'close_qty' => 0.0, 'close_val' => 0.0];
 
         foreach ($ledger as $it) {
             $price = (float) ($it['price'] ?? 0);
             $oq = (float) ($it['opening'] ?? 0);
+            $aq = (float) ($it['add'] ?? 0);
             $sq = (float) ($it['sold'] ?? 0);
             $cq = (float) ($it['closing'] ?? 0);
 
             $tot['open_qty'] += $oq;
             $tot['open_val'] += (float) ($it['opening_value'] ?? ($oq * $price));
+            $tot['add_qty'] += $aq;
+            $tot['add_val'] += $aq * $price;
             $tot['sold_qty'] += $sq;
             $tot['sold_val'] += (float) ($it['sold_value'] ?? ($sq * $price));
             $tot['close_qty'] += $cq;
@@ -336,50 +361,112 @@ final class DailyReportController extends AbstractController
 
         $posTotal = (float) ($report['pos_total'] ?? 0);
         $otherTotal = (float) ($report['other_payment_total'] ?? 0);
+        $detail = ((int) $request->query->get('detail', '0')) === 1 ? 1 : 0;
+
+        $strings = [
+            'print' => $this->t($user->locale, 'print'),
+            'close' => $this->t($user->locale, 'close'),
+            'daily_sales_report' => $this->t($user->locale, 'daily_sales_report'),
+            'today_sales' => $this->t($user->locale, 'today_sales'),
+            'cash' => $this->t($user->locale, 'cash'),
+            'transfer_bank' => $this->t($user->locale, 'transfer_bank'),
+            'pos' => $this->t($user->locale, 'pos'),
+            'others' => $this->t($user->locale, 'others'),
+            'credit_sales_today' => $this->t($user->locale, 'credit_sales_today'),
+            'sold_items' => $this->t($user->locale, 'sold_items'),
+            'orders' => $this->t($user->locale, 'orders'),
+            'opening' => $this->t($user->locale, 'opening'),
+            'add' => $this->t($user->locale, 'add'),
+            'sold' => $this->t($user->locale, 'sold'),
+            'closing' => $this->t($user->locale, 'closing'),
+            'days_left' => $this->t($user->locale, 'days_left'),
+            'stock_cover_days' => $this->t($user->locale, 'stock_cover_days'),
+            'stock_cover_note' => $this->t($user->locale, 'stock_cover_note'),
+            'value' => $this->t($user->locale, 'value'),
+            'total_value' => $this->t($user->locale, 'total_value'),
+            'name' => $this->t($user->locale, 'name'),
+            'qty' => $this->t($user->locale, 'qty'),
+            'variance' => $this->t($user->locale, 'variance'),
+            'prepared_by' => $this->t($user->locale, 'prepared_by'),
+            'approved_by' => $this->t($user->locale, 'approved_by'),
+            'business_address' => $this->t($user->locale, 'business_address'),
+            'business_phone' => $this->t($user->locale, 'business_phone'),
+            'page' => $this->t($user->locale, 'page'),
+            'of' => $this->t($user->locale, 'of'),
+            'total' => $this->t($user->locale, 'total'),
+            'compiled_at' => $this->t($user->locale, 'compiled_at'),
+        ];
+
+        $shopName = (string) $this->setting->get('site_name', '');
+
+        // The itemised slip is the sheet that gets forwarded to an owner or an
+        // accountant, so it is a PDF, not a print window. The 80 mm summary
+        // stays an HTML receipt for the till's thermal printer.
+        if ($detail === 1) {
+            $accent = (string) ($this->setting->get('primary_color', '') ?: '#2563EB');
+            $logoFile = $this->logo->absolutePath((string) $this->setting->get('site_logo', ''));
+
+            $html = $this->renderView('dailyreport/sales_slip_pdf.html.twig', [
+                'lang' => $user->locale === 'arabic' ? 'ar' : ($user->locale === 'french' ? 'fr' : 'en'),
+                'dir' => $user->locale === 'arabic' ? 'rtl' : 'ltr',
+                't' => $strings,
+                'report' => $report,
+                'date' => $date,
+                'outlet_label' => $outletLabel,
+                'order_count' => $orderCount,
+                'units_sold' => $unitsSold,
+                'pos_total' => $posTotal,
+                'other_rest' => $otherTotal - $posTotal,
+                'item_ledger' => $ledger,
+                'ledger_totals' => $tot,
+                'currency' => $this->setting->currencySymbol(),
+                'accent' => $accent,
+                'initial' => mb_strtoupper(mb_substr($shopName !== '' ? $shopName : 'S', 0, 1)),
+                'logo_data' => $this->imageDataUri($logoFile),
+                'prepared_by' => (string) $user->name,
+                'shop' => [
+                    'name' => $shopName,
+                    'address' => (string) $this->setting->get('business_address', ''),
+                    'phone' => (string) $this->setting->get('business_phone', ''),
+                ],
+            ]);
+
+            $band = $this->backdrop->band($accent);
+
+            return $this->pdf->inline(
+                'daily-sales-report-' . $date . '.pdf',
+                $html,
+                [
+                    'decor' => $band === null ? null : [
+                        'path' => $band,
+                        'width' => PdfBackdrop::BAND_WIDTH,
+                        'height' => PdfBackdrop::BAND_HEIGHT,
+                        'x' => 0,
+                        'y' => 0,
+                    ],
+                    'title' => $strings['daily_sales_report'] . ' — ' . $shopName . ' — ' . $date,
+                ]
+            );
+        }
 
         return $this->render('dailyreport/sales_slip.html.twig', [
             'locale' => $user->locale,
             'dir' => $user->locale === 'arabic' ? 'rtl' : 'ltr',
-            't' => [
-                'print' => $this->t($user->locale, 'print'),
-                'close' => $this->t($user->locale, 'close'),
-                'daily_sales_report' => $this->t($user->locale, 'daily_sales_report'),
-                'today_sales' => $this->t($user->locale, 'today_sales'),
-                'cash' => $this->t($user->locale, 'cash'),
-                'transfer_bank' => $this->t($user->locale, 'transfer_bank'),
-                'pos' => $this->t($user->locale, 'pos'),
-                'others' => $this->t($user->locale, 'others'),
-                'credit_sales_today' => $this->t($user->locale, 'credit_sales_today'),
-                'sold_items' => $this->t($user->locale, 'sold_items'),
-                'orders' => $this->t($user->locale, 'orders'),
-                'opening' => $this->t($user->locale, 'opening'),
-                'add' => $this->t($user->locale, 'add'),
-                'sold' => $this->t($user->locale, 'sold'),
-                'closing' => $this->t($user->locale, 'closing'),
-                'days_left' => $this->t($user->locale, 'days_left'),
-                'value' => $this->t($user->locale, 'value'),
-                'total_value' => $this->t($user->locale, 'total_value'),
-                'name' => $this->t($user->locale, 'name'),
-                'qty' => $this->t($user->locale, 'qty'),
-                'variance' => $this->t($user->locale, 'variance'),
-                'prepared_by' => $this->t($user->locale, 'prepared_by'),
-                'business_address' => $this->t($user->locale, 'business_address'),
-                'business_phone' => $this->t($user->locale, 'business_phone'),
-            ],
+            't' => $strings,
             'date' => $date,
             'report' => $report,
             'outlet_label' => $outletLabel,
             'order_count' => $orderCount,
             'units_sold' => $unitsSold,
             'pos_total' => $posTotal,
-            'detail' => ((int) $request->query->get('detail', '0')) === 1 ? 1 : 0,
+            'detail' => 0,
             'item_ledger' => $ledger,
             'ledger_totals' => $tot,
             'other_rest' => $otherTotal - $posTotal,
             'currency' => $this->setting->currencySymbol(),
             'brand' => (string) ($_ENV['SP_BRAND'] ?? 'Salepoint'),
             'shop' => [
-                'name' => (string) $this->setting->get('site_name', ''),
+                'name' => $shopName,
                 'logo' => (string) $this->setting->get('site_logo', ''),
                 'address' => (string) $this->setting->get('business_address', ''),
                 'phone' => (string) $this->setting->get('business_phone', ''),
@@ -438,7 +525,7 @@ final class DailyReportController extends AbstractController
             'thank_you', 'running_cost', 'margin', 'page', 'of', 'all_outlets',
             'sales', 'payments', 'description', 'owed_by_customers',
             'owed_by_customers_note', 'customer_deposits', 'balance', 'mobile',
-            'scan_to_verify',
+            'scan_to_verify', 'compiled_at', 'receipt_no', 'time', 'net_sales',
         ];
 
         $t = [];

@@ -959,6 +959,8 @@ start_date: 'Date de début'
 start_new_stock_take: 'Démarrer un inventaire'
 status: Statut
 stock: Stock
+stock_cover_days: 'Jours de stock'
+stock_cover_note: 'Les jours de stock indiquent combien de temps la quantité finale dure au rythme de vente des 7 derniers jours. Ce n''est pas une date d''expiration.'
 stock_in: 'Stock entrant'
 stock_in_items: 'Stock reçu'
 stock_level: 'Niveau de stock'
@@ -1007,6 +1009,7 @@ telephone: Téléphone
 thank_you: 'Merci de votre fidélité.'
 thank_you_payment: 'Merci pour votre paiement.'
 this_month: 'Ce mois-ci'
+time: Heure
 to: Au
 today: "Aujourd'hui"
 today_purchases: 'Achats du jour (entrées de stock)'

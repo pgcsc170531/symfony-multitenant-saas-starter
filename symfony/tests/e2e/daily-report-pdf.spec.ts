@@ -43,6 +43,43 @@ test.describe('F3.5 Daily report PDF', () => {
         expect(body.length).toBeGreaterThan(20_000);
     });
 
+    test('the owner\'s sales report with items is a downloadable PDF', async ({ page }) => {
+        await login(page);
+
+        await goto(page, `/dailyreport/view?date=${today}&outlet_id=0`);
+
+        const response = await page.request.get(
+            `/dailyreport/sales_slip?detail=1&date=${today}&outlet_id=0`
+        );
+
+        expect(response.status()).toBe(200);
+        expect(response.headers()['content-type']).toContain('application/pdf');
+        expect(response.headers()['content-disposition']).toContain(
+            `daily-sales-report-${today}.pdf`
+        );
+
+        const body = await response.body();
+
+        expect(body.subarray(0, 5).toString('latin1')).toBe('%PDF-');
+        expect(body.subarray(-6).toString('latin1').trim()).toBe('%%EOF');
+    });
+
+    test('the summary slip stays a printable page for the till printer', async ({ page }) => {
+        await login(page);
+
+        const response = await page.request.get(
+            `/dailyreport/sales_slip?detail=0&date=${today}&outlet_id=0`
+        );
+
+        expect(response.status()).toBe(200);
+        expect(response.headers()['content-type']).toContain('text/html');
+
+        const html = await response.text();
+
+        expect(html).toContain('window.print()');
+        expect(html).toContain('Salepoint.ng');
+    });
+
     test('a guest cannot print the shop\'s day', async ({ browser }) => {
         const context = await browser.newContext();
         const response = await context.request.get(

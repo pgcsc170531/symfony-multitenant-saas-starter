@@ -263,10 +263,12 @@ final class DailyReportRepository
             [...$window, ...$outletBind]
         );
 
-        // 12) Repayment detail.
+        // 12) Repayment detail. The receipt reference and the time are carried
+        // so the paper can be audited back to the ledger row that made it.
         $repaymentItems = $all(
             'SELECT COALESCE(c.fullname, \'\') AS customer, cl.amount AS amount,
-                    COALESCE(cl.payment_method_name, \'\') AS method, cl.note AS note
+                    COALESCE(cl.payment_method_name, \'\') AS method, cl.note AS note,
+                    cl.reference_id AS reference, cl.created_datetime AS at
                FROM customer_ledger cl
                LEFT JOIN customers c ON c.id = cl.customer_id
               WHERE cl.entry_type = \'credit\' AND cl.deleted_at IS NULL
