@@ -109,7 +109,7 @@ ci3:
   pnl/pnl_report: retired
   pnl/pnl_report_json: retired
   pos/addnewcustomer: retired
-  pos/deposit: screen
+  pos/deposit: retired
   pos/device_ping: screen
   pos/device_save: screen
   pos/devices: screen
@@ -133,8 +133,8 @@ ci3:
   pos/updateowneroutlet: retired
   pos/updatesale: screen
   pos/view_hold: screen
-  pos/view_invoice: screen
-  pos/view_invoice_a4: screen
+  pos/view_invoice: retired
+  pos/view_invoice_a4: retired
   products/addproduct: screen
   products/addproductcategory: screen
   products/ajax_search: screen
@@ -531,6 +531,8 @@ symfony:
   - /pnl/pnl_graph_view
   - /pnl/pnl_report
   - /pos
+  - /pos/deposit
+  - /pos/print_deposit
   - /pos/updateOwnerOutlet
   - /pos/view_hold
   - /pos/view_invoice
@@ -739,3 +741,6 @@ moved:
   restaurant/report: /restaurant/report
   restaurant/sheet_json: /api/restaurant/sheet
   restaurant/save: /api/restaurant/sheet
+  pos/deposit: /pos/deposit
+  pos/view_invoice: /pos/view_invoice
+  pos/view_invoice_a4: /pos/view_invoice_a4

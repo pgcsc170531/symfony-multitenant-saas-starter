@@ -221,6 +221,12 @@ moves:
   'restaurant/report': '/restaurant/report'
   'restaurant/sheet_json': '/api/restaurant/sheet'
   'restaurant/save': '/api/restaurant/sheet'
+  # F4.1: the deposit slip and the two sale documents. Same 80 mm / A4 pages,
+  # same frozen figures (`current_balance`, stored totals); the deposit slip
+  # reprints the order's last payment row as the legacy slip did.
+  'pos/deposit': '/pos/deposit'
+  'pos/view_invoice': '/pos/view_invoice'
+  'pos/view_invoice_a4': '/pos/view_invoice_a4'
 
 # Overlaps kept ON PURPOSE while both apps are live.
 #
@@ -232,10 +238,7 @@ overlaps:
     ci3: '/pos on :8090 — the till that is in production'
     symfony: '/pos on :8091 — P3b till (no holds, offline, gift cards, sets, edit-sale)'
     reason: 'The write path is proven equal, the screen is not yet feature-complete. CI3 keeps the URL.'
-  - route: 'pos/viewinvoice'
-    ci3: '/pos/view_invoice on :8090'
-    symfony: '/pos/view_invoice on :8091'
-    reason: 'Each till prints its own receipt. Symfony already renders ANY stored order faithfully.'
+
   # P4: the product screens. Symfony owns the record (list, add, edit, delete,
   # categories) and the till reads the same rows, but the IMAGE box is still the
   # legacy screen's job: this PHP build has no GD and does not serve

@@ -138,6 +138,13 @@ A cash/transfer/card sale prints as a **Payment Receipt**; a credit sale prints 
 a **Sale Invoice**; a held bill prints as an **Order Bill**. Same layout, three
 different documents — check the title before you hand it over.
 
+**Cash deposit slip.** The ledger lists (Repayment list, Deposit today) open
+`/pos/deposit?id=<order>` for a sale. It prints the order's **last payment**
+(method, date, amount), the customer's **account balance** as frozen on that
+sale, and a sign-and-stamp line — the paper a customer signs when they pay part
+of a credit balance. It is the same sale, the same figures; it does not take a
+new payment (use **Receive Payment** for that).
+
 ## Working offline
 
 If the internet drops, the bar shows **Offline** and sales are stored on the till.

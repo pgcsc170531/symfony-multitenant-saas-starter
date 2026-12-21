@@ -72,6 +72,8 @@ final class PosController extends AbstractController
         'gift_card_number', 'walk_in_no_debit', 'edit', 'pos_card_not_valid',
         // Debit sales: on-credit figure and the deposit-first round trip.
         'on_credit', 'complete_credit_sale', 'take_deposit_first', 'deposit_auto_applied',
+        // Cash deposit slip (`print_deposit.php`).
+        'cash_deposit_slip', 'sign_company_stamp', 'received_by',
     ];
 
     public function __construct(
@@ -235,6 +237,88 @@ final class PosController extends AbstractController
     public function invoiceA4(Request $request): Response
     {
         return $this->invoiceView($request, 'pos/print_invoice_a4.html.twig', $this->translator->t('print_a4', $this->localeFromRequest($request)));
+    }
+
+    /**
+     * The 80 mm cash deposit slip — port of the legacy `print_deposit.php`,
+     * reached from the ledger lists as `/pos/deposit?id=<order>`.
+     *
+     * It reprints the LAST payment recorded on the order and the balance frozen
+     * on that sale (falling back to the as-of balance for older rows), so a
+     * reprint answers the same question the original slip answered.
+     */
+    #[Route('/pos/deposit', name: 'pos_deposit', methods: ['GET'])]
+    #[Route('/pos/print_deposit', name: 'pos_print_deposit', methods: ['GET'])]
+    public function depositSlip(Request $request): Response
+    {
+        $id = (int) $request->query->get('id', '0');
+        $user = $this->session->user($request);
+
+        if ($user === null) {
+            return $this->redirect('/');
+        }
+
+        $order = $id > 0 ? $this->sales->order($id) : null;
+
+        if ($order === null) {
+            throw $this->createNotFoundException('That sale does not exist.');
+        }
+
+        $user = $this->locale->apply($user, $request);
+        $token = $this->csrf->token($request);
+        $locale = $user->locale;
+        $dateFormat = (string) $this->setting->get('datetime_format', 'd-m-Y') ?: 'd-m-Y';
+
+        // Legacy: the newest payment row on the order (ORDER BY id DESC LIMIT 1).
+        $payments = $this->sales->orderPayments($id);
+        $last = $payments === [] ? null : $payments[\count($payments) - 1];
+        $payment = null;
+
+        if ($last !== null) {
+            $methodId = (string) ($last['payment_method_id'] ?? '');
+            $number = (string) ($last['number'] ?? '');
+            $displayNumber = '';
+
+            if (\in_array($methodId, ['3', '4'], true)) {
+                $displayNumber = 'Card Number : ' . $number;
+            } elseif ($methodId === '5') {
+                $displayNumber = 'Cheque Number : ' . $number;
+            } elseif ($methodId === '7') {
+                $displayNumber = 'Gift Card Number : ' . $number;
+            }
+
+            $created = (string) ($last['created_datetime'] ?? '');
+            $payment = [
+                'method_name' => (string) ($last['payment_method_name'] ?? ''),
+                'amount' => (float) ($last['payment_amount'] ?? 0),
+                'display_number' => $displayNumber,
+                'date' => $created !== '' ? date($dateFormat, (int) strtotime($created)) : '',
+            ];
+        }
+
+        $storedBalance = trim((string) ($order['current_balance'] ?? ''));
+        $totalUnpaidAmt = $storedBalance !== ''
+            ? (float) $storedBalance
+            : $this->ledger->balanceAsOf(
+                (int) ($order['customer_id'] ?? 0),
+                (string) ($order['ordered_datetime'] ?? '')
+            );
+
+        $title = $this->translator->t('cash_deposit_slip', $locale);
+        $data = $this->payload->shell($user, $title, 'pos', self::STRINGS);
+        $data += [
+            'order' => $order,
+            'payment' => $payment,
+            'total_unpaid_amt' => $totalUnpaidAmt,
+            'receipt_lang' => $locale,
+            'logo_url' => $this->logo->url((string) $this->setting->get('site_logo', '')),
+            'staff_name' => $this->sales->userName((int) ($order['created_user_id'] ?? 0)),
+            'pageJs' => '',
+            'csrf' => $token,
+        ];
+        $data['app_json'] = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+        return $this->render('pos/deposit.html.twig', $data);
     }
 
     private function localeFromRequest(Request $request): string
