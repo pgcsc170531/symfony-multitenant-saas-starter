@@ -110,9 +110,9 @@ ci3:
   pnl/pnl_report_json: retired
   pos/addnewcustomer: retired
   pos/deposit: retired
-  pos/device_ping: screen
-  pos/device_save: screen
-  pos/devices: screen
+  pos/device_ping: retired
+  pos/device_save: retired
+  pos/devices: retired
   pos/edit_sale: retired
   pos/getopenedbill: screen
   pos/getproductdetail: screen
@@ -122,12 +122,12 @@ ci3:
   pos/loadcustomer: retired
   pos/loadgiftcardvalue: retired
   pos/loadtodaysales: screen
-  pos/offline_bootstrap: screen
-  pos/offline_conflicts: screen
-  pos/offline_imports: screen
-  pos/offline_queue: screen
-  pos/offline_sync: screen
-  pos/ping: screen
+  pos/offline_bootstrap: retired
+  pos/offline_conflicts: retired
+  pos/offline_imports: retired
+  pos/offline_queue: retired
+  pos/offline_sync: retired
+  pos/ping: retired
   pos/sale_edits: retired
   pos/send_invoice: retired
   pos/updateowneroutlet: retired
@@ -395,12 +395,15 @@ symfony:
   - /api/pnl/report
   - /api/pos/customers
   - /api/pos/customers
+  - /api/pos/devices
   - /api/pos/gift-card
   - '/api/pos/gift-cards/{number}'
   - /api/pos/hold
   - /api/pos/hold
   - /api/pos/hold/discard
   - /api/pos/holds
+  - /api/pos/offline/bootstrap
+  - /api/pos/offline/sync
   - /api/pos/owner-outlet
   - /api/pos/products
   - /api/pos/sale
@@ -534,7 +537,16 @@ symfony:
   - /pnl/pnl_report
   - /pos
   - /pos/deposit
+  - /pos/device_ping
+  - /pos/device_save
+  - /pos/devices
   - /pos/edit_sale
+  - /pos/offline_bootstrap
+  - /pos/offline_conflicts
+  - /pos/offline_imports
+  - /pos/offline_queue
+  - /pos/offline_sync
+  - /pos/ping
   - /pos/print_deposit
   - /pos/sale_edits
   - /pos/updateOwnerOutlet
@@ -752,3 +764,12 @@ moved:
   pos/edit_sale: /pos/edit_sale
   pos/updatesale: '/api/sales/{id}'
   pos/sale_edits: /pos/sale_edits
+  pos/ping: /pos/ping
+  pos/offline_bootstrap: /pos/offline_bootstrap
+  pos/device_ping: /pos/device_ping
+  pos/offline_sync: /pos/offline_sync
+  pos/device_save: /pos/device_save
+  pos/devices: /pos/devices
+  pos/offline_queue: /pos/offline_queue
+  pos/offline_imports: /pos/offline_imports
+  pos/offline_conflicts: /pos/offline_conflicts

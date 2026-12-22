@@ -113,7 +113,15 @@
         window.setTheme = setTheme;
     })();
 </script>
-<script>window.APP = {{ app_json|raw }};</script>
+<script>window.APP = {{ app_json|raw }};
+{% if outlet is defined and outlet.id %}window.POS = { outlet: {{ outlet.id }}, base: '/' };{% endif %}</script>
+{% if outlet is defined and outlet.id %}
+{# The offline till engine (F4.3) is the SAME script the CodeIgniter till runs:
+   it queues a sale on the device when the request never reached the server and
+   uploads it again when the line returns. csrf.js gives its fetch calls the token. #}
+<script defer src="/assets/js/csrf.js"></script>
+<script defer src="/assets/js/pos-offline.js"></script>
+{% endif %}
 <script defer src="/assets/js/api.js?v={{ js_ver }}"></script>
 {% if pageJs %}<script defer src="{{ pageJs }}?v={{ js_ver }}"></script>{% endif %}
 <script defer src="/assets/js/alpine.min.js?v={{ alpine_ver }}"></script>

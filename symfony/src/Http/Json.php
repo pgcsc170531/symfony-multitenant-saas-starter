@@ -72,6 +72,10 @@ final class Json
     ): JsonResponse {
         return new JsonResponse([
             'ok' => $ok,
+            // Legacy alias (`success`): the existing offline POS engine
+            // (assets/js/pos-offline.js) reads `success`/`data`, so both names
+            // travel together while the two applications share the database.
+            'success' => $ok,
             // A message is never empty in a failure: an error toast that says
             // nothing is indistinguishable from a bug (docs 01 §5).
             'message' => $message !== '' ? $message : ($ok ? '' : self::fallback($status)),

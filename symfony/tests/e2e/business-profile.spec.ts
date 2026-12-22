@@ -101,4 +101,35 @@ test.describe('F1.5 Business profile', () => {
         expect(response.status()).toBe(400);
         expect((await response.json()).message).toMatch(/invalid logo format/i);
     });
+
+    test('the offline till settings are on the business profile (F4.3)', async ({ page }) => {
+        await login(page);
+        await goto(page, '/setting/business_profile');
+
+        const mode = page.locator('#pos_offline_sales');
+        const stale = page.locator('#offline_stale_minutes');
+
+        await expect(mode).toBeVisible();
+        await expect(mode.locator('option')).toHaveCount(3);            // Automatic / Yes / No
+        await expect(mode).toHaveValue(/^(auto|yes|no)$/);
+        await expect(stale).toBeVisible();
+        await expect(stale).toHaveValue(/^\d+$/);
+
+        // The form really carries them to the save endpoint. The request is cut
+        // off before it reaches the server, so the shop's own settings are never
+        // touched (the accent test next to this one mutates the same row).
+        let sent = '';
+        await page.route('**/api/business-profile', async (route) => {
+            sent = route.request().postData() || '';
+            await route.abort();
+        });
+
+        await mode.selectOption('no');
+        await page.locator('button[type="submit"]').first().click();
+
+        await expect.poll(() => sent).toContain('name="pos_offline_sales"');
+        expect(sent).toContain('name="offline_stale_minutes"');
+
+        await page.unroute('**/api/business-profile');
+    });
 });

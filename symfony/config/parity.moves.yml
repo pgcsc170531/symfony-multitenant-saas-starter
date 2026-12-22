@@ -232,6 +232,17 @@ moves:
   'pos/edit_sale': '/pos/edit_sale'
   'pos/updatesale': '/api/sales/{id}'
   'pos/sale_edits': '/pos/sale_edits'
+  # F4.3: the offline endpoints + manager screens. Same legacy URLs (plus
+  # /api/pos/offline/* aliases) so the existing pos-offline.js engine syncs.
+  'pos/ping': '/pos/ping'
+  'pos/offline_bootstrap': '/pos/offline_bootstrap'
+  'pos/device_ping': '/pos/device_ping'
+  'pos/offline_sync': '/pos/offline_sync'
+  'pos/device_save': '/pos/device_save'
+  'pos/devices': '/pos/devices'
+  'pos/offline_queue': '/pos/offline_queue'
+  'pos/offline_imports': '/pos/offline_imports'
+  'pos/offline_conflicts': '/pos/offline_conflicts'
 
 # Overlaps kept ON PURPOSE while both apps are live.
 #

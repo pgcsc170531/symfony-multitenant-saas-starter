@@ -4,7 +4,7 @@
 before `application/` and `system/` can be deleted. It supersedes the "not started" rows in
 `00-PLAN.md` §10; the phase names there still describe the gates.
 
-**State:** 38 features. **Waves 0–3 are complete; F4.1 (part), F4.4, F5.1–F5.7 are built** — F0.1–F0.4, F1.1–F1.6, F2.1–F2.3 and F3.1–F3.4 (2026-12-13); F4.1 receipts/A4/payment fields, F4.4, F5.1, F5.3–F5.5 (2026-12-17); F5.2, F5.6, F5.7 and F3.5 (2026-12-20). Remaining: the rest of F4.1 (deposit), F4.2, F4.3, waves 6–8. A scaffold is
+**State:** 38 features. **Waves 0–3 are complete; F4.1 (part), F4.4, F5.1–F5.7 and F4.2–F4.3 are built** — F0.1–F0.4, F1.1–F1.6, F2.1–F2.3 and F3.1–F3.4 (2026-12-13); F4.1 receipts/A4/payment fields, F4.4, F5.1, F5.3–F5.5 (2026-12-17); F5.2, F5.6, F5.7 and F3.5 (2026-12-20); F4.1 deposit, F4.2 and F4.3 (2026-12-22). Remaining: waves 6–8. A scaffold is
 **not** a port: the controller and repository stubs register **no routes**, so the legacy app still
 owns every remaining URL and `config/parity.yml` stays truthful.
 
@@ -185,7 +185,7 @@ Update the **State** column as each feature moves. States: `scaffold` → `build
 | 3 | F3.5 daily report PDF | built 2026-12-20 |
 | 4 | F4.1 POS deposit/A4 | built 2026-12-22 (receipt, A4, payment fields and /pos/deposit slip) |
 | 4 | F4.2 POS edit sale | built 2026-12-22 |
-| 4 | F4.3 POS offline | scaffold |
+| 4 | F4.3 POS offline | built 2026-12-22 (queue + devices + till wiring + profile settings) |
 | 4 | F4.4 product printing/photos | built 2026-12-17 |
 | 5 | F5.1 gift cards | built 2026-12-17 |
 | 5 | F5.2 POS extras | built 2026-12-20 |

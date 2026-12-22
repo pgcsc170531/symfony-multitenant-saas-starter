@@ -12,6 +12,13 @@
     <nav class="sticky top-0 z-30 flex flex-nowrap items-center justify-between gap-x-1 bg-gray-900 px-2 py-1.5 text-white shadow sm:gap-x-2 sm:px-4 sm:py-2.5">
         <a href="/dashboard" class="max-w-[42%] truncate text-xs font-semibold sm:max-w-none sm:text-sm">{{ tenant.name }}</a>
         <div class="flex flex-wrap items-center justify-end gap-1 sm:gap-2">
+            {# Offline pill (F4.3): hidden while the till is online with an empty
+               queue, amber when the line is down, emerald when sales are waiting. #}
+            <span x-data="offlinePill()" x-show="show" x-cloak :title="label"
+                  class="whitespace-nowrap rounded-full px-2 py-1 text-[10px] font-bold sm:text-[11px]"
+                  :class="status === 'offline' ? 'bg-amber-500 text-white' : 'bg-emerald-600 text-white'">
+                <span x-text="label"></span><span x-show="pending > 0" class="ms-1 rounded-full bg-black/25 px-1.5" x-text="pending"></span>
+            </span>
             <select id="posThemeSel" onchange="setTheme(this.value)" title="Theme"
                     class="w-[4.6rem] rounded-md border border-gray-600 bg-gray-800 px-1 py-1 text-[10px] text-gray-200 focus:outline-none sm:w-auto sm:px-2 sm:py-1.5 sm:text-xs">
                 <option value="light">Light</option>
@@ -551,4 +558,36 @@
         </template>
     </div>
 </div>
+<script>
+    /*
+     * The offline pill in the top bar (F4.3). Reads the engine's own state —
+     * the same snapshot the legacy till shows — and stays out of the way until
+     * the till is offline or holding a sale that has not uploaded yet.
+     */
+    function offlinePill() {
+        return {
+            enabled: false,
+            status: 'online',
+            pending: 0,
+
+            init() {
+                const eng = window.PosOffline;
+                if (!eng) { return; }
+
+                const apply = (s) => {
+                    this.enabled = !!s.enabled;
+                    this.status = s.status || 'online';
+                    this.pending = Number(s.pending) || 0;
+                };
+                apply(eng.state());
+                eng.on('state', apply);
+                eng.on('queue', apply);
+                eng.on('ready', apply);
+            },
+
+            get show() { return this.enabled && (this.status !== 'online' || this.pending > 0); },
+            get label() { return this.status === 'offline' ? '{{ t.offline_pos|e('js') }}' : '{{ t.offline_not_synced|e('js') }}'; }
+        };
+    }
+</script>
 {% endblock %}

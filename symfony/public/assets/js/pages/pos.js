@@ -76,6 +76,9 @@
                 payOpen: false,
                 saving: false,
                 error: '',
+                // Offline engine (F4.3) — the same one the CodeIgniter till runs.
+                offlineMode: false,
+                offlineStatus: 'online',
                 toasts: [],
                 nextToastId: 1,
 
@@ -133,6 +136,63 @@
                     });
 
                     this.restoreAfterDeposit();
+                    this.startOffline();
+                },
+
+                /* ------------------------------------------------------------ offline */
+
+                /*
+                 * Switch on the offline engine (F4.3). Dormant when the script is
+                 * absent or the device has no outlet, so a plain online till is
+                 * exactly what it was before.
+                 */
+                startOffline() {
+                    const eng = window.PosOffline;
+                    if (!eng || typeof eng.start !== 'function') { return; }
+
+                    const apply = (s) => {
+                        this.offlineStatus = (s && s.status) ? s.status : 'online';
+                        this.offlineMode = this.offlineStatus === 'offline';
+                    };
+                    apply(eng.state());
+                    eng.on('state', apply);
+                    eng.on('ready', apply);
+                    eng.start();
+                },
+
+                /*
+                 * What the engine needs to build a queued sale — the same field
+                 * names the legacy till's saleContext() hands it.
+                 */
+                offlineSaleContext(total, paid, posAmount, bankAmount, deposit) {
+                    return {
+                        clientRef: '',
+                        outlet: (A.outlet && A.outlet.id) ? A.outlet.id : ((window.POS && window.POS.outlet) || 0),
+                        items: this.items.map((it) => ({
+                            pcode: it.code,
+                            name: it.name || '',
+                            price: Number(it.price) || 0,
+                            qty: Number(it.qty) || 0
+                        })),
+                        customerId: String(this.customerId || ''),
+                        walkInName: this.walkInName || '',
+                        paidBy: String(this.paidBy || ''),
+                        cheque: this.cheque || '',
+                        addiCardNumb: this.addiCardNumb || '',
+                        cardNumb: this.cardNumb || '',
+                        paid: paid,
+                        transferPaid: posAmount,
+                        transferPaidBank: bankAmount,
+                        depositUsed: deposit,
+                        taxPercent: this.taxPercent,
+                        grossTotal: this.gross(),
+                        subtotal: this.net(),
+                        discountRaw: this.discount || '0',
+                        discountAmt: this.discAmt(),
+                        taxAmt: this.taxAmt(),
+                        grandTotal: total,
+                        returnedChange: Math.max(0, Math.round(this.change() * 100) / 100)
+                    };
                 },
 
                 /* ------------------------------------------------------- catalogue */
@@ -612,6 +672,34 @@
                     const bankAmount = Math.max(Number(this.bankAmount) || 0, 0);
                     const deposit = Math.min(Math.max(Number(this.depositUsed) || 0, 0), total, Number(this.selectedDeposit) || 0);
 
+                    const ctx = this.offlineSaleContext(total, paid, posAmount, bankAmount, deposit);
+                    const eng = (window.PosOffline && window.PosOffline.isEnabled && window.PosOffline.isEnabled())
+                        ? window.PosOffline : null;
+
+                    // While the line is proven dead a resumed hold cannot be closed
+                    // on the server, and credit / deposit / gift card cannot be
+                    // checked — the engine explains why instead of us guessing.
+                    if (eng) {
+                        if (this.offlineMode && String(this.suspendId) !== '0') {
+                            this.error = A.strings?.offline_hold_blocked || '';
+                            this.toast(this.error, 'error');
+                            this.saving = false;
+                            return;
+                        }
+
+                        const blocked = eng.checkOfflinePayment(ctx);
+                        if (blocked) {
+                            this.error = blocked.reason === 'deposit'
+                                ? (A.strings?.offline_deposit_blocked || '')
+                                : (blocked.reason === 'gift_card'
+                                    ? (A.strings?.offline_giftcard_blocked || '')
+                                    : (A.strings?.offline_credit_blocked_title || ''));
+                            this.toast(this.error, 'error');
+                            this.saving = false;
+                            return;
+                        }
+                    }
+
                     try {
                         const data = await window.App.request('/api/pos/sale', {
                             method: 'POST',
@@ -644,6 +732,28 @@
                             return;
                         }
                     } catch (e) {
+                        /*
+                         * A request that never reached the server (status 0 = the
+                         * browser could not send it at all): the sale is NOT lost.
+                         * Queue it on this device with the offline engine, print the
+                         * receipt the customer can hold, and clear the cart. It will
+                         * upload itself when the line returns.
+                         */
+                        if (e && Number(e.status) === 0 && eng) {
+                            try {
+                                const sale = eng.buildSale(ctx);
+                                await eng.queueSale(sale);
+                                eng.printHtml(eng.receiptHtml(sale));
+                                this.reset();
+                                this.toast(A.strings?.offline_sale_saved || '', 'info');
+                                return;
+                            } catch (qe) {
+                                this.error = (qe && qe.message) ? qe.message : e.message;
+                                this.toast(this.error, 'error');
+                                return;
+                            }
+                        }
+
                         this.error = e.message;
                         this.toast(e.message, 'error');
                     } finally {

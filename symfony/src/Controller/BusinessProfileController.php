@@ -78,6 +78,11 @@ final class BusinessProfileController extends AbstractController
         'bp_wizard_title', 'bp_wizard_hint', 'bp_finish_setup', 'bp_enter_name',
         'bp_tax_numeric', 'bp_save_failed', 'bp_logo_invalid', 'bp_logo_too_large',
         'bp_logo_failed',
+        // Offline till (F4.3): queue sales on the device, and when a till counts
+        // as "not reporting".
+        'pos_offline_sales', 'pos_offline_sales_hint', 'pos_offline_sales_auto',
+        'pos_offline_sales_yes', 'pos_offline_sales_no', 'offline_stale_minutes',
+        'offline_stale_minutes_hint',
     ];
 
     public function __construct(
@@ -142,6 +147,8 @@ final class BusinessProfileController extends AbstractController
                 'display_product' => (string) ($row['display_product'] ?? '1'),
                 'display_keyboard' => (string) ($row['display_keyboard'] ?? '1'),
                 'default_customer_id' => (string) ($row['default_customer_id'] ?? '0'),
+                'pos_offline_sales' => (string) ($row['pos_offline_sales'] ?? 'auto'),
+                'offline_stale_minutes' => (string) ($row['offline_stale_minutes'] ?? '15'),
                 'timezone' => (string) ($row['timezone'] ?? ''),
                 'pagination' => (string) ($row['pagination'] ?? '10'),
                 'tax' => (string) ($row['tax'] ?? '0'),
@@ -262,6 +269,12 @@ final class BusinessProfileController extends AbstractController
             'display_product' => $this->whitelist((string) ($input['display_product'] ?? ''), ['1', '2', '3'], '1'),
             'display_keyboard' => $this->flag($input['display_keyboard'] ?? '1'),
             'default_customer_id' => (int) ($input['default_customer_id'] ?? 0),
+            'pos_offline_sales' => $this->whitelist(
+                (string) ($input['pos_offline_sales'] ?? ''),
+                ['auto', 'yes', 'no'],
+                'auto'
+            ),
+            'offline_stale_minutes' => $this->staleMinutes((string) ($input['offline_stale_minutes'] ?? '')),
             'timezone' => trim(strip_tags((string) ($input['timezone'] ?? ''))),
             'pagination' => $this->whitelist((string) ($input['pagination'] ?? ''), self::PAGINATION, '10'),
             'tax' => $tax === '' ? '0' : $tax,
@@ -386,6 +399,18 @@ final class BusinessProfileController extends AbstractController
     private function threshold(string $value): int
     {
         return ctype_digit($value) ? (int) $value : 5;
+    }
+
+    /** Minutes before a till is shown as "not reporting" (1..1440, else 15). */
+    private function staleMinutes(string $value): string
+    {
+        $value = trim($value);
+
+        if (!ctype_digit($value) || (int) $value < 1) {
+            return '15';
+        }
+
+        return (string) min(1440, (int) $value);
     }
 
     /** @return array<string,string> value => translated label */

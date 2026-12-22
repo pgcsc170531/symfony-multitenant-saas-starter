@@ -210,6 +210,34 @@
             </div>
         </section>
 
+        {# ------------------------------------------------------- offline till #}
+        <section class="rounded-xl border border-gray-200 bg-white shadow-sm">
+            <div class="border-b border-gray-100 px-5 py-4">
+                <h2 class="text-base font-semibold text-gray-900">{{ t.pos_offline_sales }}</h2>
+                <p class="text-xs text-gray-500">{{ t.pos_offline_sales_hint }}</p>
+            </div>
+
+            <div class="grid grid-cols-1 gap-4 p-5 md:grid-cols-2">
+                <div>
+                    <label for="pos_offline_sales" class="mb-1 block text-sm font-medium text-gray-700">{{ t.pos_offline_sales }}</label>
+                    <select id="pos_offline_sales" name="pos_offline_sales"
+                            class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                        <option value="auto" {% if profile.pos_offline_sales == 'auto' %}selected{% endif %}>{{ t.pos_offline_sales_auto }}</option>
+                        <option value="yes" {% if profile.pos_offline_sales == 'yes' %}selected{% endif %}>{{ t.pos_offline_sales_yes }}</option>
+                        <option value="no" {% if profile.pos_offline_sales == 'no' %}selected{% endif %}>{{ t.pos_offline_sales_no }}</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="offline_stale_minutes" class="mb-1 block text-sm font-medium text-gray-700">{{ t.offline_stale_minutes }}</label>
+                    <input id="offline_stale_minutes" name="offline_stale_minutes" type="number" min="1" max="1440" step="1"
+                           value="{{ profile.offline_stale_minutes }}"
+                           class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                    <p class="mt-1 text-xs text-gray-500">{{ t.offline_stale_minutes_hint }}</p>
+                </div>
+            </div>
+        </section>
+
         {# -------------------------------------------------- system settings #}
         <section class="rounded-xl border border-gray-200 bg-white shadow-sm">
             <div class="border-b border-gray-100 px-5 py-4">

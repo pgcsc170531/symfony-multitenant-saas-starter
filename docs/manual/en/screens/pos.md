@@ -147,18 +147,18 @@ new payment (use **Receive Payment** for that).
 
 ## Working offline
 
-If the internet drops, the bar shows **Offline** and sales are stored on the till.
+If the internet drops, the top bar shows **Offline POS** and sales are stored on
+the till.
 
 - The sale is still printed and given to the customer.
 - It is sent to the server automatically when the connection returns.
-- The **sync pill** in the top bar tells you how many sales are still waiting.
-  It settles to a small count badge after half a minute; tap the badge to read
-  the full sentence again, or press **×** to silence it for 15 minutes.
-  Dismissing hides the badge, not the sales — they still appear on the dashboard
-  and the day report as outstanding. A sync **error** always reappears.
-- **Holding a bill needs the server**, so the till refuses to hold while offline —
-  finish the sale instead, or keep a paper note.
+- The pill turns emerald **NOT SYNCED** with a count while the queue uploads.
+- **Credit, deposits, gift cards and opened bills need the server**, so they are
+  refused offline with a sentence that says why — take cash, transfer or card.
 - Stock and today's figures may be out of date on the till until it syncs.
+
+See [Selling offline (till queue and devices)](help/pos-offline) for the queue,
+the imports, the conflicts and the device list.
 
 ## Common mistakes
 
@@ -180,7 +180,8 @@ slow creates a duplicate.
 
 | Message | What it means |
 |---|---|
-| **The server could not be reached… nothing was saved** | The till could not talk to the shop's server. Do not hand over the goods twice; wait for the connection, then press Payment again. |
+| **Saved on this till** | The line was down, so the sale is held on the device: the receipt is printed and the sale uploads itself when the connection returns. Check [Pending Sync](help/pos-offline) if you are unsure. |
+| **The server could not be reached… nothing was saved** | The till could not talk to the shop's server *and* could not hold the sale on the device (queue switched off, or the browser blocked it). Do not hand over the goods twice; wait for the connection, then press Payment again. |
 | **Your session has expired** | You have been signed out. Sign in again and repeat the sale — nothing was saved. |
 | **Your account is not allowed to do this** | A permission is missing (discount, price change, hold). Ask an administrator. |
 | **The server could not complete the action** | The server met an error. Nothing was saved. Retry once; if it repeats, tell support the time it happened. |
@@ -198,6 +199,7 @@ slow creates a duplicate.
 ## Related
 
 - [Cashier — day at the till](help/cashier-day-at-the-till)
+- [Selling offline (till queue and devices)](help/pos-offline)
 - Receive Payment (taking money against a customer's balance)
 - Returns (goods coming back)
 - Sales Report (checking the day's takings)

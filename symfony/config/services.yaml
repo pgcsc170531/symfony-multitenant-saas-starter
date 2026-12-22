@@ -28,6 +28,11 @@ services:
         arguments:
             $debug: '%kernel.debug%'
 
+    # The offline bootstrap payload carries the software brand (never a tenant's name).
+    App\Repository\OfflineRepository:
+        arguments:
+            $brand: '%env(SP_BRAND)%'
+
     # Translation packs live in symfony/translations/messages.{en,fr,ar}.yaml
     App\Ui\Translator:
         arguments:

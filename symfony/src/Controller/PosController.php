@@ -74,6 +74,11 @@ final class PosController extends AbstractController
         'on_credit', 'complete_credit_sale', 'take_deposit_first', 'deposit_auto_applied',
         // Cash deposit slip (`print_deposit.php`).
         'cash_deposit_slip', 'sign_company_stamp', 'received_by',
+        // Offline till (F4.3): the pill in the top bar and what blocks a payment
+        // while the line is down.
+        'offline_pos', 'offline_not_synced', 'offline_sale_saved',
+        'offline_credit_blocked_title', 'offline_deposit_blocked',
+        'offline_giftcard_blocked', 'offline_hold_blocked',
     ];
 
     public function __construct(
