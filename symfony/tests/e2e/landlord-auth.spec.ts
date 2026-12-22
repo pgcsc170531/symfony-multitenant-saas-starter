@@ -121,6 +121,30 @@ test.describe('F7.1 Landlord console: auth and dashboard', () => {
         await expect(page.locator('main')).toContainText('Periods ending within 14 days');
         await expect(page.locator('main')).toContainText('Recent activity');
 
+        // The rail is there with the filter field at the top (off-canvas on a
+        // phone until the menu button opens it), the same pattern as the
+        // business rail: type and the list narrows, a miss says so.
+        await expect(page.locator('#console-sidebar')).toBeVisible();
+        const menuButton = page.locator('button[aria-controls="console-sidebar"]');
+        if (await menuButton.isVisible()) {
+            await menuButton.click();
+        }
+        const filter = page.locator('#console-nav-filter');
+        await expect(filter).toBeVisible();
+
+        await filter.fill('audit');
+        await expect(page.locator('#console-sidebar [data-label="Audit trail"]')).toBeVisible();
+        await expect(page.locator('#console-sidebar a[data-label="Overview"]')).toBeHidden();
+
+        await filter.fill('zzzz-nothing-matches');
+        await expect(page.locator('#console-sidebar')).toContainText('No matching records found');
+
+        await filter.fill('');
+        await expect(page.locator('#console-sidebar a[data-label="Overview"]')).toBeVisible();
+        if (await menuButton.isVisible()) {
+            await page.locator('#console-sidebar button', { hasText: '×' }).click();
+        }
+
         // …and the sign-in that just happened is the first audit row.
         await expect(page.locator('main ul li').first()).toContainText('auth.signed_in');
 

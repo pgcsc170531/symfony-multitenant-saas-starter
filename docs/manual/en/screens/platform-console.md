@@ -32,6 +32,19 @@ Open `/landlord/login` on the console host.
 A business host answers `404` for every console path, and the console host
 answers `404` for every business path — including `/dashboard`.
 
+## Getting around
+
+The console has a sidebar on the left: the brand at the top, a **filter field**
+under it, the screens, and the operator's name with **Sign out** at the bottom.
+
+- **Type in the filter** and the list narrows as you go — by the section's name.
+  A word that matches nothing says *No matching records found*.
+- **Overview** is the screen that exists today. *Businesses*, *Provisioning*,
+  *Plans*, *Invoices*, *Payment claims* and *Audit trail* are listed muted with a
+  **soon** tag until their screens arrive; they are not links yet, on purpose.
+- On a phone the sidebar is off-canvas: the menu button in the top bar brings it
+  out, and tapping the dark area behind it closes it.
+
 ## The overview
 
 `/landlord/dashboard` (also the landing point of `/console` and `/landlord`)

@@ -52,7 +52,10 @@ final class LandlordAuthController extends AbstractController
         'landlord_recent_activity', 'landlord_no_activity', 'landlord_fleet_by_status',
         'landlord_menu', 'landlord_close_menu', 'landlord_footer_tail',
         'landlord_enter_credentials', 'landlord_bad_credentials', 'landlord_signed_in',
-        'landlord_health_up', 'landlord_health_down', 'landlord_restricted', 'landlord_lead',
+        'landlord_health_up', 'landlord_health_down', 'landlord_lead',
+        'landlord_tenants', 'landlord_jobs', 'landlord_plans', 'landlord_invoices',
+        'landlord_audit', 'landlord_not_built', 'claims',
+        'search', 'no_match_found',
     ];
 
     /** How many days ahead the overview looks for periods about to end. */
@@ -274,6 +277,7 @@ final class LandlordAuthController extends AbstractController
             'page' => $page,
             'page_title' => $strings['landlord_overview'],
             'operator' => $operator,
+            'nav' => $this->consoleNav($strings),
             'strings' => $strings,
             'platform_currency' => $this->platformCurrency,
             'css_ver' => $this->version('css/app.css'),
@@ -305,6 +309,42 @@ final class LandlordAuthController extends AbstractController
         ]);
 
         return $this->csrf->attach($response, $token);
+    }
+
+    /**
+     * The console's rail: one entry per screen. The filter field at the top of
+     * the rail reads these labels, so a new section needs nothing else.
+     *
+     * The module screens (businesses, provisioning, plans, invoices, claims,
+     * audit) are F7.2 — CI3's console has them already. They are listed now,
+     * but as `ready => false`: an entry that does nothing is drawn muted with a
+     * reason instead of as a link that 404s (the same rule the PaySync console
+     * follows for its unbuilt items). Flip `ready` when the screen lands.
+     *
+     * @param  array<string,string>          $strings
+     * @return array<int,array<string,mixed>>
+     */
+    private function consoleNav(array $strings): array
+    {
+        $planned = $strings['landlord_not_built'];
+
+        $item = static fn (string $key, string $label, string $href, bool $ready): array => [
+            'key' => $key,
+            'label' => $label,
+            'href' => $href,
+            'ready' => $ready,
+            'note' => $ready ? '' : $planned,
+        ];
+
+        return [
+            $item('dashboard', $strings['landlord_overview'], '/landlord/dashboard', true),
+            $item('tenants', $strings['landlord_tenants'], '/landlord/tenants', false),
+            $item('jobs', $strings['landlord_jobs'], '/landlord/jobs', false),
+            $item('plans', $strings['landlord_plans'], '/landlord/plans', false),
+            $item('invoices', $strings['landlord_invoices'], '/landlord/invoices', false),
+            $item('claims', $strings['claims'], '/landlord/claims', false),
+            $item('audit', $strings['landlord_audit'], '/landlord/audit', false),
+        ];
     }
 
     /**
