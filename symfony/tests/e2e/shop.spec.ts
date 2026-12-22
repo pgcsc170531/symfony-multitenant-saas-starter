@@ -340,9 +340,59 @@ test.describe('F6.1 Customer storefront', () => {
             expect(order.payment_mode).toBe('cod');
             expect(order.fulfillment).toBe('pickup');
             expect(order.status).toBe('pending');
+
+            // The order page is live: the poller already knows this order.
+            const state = await (await s.page.request.get('/shop/order_state_json?id=' + order.id, {
+                headers: { Accept: 'application/json' },
+            })).json();
+            expect(state.data.orders[0].status).toBe('pending');
+            expect(Number(state.data.orders[0].track_current)).toBe(1);
         } finally {
             if (s) { await dropShopper(page, s); }
             await page.request.delete('/api/products/' + productId, { headers });
+            await setStore(page, false);
+            unlock();
+        }
+    });
+
+    test('the shop installs as an app and its order page is live', async ({ page, browser }) => {
+        await login(page);
+        await lock();
+        let s: Shopper | null = null;
+
+        try {
+            await setStore(page, true);
+            s = await shopper(page, browser);
+            await laterPin(s.page);
+
+            // The manifest is the shop's own: named after the business, scoped to /shop.
+            const manifest = await (await s.page.request.get('/shop/manifest.webmanifest', {
+                headers: { Accept: 'application/manifest+json' },
+            })).json();
+            expect(manifest.scope).toBe('/shop');
+            expect(manifest.display).toBe('standalone');
+            expect(String(manifest.name)).not.toBe('');
+            expect(manifest.icons.some((i: { sizes: string }) => i.sizes === '512x512')).toBe(true);
+
+            // The page links it and the worker takes the /shop scope.
+            await expect(s.page.locator('link[rel="manifest"]')).toHaveAttribute('href', '/shop/manifest.webmanifest');
+            const sw = await s.page.evaluate(async () => {
+                const reg = await navigator.serviceWorker.getRegistration('/shop');
+
+                return reg ? { scope: reg.scope, state: (reg.active || reg.installing || reg.waiting)?.state || '' } : null;
+            });
+            expect(sw, 'a service worker is registered for /shop').not.toBeNull();
+            expect(sw!.scope).toContain('/shop');
+
+            // The worker answers and its offline shell renders.
+            const worker = await s.page.request.get('/shop/sw.js');
+            expect(worker.status()).toBe(200);
+            expect(await worker.text()).toContain('showNotification');
+            const offline = await s.page.request.get('/shop/offline');
+            expect(offline.status()).toBe(200);
+            expect(await offline.text()).toContain('offline');
+        } finally {
+            if (s) { await dropShopper(page, s); }
             await setStore(page, false);
             unlock();
         }

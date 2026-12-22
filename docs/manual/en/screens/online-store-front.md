@@ -65,6 +65,31 @@ Five wrong PINs for the same phone in ten minutes block further tries for ten
 minutes. **Disable** access on a customer to stop them signing in; their history
 stays.
 
+## Install it as an app
+
+A customer on a phone can keep the shop on the home screen: the storefront
+carries its own web-app manifest (`/shop/manifest.webmanifest`, named after the
+business, coloured with its accent, scoped to `/shop`) and a service worker
+(`/shop/sw.js`).
+
+- Visitors who can install see a small **Install the shop app** card above the
+  catalogue — **Install** opens the browser's own prompt, and the card stays
+  quiet for seven days after **Dismiss**. On an iPhone the card explains
+  *Share → Add to Home Screen* instead.
+- Opened from the home screen the shop runs without a browser chrome. With no
+  connection the worker shows a short *You are offline* page instead of a
+  browser error.
+
+## Live order updates and notifications
+
+- The order page **updates itself** — it asks the server every few seconds (and
+  immediately when the customer comes back to the screen), so *Payment
+  confirmed → Ready for pickup → Picked up* ticks over without a reload.
+- If the customer allowed notifications (the **Enable notifications** strip at
+  the top of the shop asks once), each stage change is drawn in the phone's own
+  notification bar; tapping it opens that order.
+- The bell in the header keeps its unread count fresh the same way.
+
 ## Ordering
 
 - The catalogue shows the online outlet's stock as compact cards: photo, name,

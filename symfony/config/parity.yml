@@ -462,6 +462,7 @@ symfony:
   - /api/shop/notifications/read
   - '/api/shop/notifications/{id}/read'
   - /api/shop/orders
+  - /api/shop/orders/state
   - /api/shop/orders/updates
   - '/api/shop/orders/{id}/proof'
   - '/api/shop/orders/{id}/proof_sent'
@@ -640,17 +641,21 @@ symfony:
   - /shop/home
   - /shop/login
   - /shop/logout
+  - /shop/manifest.webmanifest
   - /shop/mark_notification_read
   - /shop/mark_notifications_read
   - /shop/mark_proof_sent
   - /shop/my_orders
   - /shop/notifications_json
+  - /shop/offline
   - /shop/order
   - '/shop/order/{id}'
+  - /shop/order_state_json
   - /shop/order_updates_json
   - '/shop/product/{id}'
   - /shop/quick_signup
   - /shop/request_access
+  - /shop/sw.js
   - /shop/unavailable
   - /shop/upload_proof
   - /shopadmin

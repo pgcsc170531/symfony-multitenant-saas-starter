@@ -105,6 +105,10 @@ final class ShopController extends AbstractController
         'shop_prev', 'shop_next', 'shop_all_categories', 'shop_results_for',
         // cart drawer
         'close', 'shop_keep_shopping',
+        // PWA install, offline shell, live order updates
+        'shop_install_title', 'shop_install_hint', 'shop_install_hint_ios', 'shop_install_cta',
+        'shop_offline_title', 'shop_offline_hint', 'shop_offline_retry', 'shop_order_update',
+        'shop_live_now',
     ];
 
     public function __construct(
@@ -231,10 +235,17 @@ final class ShopController extends AbstractController
             throw new NotFoundHttpException('Order not found.');
         }
 
+        $live = $this->liveState($order);
+        $live['labels'] = array_map(
+            fn (string $key): string => $this->translator->t($key, $this->session->locale($request)),
+            $this->trackSteps($order)
+        );
+
         return $this->page($request, 'shop/order.html.twig', [
             'order' => $order,
             'steps' => $this->trackSteps($order),
             'trackCurrent' => $this->trackCurrent($order),
+            'live' => $live,
             'showPay' => (string) ($order['payment_mode'] ?? '') === 'bank_transfer'
                 && \in_array((string) ($order['payment_status'] ?? ''), ['pending_confirmation', 'unpaid', 'declined'], true),
             'currency' => $this->shop->currency(),
@@ -248,6 +259,127 @@ final class ShopController extends AbstractController
             'modeLabel' => $this->keyLabel('shop_mode_', (string) $order['payment_mode']),
             'paymentStatusLabel' => $this->keyLabel('shop_pay_', (string) $order['payment_status']),
         ], 'shop_order');
+    }
+
+    /* --------------------------------------------------------------------- pwa */
+
+    /**
+     * The shop's own web-app manifest — named after the business, coloured with
+     * its accent, scoped to /shop so an installed icon opens the storefront.
+     */
+    #[Route('/shop/manifest.webmanifest', name: 'shop_manifest', methods: ['GET'])]
+    public function manifest(Request $request): Response
+    {
+        $setting = $this->setting->row();
+        $name = (string) ($setting['site_name'] ?? $this->tenant->tenant()->name);
+        $accent = $this->theme->tokens((string) ($setting['primary_color'] ?? ''))['accent'];
+
+        $manifest = [
+            'id' => '/shop',
+            'name' => $name,
+            'short_name' => mb_substr($name, 0, 12),
+            'description' => $this->translator->t('online_store', $this->session->locale($request)),
+            'start_url' => '/shop?source=pwa',
+            'scope' => '/shop',
+            'display' => 'standalone',
+            'orientation' => 'portrait',
+            'background_color' => '#ffffff',
+            'theme_color' => $accent,
+            'icons' => [
+                ['src' => '/assets/img/logo/icon-192.png', 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'any'],
+                ['src' => '/assets/img/logo/icon-512.png', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any'],
+                ['src' => '/assets/img/logo/icon-maskable-512.png', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'maskable'],
+            ],
+        ];
+
+        $response = new JsonResponse($manifest);
+        $response->headers->set('Content-Type', 'application/manifest+json; charset=utf-8');
+        $response->headers->set('Cache-Control', 'public, max-age=3600');
+
+        return $response;
+    }
+
+    /**
+     * The storefront service worker. Served from /shop so its scope is the shop
+     * only — it never sees (or caches) a back-office URL.
+     */
+    #[Route('/shop/sw.js', name: 'shop_sw', methods: ['GET'])]
+    public function serviceWorker(Request $request): Response
+    {
+        $response = $this->render('shop/sw.js.twig', [
+            'sw_version' => $this->version('js/pages/shop.js'),
+            'precache' => [
+                '/shop/offline',
+                '/assets/css/app.css?v=' . $this->version('css/app.css'),
+                '/assets/js/pages/shop.js?v=' . $this->version('js/pages/shop.js'),
+                '/assets/img/logo/icon-192.png',
+            ],
+        ]);
+
+        $response->headers->set('Content-Type', 'application/javascript; charset=utf-8');
+        $response->headers->set('Cache-Control', 'no-cache');
+        $response->headers->set('Service-Worker-Allowed', '/shop');
+
+        return $response;
+    }
+
+    /** What the service worker shows when the phone has no connection. */
+    #[Route('/shop/offline', name: 'shop_offline', methods: ['GET'])]
+    public function offline(Request $request): Response
+    {
+        $locale = $this->session->locale($request);
+        $strings = $this->translator->slice(self::STRINGS, $locale);
+
+        return $this->render('shop/offline.html.twig', [
+            'locale' => $locale,
+            'dir' => $locale === 'arabic' ? 'rtl' : 'ltr',
+            'brand' => $this->brand,
+            'site_name' => (string) ($this->setting->row()['site_name'] ?? $this->tenant->tenant()->name),
+            'strings' => $strings,
+            'themeVars' => $this->theme->cssVars((string) ($this->setting->get('primary_color', '') ?? '')),
+            'css_ver' => $this->version('css/app.css'),
+        ]);
+    }
+
+    /**
+     * Live order state: the storefront asks every few seconds (and on screen
+     * focus) so a shopper sees the track tick over without reloading.
+     */
+    #[Route('/shop/order_state_json', name: 'shop_order_state', methods: ['GET'])]
+    #[Route('/api/shop/orders/state', name: 'api_shop_order_state', methods: ['GET'])]
+    public function orderState(Request $request): JsonResponse
+    {
+        $locale = $this->session->locale($request);
+        $shopper = $this->shopper($request);
+
+        if ($shopper === null) {
+            return Json::fail($this->translator->t('shop_msg_not_logged_in', $locale), [], Json::UNAUTHENTICATED);
+        }
+
+        $customerId = (int) $shopper['id'];
+        $wanted = (int) $request->query->get('id', 0);
+        $rows = [];
+
+        foreach ($this->shop->customerOrders($customerId, 20) as $order) {
+            if ($wanted > 0 && (int) $order['id'] !== $wanted) {
+                continue;
+            }
+
+            $rows[] = $this->liveState($order);
+        }
+
+        $unread = 0;
+
+        foreach ($this->shop->notifications($customerId, 40) as $note) {
+            if (empty($note['read_at'])) {
+                $unread++;
+            }
+        }
+
+        return Json::ok([
+            'orders' => $rows,
+            'unread' => $unread,
+        ], 'ok');
     }
 
     /* ----------------------------------------------------------------------- auth */
@@ -1212,5 +1344,27 @@ final class ShopController extends AbstractController
             'unpaid', 'pending_confirmation' => 'text-amber-700',
             default => 'text-gray-500',
         };
+    }
+
+    /**
+     * One order in the shape the live poller needs to redraw the page.
+     *
+     * @param  array<string,mixed> $order
+     * @return array<string,mixed>
+     */
+    private function liveState(array $order): array
+    {
+        return [
+            'id' => (int) $order['id'],
+            'order_number' => (string) $order['order_number'],
+            'status' => (string) $order['status'],
+            'status_label' => $this->statusLabel($order),
+            'status_class' => $this->statusTone((string) ($order['status'] ?? '')),
+            'payment_status' => (string) $order['payment_status'],
+            'payment_label' => $this->keyLabel('shop_pay_', (string) $order['payment_status']),
+            'payment_class' => $this->paymentTone((string) ($order['payment_status'] ?? '')),
+            'track_current' => $this->trackCurrent($order),
+            'updated' => (string) ($order['updated_datetime'] ?? $order['created_datetime']),
+        ];
     }
 }

@@ -1526,3 +1526,13 @@ shop_results_for: "Results for"
 
 # F6.1 storefront — cart drawer + footer
 shop_keep_shopping: "Keep shopping"
+
+# F6.1 storefront — PWA install, offline shell, live order updates
+shop_install_title: "Install the shop app"
+shop_install_hint: "Add it to your home screen and order in one tap — no browser needed."
+shop_install_hint_ios: "Tap Share, then “Add to Home Screen”."
+shop_install_cta: "Install"
+shop_offline_title: "You are offline"
+shop_offline_hint: "No connection right now. The shop opens again the moment you are back online."
+shop_offline_retry: "Try again"
+shop_live_now: "Live"

@@ -19,6 +19,77 @@
     const A = window.APP || {};
     const S = A.strings || {};
     const CART_KEY = 'kyahi_shop_cart';
+    const ICON = '/assets/img/logo/icon-192.png';
+
+    // The storefront installs as an app: register the worker that scopes /shop
+    // (offline shell + notifications drawn in the phone's own bar).
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function () {
+            navigator.serviceWorker.register('/shop/sw.js', { scope: '/shop' }).catch(function () {
+                /* an http:// page cannot host a worker — the shop still works */
+            });
+        });
+    }
+
+    /** Is the shop already opened as an installed app (standalone window)? */
+    function isStandalone() {
+        return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
+            || window.navigator.standalone === true;
+    }
+
+    /** iPhone / iPad Safari — the one browser that has no install event. */
+    function isIos() {
+        return /iPad|iPhone|iPod/.test(navigator.userAgent || '') && !window.MSStream;
+    }
+
+    function installDismissed() {
+        try {
+            const at = Number(localStorage.getItem('kyahi_shop_install_dismissed') || 0);
+
+            return at > 0 && (Date.now() - at) < 7 * 86400000;
+        } catch (e) {
+            return false;
+        }
+    }
+
+    /**
+     * Draw an order update in the phone's notification bar. The service worker
+     * does the drawing (it still works while the tab is in the background); a
+     * plain Notification is the fallback where no worker is registered.
+     */
+    function notify(title, body, url, tag) {
+        if (!('Notification' in window) || Notification.permission !== 'granted') {
+            return;
+        }
+
+        const options = {
+            body: body || '',
+            icon: ICON,
+            badge: '/assets/img/logo/favicon.png',
+            tag: tag || 'sp-shop',
+            renotify: true,
+            data: { url: url || '/shop' }
+        };
+
+        const fallback = function () {
+            try { new Notification(title, options); } catch (e) { /* not allowed here */ }
+        };
+
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.getRegistration('/shop').then(function (reg) {
+                if (reg && reg.showNotification) {
+                    reg.showNotification(title, options).catch(fallback);
+                    return;
+                }
+
+                fallback();
+            }).catch(fallback);
+
+            return;
+        }
+
+        fallback();
+    }
 
     function text(key, fallback) {
         return (typeof S[key] === 'string' && S[key] !== '') ? S[key] : (fallback || '');
@@ -162,6 +233,154 @@
 
                     writeCart(items);
                     this.added = true;
+                }
+            };
+        });
+
+        /* --------------------------------------------------------- installApp */
+
+        // "Install the shop" — the browser's own install prompt, or the iOS
+        // Share-sheet instruction where no install event exists.
+        Alpine.data('installApp', function () {
+            return {
+                show: false,
+                iosHint: false,
+
+                init() {
+                    if (isStandalone() || installDismissed()) {
+                        return;
+                    }
+
+                    if (window.__spInstallPrompt) {
+                        this.show = true;
+                    } else if (isIos()) {
+                        this.iosHint = true;
+                        this.show = true;
+                    }
+
+                    window.addEventListener('sp-install-ready', () => {
+                        if (!isStandalone() && !installDismissed()) {
+                            this.show = true;
+                        }
+                    });
+
+                    window.addEventListener('appinstalled', () => { this.show = false; });
+                },
+
+                async install() {
+                    const prompt = window.__spInstallPrompt;
+
+                    if (!prompt) {
+                        return;   // iOS: the hint above is the instruction
+                    }
+
+                    this.show = false;
+                    window.__spInstallPrompt = null;
+
+                    try {
+                        prompt.prompt();
+                        await prompt.userChoice;
+                    } catch (e) { /* the shopper closed it */ }
+                },
+
+                dismiss() {
+                    this.show = false;
+
+                    try { localStorage.setItem('kyahi_shop_install_dismissed', String(Date.now())); } catch (e) {}
+                }
+            };
+        });
+
+        /* -------------------------------------------------------- shopOrderLive */
+
+        // The order page asks the server every few seconds, so the track ticks over
+        // (payment confirmed → ready → picked up) without the shopper reloading.
+        Alpine.data('shopOrderLive', function (init) {
+            const data = init || {};
+
+            return {
+                id: Number(data.id || 0),
+                number: String(data.order_number || ''),
+                status: String(data.status || ''),
+                statusLabel: String(data.status_label || ''),
+                statusClass: String(data.status_class || ''),
+                paymentStatus: String(data.payment_status || ''),
+                paymentLabel: String(data.payment_label || ''),
+                paymentClass: String(data.payment_class || ''),
+                current: Number(data.track_current || 0),
+                labels: Array.isArray(data.labels) ? data.labels : [],
+                timer: null,
+
+                init() {
+                    this.poll();
+                    this.timer = window.setInterval(() => { if (!document.hidden) { this.poll(); } }, 5000);
+                    document.addEventListener('visibilitychange', () => { if (!document.hidden) { this.poll(); } });
+                },
+
+                cancelled() {
+                    return this.current === -1;
+                },
+
+                stepDone(i) {
+                    return i < this.current || this.current >= this.labels.length;
+                },
+
+                stepActive(i) {
+                    return i === this.current;
+                },
+
+                stepDot(i) {
+                    return this.stepDone(i)
+                        ? 'bg-emerald-500 text-white'
+                        : (this.stepActive(i) ? 'bg-accent text-white ring-4 ring-accent-soft' : 'bg-gray-100 text-gray-400');
+                },
+
+                stepText(i) {
+                    return this.stepDone(i)
+                        ? 'font-medium text-emerald-700'
+                        : (this.stepActive(i) ? 'font-semibold text-gray-900' : 'text-gray-400');
+                },
+
+                async poll() {
+                    try {
+                        const res = await fetch('/shop/order_state_json?id=' + this.id, {
+                            headers: { Accept: 'application/json' },
+                            credentials: 'same-origin',
+                            cache: 'no-store'
+                        });
+                        const body = await res.json();
+                        const row = body && body.ok && body.data && body.data.orders ? body.data.orders[0] : null;
+
+                        if (!row) {
+                            return;
+                        }
+
+                        const changed = row.status !== this.status || row.payment_status !== this.paymentStatus;
+
+                        this.current = Number(row.track_current);
+
+                        if (!changed) {
+                            return;
+                        }
+
+                        this.status = row.status;
+                        this.statusLabel = row.status_label;
+                        this.statusClass = row.status_class;
+                        this.paymentStatus = row.payment_status;
+                        this.paymentLabel = row.payment_label;
+                        this.paymentClass = row.payment_class;
+
+                        if (this.number !== '') {
+                            notify(
+                                text('shop_order_update', 'Order update') + ' · #' + this.number.slice(-4),
+                                this.statusLabel + ' · ' + this.paymentLabel,
+                                '/shop/order/' + this.id,
+                                'sp-order-' + this.id
+                            );
+                        }
+                    } catch (e) {
+                        /* offline or signed out — the next tick tries again */
+                    }
                 }
             };
         });
@@ -685,9 +904,13 @@
                 open: false,
                 unread: 0,
                 notifications: [],
+                timer: null,
 
                 init() {
                     this.load();
+                    // New stage → new count, without the shopper reloading.
+                    this.timer = window.setInterval(() => { if (!document.hidden) { this.load(); } }, 15000);
+                    document.addEventListener('visibilitychange', () => { if (!document.hidden) { this.load(); } });
                 },
 
                 async load() {

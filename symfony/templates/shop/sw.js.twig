@@ -1,0 +1,104 @@
+{# The storefront service worker. Served from /shop/sw.js so its scope is /shop. #}
+const SW_VERSION = '{{ sw_version }}';
+const PRECACHE = {{ precache|json_encode|raw }};
+
+self.addEventListener('install', (event) => {
+    event.waitUntil(
+        caches.open('sp-shop-' + SW_VERSION)
+            .then((cache) => cache.addAll(PRECACHE))
+            .catch(() => {})
+            .then(() => self.skipWaiting())
+    );
+});
+
+self.addEventListener('activate', (event) => {
+    event.waitUntil(
+        caches.keys()
+            .then((keys) => Promise.all(
+                keys.filter((k) => k.startsWith('sp-shop-') && k !== 'sp-shop-' + SW_VERSION)
+                    .map((k) => caches.delete(k))
+            ))
+            .then(() => self.clients.claim())
+    );
+});
+
+self.addEventListener('fetch', (event) => {
+    const request = event.request;
+
+    if (request.method !== 'GET') {
+        return;
+    }
+
+    const url = new URL(request.url);
+
+    // Only the shop's own pages and assets; the back office is never touched.
+    if (url.origin !== self.location.origin || !url.pathname.startsWith('/shop') && !url.pathname.startsWith('/assets/')) {
+        return;
+    }
+
+    // Pages: network first, the offline page when the phone has no signal.
+    if (request.mode === 'navigate') {
+        event.respondWith(
+            fetch(request).catch(() => caches.match('/shop/offline').then((hit) => hit || fetch(request)))
+        );
+        return;
+    }
+
+    // Static assets: serve from cache at once, refresh in the background.
+    if (url.pathname.startsWith('/assets/')) {
+        event.respondWith(
+            caches.match(request).then((hit) => {
+                const refreshed = fetch(request)
+                    .then((res) => {
+                        if (res && res.ok) {
+                            caches.open('sp-shop-' + SW_VERSION).then((cache) => cache.put(request, res.clone()));
+                        }
+                        return res;
+                    })
+                    .catch(() => hit);
+
+                return hit || refreshed;
+            })
+        );
+    }
+});
+
+// The page asks the worker (which can post to the phone's notification bar even
+// when the tab is in the background) to show an order update.
+self.addEventListener('message', (event) => {
+    const data = event.data || {};
+
+    if (data.type !== 'notify' || !data.title) {
+        return;
+    }
+
+    event.waitUntil(
+        self.registration.showNotification(data.title, {
+            body: data.body || '',
+            icon: '/assets/img/logo/icon-192.png',
+            badge: '/assets/img/logo/favicon.png',
+            tag: data.tag || 'sp-shop',
+            renotify: true,
+            data: { url: data.url || '/shop' }
+        })
+    );
+});
+
+self.addEventListener('notificationclick', (event) => {
+    event.notification.close();
+
+    const target = (event.notification.data && event.notification.data.url) || '/shop';
+
+    event.waitUntil(
+        self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+            for (const client of clients) {
+                if (client.url.indexOf('/shop') !== -1 && 'focus' in client) {
+                    client.navigate(target);
+                    return client.focus();
+                }
+            }
+
+            return self.clients.openWindow(target);
+        })
+    );
+});

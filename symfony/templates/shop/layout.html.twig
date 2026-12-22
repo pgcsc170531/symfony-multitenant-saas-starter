@@ -12,7 +12,13 @@
 
     <link rel="icon" href="/assets/img/logo/favicon.svg" type="image/svg+xml">
     <link rel="icon" href="/assets/img/logo/favicon.png" type="image/png" sizes="64x64">
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link rel="apple-touch-icon" href="/assets/img/logo/icon-192.png">
+    <link rel="manifest" href="/shop/manifest.webmanifest">
+    <meta name="theme-color" content="{{ themeVars['--accent'] is defined ? 'rgb(' ~ themeVars['--accent'] ~ ')' : '#0F766E' }}">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="{{ site_name }}">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="description" content="{{ site_name }} — {{ t.online_store }}">
     <meta name="generator" content="{{ brand }}">
 
@@ -20,6 +26,16 @@
     <meta name="csrf-token" content="{{ csrf }}">
     <style>[x-cloak]{display:none!important}</style>
 
+    <script>
+        // The browser offers "install this app" exactly once per visit; keep the
+        // event so the shop's own button can ask for it when the shopper is ready.
+        window.__spInstallPrompt = null;
+        window.addEventListener('beforeinstallprompt', function (e) {
+            e.preventDefault();
+            window.__spInstallPrompt = e;
+            window.dispatchEvent(new Event('sp-install-ready'));
+        });
+    </script>
     <script>window.APP = {{ app_json|raw }};</script>
     <script defer src="/assets/js/api.js?v={{ api_ver }}"></script>
     <script defer src="/assets/js/pages/shop.js?v={{ js_ver }}"></script>

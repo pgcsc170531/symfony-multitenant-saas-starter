@@ -1526,3 +1526,13 @@ shop_results_for: "نتائج البحث عن"
 
 # F6.1 storefront — cart drawer + footer
 shop_keep_shopping: "متابعة التسوق"
+
+# F6.1 storefront — PWA install, offline shell, live order updates
+shop_install_title: "ثبّت تطبيق المتجر"
+shop_install_hint: "أضفه إلى الشاشة الرئيسية واطلب بلمسة واحدة دون متصفح."
+shop_install_hint_ios: "اضغط مشاركة ثم «إضافة إلى الشاشة الرئيسية»."
+shop_install_cta: "تثبيت"
+shop_offline_title: "لا يوجد اتصال"
+shop_offline_hint: "لا يوجد اتصال الآن. يعود المتجر للعمل فور عودة الإنترنت."
+shop_offline_retry: "إعادة المحاولة"
+shop_live_now: "مباشر"
