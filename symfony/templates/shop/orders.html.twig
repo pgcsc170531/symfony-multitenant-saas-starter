@@ -1,3 +1,38 @@
 {# F6.1 — Customer storefront · /shop/my_orders · legacy view: shop/home.php #}
-{# STATUS: scaffold only. Extend layout.html.twig, render the first page in Twig,
-   then wire the Alpine component in assets/js/pages/shop.js. #}
+{% extends 'shop/layout.html.twig' %}
+
+{% block content %}
+{% set t = strings %}
+<main class="mx-auto w-full max-w-3xl flex-1 px-4 py-6">
+    <div class="mb-4 flex items-center justify-between">
+        <a href="/shop" class="text-sm text-gray-500 hover:text-gray-800">&larr; {{ t.shop_back_to_shop }}</a>
+    </div>
+
+    <h1 class="mb-4 text-lg font-semibold text-gray-900">{{ t.shop_my_orders }}</h1>
+
+    {% if not shopper %}
+    <p class="text-sm text-gray-500">
+        {{ t.shop_login_to_see_orders }}
+        <a href="/shop/login" class="font-medium text-gray-900 underline">{{ t.login }}</a>
+    </p>
+    {% elseif orders is empty %}
+    <p class="text-sm text-gray-500">{{ t.shop_no_orders }}</p>
+    {% else %}
+    <div class="space-y-2">
+        {% for o in orders %}
+        <a href="/shop/order/{{ o.id }}"
+           class="flex items-center justify-between gap-3 rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm shadow-sm transition hover:border-gray-300">
+            <div class="min-w-0">
+                <p class="font-medium text-gray-900">{{ o.order_number }}</p>
+                <p class="truncate text-xs text-gray-500">{{ o.created_datetime }} · {{ o.fulfillment_label }} · {{ o.mode_label }}</p>
+            </div>
+            <div class="shrink-0 text-end">
+                <p class="font-semibold text-gray-900">{{ currency }}{{ o.grandtotal|number_format(2) }}</p>
+                <p class="text-xs text-gray-500">{{ o.status_label }}</p>
+            </div>
+        </a>
+        {% endfor %}
+    </div>
+    {% endif %}
+</main>
+{% endblock %}

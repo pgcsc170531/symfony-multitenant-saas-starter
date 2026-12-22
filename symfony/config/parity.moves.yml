@@ -243,6 +243,28 @@ moves:
   'pos/offline_queue': '/pos/offline_queue'
   'pos/offline_imports': '/pos/offline_imports'
   'pos/offline_conflicts': '/pos/offline_conflicts'
+  # F6.1: the customer storefront. Same legacy URLs, plus the /api/shop/*
+  # aliases the backlog named; the customer session is the legacy
+  # shop_customer_* trio, so the still-CI3 shop admin sees the same shopper.
+  'shop/index': '/shop'
+  'shop/home': '/shop/home'
+  'shop/unavailable': '/shop/unavailable'
+  'shop/login': '/shop/login'
+  'shop/attempt_login': '/shop/attempt_login'
+  'shop/check_phone': '/shop/check_phone'
+  'shop/request_access': '/shop/request_access'
+  'shop/change_password': '/shop/change_password'
+  'shop/logout': '/shop/logout'
+  'shop/catalog_json': '/api/shop/catalog'
+  'shop/checkout': '/api/shop/checkout'
+  'shop/my_orders': '/api/shop/orders'
+  'shop/order': '/shop/order/{id}'
+  'shop/upload_proof': '/api/shop/orders/{id}/proof'
+  'shop/mark_proof_sent': '/api/shop/orders/{id}/proof_sent'
+  'shop/order_updates_json': '/api/shop/orders/updates'
+  'shop/notifications_json': '/api/shop/notifications'
+  'shop/mark_notifications_read': '/api/shop/notifications/read'
+  'shop/mark_notification_read': '/api/shop/notifications/{id}/read'
 
 # Overlaps kept ON PURPOSE while both apps are live.
 #

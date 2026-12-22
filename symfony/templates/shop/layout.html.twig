@@ -1,0 +1,125 @@
+{% set t = strings %}
+<!DOCTYPE html>
+<html lang="{{ locale|slice(0,2) }}" dir="{{ dir }}"
+      style="{% for name, value in themeVars %}{{ name }}: {{ value }}; {% endfor %}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    {# The storefront is the CLIENT's shop, so their name leads and ours follows
+       (AGENTS.md §7.6) — keeps their search listing intact and still puts the
+       software brand in the tab for every shopper. #}
+    <title>{{ site_name }} — {{ brand }}</title>
+
+    <link rel="icon" href="/assets/img/logo/favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="/assets/img/logo/favicon.png" type="image/png" sizes="64x64">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <meta name="description" content="{{ site_name }} — {{ t.online_store }}">
+    <meta name="generator" content="{{ brand }}">
+
+    <link rel="stylesheet" href="/assets/css/app.css?v={{ css_ver }}">
+    <meta name="csrf-token" content="{{ csrf }}">
+    <style>[x-cloak]{display:none!important}</style>
+
+    <script>window.APP = {{ app_json|raw }};</script>
+    <script defer src="/assets/js/api.js?v={{ api_ver }}"></script>
+    <script defer src="/assets/js/pages/shop.js?v={{ js_ver }}"></script>
+    <script defer src="/assets/js/alpine.min.js?v={{ alpine_ver }}"></script>
+</head>
+
+<body class="flex min-h-screen flex-col bg-gray-50 text-gray-800 antialiased">
+<header class="border-b border-gray-200 bg-white">
+    <div class="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3">
+        <a href="/shop" class="min-w-0 truncate text-base font-semibold text-gray-900 sm:text-lg">{{ site_name }}</a>
+        <div class="flex items-center gap-1 sm:gap-2">
+            <div class="flex items-center gap-1 rounded-lg border border-gray-200 bg-white p-1 text-[11px] sm:text-xs">
+                <a href="/langSwitch/switchLanguage/english"
+                   class="rounded px-1.5 py-1 sm:px-2 {{ locale == 'english' ? 'bg-accent text-white' : 'text-gray-600 hover:bg-gray-100' }}">EN</a>
+                <a href="/langSwitch/switchLanguage/french"
+                   class="rounded px-1.5 py-1 sm:px-2 {{ locale == 'french' ? 'bg-accent text-white' : 'text-gray-600 hover:bg-gray-100' }}">FR</a>
+                <a href="/langSwitch/switchLanguage/arabic"
+                   class="rounded px-1.5 py-1 sm:px-2 {{ locale == 'arabic' ? 'bg-accent text-white' : 'text-gray-600 hover:bg-gray-100' }}">AR</a>
+            </div>
+
+            <a href="/admin"
+               class="hidden rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 transition hover:bg-gray-100 sm:inline-block">{{ t.admin }}</a>
+
+            {% if shopper %}
+            <div class="relative" x-data="notifBell()" @click.outside="open = false">
+                <button type="button" @click="toggle()"
+                        class="relative rounded-lg border border-gray-300 px-2 py-1.5 text-gray-600 transition hover:bg-gray-100"
+                        aria-label="{{ t.notifications }}">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0" />
+                    </svg>
+                    <span x-show="unread > 0" x-cloak
+                          class="absolute -end-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white"
+                          x-text="unread"></span>
+                </button>
+
+                <div x-show="open" x-cloak
+                     class="absolute end-0 z-50 mt-2 w-72 rounded-xl border border-gray-200 bg-white shadow-lg sm:w-80">
+                    <div class="flex items-center justify-between border-b border-gray-100 px-4 py-3">
+                        <p class="text-sm font-semibold text-gray-900">{{ t.notifications }}</p>
+                        <button type="button" @click="markRead()" class="text-xs text-gray-500 hover:text-gray-800">{{ t.mark_all_read }}</button>
+                    </div>
+                    <div class="max-h-96 overflow-y-auto">
+                        <template x-if="notifications.length === 0">
+                            <p class="px-4 py-6 text-center text-sm text-gray-400">{{ t.shop_no_notifications }}</p>
+                        </template>
+                        <template x-for="n in notifications" :key="n.id">
+                            <div class="flex items-start gap-3 border-b border-gray-50 px-4 py-3 transition hover:bg-gray-50">
+                                <a :href="n.order_id ? '/shop/order/' + n.order_id : '#'" @click="markOne(n)" class="flex flex-1 items-start gap-3">
+                                    <span class="mt-1 h-2 w-2 shrink-0 rounded-full" :class="n.read ? 'bg-gray-200' : 'bg-accent'"></span>
+                                    <div class="min-w-0">
+                                        <p class="text-sm text-gray-800" x-text="n.message"></p>
+                                        <p class="mt-0.5 text-xs text-gray-400" x-text="n.created_datetime"></p>
+                                    </div>
+                                </a>
+                                <button x-show="!n.read" type="button" @click.stop.prevent="markOne(n)"
+                                        class="mt-0.5 text-gray-400 transition hover:text-emerald-600" title="{{ t.mark_all_read }}">
+                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="h-4 w-4">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
+                                    </svg>
+                                </button>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+
+            {% if shopper %}
+            <a href="/shop/logout"
+               class="rounded-lg border border-gray-300 px-2.5 py-1.5 text-xs font-medium text-gray-700 transition hover:bg-gray-100 sm:px-3">{{ t.logout }}</a>
+            {% elseif not isLoginPage %}
+            <a href="/shop/login"
+               class="rounded-lg bg-gray-900 px-2.5 py-1.5 text-xs font-medium text-white transition hover:bg-gray-700 sm:px-3">{{ t.login }}</a>
+            {% endif %}
+        </div>
+    </div>
+</header>
+
+{% if shopper %}
+<div x-data="notifyPrompt()" x-show="show" x-cloak class="border-b border-gray-200 bg-gray-900 px-4 py-3 text-white">
+    <div class="mx-auto flex max-w-6xl flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <p class="text-sm"><span class="font-semibold">{{ t.shop_notify_title }}</span> {{ t.shop_notify_text }}</p>
+        <div class="flex gap-2">
+            <button type="button" @click="enable()" class="rounded-lg bg-white px-3 py-1.5 text-xs font-medium text-gray-900 hover:bg-gray-100">{{ t.shop_notify_enable }}</button>
+            <button type="button" @click="dismiss()" class="rounded-lg border border-gray-500 px-3 py-1.5 text-xs font-medium text-gray-200 hover:bg-gray-800">{{ t.shop_notify_not_now }}</button>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+{% block content %}{% endblock %}
+
+<footer class="mt-10 border-t border-gray-200 bg-white/80 py-6 backdrop-blur">
+    <div class="mx-auto max-w-6xl px-4 text-center">
+        <p class="text-sm text-gray-500">
+            {{ t.powered_by }} <a href="https://salepoint.ng" target="_blank" rel="noopener" class="font-semibold text-gray-800 hover:underline">{{ brand }}.ng</a>
+        </p>
+        <p class="mt-1 text-xs text-gray-400">{{ t.point_of_sales }}</p>
+    </div>
+</footer>
+</body>
+</html>

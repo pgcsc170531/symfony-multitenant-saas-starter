@@ -1,3 +1,262 @@
 {# F6.1 — Customer storefront · /shop · legacy view: shop/home.php #}
-{# STATUS: scaffold only. Extend layout.html.twig, render the first page in Twig,
-   then wire the Alpine component in assets/js/pages/shop.js. #}
+{% extends 'shop/layout.html.twig' %}
+
+{% block content %}
+{% set t = strings %}
+<main class="mx-auto w-full max-w-6xl flex-1 px-4 py-6" x-data="portal()" x-init="init()">
+
+    {# Profile / guest bar #}
+    <div class="mb-6 flex flex-col gap-4 rounded-xl border border-gray-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+        {% if shopper %}
+        <div class="min-w-0">
+            <p class="truncate text-lg font-semibold text-gray-900">{{ shopper.fullname }}</p>
+            <p class="text-sm text-gray-500">{{ shopper.mobile }}</p>
+        </div>
+        <div class="flex items-center gap-4">
+            <div class="rounded-lg bg-gray-100 px-4 py-2 text-center">
+                <p class="text-xs text-gray-500">{{ t.shop_outstanding }}</p>
+                <p class="text-lg font-semibold text-gray-900">{{ currency }}{{ outstanding|number_format(2) }}</p>
+            </div>
+            <a href="/shop/logout" class="rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-600 transition hover:bg-gray-100">{{ t.logout }}</a>
+        </div>
+        {% else %}
+        <div>
+            <p class="text-lg font-semibold text-gray-900">{{ t.shop_welcome }}</p>
+            <p class="text-sm text-gray-500">{{ t.shop_guest_lead }}</p>
+        </div>
+        <a href="/shop/login" class="rounded-lg bg-gray-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-gray-700">{{ t.shop_login_request }}</a>
+        {% endif %}
+    </div>
+
+    {# Tabs #}
+    <div class="mb-6 flex gap-2">
+        <button type="button" @click="tab = 'shop'" class="rounded-lg px-4 py-2 text-sm font-medium transition"
+                :class="tab === 'shop' ? 'bg-gray-900 text-white' : 'border border-gray-300 bg-white text-gray-700 hover:bg-gray-50'">{{ t.online_store }}</button>
+        <button type="button" @click="tab = 'orders'" class="rounded-lg px-4 py-2 text-sm font-medium transition"
+                :class="tab === 'orders' ? 'bg-gray-900 text-white' : 'border border-gray-300 bg-white text-gray-700 hover:bg-gray-50'">{{ t.shop_my_orders }}</button>
+    </div>
+
+    <div x-show="tab === 'shop'">
+        <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
+            {# Catalog #}
+            <div class="min-w-0 lg:col-span-2">
+                {% if bestSellers is not empty %}
+                <div class="mb-6">
+                    <h2 class="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">{{ t.shop_popular }}</h2>
+                    <div class="flex gap-3 overflow-x-auto pb-2">
+                        {% for b in bestSellers %}
+                        <button type="button"
+                                @click="addToCart({{ b.id }}, '{{ b.name|e('js') }}', {{ b.selling_price }}, '{{ b.code|e('js') }}')"
+                                class="min-w-[160px] rounded-xl border border-gray-200 bg-white p-3 text-left shadow-sm transition hover:border-gray-300">
+                            <p class="truncate text-sm font-medium text-gray-900">{{ b.name }}</p>
+                            <p class="mt-1 text-sm font-semibold text-gray-900">{{ currency }}{{ b.selling_price|number_format(2) }}</p>
+                            <p class="mt-1 text-xs text-gray-500">{{ b.availability_label }}</p>
+                        </button>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
+
+                {# Search + categories #}
+                <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <input type="search" x-model="search" @input.debounce.400ms="loadCatalog()"
+                           placeholder="{{ t.shop_search_placeholder }}" aria-label="{{ t.search }}"
+                           class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-sm focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft sm:max-w-xs">
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" @click="category = 0; loadCatalog()" class="rounded-full border px-3 py-1 text-xs transition"
+                                :class="category === 0 ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-300 text-gray-600 hover:bg-gray-100'">{{ t.all }}</button>
+                        {% for cat in categories %}
+                        <button type="button" @click="category = {{ cat.id }}; loadCatalog()" class="rounded-full border px-3 py-1 text-xs transition"
+                                :class="category === {{ cat.id }} ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-300 text-gray-600 hover:bg-gray-100'">{{ cat.name }}</button>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                {# Product grid #}
+                <div class="grid grid-cols-2 gap-4 sm:grid-cols-3">
+                    <template x-for="p in products" :key="p.id">
+                        <div class="flex flex-col rounded-xl border border-gray-200 bg-white p-3 shadow-sm">
+                            <div class="mb-2 flex h-28 items-center justify-center overflow-hidden rounded-lg bg-gray-100">
+                                <template x-if="showImages && p.thumbnail">
+                                    <img :src="'{{ uploadUrl }}' + p.thumbnail" :alt="p.name" class="h-full w-full object-cover">
+                                </template>
+                                <template x-if="!showImages || !p.thumbnail">
+                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-10 w-10 text-gray-300">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 3h1.386c.51 0 .955.343 1.087.835l.383 1.437M7.5 14.25a3 3 0 0 0-3 3h15.75m-12.75-3h11.218c1.121-2.3 2.1-4.684 2.924-7.138a60.114 60.114 0 0 0-16.536-1.84M7.5 14.25 5.106 5.272M6 20.25a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Zm12.75 0a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Z" />
+                                    </svg>
+                                </template>
+                            </div>
+                            <p class="truncate text-sm font-medium text-gray-900" x-text="p.name"></p>
+                            <p class="mt-1 text-sm font-semibold text-gray-900" x-text="money(p.selling_price)"></p>
+                            <p class="mt-1 text-xs" :class="p.availability === 'out_of_stock' ? 'text-red-600' : 'text-gray-500'" x-text="p.availability_label"></p>
+                            <button type="button" @click="addToCart(p.id, p.name, p.selling_price, p.code)"
+                                    :disabled="p.availability === 'out_of_stock'"
+                                    class="mt-3 min-h-[40px] rounded-lg bg-gray-900 px-3 py-2 text-xs font-medium text-white transition hover:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-40">{{ t.shop_add_to_cart }}</button>
+                        </div>
+                    </template>
+                </div>
+                <p x-show="loadingCatalog" class="py-6 text-center text-sm text-gray-500">{{ t.shop_loading }}</p>
+                <p x-show="!loadingCatalog && products.length === 0" class="py-6 text-center text-sm text-gray-500">{{ t.shop_no_products }}</p>
+            </div>
+
+            {# Cart #}
+            <div class="min-w-0 lg:col-span-1">
+                <div class="sticky top-4 rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+                    <h2 class="mb-4 text-base font-semibold text-gray-900">{{ t.shop_your_cart }}</h2>
+
+                    <template x-if="cart.length === 0">
+                        <p class="text-sm text-gray-500">{{ t.shop_cart_empty }}</p>
+                    </template>
+
+                    <div class="space-y-3">
+                        <template x-for="(item, idx) in cart" :key="idx">
+                            <div class="rounded-lg border border-gray-100 p-3" :class="item.blocked ? 'border-red-200 bg-red-50' : ''">
+                                <div class="flex items-start justify-between gap-2">
+                                    <p class="text-sm font-medium text-gray-900" x-text="item.name"></p>
+                                    <button type="button" @click="removeFromCart(idx)" aria-label="{{ t.cancel }}"
+                                            class="px-2 text-gray-400 hover:text-red-500">&times;</button>
+                                </div>
+                                <p x-show="item.blocked" class="mt-1 text-xs text-red-600" x-text="onlyX(item.available)"></p>
+                                <div class="mt-2 flex items-center justify-between gap-2">
+                                    <input type="number" min="1" x-model.number="item.qty" @change="persistCart()"
+                                           class="min-h-[40px] w-16 rounded-lg border border-gray-300 px-2 text-sm">
+                                    <p class="text-sm font-semibold text-gray-900" x-text="money(item.price * item.qty)"></p>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+
+                    <template x-if="cart.length > 0">
+                        <div class="mt-5 space-y-4 border-t border-gray-100 pt-4">
+                            <div>
+                                <label class="mb-1 block text-sm font-medium text-gray-700" for="shop-fulfillment">{{ t.shop_fulfillment }}</label>
+                                <select id="shop-fulfillment" x-model="fulfillment"
+                                        class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-sm">
+                                    <option value="pickup">{{ t.shop_pickup }}</option>
+                                    <option value="delivery">{{ t.shop_delivery }}</option>
+                                </select>
+                            </div>
+
+                            <div x-show="fulfillment === 'delivery'" x-cloak class="space-y-3">
+                                <div>
+                                    <label class="mb-1 block text-sm font-medium text-gray-700" for="shop-address">{{ t.shop_delivery_address }}</label>
+                                    <textarea id="shop-address" x-model="address" rows="2"
+                                              class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"></textarea>
+                                </div>
+                                <div>
+                                    <label class="mb-1 block text-sm font-medium text-gray-700" for="shop-city">{{ t.shop_delivery_city }}</label>
+                                    <input id="shop-city" type="text" x-model="city"
+                                           class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-sm">
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="mb-1 block text-sm font-medium text-gray-700" for="shop-payment-mode">{{ t.shop_payment }}</label>
+                                <select id="shop-payment-mode" x-model="paymentMode"
+                                        class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-sm">
+                                    <option value="bank_transfer">{{ t.shop_bank_transfer }}</option>
+                                    <option value="cod">{{ t.shop_cod }}</option>
+                                </select>
+                            </div>
+
+                            <div x-show="paymentMode === 'bank_transfer'" x-cloak class="space-y-1 rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm">
+                                <p class="font-medium text-gray-900">{{ t.bank_transfer_details }}</p>
+                                {% if bank.bank_name is not empty %}
+                                <p><span class="text-gray-500">{{ t.shop_bank_name }}:</span> <span class="font-medium text-gray-900">{{ bank.bank_name }}</span></p>
+                                {% endif %}
+                                {% if bank.account_name is not empty %}
+                                <p><span class="text-gray-500">{{ t.shop_account_name }}:</span> <span class="font-medium text-gray-900">{{ bank.account_name }}</span></p>
+                                {% endif %}
+                                {% if bank.account_number is not empty %}
+                                <p><span class="text-gray-500">{{ t.shop_account_number }}:</span> <span class="font-medium text-gray-900">{{ bank.account_number }}</span></p>
+                                {% endif %}
+                                {% if not hasBank %}
+                                <p class="text-xs text-gray-400">{{ t.shop_bank_coming_soon }}</p>
+                                {% else %}
+                                <p class="mt-1 text-xs text-gray-400">{{ t.shop_bank_proof_hint }}</p>
+                                {% endif %}
+                            </div>
+
+                            <div class="flex items-center justify-between text-sm">
+                                <span class="text-gray-600">{{ t.total }}</span>
+                                <span class="text-base font-semibold text-gray-900" x-text="money(cartTotal())"></span>
+                            </div>
+
+                            <button type="button" @click="placeOrder()" :disabled="placing"
+                                    class="min-h-[44px] w-full rounded-lg bg-gray-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-gray-700 disabled:opacity-60">
+                                <span x-show="!placing">{{ t.shop_place_order }}</span>
+                                <span x-show="placing">{{ t.shop_placing }}</span>
+                            </button>
+                        </div>
+                    </template>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {# My Orders tab #}
+    <div x-show="tab === 'orders'" x-cloak>
+        <h2 class="mb-4 text-lg font-semibold text-gray-900">{{ t.shop_my_orders }}</h2>
+        {% if not shopper %}
+        <p class="text-sm text-gray-500">{{ t.shop_login_to_see_orders }} <a href="/shop/login" class="font-medium text-gray-900 underline">{{ t.login }}</a></p>
+        {% elseif orders is empty %}
+        <p class="text-sm text-gray-500">{{ t.shop_no_orders }}</p>
+        {% else %}
+        <div class="space-y-2">
+            {% for o in orders %}
+            <a href="/shop/order/{{ o.id }}" class="flex items-center justify-between gap-3 rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm shadow-sm transition hover:border-gray-300">
+                <div class="min-w-0">
+                    <p class="font-medium text-gray-900">{{ o.order_number }}</p>
+                    <p class="truncate text-xs text-gray-500">{{ o.created_datetime }} · {{ o.fulfillment_label }} · {{ o.mode_label }}</p>
+                </div>
+                <div class="shrink-0 text-end">
+                    <p class="font-semibold text-gray-900">{{ currency }}{{ o.grandtotal|number_format(2) }}</p>
+                    <p class="text-xs text-gray-500">{{ o.status_label }}</p>
+                </div>
+            </a>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </div>
+
+    {# Blocked items modal #}
+    <div x-show="blockedModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3" @click.self="blockedModal = false">
+        <div class="w-full max-w-md rounded-xl bg-white p-5 shadow-xl sm:p-6">
+            <h3 class="text-base font-semibold text-gray-900">{{ t.shop_blocked_title }}</h3>
+            <p class="mt-1 text-sm text-gray-500">{{ t.shop_blocked_hint }}</p>
+            <div class="mt-4 space-y-2">
+                <template x-for="b in blockedItems" :key="b.product_id">
+                    <div class="flex items-center justify-between rounded-lg bg-red-50 px-3 py-2 text-sm">
+                        <span class="font-medium text-gray-900" x-text="b.name"></span>
+                        <span class="text-xs text-red-600" x-text="blockedLine(b)"></span>
+                    </div>
+                </template>
+            </div>
+            <button type="button" @click="blockedModal = false" class="mt-5 min-h-[44px] w-full rounded-lg bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-700">{{ t.shop_ok_adjust }}</button>
+        </div>
+    </div>
+
+    {# Force change PIN modal (a temporary PIN must be replaced) #}
+    {% if mustChangePassword %}
+    <div x-show="changePinOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3">
+        <div class="w-full max-w-md rounded-xl bg-white p-5 shadow-xl sm:p-6">
+            <h3 class="text-base font-semibold text-gray-900">{{ t.shop_set_new_pin }}</h3>
+            <p class="mt-1 text-sm text-gray-500">{{ t.shop_set_new_pin_hint }}</p>
+            <form @submit.prevent="changePassword()" class="mt-4 space-y-3">
+                <div>
+                    <label class="mb-1 block text-sm font-medium text-gray-700" for="shop-new-pin">{{ t.shop_new_pin }}</label>
+                    <input id="shop-new-pin" type="password" x-model="newPin" required inputmode="numeric" autocomplete="new-password"
+                           class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-sm">
+                </div>
+                <div>
+                    <label class="mb-1 block text-sm font-medium text-gray-700" for="shop-new-pin2">{{ t.shop_confirm_pin }}</label>
+                    <input id="shop-new-pin2" type="password" x-model="newPin2" required inputmode="numeric" autocomplete="new-password"
+                           class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-sm">
+                </div>
+                <button type="submit" class="min-h-[44px] w-full rounded-lg bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-700">{{ t.shop_save_pin }}</button>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+</main>
+{% endblock %}

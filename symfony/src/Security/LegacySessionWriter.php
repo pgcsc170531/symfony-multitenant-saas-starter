@@ -168,19 +168,80 @@ final class LegacySessionWriter
         );
     }
 
-    public function forget(Request $request): Cookie
+    /* ------------------------------------------------------- storefront customer */
+
+    /**
+     * Sign a storefront customer in (F6.1).
+     *
+     * The keys are the legacy `shop_customer_*` ones, so the CI3 screens still
+     * served (shop admin) read the same shopper; the shopper never shares the
+     * operator keys (`user_id`, …) — a customer cannot open the back office.
+     * A fresh session id is issued, like the operator login (anti-fixation);
+     * the route is only reachable from a shopper's own browser, and the
+     * operator login is issued again by signing in, never by copying keys.
+     *
+     * @param array{id:int,fullname:string,mobile:string} $customer
+     * @return string the new session id — the caller must set the cookie
+     */
+    public function setShopCustomer(Request $request, array $customer): string
     {
-        return Cookie::create(
-            $this->cookieName(),
-            '',
-            time() - 3600,
-            '/',
-            null,
-            $request->isSecure(),
-            true,
-            false,
-            Cookie::SAMESITE_LAX
-        );
+        $id = bin2hex(random_bytes(20));
+        $old = $this->bridge->id($request);
+
+        // A storefront sign-in starts a storefront session: operator keys are
+        // NOT carried over, so a customer login on a shop PC cannot inherit
+        // whoever was signed in to the back office on that machine.
+        $data = [
+            '__ci_last_regenerate' => time(),
+            'site_lang' => (string) ($this->bridge->data($request)['site_lang'] ?? 'english'),
+            'shop_customer_id' => (string) $customer['id'],
+            'shop_customer_name' => (string) $customer['fullname'],
+            'shop_customer_mobile' => (string) $customer['mobile'],
+        ];
+
+        try {
+            $db = $this->tenant->db();
+
+            $db->executeStatement(
+                'INSERT INTO ci_sessions (id, ip_address, timestamp, data) VALUES (?, ?, ?, ?)',
+                [$id, (string) ($request->getClientIp() ?? '0.0.0.0'), time(), self::encode($data)]
+            );
+
+            if ($old !== '' && $old !== $id) {
+                $db->executeStatement('DELETE FROM ci_sessions WHERE id = ?', [$old]);
+            }
+        } catch (\Throwable) {
+            throw new Refusal(
+                'The session store is unavailable, so nothing was saved. Try again in a moment.',
+                Json::UNAVAILABLE
+            );
+        }
+
+        return $id;
+    }
+
+    /** Storefront logout: remove the three customer keys, keep the row. */
+    public function clearShopCustomer(Request $request): void
+    {
+        $id = $this->bridge->id($request);
+
+        if ($id === '') {
+            return;
+        }
+
+        $data = $this->bridge->data($request);
+
+        unset($data['shop_customer_id'], $data['shop_customer_name'], $data['shop_customer_mobile']);
+        $data['__ci_last_regenerate'] = time();
+
+        try {
+            $this->tenant->db()->executeStatement(
+                'UPDATE ci_sessions SET data = ?, timestamp = ? WHERE id = ?',
+                [self::encode($data), time(), $id]
+            );
+        } catch (\Throwable) {
+            // The cookie stays; the next request simply reads no customer.
+        }
     }
 
     /**

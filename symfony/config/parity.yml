@@ -263,25 +263,25 @@ ci3:
   setting/updatesupplier: retired
   setting/updateuser: retired
   setting/users: retired
-  shop/attempt_login: platform
-  shop/catalog_json: platform
-  shop/change_password: platform
-  shop/check_phone: platform
-  shop/checkout: platform
-  shop/home: platform
-  shop/index: platform
-  shop/login: platform
-  shop/logout: platform
-  shop/mark_notification_read: platform
-  shop/mark_notifications_read: platform
-  shop/mark_proof_sent: platform
-  shop/my_orders: platform
-  shop/notifications_json: platform
-  shop/order: platform
-  shop/order_updates_json: platform
-  shop/request_access: platform
-  shop/unavailable: platform
-  shop/upload_proof: platform
+  shop/attempt_login: retired
+  shop/catalog_json: retired
+  shop/change_password: retired
+  shop/check_phone: retired
+  shop/checkout: retired
+  shop/home: retired
+  shop/index: retired
+  shop/login: retired
+  shop/logout: retired
+  shop/mark_notification_read: retired
+  shop/mark_notifications_read: retired
+  shop/mark_proof_sent: retired
+  shop/my_orders: retired
+  shop/notifications_json: retired
+  shop/order: retired
+  shop/order_updates_json: retired
+  shop/request_access: retired
+  shop/unavailable: retired
+  shop/upload_proof: retired
   shopadmin/access_requests: platform
   shopadmin/activate: platform
   shopadmin/assign_shipper: platform
@@ -456,6 +456,15 @@ symfony:
   - '/api/sets/{id}'
   - '/api/sets/{id}/toggle'
   - /api/shell
+  - /api/shop/catalog
+  - /api/shop/checkout
+  - /api/shop/notifications
+  - /api/shop/notifications/read
+  - '/api/shop/notifications/{id}/read'
+  - /api/shop/orders
+  - /api/shop/orders/updates
+  - '/api/shop/orders/{id}/proof'
+  - '/api/shop/orders/{id}/proof_sent'
   - /api/stock-take/apply
   - /api/stock-take/count
   - /api/stock-transfers
@@ -619,6 +628,26 @@ symfony:
   - /setting/system_setting
   - /setting/users
   - /shell-demo
+  - /shop
+  - /shop/attempt_login
+  - /shop/catalog_json
+  - /shop/change_password
+  - /shop/check_phone
+  - /shop/checkout
+  - /shop/home
+  - /shop/login
+  - /shop/logout
+  - /shop/mark_notification_read
+  - /shop/mark_notifications_read
+  - /shop/mark_proof_sent
+  - /shop/my_orders
+  - /shop/notifications_json
+  - /shop/order
+  - '/shop/order/{id}'
+  - /shop/order_updates_json
+  - /shop/request_access
+  - /shop/unavailable
+  - /shop/upload_proof
   - /stock_take
   - /stock_take/count_interface
   - /stock_take/start_new
@@ -773,3 +802,22 @@ moved:
   pos/offline_queue: /pos/offline_queue
   pos/offline_imports: /pos/offline_imports
   pos/offline_conflicts: /pos/offline_conflicts
+  shop/index: /shop
+  shop/home: /shop/home
+  shop/unavailable: /shop/unavailable
+  shop/login: /shop/login
+  shop/attempt_login: /shop/attempt_login
+  shop/check_phone: /shop/check_phone
+  shop/request_access: /shop/request_access
+  shop/change_password: /shop/change_password
+  shop/logout: /shop/logout
+  shop/catalog_json: /api/shop/catalog
+  shop/checkout: /api/shop/checkout
+  shop/my_orders: /api/shop/orders
+  shop/order: '/shop/order/{id}'
+  shop/upload_proof: '/api/shop/orders/{id}/proof'
+  shop/mark_proof_sent: '/api/shop/orders/{id}/proof_sent'
+  shop/order_updates_json: /api/shop/orders/updates
+  shop/notifications_json: /api/shop/notifications
+  shop/mark_notifications_read: /api/shop/notifications/read
+  shop/mark_notification_read: '/api/shop/notifications/{id}/read'

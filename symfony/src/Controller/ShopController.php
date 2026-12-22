@@ -4,33 +4,922 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Domain\ShopAccess;
+use App\Http\Csrf;
+use App\Http\Json;
+use App\Repository\SettingRepository;
+use App\Repository\ShopRepository;
+use App\Security\Ci3SessionBridge;
+use App\Security\LegacySessionWriter;
+use App\Tenancy\TenantContext;
+use App\Ui\Theme;
+use App\Ui\Translator;
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Symfony\Component\Routing\Attribute\Route;
+
 /**
- * F6.1 — Customer storefront  (wave 6)
+ * F6.1 — Customer storefront (wave 6).
  *
- * Legacy: application/controllers/Shop.php
- * Depends on: F0.1
+ * Port of `application/controllers/Shop.php`: the same URLs, the same words on
+ * the same refusals, the same price rule (`shop_selling_price`) and the same
+ * checkout arithmetic as the legacy storefront, so an order placed from the
+ * browser is the order the till would have written.
  *
- * STATUS: scaffold only. NO route is registered, so this class cannot serve a
- * request and route parity is unchanged. Build it in this order:
- *   1. Repository queries ported verbatim from the legacy model.
- *   2. One route at a time, at the LEGACY path; JSON envelope on every write.
- *   3. Template (shell + first page) and the Alpine page in assets/js/pages/.
- *   4. Playwright spec: tests/e2e/shop.spec.ts (remove the fixme as each case passes).
+ * The shopper's session is the legacy `shop_customer_*` trio written through
+ * `LegacySessionWriter` (the ONE session writer), which is what `shopadmin`
+ * reads while it is still served by CI3 — and what keeps a storefront sign-in
+ * from ever becoming an operator sign-in.
  *
- * Target routes:
- *   GET /api/shop/catalog -> catalog()
- *   POST /api/shop/checkout -> checkout()
- *   POST /api/shop/orders/{id}/proof -> proof()
- *
- * Target screens:
- *   GET /shop  (shop/home.php)
- *   GET /shop/login  (shop/login.php)
- *   GET /shop/order  (shop/order.php)
- *   GET /shop/my_orders  (shop/home.php)
- *   GET /shop/unavailable  (shop/unavailable.php)
- *
- * Definition of done: config/docs/01-CONVENTIONS.md section 12.
+ * Read-only rules worth knowing:
+ *   • the store must be switched on in Business Profile (`ecommerce_enabled`);
+ *   • a product's availability is its stock at the ONLINE outlet, against the
+ *     storefront low-stock threshold (`out_of_stock` / `only_a_few` / `available`);
+ *   • prices are retail unless the site (or this customer) is on wholesale.
  */
-final class ShopController
+final class ShopController extends AbstractController
 {
+    private const MAX_PROOF_BYTES = 2097152;
+
+    /** Strings these pages (and the Alpine script) print. Anything not here is an i18n bug. */
+    private const STRINGS = [
+        'login', 'logout', 'notifications', 'mark_all_read', 'please_wait', 'full_name',
+        'amount', 'total', 'subtotal', 'search', 'all', 'back', 'loading', 'yes', 'no',
+        'delivery_fee', 'bank_transfer_details', 'out_of_stock', 'save', 'cancel',
+        'shop_benefit_order', 'shop_benefit_stock', 'shop_benefit_nocall',
+        'admin', 'powered_by', 'point_of_sales', 'online_store',
+        // storefront chrome and screens
+        'shop_welcome', 'shop_guest_lead', 'shop_login_request', 'shop_outstanding',
+        'shop_my_orders', 'shop_popular', 'shop_search_placeholder', 'shop_add_to_cart',
+        'shop_added_to_cart', 'shop_loading', 'shop_no_products', 'shop_your_cart',
+        'shop_cart_empty', 'shop_only_x', 'shop_avail_available', 'shop_avail_only_a_few',
+        'shop_fulfillment', 'shop_pickup', 'shop_delivery', 'shop_delivery_address',
+        'shop_delivery_city', 'shop_payment', 'shop_bank_transfer', 'shop_cod',
+        'shop_bank_coming_soon', 'shop_bank_proof_hint', 'shop_place_order', 'shop_placing',
+        'shop_login_to_see_orders', 'shop_no_orders', 'shop_login_to_order',
+        'shop_blocked_title', 'shop_blocked_hint', 'shop_blocked_line', 'shop_ok_adjust',
+        'shop_set_new_pin', 'shop_set_new_pin_hint', 'shop_new_pin', 'shop_confirm_pin',
+        'shop_save_pin', 'shop_pin_save_failed', 'shop_order_failed', 'shop_back',
+        'shop_continue', 'shop_phone', 'shop_enter_pin_for', 'shop_pin', 'shop_request_lead',
+        'shop_request_access', 'shop_start_over', 'shop_login_lead', 'shop_back_to_shop',
+        'shop_step_placed', 'shop_step_payment', 'shop_step_processing', 'shop_step_shipped',
+        'shop_step_delivered', 'shop_step_ready', 'shop_step_picked_up',
+        'shop_order_cancelled', 'shop_status_pending', 'shop_status_confirmed',
+        'shop_status_processing', 'shop_status_shipped', 'shop_status_delivered',
+        'shop_status_ready_pickup', 'shop_status_picked_up', 'shop_status_cancelled',
+        'shop_pay_pending_confirmation', 'shop_pay_unpaid', 'shop_pay_declined',
+        'shop_pay_paid', 'shop_ful_pickup', 'shop_ful_delivery', 'shop_mode_bank',
+        'shop_mode_cod', 'shop_how_to_pay', 'shop_how_to_pay_hint', 'shop_send_whatsapp',
+        'shop_proof_sent_note', 'shop_mark_proof_sent', 'shop_saving', 'shop_or_upload',
+        'shop_upload_hint', 'shop_upload_proof', 'shop_uploading', 'shop_payments',
+        'shop_bank_name', 'shop_account_name', 'shop_account_number', 'shop_order_id',
+        'shop_amount', 'shop_notify_title', 'shop_notify_text', 'shop_notify_enable',
+        'shop_notify_not_now', 'shop_notify_unsupported', 'shop_notify_enabled_ack',
+        'shop_notify_blocked', 'shop_no_notifications', 'shop_order_update',
+        'shop_msg_phone_required', 'shop_msg_pin_required', 'shop_msg_phone_invalid',
+        'shop_msg_too_many', 'shop_msg_not_registered', 'shop_msg_not_activated',
+        'shop_msg_disabled', 'shop_msg_wrong_pin', 'shop_msg_welcome_back',
+        'shop_msg_name_required', 'shop_msg_request_pending', 'shop_msg_request_received',
+        'shop_msg_login_first', 'shop_msg_new_pin_required', 'shop_msg_pin_short',
+        'shop_msg_pin_mismatch', 'shop_msg_pin_updated', 'shop_msg_store_unavailable',
+        'shop_msg_cart_empty', 'shop_msg_delivery_required', 'shop_msg_customer_missing',
+        'shop_msg_product_gone', 'shop_msg_items_blocked', 'shop_msg_order_placed',
+        'shop_msg_order_missing', 'shop_msg_unauthorized', 'shop_msg_not_available',
+        'shop_msg_proof_uploaded', 'shop_msg_proof_ack', 'shop_msg_proof_missing',
+        'shop_msg_proof_type', 'shop_msg_proof_size', 'shop_msg_proof_save',
+        'shop_msg_not_logged_in', 'shop_msg_invalid_order', 'shop_msg_invalid_notification',
+        'shop_msg_ok', 'shop_unavailable_hint',
+    ];
+
+    public function __construct(
+        private readonly Ci3SessionBridge $session,
+        private readonly LegacySessionWriter $sessions,
+        private readonly ShopRepository $shop,
+        private readonly SettingRepository $setting,
+        private readonly TenantContext $tenant,
+        private readonly Translator $translator,
+        private readonly Theme $theme,
+        private readonly Csrf $csrf,
+        #[Autowire('%kernel.project_dir%')] private readonly string $projectDir,
+        private readonly string $assetDir,
+        #[Autowire('%env(SP_BRAND)%')] private readonly string $brand,
+    ) {
+    }
+
+    /* -------------------------------------------------------------------- screens */
+
+    #[Route('/shop', name: 'shop_index', methods: ['GET'])]
+    #[Route('/shop/home', name: 'shop_home', methods: ['GET'])]
+    public function home(Request $request): Response
+    {
+        if (!$this->shop->enabled()) {
+            return $this->unavailable($request);
+        }
+
+        return $this->homePage($request);
+    }
+
+    #[Route('/shop/unavailable', name: 'shop_unavailable', methods: ['GET'])]
+    public function unavailable(Request $request): Response
+    {
+        return $this->page($request, 'shop/unavailable.html.twig', [], 'shop_unavailable');
+    }
+
+    #[Route('/shop/login', name: 'shop_login', methods: ['GET'])]
+    public function login(Request $request): Response
+    {
+        if (!$this->shop->enabled()) {
+            return $this->unavailable($request);
+        }
+
+        if ($this->shopper($request) !== null) {
+            return $this->redirect('/shop');
+        }
+
+        $welcome = $this->shop->welcome();
+
+        return $this->page($request, 'shop/login.html.twig', [
+            'welcome_title' => $welcome['title'],
+            'welcome_message' => $welcome['message'],
+        ], 'shop_login');
+    }
+
+    #[Route('/shop/order/{id}', name: 'shop_order', methods: ['GET'], requirements: ['id' => '\d+'])]
+    #[Route('/shop/order', name: 'shop_order_query', methods: ['GET'])]
+    public function order(Request $request, ?int $id = null): Response
+    {
+        if (!$this->shop->enabled()) {
+            return $this->unavailable($request);
+        }
+
+        $shopper = $this->shopper($request);
+
+        if ($shopper === null) {
+            return $this->redirect('/shop');
+        }
+
+        $orderId = (int) ($id ?? $request->query->get('id', 0));
+        $order = $orderId > 0 ? $this->shop->getOrder($orderId) : null;
+
+        if ($order === null || (int) $order['customer_id'] !== (int) $shopper['id']) {
+            throw new NotFoundHttpException('Order not found.');
+        }
+
+        return $this->page($request, 'shop/order.html.twig', [
+            'order' => $order,
+            'steps' => $this->trackSteps($order),
+            'trackCurrent' => $this->trackCurrent($order),
+            'showPay' => (string) ($order['payment_mode'] ?? '') === 'bank_transfer'
+                && \in_array((string) ($order['payment_status'] ?? ''), ['pending_confirmation', 'unpaid', 'declined'], true),
+            'currency' => $this->shop->currency(),
+            'bank' => $this->shop->bank(),
+            'hasBank' => $this->shop->hasBank(),
+            'whatsapp' => $this->shop->whatsapp(),
+            'statusLabel' => $this->statusLabel($order),
+            'fulfillmentLabel' => $this->keyLabel('shop_ful_', (string) $order['fulfillment']),
+            'modeLabel' => $this->keyLabel('shop_mode_', (string) $order['payment_mode']),
+            'paymentStatusLabel' => $this->keyLabel('shop_pay_', (string) $order['payment_status']),
+        ], 'shop_order');
+    }
+
+    /* ----------------------------------------------------------------------- auth */
+
+    #[Route('/shop/check_phone', name: 'shop_check_phone', methods: ['POST'])]
+    public function checkPhone(Request $request): JsonResponse
+    {
+        $locale = $this->session->locale($request);
+        $this->csrf->assert($request);
+
+        $mobile = trim(strip_tags((string) $this->input($request, 'mobile')));
+
+        if ($mobile === '') {
+            return Json::fail($this->translator->t('shop_msg_phone_required', $locale));
+        }
+
+        $customer = $this->shop->customerByMobile($mobile);
+
+        $status = 'request';
+
+        if ($customer !== null
+            && (string) ($customer['shop_access_status'] ?? '') === 'active'
+            && !empty($customer['shop_password_hash'])) {
+            $status = 'pin';
+        }
+
+        return Json::ok(['status' => $status], $this->translator->t('shop_msg_ok', $locale));
+    }
+
+    #[Route('/shop/attempt_login', name: 'shop_attempt_login', methods: ['POST'])]
+    public function attemptLogin(Request $request): JsonResponse
+    {
+        $locale = $this->session->locale($request);
+        $this->csrf->assert($request);
+
+        if (!$this->shop->enabled()) {
+            return Json::fail($this->translator->t('shop_msg_store_unavailable', $locale));
+        }
+
+        $mobile = trim(strip_tags((string) $this->input($request, 'mobile')));
+        $pin = (string) $this->input($request, 'pin');
+
+        if ($mobile === '') {
+            return Json::fail($this->translator->t('shop_msg_phone_required', $locale));
+        }
+
+        if ($pin === '') {
+            return Json::fail($this->translator->t('shop_msg_pin_required', $locale));
+        }
+
+        $normalized = ShopAccess::normalizePhone($mobile);
+
+        if ($normalized === '') {
+            return Json::fail($this->translator->t('shop_msg_phone_invalid', $locale));
+        }
+
+        if ($this->shop->recentFailedAttempts($normalized) >= 5) {
+            return Json::fail($this->translator->t('shop_msg_too_many', $locale));
+        }
+
+        $customer = $this->shop->customerByMobile($mobile);
+        $ip = (string) ($request->getClientIp() ?? '');
+
+        if ($customer === null) {
+            $this->shop->recordAttempt($normalized, $ip);
+
+            return Json::fail($this->translator->t('shop_msg_not_registered', $locale));
+        }
+
+        $status = (string) ($customer['shop_access_status'] ?? '');
+
+        if ($status === 'none' || $status === '') {
+            $this->shop->recordAttempt($normalized, $ip);
+
+            return Json::fail($this->translator->t('shop_msg_not_activated', $locale));
+        }
+
+        if ($status === 'disabled') {
+            $this->shop->recordAttempt($normalized, $ip);
+
+            return Json::fail($this->translator->t('shop_msg_disabled', $locale));
+        }
+
+        $hash = (string) ($customer['shop_password_hash'] ?? '');
+
+        if ($hash === '' || !ShopAccess::verifyPin($pin, $hash)) {
+            $this->shop->recordAttempt($normalized, $ip);
+
+            return Json::fail($this->translator->t('shop_msg_wrong_pin', $locale));
+        }
+
+        $this->shop->clearAttempts($normalized);
+
+        $sessionId = $this->sessions->setShopCustomer($request, [
+            'id' => (int) $customer['id'],
+            'fullname' => (string) $customer['fullname'],
+            'mobile' => (string) ($customer['mobile'] ?? ''),
+        ]);
+
+        $response = Json::ok(
+            ['must_change_password' => (string) ($customer['shop_password_is_temp'] ?? '0') === '1'],
+            $this->translator->t('shop_msg_welcome_back', $locale),
+            [],
+            '/shop'
+        );
+        $response->headers->setCookie($this->sessions->cookie($sessionId, $request));
+
+        return $response;
+    }
+
+    #[Route('/shop/request_access', name: 'shop_request_access', methods: ['POST'])]
+    public function requestAccess(Request $request): JsonResponse
+    {
+        $locale = $this->session->locale($request);
+        $this->csrf->assert($request);
+
+        if (!$this->shop->enabled()) {
+            return Json::fail($this->translator->t('shop_msg_store_unavailable', $locale));
+        }
+
+        $fullname = trim(strip_tags((string) $this->input($request, 'fullname')));
+        $mobile = trim(strip_tags((string) $this->input($request, 'mobile')));
+
+        if ($fullname === '') {
+            return Json::fail($this->translator->t('shop_msg_name_required', $locale));
+        }
+
+        if ($mobile === '') {
+            return Json::fail($this->translator->t('shop_msg_phone_required', $locale));
+        }
+
+        $normalized = ShopAccess::normalizePhone($mobile);
+
+        if ($normalized === '') {
+            return Json::fail($this->translator->t('shop_msg_phone_invalid', $locale));
+        }
+
+        if ($this->shop->pendingRequestExists($normalized)) {
+            return Json::fail($this->translator->t('shop_msg_request_pending', $locale));
+        }
+
+        $this->shop->createAccessRequest($fullname, $mobile, $normalized);
+
+        return Json::ok(null, $this->translator->t('shop_msg_request_received', $locale));
+    }
+
+    #[Route('/shop/change_password', name: 'shop_change_password', methods: ['POST'])]
+    public function changePassword(Request $request): JsonResponse
+    {
+        $locale = $this->session->locale($request);
+        $this->csrf->assert($request);
+
+        $shopper = $this->shopper($request);
+
+        if ($shopper === null) {
+            return Json::fail($this->translator->t('shop_msg_login_first', $locale), [], Json::UNAUTHENTICATED);
+        }
+
+        $pin = (string) $this->input($request, 'pin');
+        $pin2 = (string) $this->input($request, 'pin2');
+
+        if ($pin === '') {
+            return Json::fail($this->translator->t('shop_msg_new_pin_required', $locale));
+        }
+
+        if (\strlen($pin) < 4) {
+            return Json::fail($this->translator->t('shop_msg_pin_short', $locale));
+        }
+
+        if ($pin !== $pin2) {
+            return Json::fail($this->translator->t('shop_msg_pin_mismatch', $locale));
+        }
+
+        $this->shop->updatePin((int) $shopper['id'], $pin);
+
+        return Json::ok(null, $this->translator->t('shop_msg_pin_updated', $locale), [], '/shop');
+    }
+
+    #[Route('/shop/logout', name: 'shop_logout', methods: ['GET'])]
+    public function logout(Request $request): Response
+    {
+        $this->sessions->clearShopCustomer($request);
+
+        return $this->redirect('/shop');
+    }
+
+    /* ------------------------------------------------------------------ storefront */
+
+    #[Route('/shop/catalog_json', name: 'shop_catalog_json', methods: ['POST', 'GET'])]
+    #[Route('/api/shop/catalog', name: 'api_shop_catalog', methods: ['GET', 'POST'])]
+    public function catalog(Request $request): JsonResponse
+    {
+        $locale = $this->session->locale($request);
+
+        if (!$this->shop->enabled()) {
+            return Json::fail($this->translator->t('shop_msg_store_unavailable', $locale));
+        }
+
+        $search = trim(strip_tags((string) $this->input($request, 'search')));
+        $category = (int) $this->input($request, 'category', 0);
+        $offset = max(0, (int) $this->input($request, 'offset', 0));
+        $limit = (int) $this->input($request, 'limit', 0);
+
+        if ($limit <= 0) {
+            $limit = 60;
+        }
+
+        $shopper = $this->shopper($request);
+        $customerId = $shopper !== null ? (int) $shopper['id'] : null;
+
+        $rows = $this->shop->catalog($search, $category, $limit, $offset, $customerId);
+        $total = $this->shop->catalogCount($search, $category);
+
+        $items = array_map(fn (array $row): array => $this->catalogItem($row, $locale), $rows);
+
+        return Json::ok(['items' => $items, 'total' => $total], $this->translator->t('shop_msg_ok', $locale));
+    }
+
+    #[Route('/shop/checkout', name: 'shop_checkout', methods: ['POST'])]
+    #[Route('/api/shop/checkout', name: 'api_shop_checkout', methods: ['POST'])]
+    public function checkout(Request $request): JsonResponse
+    {
+        $locale = $this->session->locale($request);
+        $this->csrf->assert($request);
+
+        if (!$this->shop->enabled()) {
+            return Json::fail($this->translator->t('shop_msg_store_unavailable', $locale));
+        }
+
+        $shopper = $this->shopper($request);
+
+        if ($shopper === null) {
+            return Json::fail($this->translator->t('shop_msg_login_first', $locale), [], Json::UNAUTHENTICATED);
+        }
+
+        $items = $this->input($request, 'items', []);
+        $fulfillment = (string) $this->input($request, 'fulfillment', '');
+        $address = strip_tags((string) $this->input($request, 'delivery_address', ''));
+        $city = strip_tags((string) $this->input($request, 'delivery_city', ''));
+        $paymentMode = (string) $this->input($request, 'payment_mode', '');
+
+        if (!\is_array($items) || $items === []) {
+            return Json::fail($this->translator->t('shop_msg_cart_empty', $locale));
+        }
+
+        if ($fulfillment === 'delivery' && (trim($address) === '' || trim($city) === '')) {
+            return Json::fail($this->translator->t('shop_msg_delivery_required', $locale));
+        }
+
+        $result = $this->shop->createOrder(
+            (int) $shopper['id'],
+            $items,
+            $fulfillment === 'delivery' ? 'delivery' : 'pickup',
+            $address,
+            $city,
+            $paymentMode === 'bank_transfer' ? 'bank_transfer' : 'cod'
+        );
+
+        if (!$result['success']) {
+            // `blocked` travels in `errors`, which is the part of the envelope the
+            // browser can read back off the refusal (ApiError.errors).
+            $errors = isset($result['data']['blocked']) ? ['blocked' => (string) json_encode($result['data']['blocked'])] : [];
+
+            return Json::fail(
+                $this->translator->t((string) $result['message'], $locale),
+                $errors,
+                Json::BAD_REQUEST
+            );
+        }
+
+        return Json::ok(
+            ['order_id' => $result['order_id'], 'order_number' => $result['order_number']],
+            $this->translator->t((string) $result['message'], $locale),
+            [],
+            '/shop/order/' . $result['order_id']
+        );
+    }
+
+    #[Route('/shop/my_orders', name: 'shop_my_orders', methods: ['GET', 'POST'])]
+    #[Route('/api/shop/orders', name: 'api_shop_orders', methods: ['GET'])]
+    public function myOrders(Request $request): Response
+    {
+        $locale = $this->session->locale($request);
+        $shopper = $this->shopper($request);
+        $wantsJson = $request->isXmlHttpRequest()
+            || str_contains((string) $request->headers->get('Accept', ''), 'application/json')
+            || $request->getPathInfo() === '/api/shop/orders';
+
+        if (!$wantsJson) {
+            // A browser visit to the URL gets the list as a page; the shop
+            // script (and the legacy AJAX caller) still gets the JSON.
+            if (!$this->shop->enabled()) {
+                return $this->unavailable($request);
+            }
+
+            $orders = $shopper !== null ? $this->shop->customerOrders((int) $shopper['id']) : [];
+
+            foreach ($orders as &$order) {
+                $order['status_label'] = $this->statusLabel($order);
+                $order['fulfillment_label'] = $this->keyLabel('shop_ful_', (string) $order['fulfillment']);
+                $order['mode_label'] = $this->keyLabel('shop_mode_', (string) $order['payment_mode']);
+            }
+            unset($order);
+
+            return $this->page($request, 'shop/orders.html.twig', ['orders' => $orders], 'shop_my_orders');
+        }
+
+        if ($shopper === null) {
+            return Json::fail($this->translator->t('shop_msg_login_first', $locale), [], Json::UNAUTHENTICATED);
+        }
+
+        $orders = $this->shop->customerOrders((int) $shopper['id']);
+
+        return Json::ok(['orders' => $orders], $this->translator->t('shop_msg_ok', $locale));
+    }
+
+    #[Route('/shop/upload_proof', name: 'shop_upload_proof', methods: ['POST'])]
+    #[Route('/api/shop/orders/{id}/proof', name: 'api_shop_order_proof', methods: ['POST'], requirements: ['id' => '\d+'])]
+    public function uploadProof(Request $request, ?int $id = null): JsonResponse
+    {
+        $locale = $this->session->locale($request);
+        $this->csrf->assert($request);
+
+        $shopper = $this->shopper($request);
+
+        if ($shopper === null) {
+            return Json::fail($this->translator->t('shop_msg_login_first', $locale), [], Json::UNAUTHENTICATED);
+        }
+
+        $orderId = (int) ($id ?? $this->input($request, 'order_id', 0));
+
+        if ($orderId <= 0) {
+            return Json::fail($this->translator->t('shop_msg_invalid_order', $locale));
+        }
+
+        $file = $request->files->get('proof');
+
+        if ($file === null) {
+            return Json::fail($this->translator->t('shop_msg_proof_missing', $locale));
+        }
+
+        $ext = strtolower((string) $file->getClientOriginalExtension());
+
+        if (!\in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
+            return Json::fail($this->translator->t('shop_msg_proof_type', $locale));
+        }
+
+        if ((int) $file->getSize() > self::MAX_PROOF_BYTES) {
+            return Json::fail($this->translator->t('shop_msg_proof_size', $locale));
+        }
+
+        $order = $this->shop->getOrder($orderId);
+
+        if ($order === null || (int) $order['customer_id'] !== (int) $shopper['id']) {
+            return Json::fail($this->translator->t('shop_msg_order_missing', $locale), [], Json::NOT_FOUND);
+        }
+
+        $dir = rtrim($this->projectDir, '/') . '/public/assets/upload/shop_payments';
+
+        if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) {
+            return Json::fail($this->translator->t('shop_msg_proof_save', $locale), [], Json::SERVER_ERROR);
+        }
+
+        $fileName = 'proof_' . $orderId . '_' . time() . '.' . $ext;
+
+        try {
+            $file->move($dir, $fileName);
+        } catch (\Throwable) {
+            return Json::fail($this->translator->t('shop_msg_proof_save', $locale), [], Json::SERVER_ERROR);
+        }
+
+        $result = $this->shop->saveProof($orderId, (int) $shopper['id'], $fileName);
+
+        if (!$result['success']) {
+            return Json::fail($this->translator->t((string) $result['message'], $locale));
+        }
+
+        return Json::ok(null, $this->translator->t((string) $result['message'], $locale));
+    }
+
+    #[Route('/shop/mark_proof_sent', name: 'shop_mark_proof_sent', methods: ['POST'])]
+    #[Route('/api/shop/orders/{id}/proof_sent', name: 'api_shop_order_proof_sent', methods: ['POST'], requirements: ['id' => '\d+'])]
+    public function markProofSent(Request $request, ?int $id = null): JsonResponse
+    {
+        $locale = $this->session->locale($request);
+        $this->csrf->assert($request);
+
+        $shopper = $this->shopper($request);
+
+        if ($shopper === null) {
+            return Json::fail($this->translator->t('shop_msg_login_first', $locale), [], Json::UNAUTHENTICATED);
+        }
+
+        $orderId = (int) ($id ?? $this->input($request, 'order_id', 0));
+
+        if ($orderId <= 0) {
+            return Json::fail($this->translator->t('shop_msg_invalid_order', $locale));
+        }
+
+        $result = $this->shop->markProofSent($orderId, (int) $shopper['id']);
+
+        if (!$result['success']) {
+            return Json::fail($this->translator->t((string) $result['message'], $locale));
+        }
+
+        return Json::ok(null, $this->translator->t((string) $result['message'], $locale));
+    }
+
+    #[Route('/shop/order_updates_json', name: 'shop_order_updates', methods: ['GET'])]
+    #[Route('/api/shop/orders/updates', name: 'api_shop_order_updates', methods: ['GET'])]
+    public function orderUpdates(Request $request): JsonResponse
+    {
+        $locale = $this->session->locale($request);
+        $shopper = $this->shopper($request);
+
+        if ($shopper === null) {
+            return Json::fail($this->translator->t('shop_msg_not_logged_in', $locale), [], Json::UNAUTHENTICATED);
+        }
+
+        $rows = [];
+
+        foreach ($this->shop->customerOrders((int) $shopper['id'], 20) as $order) {
+            $rows[] = [
+                'id' => (int) $order['id'],
+                'order_number' => (string) $order['order_number'],
+                'status' => (string) $order['status'],
+                'payment_status' => (string) $order['payment_status'],
+                'updated_datetime' => (string) ($order['updated_datetime'] ?? $order['created_datetime']),
+            ];
+        }
+
+        return Json::ok(['orders' => $rows], 'ok');
+    }
+
+    #[Route('/shop/notifications_json', name: 'shop_notifications', methods: ['GET'])]
+    #[Route('/api/shop/notifications', name: 'api_shop_notifications', methods: ['GET'])]
+    public function notifications(Request $request): JsonResponse
+    {
+        $locale = $this->session->locale($request);
+        $shopper = $this->shopper($request);
+
+        if ($shopper === null) {
+            return Json::fail($this->translator->t('shop_msg_not_logged_in', $locale), [], Json::UNAUTHENTICATED);
+        }
+
+        $unread = 0;
+        $list = [];
+
+        foreach ($this->shop->notifications((int) $shopper['id'], 30) as $n) {
+            $read = !empty($n['read_at']);
+
+            if (!$read) {
+                $unread++;
+            }
+
+            $list[] = [
+                'id' => (int) $n['id'],
+                'order_id' => (int) $n['order_id'],
+                'message' => (string) $n['message'],
+                'stage' => (string) $n['stage'],
+                'created_datetime' => (string) $n['created_datetime'],
+                'read' => $read,
+            ];
+        }
+
+        return Json::ok(['notifications' => $list, 'unread' => $unread], 'ok');
+    }
+
+    #[Route('/shop/mark_notifications_read', name: 'shop_notifications_read', methods: ['POST'])]
+    #[Route('/api/shop/notifications/read', name: 'api_shop_notifications_read', methods: ['POST'])]
+    public function markNotificationsRead(Request $request): JsonResponse
+    {
+        $locale = $this->session->locale($request);
+        $this->csrf->assert($request);
+
+        $shopper = $this->shopper($request);
+
+        if ($shopper === null) {
+            return Json::fail($this->translator->t('shop_msg_not_logged_in', $locale), [], Json::UNAUTHENTICATED);
+        }
+
+        $this->shop->markNotificationsRead((int) $shopper['id']);
+
+        return Json::ok(null, 'ok');
+    }
+
+    #[Route('/shop/mark_notification_read', name: 'shop_notification_read', methods: ['POST'])]
+    #[Route('/api/shop/notifications/{id}/read', name: 'api_shop_notification_read', methods: ['POST'], requirements: ['id' => '\d+'])]
+    public function markNotificationRead(Request $request, ?int $id = null): JsonResponse
+    {
+        $locale = $this->session->locale($request);
+        $this->csrf->assert($request);
+
+        $shopper = $this->shopper($request);
+
+        if ($shopper === null) {
+            return Json::fail($this->translator->t('shop_msg_not_logged_in', $locale), [], Json::UNAUTHENTICATED);
+        }
+
+        $notificationId = (int) ($id ?? $this->input($request, 'notification_id', 0));
+
+        if ($notificationId <= 0) {
+            return Json::fail($this->translator->t('shop_msg_invalid_notification', $locale));
+        }
+
+        $this->shop->markNotificationRead((int) $shopper['id'], $notificationId);
+
+        return Json::ok(null, 'ok');
+    }
+
+    /* -------------------------------------------------------------------- helpers */
+
+    private function homePage(Request $request): Response
+    {
+        $shopper = $this->shopper($request);
+        $customerId = $shopper !== null ? (int) $shopper['id'] : null;
+        $currency = $this->shop->currency();
+        $locale = $this->session->locale($request);
+
+        $best = $this->shop->bestSellers(8, $customerId);
+
+        foreach ($best as &$row) {
+            $row['availability_label'] = $this->translator->t($this->availabilityKey((string) $row['availability']), $locale);
+        }
+        unset($row);
+
+        $orders = $shopper !== null ? $this->shop->customerOrders($customerId, 20) : [];
+
+        foreach ($orders as &$order) {
+            $order['status_label'] = $this->statusLabel($order);
+            $order['fulfillment_label'] = $this->keyLabel('shop_ful_', (string) $order['fulfillment']);
+            $order['mode_label'] = $this->keyLabel('shop_mode_', (string) $order['payment_mode']);
+        }
+        unset($order);
+
+        return $this->page($request, 'shop/home.html.twig', [
+            'categories' => $this->shop->categories(),
+            'bestSellers' => $best,
+            'orders' => $orders,
+            'outstanding' => $shopper !== null ? $this->shop->outstanding((int) $shopper['id']) : 0.0,
+            'recent' => $shopper !== null ? $this->shop->recentPurchases((int) $shopper['id'], 5) : [],
+            'currency' => $currency,
+            'showImages' => $this->shop->showImages(),
+            'uploadUrl' => '/assets/upload/products/',
+            'bank' => $this->shop->bank(),
+            'hasBank' => $this->shop->hasBank(),
+            'mustChangePassword' => $shopper !== null && (string) ($shopper['shop_password_is_temp'] ?? '0') === '1',
+        ], 'shop_home');
+    }
+
+    /**
+     * One screen, the shared chrome and the payload the Alpine script reads.
+     *
+     * @param array<string,mixed> $vars
+     */
+    private function page(Request $request, string $template, array $vars, string $title): Response
+    {
+        $locale = $this->session->locale($request);
+        $setting = $this->setting->row();
+        $token = $this->csrf->token($request);
+        $shopper = $this->shopper($request);
+        $strings = $this->translator->slice(self::STRINGS, $locale);
+
+        $app = [
+            'brand' => $this->brand,
+            'locale' => $locale,
+            'csrf' => $token,
+            'currency' => $this->shop->currency(),
+            'strings' => $strings,
+            'shop' => [
+                'isLoggedIn' => $shopper !== null,
+                'customerName' => $shopper !== null ? (string) $shopper['fullname'] : '',
+                'customerMobile' => $shopper !== null ? (string) ($shopper['mobile'] ?? '') : '',
+                'mustChangePin' => $shopper !== null && (string) ($shopper['shop_password_is_temp'] ?? '0') === '1',
+                'showImages' => $this->shop->showImages(),
+            ],
+        ];
+
+        $response = $this->render($template, $vars + [
+            'brand' => $this->brand,
+            'title' => $title,
+            'site_name' => (string) ($setting['site_name'] ?? $this->tenant->tenant()->name),
+            'locale' => $locale,
+            'dir' => $locale === 'arabic' ? 'rtl' : 'ltr',
+            'themeVars' => $this->theme->cssVars((string) ($setting['primary_color'] ?? '')),
+            'css_ver' => $this->version('css/app.css'),
+            'api_ver' => $this->version('js/api.js'),
+            'js_ver' => $this->version('js/pages/shop.js'),
+            'alpine_ver' => $this->version('js/alpine.min.js'),
+            'csrf' => $token,
+            'strings' => $strings,
+            'app_json' => json_encode($app, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            'shopper' => $shopper,
+            'isLoginPage' => $template === 'shop/login.html.twig',
+            'currency' => $this->shop->currency(),
+        ]);
+
+        return $this->csrf->attach($response, $token);
+    }
+
+    /** The signed-in shopper, or null (a dangling id is cleared from the session). */
+    private function shopper(Request $request): ?array
+    {
+        $data = $this->session->data($request);
+        $id = (int) ($data['shop_customer_id'] ?? 0);
+
+        if ($id <= 0) {
+            return null;
+        }
+
+        $customer = $this->shop->customer($id);
+
+        if ($customer === null) {
+            $this->sessions->clearShopCustomer($request);
+
+            return null;
+        }
+
+        return $customer;
+    }
+
+    /**
+     * `api_input()`: JSON body first, then form fields, then the query string.
+     */
+    private function input(Request $request, string $key, mixed $default = ''): mixed
+    {
+        $raw = (string) $request->getContent();
+
+        if ($raw !== '') {
+            $json = json_decode($raw, true);
+
+            if (\is_array($json) && \array_key_exists($key, $json)) {
+                return $json[$key];
+            }
+        }
+
+        if ($request->request->has($key)) {
+            return $request->request->get($key);
+        }
+
+        if ($request->query->has($key)) {
+            return $request->query->get($key);
+        }
+
+        return $default;
+    }
+
+    /**
+     * One catalogue row as the browser needs it: the price for THIS shopper, the
+     * availability word and its translation, and the thumbnail file name.
+     *
+     * @param  array<string,mixed> $row
+     * @return array<string,mixed>
+     */
+    private function catalogItem(array $row, string $locale): array
+    {
+        return [
+            'id' => (int) $row['id'],
+            'code' => (string) $row['code'],
+            'name' => (string) $row['name'],
+            'thumbnail' => (string) ($row['thumbnail'] ?? ''),
+            'category' => $row['category'] !== null ? (int) $row['category'] : 0,
+            'category_name' => (string) ($row['category_name'] ?? ''),
+            'selling_price' => (float) $row['selling_price'],
+            'stock_qty' => (float) $row['stock_qty'],
+            'availability' => (string) $row['availability'],
+            'availability_label' => $this->translator->t($this->availabilityKey((string) $row['availability']), $locale),
+        ];
+    }
+
+    private function availabilityKey(string $availability): string
+    {
+        return match ($availability) {
+            'out_of_stock' => 'out_of_stock',
+            'only_a_few' => 'shop_avail_only_a_few',
+            default => 'shop_avail_available',
+        };
+    }
+
+    /** A `shop_ful_*` / `shop_mode_*` / `shop_pay_*` label, falling back to the raw word. */
+    private function keyLabel(string $prefix, string $value): string
+    {
+        $key = $prefix . $value;
+        $label = $this->translator->t($key);
+
+        return $label === $key ? $value : $label;
+    }
+
+    /** The order's status in the shopper's language (stored values never change). */
+    private function statusLabel(array $order): string
+    {
+        $status = (string) ($order['status'] ?? 'pending');
+        $key = 'shop_status_' . $status;
+        $label = $this->translator->t($key);
+
+        return $label === $key ? $status : $label;
+    }
+
+    /**
+     * The tracking steps for the order page: delivery and pickup follow
+     * different routes, and a cancelled order shows no steps at all.
+     *
+     * @return array<int,string> translation keys, in order
+     */
+    private function trackSteps(array $order): array
+    {
+        if ((string) ($order['fulfillment'] ?? 'pickup') === 'delivery') {
+            return ['shop_step_placed', 'shop_step_payment', 'shop_step_processing', 'shop_step_shipped', 'shop_step_delivered'];
+        }
+
+        return ['shop_step_placed', 'shop_step_payment', 'shop_step_ready', 'shop_step_picked_up'];
+    }
+
+    /** 1-based position of the order on its track, or -1 when cancelled. */
+    private function trackCurrent(array $order): int
+    {
+        $status = (string) ($order['status'] ?? 'pending');
+        $delivery = (string) ($order['fulfillment'] ?? 'pickup') === 'delivery';
+
+        return match (true) {
+            $status === 'cancelled' => -1,
+            $status === 'confirmed' => 2,
+            $delivery && $status === 'processing' => 3,
+            $delivery && $status === 'shipped' => 4,
+            $delivery && $status === 'delivered' => 5,
+            !$delivery && $status === 'ready_for_pickup' => 3,
+            !$delivery && $status === 'picked_up' => 4,
+            default => 1,
+        };
+    }
+
+    /** mtime is the cache key, exactly as the shell does it. */
+    private function version(string $relative): string
+    {
+        $mtime = @filemtime($this->assetDir . '/' . ltrim($relative, '/'));
+
+        return $mtime === false ? '0' : (string) $mtime;
+    }
 }

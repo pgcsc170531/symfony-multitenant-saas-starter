@@ -1,4 +1,494 @@
-// F6.1 — Customer storefront  (wave 6)
-// STATUS: scaffold only. Declare Alpine.data('shopPage', ...) inside
-// document.addEventListener('alpine:init', ...) and call the API through
-// /assets/js/api.js so CSRF and the JSON envelope are handled in one place.
+/**
+ * shop.js — the customer storefront (F6.1).
+ *
+ * Four small Alpine components, the same four the legacy views carried inline:
+ * `portal()` (catalogue + cart + checkout), `shopLogin()` (phone → PIN →
+ * request access), `shopOrder()` (payment proof on the order page), the
+ * `notifBell()` and the `notifyPrompt()`.
+ *
+ * Every write goes through `App.request()` so the CSRF token and the JSON
+ * envelope are handled the way every other screen handles them.
+ *
+ * The cart lives in localStorage under the legacy key (`kyahi_shop_cart`) so a
+ * shopper who started on a CI3-served page keeps the same cart when the
+ * storefront moves.
+ */
+(function () {
+    'use strict';
+
+    const A = window.APP || {};
+    const S = A.strings || {};
+    const CART_KEY = 'kyahi_shop_cart';
+
+    function text(key, fallback) {
+        return (typeof S[key] === 'string' && S[key] !== '') ? S[key] : (fallback || '');
+    }
+
+    function money(amount) {
+        return (A.currency || '') + Number(amount || 0).toFixed(2);
+    }
+
+    function csrf() {
+        return { 'X-CSRF-Token': A.csrf || '' };
+    }
+
+    /** The sentence the server refused with, or nothing — never a raw stack. */
+    function errorOf(e) {
+        return (e && e.message) ? e.message : '';
+    }
+
+    document.addEventListener('alpine:init', function () {
+
+        /* ------------------------------------------------------------- portal */
+
+        Alpine.data('portal', function () {
+            return {
+                search: '',
+                category: 0,
+                products: [],
+                loadingCatalog: false,
+                showImages: !!(A.shop && A.shop.showImages),
+                currency: A.currency || '',
+                tab: 'shop',
+                cart: [],
+                fulfillment: 'pickup',
+                address: '',
+                city: '',
+                paymentMode: 'bank_transfer',
+                placing: false,
+                blockedModal: false,
+                blockedItems: [],
+                changePinOpen: !!(A.shop && A.shop.mustChangePin),
+                newPin: '',
+                newPin2: '',
+                error: '',
+
+                init() {
+                    try {
+                        this.cart = JSON.parse(localStorage.getItem(CART_KEY) || '[]');
+                    } catch (e) {
+                        this.cart = [];
+                    }
+                    this.loadCatalog();
+                },
+
+                money(v) {
+                    return money(v);
+                },
+
+                onlyX(n) {
+                    return text('shop_only_x', 'Only {n} available').replace('{n}', String(n));
+                },
+
+                blockedLine(b) {
+                    return text('shop_blocked_line', 'Requested {r} · Available {a}')
+                        .replace('{r}', String(b.requested))
+                        .replace('{a}', String(b.available));
+                },
+
+                async loadCatalog() {
+                    this.loadingCatalog = true;
+                    try {
+                        const data = await window.App.request('/shop/catalog_json', {
+                            method: 'POST',
+                            headers: csrf(),
+                            body: {
+                                search: this.search,
+                                category: this.category,
+                                offset: 0,
+                                limit: 200
+                            }
+                        });
+                        this.products = (data && data.items) ? data.items : [];
+                    } catch (e) {
+                        this.products = [];
+                    } finally {
+                        this.loadingCatalog = false;
+                    }
+                },
+
+                addToCart(id, name, price, code) {
+                    const existing = this.cart.find(function (i) { return Number(i.product_id) === Number(id); });
+
+                    if (existing) {
+                        existing.qty += 1;
+                    } else {
+                        this.cart.push({
+                            product_id: Number(id),
+                            name: name,
+                            price: Number(price),
+                            code: code,
+                            qty: 1,
+                            blocked: false,
+                            available: null
+                        });
+                    }
+
+                    this.persistCart();
+                },
+
+                removeFromCart(idx) {
+                    this.cart.splice(idx, 1);
+                    this.persistCart();
+                },
+
+                persistCart() {
+                    try {
+                        localStorage.setItem(CART_KEY, JSON.stringify(this.cart));
+                    } catch (e) { /* private mode: the cart simply is not remembered */ }
+                },
+
+                cartTotal() {
+                    return this.cart.reduce(function (sum, i) {
+                        return sum + (Number(i.price) * Number(i.qty));
+                    }, 0);
+                },
+
+                async placeOrder() {
+                    this.error = '';
+
+                    if (!(A.shop && A.shop.isLoggedIn)) {
+                        window.location.href = '/shop/login';
+                        return;
+                    }
+
+                    if (this.fulfillment === 'delivery' && (!this.address || !this.city)) {
+                        this.error = text('shop_msg_delivery_required');
+                        return;
+                    }
+
+                    this.placing = true;
+
+                    try {
+                        const items = this.cart.map(function (i) {
+                            return { product_id: i.product_id, qty: Number(i.qty) };
+                        });
+
+                        await window.App.request('/shop/checkout', {
+                            method: 'POST',
+                            headers: csrf(),
+                            body: {
+                                items: items,
+                                fulfillment: this.fulfillment,
+                                delivery_address: this.address,
+                                delivery_city: this.city,
+                                payment_mode: this.paymentMode
+                            }
+                        });
+
+                        // App.request follows `redirect` itself; reaching here means
+                        // the page is about to change, so the cart is done.
+                        try { localStorage.removeItem(CART_KEY); } catch (e) {}
+                        this.cart = [];
+                    } catch (e) {
+                        const blocked = this.blockedFrom(e);
+
+                        if (blocked.length) {
+                            this.blockedItems = blocked;
+                            blocked.forEach(function (b) {
+                                const item = this.cart.find(function (i) {
+                                    return Number(i.product_id) === Number(b.product_id);
+                                });
+                                if (item) {
+                                    item.blocked = true;
+                                    item.available = b.available;
+                                }
+                            }.bind(this));
+                            this.blockedModal = true;
+                        }
+
+                        this.error = errorOf(e);
+                    } finally {
+                        this.placing = false;
+                    }
+                },
+
+                /** The blocked lines the server refused with, when there are any. */
+                blockedFrom(e) {
+                    const raw = e && e.errors ? e.errors.blocked : null;
+
+                    if (!raw) {
+                        return [];
+                    }
+
+                    if (Array.isArray(raw)) {
+                        return raw;
+                    }
+
+                    try {
+                        const parsed = JSON.parse(raw);
+                        return Array.isArray(parsed) ? parsed : [];
+                    } catch (err) {
+                        return [];
+                    }
+                },
+
+                async changePassword() {
+                    this.error = '';
+
+                    try {
+                        await window.App.request('/shop/change_password', {
+                            method: 'POST',
+                            headers: csrf(),
+                            body: { pin: this.newPin, pin2: this.newPin2 }
+                        });
+                        this.changePinOpen = false;
+                        this.newPin = '';
+                        this.newPin2 = '';
+                    } catch (e) {
+                        this.error = errorOf(e);
+                    }
+                }
+            };
+        });
+
+        /* ---------------------------------------------------------- shopLogin */
+
+        Alpine.data('shopLogin', function () {
+            return {
+                step: 'phone',
+                mobile: '',
+                pin: '',
+                fullname: '',
+                loading: false,
+                error: '',
+
+                async checkPhone() {
+                    this.loading = true;
+                    this.error = '';
+
+                    try {
+                        const data = await window.App.request('/shop/check_phone', {
+                            method: 'POST',
+                            headers: csrf(),
+                            body: { mobile: this.mobile }
+                        });
+                        this.step = (data && data.status === 'pin') ? 'pin' : 'request';
+                    } catch (e) {
+                        this.error = errorOf(e);
+                    } finally {
+                        this.loading = false;
+                    }
+                },
+
+                async login() {
+                    this.loading = true;
+                    this.error = '';
+
+                    try {
+                        await window.App.request('/shop/attempt_login', {
+                            method: 'POST',
+                            headers: csrf(),
+                            body: { mobile: this.mobile, pin: this.pin }
+                        });
+                        // App.request followed the redirect to /shop already.
+                    } catch (e) {
+                        this.error = errorOf(e);
+                        this.loading = false;
+                    }
+                },
+
+                async requestAccess() {
+                    this.loading = true;
+                    this.error = '';
+
+                    try {
+                        await window.App.request('/shop/request_access', {
+                            method: 'POST',
+                            headers: csrf(),
+                            body: { fullname: this.fullname, mobile: this.mobile }
+                        });
+                        this.step = 'done';
+                    } catch (e) {
+                        this.error = errorOf(e);
+                    } finally {
+                        this.loading = false;
+                    }
+                }
+            };
+        });
+
+        /* ---------------------------------------------------------- shopOrder */
+
+        Alpine.data('shopOrder', function () {
+            return {
+                uploading: false,
+                showUpload: false,
+                marking: false,
+                error: '',
+                notice: '',
+
+                sendWhatsApp(number, orderNo, amount, name) {
+                    const msg = 'Hello, I just placed order ' + orderNo + ' for ' + amount
+                        + '. My name is ' + name + '. Sending my payment proof below.';
+
+                    window.open('https://wa.me/' + number + '?text=' + encodeURIComponent(msg), '_blank');
+                },
+
+                async markProofSent() {
+                    this.marking = true;
+                    this.error = '';
+                    this.notice = '';
+
+                    try {
+                        await window.App.request('/shop/mark_proof_sent', {
+                            method: 'POST',
+                            headers: csrf(),
+                            body: { order_id: this.orderId() }
+                        });
+                        this.notice = text('shop_msg_proof_ack');
+                        window.setTimeout(function () { window.location.reload(); }, 1500);
+                    } catch (e) {
+                        this.error = errorOf(e);
+                    } finally {
+                        this.marking = false;
+                    }
+                },
+
+                async upload() {
+                    this.uploading = true;
+                    this.error = '';
+                    this.notice = '';
+
+                    try {
+                        const form = this.$refs.proofForm;
+                        const fd = new FormData(form);
+                        fd.append('order_id', this.orderId());
+
+                        await window.App.request('/shop/upload_proof', {
+                            method: 'POST',
+                            headers: csrf(),
+                            body: fd
+                        });
+
+                        this.notice = text('shop_msg_proof_uploaded');
+                        window.setTimeout(function () { window.location.reload(); }, 1500);
+                    } catch (e) {
+                        this.error = errorOf(e);
+                    } finally {
+                        this.uploading = false;
+                    }
+                },
+
+                orderId() {
+                    const parts = window.location.pathname.split('/');
+                    return parts[parts.length - 1] || '';
+                }
+            };
+        });
+
+        /* ---------------------------------------------------------- notifBell */
+
+        Alpine.data('notifBell', function () {
+            return {
+                open: false,
+                unread: 0,
+                notifications: [],
+
+                init() {
+                    this.load();
+                },
+
+                async load() {
+                    try {
+                        const data = await window.App.request('/shop/notifications_json');
+                        this.notifications = (data && data.notifications) ? data.notifications : [];
+                        this.unread = (data && data.unread) ? Number(data.unread) : 0;
+                    } catch (e) { /* a guest has no bell */ }
+                },
+
+                toggle() {
+                    this.open = !this.open;
+                    if (this.open) { this.load(); }
+                },
+
+                async markRead() {
+                    try {
+                        await window.App.request('/shop/mark_notifications_read', {
+                            method: 'POST',
+                            headers: csrf(),
+                            body: {}
+                        });
+                        this.unread = 0;
+                        this.notifications = this.notifications.map(function (n) {
+                            n.read = true;
+                            return n;
+                        });
+                    } catch (e) { /* nothing to do */ }
+                },
+
+                async markOne(n) {
+                    if (n.read) { return; }
+
+                    try {
+                        await window.App.request('/shop/mark_notification_read', {
+                            method: 'POST',
+                            headers: csrf(),
+                            body: { notification_id: n.id }
+                        });
+                        n.read = true;
+                        this.unread = Math.max(0, this.unread - 1);
+                    } catch (e) { /* the link still opens the order */ }
+                }
+            };
+        });
+
+        /* -------------------------------------------------------- notifyPrompt */
+
+        Alpine.data('notifyPrompt', function () {
+            return {
+                show: false,
+
+                init() {
+                    let dismissed = false;
+
+                    try {
+                        dismissed = localStorage.getItem('kyahi_shop_notify_prompt') === 'dismissed';
+                    } catch (e) { /* private mode */ }
+
+                    if (window.Notification && Notification.permission === 'default' && !dismissed) {
+                        this.show = true;
+                    }
+                },
+
+                enable() {
+                    if (!window.Notification) {
+                        this.show = false;
+                        return;
+                    }
+
+                    const done = (perm) => {
+                        this.show = false;
+
+                        try {
+                            localStorage.setItem('kyahi_shop_notify_prompt', 'dismissed');
+                        } catch (e) { /* private mode */ }
+
+                        if (perm === 'granted' || perm === 'denied') {
+                            // Nothing else to do: the bell polls on its own.
+                        }
+                    };
+
+                    try {
+                        const result = Notification.requestPermission();
+                        if (result && typeof result.then === 'function') {
+                            result.then(done);
+                        } else {
+                            Notification.requestPermission(done);
+                        }
+                    } catch (e) {
+                        this.show = false;
+                    }
+                },
+
+                dismiss() {
+                    this.show = false;
+
+                    try {
+                        localStorage.setItem('kyahi_shop_notify_prompt', 'dismissed');
+                    } catch (e) { /* private mode */ }
+                }
+            };
+        });
+    });
+})();

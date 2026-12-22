@@ -184,6 +184,28 @@ final class SettingRepository
     }
 
     /**
+     * The outlets the Online Store may fulfil from (option list on the profile).
+     *
+     * @return array<int,array{id:int,name:string}>
+     */
+    public function outlets(): array
+    {
+        try {
+            $rows = $this->db()->fetchAllAssociative('SELECT id, name FROM outlets ORDER BY name ASC');
+        } catch (\Throwable) {
+            return [];
+        }
+
+        $out = [];
+
+        foreach ($rows as $row) {
+            $out[] = ['id' => (int) $row['id'], 'name' => (string) $row['name']];
+        }
+
+        return $out;
+    }
+
+    /**
      * Write the profile columns this build knows how to edit.
      *
      * Every column is checked against the ROW we read (`has()`), because installs

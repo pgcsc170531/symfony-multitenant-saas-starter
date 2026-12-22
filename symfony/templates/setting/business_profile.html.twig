@@ -238,6 +238,143 @@
             </div>
         </section>
 
+        {# -------------------------------------------------------- Online Store #}
+        <section id="online-store" class="rounded-xl border border-gray-200 bg-white shadow-sm">
+            <div class="border-b border-gray-100 px-5 py-4">
+                <h2 class="text-base font-semibold text-gray-900">{{ t.online_store }}</h2>
+                <p class="text-xs text-gray-500">{{ t.online_store_hint }}</p>
+            </div>
+
+            <div class="grid grid-cols-1 gap-4 p-5 md:grid-cols-2">
+                <div>
+                    <label for="ecommerce_enabled" class="mb-1 block text-sm font-medium text-gray-700">{{ t.online_store_enable }}</label>
+                    <select id="ecommerce_enabled" name="ecommerce_enabled"
+                            class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                        <option value="0" {% if profile.ecommerce_enabled != '1' %}selected{% endif %}>{{ t.no }}</option>
+                        <option value="1" {% if profile.ecommerce_enabled == '1' %}selected{% endif %}>{{ t.yes }}</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="ecommerce_outlet_id" class="mb-1 block text-sm font-medium text-gray-700">{{ t.online_store_outlet }}</label>
+                    <select id="ecommerce_outlet_id" name="ecommerce_outlet_id"
+                            class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                        <option value="0" {% if profile.ecommerce_outlet_id == '0' %}selected{% endif %}>{{ t.first_active_outlet }}</option>
+                        {% for outlet in outlets %}
+                            <option value="{{ outlet.id }}" {% if profile.ecommerce_outlet_id == outlet.id %}selected{% endif %}>{{ outlet.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <label for="ecommerce_delivery_fee" class="mb-1 block text-sm font-medium text-gray-700">{{ t.delivery_fee }}</label>
+                    <input id="ecommerce_delivery_fee" name="ecommerce_delivery_fee" type="text" inputmode="decimal"
+                           value="{{ profile.ecommerce_delivery_fee }}"
+                           class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                </div>
+
+                <div>
+                    <label for="ecommerce_free_delivery_threshold" class="mb-1 block text-sm font-medium text-gray-700">{{ t.free_delivery_threshold }}</label>
+                    <input id="ecommerce_free_delivery_threshold" name="ecommerce_free_delivery_threshold" type="text" inputmode="decimal"
+                           value="{{ profile.ecommerce_free_delivery_threshold }}"
+                           class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                </div>
+
+                <div>
+                    <label for="ecommerce_low_stock_threshold" class="mb-1 block text-sm font-medium text-gray-700">{{ t.low_stock_threshold }}</label>
+                    <input id="ecommerce_low_stock_threshold" name="ecommerce_low_stock_threshold" type="number" min="1" step="1"
+                           value="{{ profile.ecommerce_low_stock_threshold }}"
+                           class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                </div>
+
+                <div>
+                    <label for="ecommerce_checkout_stock_policy" class="mb-1 block text-sm font-medium text-gray-700">{{ t.checkout_stock_policy }}</label>
+                    <select id="ecommerce_checkout_stock_policy" name="ecommerce_checkout_stock_policy"
+                            class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                        <option value="block" {% if profile.ecommerce_checkout_stock_policy != 'allow_backorder' %}selected{% endif %}>{{ t.checkout_stock_block }}</option>
+                        <option value="allow_backorder" {% if profile.ecommerce_checkout_stock_policy == 'allow_backorder' %}selected{% endif %}>{{ t.checkout_stock_backorder }}</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="ecommerce_show_images" class="mb-1 block text-sm font-medium text-gray-700">{{ t.online_store_show_images }}</label>
+                    <select id="ecommerce_show_images" name="ecommerce_show_images"
+                            class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                        <option value="0" {% if profile.ecommerce_show_images != '1' %}selected{% endif %}>{{ t.no }}</option>
+                        <option value="1" {% if profile.ecommerce_show_images == '1' %}selected{% endif %}>{{ t.yes }}</option>
+                    </select>
+                    <p class="mt-1 text-xs text-gray-500">{{ t.online_store_show_images_hint }}</p>
+                </div>
+
+                <div>
+                    <label for="ecommerce_landing_page" class="mb-1 block text-sm font-medium text-gray-700">{{ t.landing_page }}</label>
+                    <select id="ecommerce_landing_page" name="ecommerce_landing_page"
+                            class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                        <option value="shop" {% if profile.ecommerce_landing_page == 'shop' %}selected{% endif %}>{{ t.landing_page_shop }}</option>
+                        <option value="customer_login" {% if profile.ecommerce_landing_page == 'customer_login' %}selected{% endif %}>{{ t.landing_page_customer_login }}</option>
+                        <option value="admin_login" {% if profile.ecommerce_landing_page == 'admin_login' %}selected{% endif %}>{{ t.landing_page_admin_login }}</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="ecommerce_price_mode" class="mb-1 block text-sm font-medium text-gray-700">{{ t.online_store_price_mode }}</label>
+                    <select id="ecommerce_price_mode" name="ecommerce_price_mode"
+                            class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                        <option value="retail" {% if profile.ecommerce_price_mode != 'wholesale' %}selected{% endif %}>{{ t.price_mode_retail }}</option>
+                        <option value="wholesale" {% if profile.ecommerce_price_mode == 'wholesale' %}selected{% endif %}>{{ t.price_mode_wholesale }}</option>
+                    </select>
+                    <p class="mt-1 text-xs text-gray-500">{{ t.online_store_price_mode_hint }}</p>
+                </div>
+
+                <div class="md:col-span-2">
+                    <h3 class="text-sm font-semibold text-gray-900">{{ t.payment_guidelines }}</h3>
+                    <p class="text-xs text-gray-500">{{ t.payment_guidelines_hint }}</p>
+                </div>
+
+                <div>
+                    <label for="payment_whatsapp_number" class="mb-1 block text-sm font-medium text-gray-700">{{ t.payment_whatsapp_number }}</label>
+                    <input id="payment_whatsapp_number" name="payment_whatsapp_number" type="text"
+                           value="{{ profile.payment_whatsapp_number }}"
+                           class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                    <p class="mt-1 text-xs text-gray-500">{{ t.payment_whatsapp_hint }}</p>
+                </div>
+
+                <div>
+                    <label for="payment_bank_name" class="mb-1 block text-sm font-medium text-gray-700">{{ t.payment_bank_name }}</label>
+                    <input id="payment_bank_name" name="payment_bank_name" type="text"
+                           value="{{ profile.payment_bank_name }}"
+                           class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                </div>
+
+                <div>
+                    <label for="payment_account_name" class="mb-1 block text-sm font-medium text-gray-700">{{ t.payment_account_name }}</label>
+                    <input id="payment_account_name" name="payment_account_name" type="text"
+                           value="{{ profile.payment_account_name }}"
+                           class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                </div>
+
+                <div>
+                    <label for="payment_account_number" class="mb-1 block text-sm font-medium text-gray-700">{{ t.payment_account_number }}</label>
+                    <input id="payment_account_number" name="payment_account_number" type="text"
+                           value="{{ profile.payment_account_number }}"
+                           class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                </div>
+
+                <div class="md:col-span-2">
+                    <label for="ecommerce_welcome_title" class="mb-1 block text-sm font-medium text-gray-700">{{ t.welcome_title }}</label>
+                    <input id="ecommerce_welcome_title" name="ecommerce_welcome_title" type="text"
+                           value="{{ profile.ecommerce_welcome_title }}"
+                           class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                </div>
+
+                <div class="md:col-span-2">
+                    <label for="ecommerce_welcome_message" class="mb-1 block text-sm font-medium text-gray-700">{{ t.welcome_message }}</label>
+                    <textarea id="ecommerce_welcome_message" name="ecommerce_welcome_message" rows="3"
+                              class="w-full rounded-lg border border-gray-300 px-3 py-2 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">{{ profile.ecommerce_welcome_message }}</textarea>
+                </div>
+            </div>
+        </section>
+
         {# -------------------------------------------------- system settings #}
         <section class="rounded-xl border border-gray-200 bg-white shadow-sm">
             <div class="border-b border-gray-100 px-5 py-4">

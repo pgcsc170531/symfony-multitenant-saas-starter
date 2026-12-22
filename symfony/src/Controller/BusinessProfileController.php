@@ -83,6 +83,19 @@ final class BusinessProfileController extends AbstractController
         'pos_offline_sales', 'pos_offline_sales_hint', 'pos_offline_sales_auto',
         'pos_offline_sales_yes', 'pos_offline_sales_no', 'offline_stale_minutes',
         'offline_stale_minutes_hint',
+        // Online Store (F6.1): the storefront toggle and its payment guidelines.
+        'online_store', 'online_store_hint', 'online_store_enable',
+        'online_store_outlet', 'first_active_outlet', 'delivery_fee',
+        'free_delivery_threshold', 'checkout_stock_policy', 'checkout_stock_block',
+        'checkout_stock_backorder', 'online_store_show_images',
+        'online_store_show_images_hint', 'landing_page', 'landing_page_shop',
+        'landing_page_customer_login', 'landing_page_admin_login',
+        'online_store_price_mode', 'online_store_price_mode_hint',
+        'price_mode_retail', 'price_mode_wholesale', 'payment_guidelines',
+        'payment_guidelines_hint', 'payment_whatsapp_number', 'payment_whatsapp_hint',
+        'payment_bank_name', 'payment_account_name', 'payment_account_number',
+        'welcome_title', 'welcome_message',
+        'bp_delivery_fee_numeric', 'bp_low_stock_whole',
     ];
 
     public function __construct(
@@ -149,6 +162,22 @@ final class BusinessProfileController extends AbstractController
                 'default_customer_id' => (string) ($row['default_customer_id'] ?? '0'),
                 'pos_offline_sales' => (string) ($row['pos_offline_sales'] ?? 'auto'),
                 'offline_stale_minutes' => (string) ($row['offline_stale_minutes'] ?? '15'),
+                // Online Store (F6.1).
+                'ecommerce_enabled' => (string) ($row['ecommerce_enabled'] ?? '0'),
+                'ecommerce_outlet_id' => (string) ($row['ecommerce_outlet_id'] ?? '0'),
+                'ecommerce_delivery_fee' => (string) ($row['ecommerce_delivery_fee'] ?? '0.00'),
+                'ecommerce_free_delivery_threshold' => (string) ($row['ecommerce_free_delivery_threshold'] ?? '0.00'),
+                'ecommerce_low_stock_threshold' => (string) ($row['ecommerce_low_stock_threshold'] ?? '5'),
+                'ecommerce_checkout_stock_policy' => (string) ($row['ecommerce_checkout_stock_policy'] ?? 'block'),
+                'ecommerce_show_images' => (string) ($row['ecommerce_show_images'] ?? '0'),
+                'ecommerce_landing_page' => (string) ($row['ecommerce_landing_page'] ?? 'shop'),
+                'ecommerce_price_mode' => (string) ($row['ecommerce_price_mode'] ?? 'retail'),
+                'payment_whatsapp_number' => (string) ($row['payment_whatsapp_number'] ?? ''),
+                'payment_bank_name' => (string) ($row['payment_bank_name'] ?? ''),
+                'payment_account_name' => (string) ($row['payment_account_name'] ?? ''),
+                'payment_account_number' => (string) ($row['payment_account_number'] ?? ''),
+                'ecommerce_welcome_title' => (string) ($row['ecommerce_welcome_title'] ?? ''),
+                'ecommerce_welcome_message' => (string) ($row['ecommerce_welcome_message'] ?? ''),
                 'timezone' => (string) ($row['timezone'] ?? ''),
                 'pagination' => (string) ($row['pagination'] ?? '10'),
                 'tax' => (string) ($row['tax'] ?? '0'),
@@ -167,6 +196,7 @@ final class BusinessProfileController extends AbstractController
             'timezones' => $this->setting->timezones(),
             'currencies' => $this->setting->currencies(),
             'customers' => $this->setting->customers(),
+            'outlets' => $this->setting->outlets(),
             'pagination_options' => self::PAGINATION,
             'date_formats' => self::DATE_FORMATS,
         ]);
@@ -293,6 +323,16 @@ final class BusinessProfileController extends AbstractController
             $values['site_logo'] = $logoName;
         }
 
+        // Online Store block (F6.1) — written only for the fields this request
+        // actually carried, so a partial save cannot switch the shop off.
+        $ecommerce = $this->ecommerce($input, $locale);
+
+        if ($ecommerce instanceof JsonResponse) {
+            return $ecommerce;
+        }
+
+        $values = array_merge($values, $ecommerce);
+
         try {
             $this->setting->writeProfile($values);
         } catch (\Throwable) {
@@ -399,6 +439,86 @@ final class BusinessProfileController extends AbstractController
     private function threshold(string $value): int
     {
         return ctype_digit($value) ? (int) $value : 5;
+    }
+
+    /**
+     * The Online Store block of the profile (F6.1).
+     *
+     * Each column is written ONLY when the request actually carried it: the
+     * screen posts the whole form, but a partial API call (a test, a script)
+     * must never switch the shop off or blank the bank details by omission.
+     *
+     * @param  array<string,mixed> $input
+     * @return array<string,mixed>|JsonResponse  the columns to write, or the refusal
+     */
+    private function ecommerce(array $input, string $locale): array|JsonResponse
+    {
+        $has = static fn (string $key): bool => \array_key_exists($key, $input);
+        $text = static fn (string $key): string => trim(strip_tags((string) ($input[$key] ?? '')));
+
+        $fee = $text('ecommerce_delivery_fee');
+
+        if ($has('ecommerce_delivery_fee') && $fee !== '' && !is_numeric($fee)) {
+            return Json::fail($this->translator->t('bp_delivery_fee_numeric', $locale), [], Json::BAD_REQUEST);
+        }
+
+        $low = $text('ecommerce_low_stock_threshold');
+
+        if ($has('ecommerce_low_stock_threshold') && $low !== '' && !ctype_digit($low)) {
+            return Json::fail($this->translator->t('bp_low_stock_whole', $locale), [], Json::BAD_REQUEST);
+        }
+
+        $out = [];
+
+        if ($has('ecommerce_enabled')) {
+            $out['ecommerce_enabled'] = $this->flag($input['ecommerce_enabled']);
+        }
+        if ($has('ecommerce_outlet_id')) {
+            $out['ecommerce_outlet_id'] = max(0, (int) $input['ecommerce_outlet_id']);
+        }
+        if ($has('ecommerce_delivery_fee')) {
+            $out['ecommerce_delivery_fee'] = $fee === '' ? '0.00' : $fee;
+        }
+        if ($has('ecommerce_free_delivery_threshold')) {
+            $free = $text('ecommerce_free_delivery_threshold');
+            $out['ecommerce_free_delivery_threshold'] = is_numeric($free) ? $free : '0.00';
+        }
+        if ($has('ecommerce_low_stock_threshold')) {
+            $out['ecommerce_low_stock_threshold'] = $low === '' ? 5 : max(1, (int) $low);
+        }
+        if ($has('ecommerce_checkout_stock_policy')) {
+            $out['ecommerce_checkout_stock_policy'] = $this->whitelist(
+                $text('ecommerce_checkout_stock_policy'),
+                ['block', 'allow_backorder'],
+                'block'
+            );
+        }
+        if ($has('ecommerce_show_images')) {
+            $out['ecommerce_show_images'] = $this->flag($input['ecommerce_show_images']);
+        }
+        if ($has('ecommerce_landing_page')) {
+            $out['ecommerce_landing_page'] = $this->whitelist(
+                $text('ecommerce_landing_page'),
+                ['shop', 'customer_login', 'admin_login'],
+                'shop'
+            );
+        }
+        if ($has('ecommerce_price_mode')) {
+            $out['ecommerce_price_mode'] = $this->whitelist($text('ecommerce_price_mode'), ['retail', 'wholesale'], 'retail');
+        }
+        foreach (['payment_whatsapp_number', 'payment_bank_name', 'payment_account_name', 'payment_account_number'] as $key) {
+            if ($has($key)) {
+                $out[$key] = $text($key);
+            }
+        }
+        if ($has('ecommerce_welcome_title')) {
+            $out['ecommerce_welcome_title'] = mb_substr($text('ecommerce_welcome_title'), 0, 255);
+        }
+        if ($has('ecommerce_welcome_message')) {
+            $out['ecommerce_welcome_message'] = mb_substr($text('ecommerce_welcome_message'), 0, 1000);
+        }
+
+        return $out;
     }
 
     /** Minutes before a till is shown as "not reporting" (1..1440, else 15). */
