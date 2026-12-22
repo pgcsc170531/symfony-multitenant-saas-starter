@@ -282,30 +282,30 @@ ci3:
   shop/request_access: retired
   shop/unavailable: retired
   shop/upload_proof: retired
-  shopadmin/access_requests: platform
-  shopadmin/activate: platform
-  shopadmin/assign_shipper: platform
-  shopadmin/cancel_order: platform
-  shopadmin/confirm_available_only: platform
-  shopadmin/confirm_order: platform
-  shopadmin/confirm_payment: platform
-  shopadmin/customers: platform
-  shopadmin/decline_payment: platform
-  shopadmin/hold_order: platform
-  shopadmin/index: platform
-  shopadmin/mark_delivered: platform
-  shopadmin/mark_picked_up: platform
-  shopadmin/mark_ready_pickup: platform
-  shopadmin/mark_shipped: platform
-  shopadmin/order_detail: platform
-  shopadmin/orders: platform
-  shopadmin/payments: platform
-  shopadmin/reject_request: platform
-  shopadmin/reset_customer_pin: platform
-  shopadmin/search_customers_json: platform
-  shopadmin/shipping: platform
-  shopadmin/toggle_customer_access: platform
-  shopadmin/toggle_customer_price: platform
+  shopadmin/access_requests: retired
+  shopadmin/activate: retired
+  shopadmin/assign_shipper: retired
+  shopadmin/cancel_order: retired
+  shopadmin/confirm_available_only: retired
+  shopadmin/confirm_order: retired
+  shopadmin/confirm_payment: retired
+  shopadmin/customers: retired
+  shopadmin/decline_payment: retired
+  shopadmin/hold_order: retired
+  shopadmin/index: retired
+  shopadmin/mark_delivered: retired
+  shopadmin/mark_picked_up: retired
+  shopadmin/mark_ready_pickup: retired
+  shopadmin/mark_shipped: retired
+  shopadmin/order_detail: retired
+  shopadmin/orders: retired
+  shopadmin/payments: retired
+  shopadmin/reject_request: retired
+  shopadmin/reset_customer_pin: retired
+  shopadmin/search_customers_json: retired
+  shopadmin/shipping: retired
+  shopadmin/toggle_customer_access: retired
+  shopadmin/toggle_customer_price: retired
   signup/index: platform
   signup/received: platform
   signup/status: platform
@@ -465,6 +465,9 @@ symfony:
   - /api/shop/orders/updates
   - '/api/shop/orders/{id}/proof'
   - '/api/shop/orders/{id}/proof_sent'
+  - '/api/shopadmin/access/{id}/activate'
+  - '/api/shopadmin/orders/{id}/status'
+  - '/api/shopadmin/payments/{id}/confirm'
   - /api/stock-take/apply
   - /api/stock-take/count
   - /api/stock-transfers
@@ -648,6 +651,33 @@ symfony:
   - /shop/request_access
   - /shop/unavailable
   - /shop/upload_proof
+  - /shopadmin
+  - /shopadmin/access_requests
+  - /shopadmin/activate
+  - /shopadmin/assign_shipper
+  - /shopadmin/cancel_order
+  - /shopadmin/confirm_available_only
+  - /shopadmin/confirm_order
+  - /shopadmin/confirm_payment
+  - /shopadmin/customers
+  - /shopadmin/decline_payment
+  - /shopadmin/hold_order
+  - /shopadmin/index
+  - /shopadmin/mark_delivered
+  - /shopadmin/mark_picked_up
+  - /shopadmin/mark_ready_pickup
+  - /shopadmin/mark_shipped
+  - /shopadmin/order_detail
+  - '/shopadmin/order_detail/{id}'
+  - /shopadmin/orders
+  - '/shopadmin/orders/{status}'
+  - /shopadmin/payments
+  - /shopadmin/reject_request
+  - /shopadmin/reset_customer_pin
+  - /shopadmin/search_customers_json
+  - /shopadmin/shipping
+  - /shopadmin/toggle_customer_access
+  - /shopadmin/toggle_customer_price
   - /stock_take
   - /stock_take/count_interface
   - /stock_take/start_new
@@ -821,3 +851,27 @@ moved:
   shop/notifications_json: /api/shop/notifications
   shop/mark_notifications_read: /api/shop/notifications/read
   shop/mark_notification_read: '/api/shop/notifications/{id}/read'
+  shopadmin/index: /shopadmin
+  shopadmin/orders: /shopadmin/orders
+  shopadmin/order_detail: '/shopadmin/order_detail/{id}'
+  shopadmin/access_requests: /shopadmin/access_requests
+  shopadmin/search_customers_json: /shopadmin/search_customers_json
+  shopadmin/activate: '/api/shopadmin/access/{id}/activate'
+  shopadmin/reject_request: /shopadmin/reject_request
+  shopadmin/customers: /shopadmin/customers
+  shopadmin/toggle_customer_access: /shopadmin/toggle_customer_access
+  shopadmin/toggle_customer_price: /shopadmin/toggle_customer_price
+  shopadmin/reset_customer_pin: /shopadmin/reset_customer_pin
+  shopadmin/payments: /shopadmin/payments
+  shopadmin/confirm_payment: '/api/shopadmin/payments/{id}/confirm'
+  shopadmin/decline_payment: /shopadmin/decline_payment
+  shopadmin/confirm_order: /shopadmin/confirm_order
+  shopadmin/confirm_available_only: /shopadmin/confirm_available_only
+  shopadmin/hold_order: /shopadmin/hold_order
+  shopadmin/cancel_order: /shopadmin/cancel_order
+  shopadmin/shipping: /shopadmin/shipping
+  shopadmin/assign_shipper: /shopadmin/assign_shipper
+  shopadmin/mark_shipped: /shopadmin/mark_shipped
+  shopadmin/mark_delivered: /shopadmin/mark_delivered
+  shopadmin/mark_ready_pickup: /shopadmin/mark_ready_pickup
+  shopadmin/mark_picked_up: /shopadmin/mark_picked_up

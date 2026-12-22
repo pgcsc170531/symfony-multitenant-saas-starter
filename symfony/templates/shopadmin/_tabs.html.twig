@@ -1,0 +1,18 @@
+{# The Online Store admin's own links (the legacy sidebar under views/shopadmin). #}
+{% set t = strings %}
+{% set tabs = [
+    { key: 'shopadmin', href: '/shopadmin', label: t.online_orders },
+    { key: 'shopadmin_payments', href: '/shopadmin/payments', label: t.online_payments },
+    { key: 'shopadmin_access', href: '/shopadmin/access_requests', label: t.online_access_requests },
+    { key: 'shopadmin_customers', href: '/shopadmin/customers', label: t.shopadmin_store_customers },
+    { key: 'shopadmin_shipping', href: '/shopadmin/shipping', label: t.online_shipping },
+] %}
+<div class="mb-5 flex flex-wrap items-center gap-2">
+    <span class="text-xs font-semibold uppercase tracking-wide text-gray-500">{{ t.online_store }}</span>
+    <nav class="flex flex-wrap gap-1">
+        {% for tab in tabs %}
+        <a href="{{ tab.href }}"
+           class="rounded-lg px-3 py-2 text-sm font-medium transition {{ route == tab.key ? 'bg-gray-900 text-white' : 'text-gray-600 hover:bg-gray-100' }}">{{ tab.label }}</a>
+        {% endfor %}
+    </nav>
+</div>

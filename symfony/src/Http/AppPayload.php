@@ -42,6 +42,8 @@ final class AppPayload
         'business_profile', 'payment_methods', 'roles', 'branches',
         'stock_transfers', 'gift_card', 'add_gift_card',
         'expense_order', 'add_expense_order', 'restaurant', 'running_cost',
+        'online_store', 'online_orders', 'online_access_requests',
+        'online_payments', 'online_shipping',
     ];
 
     /** Permission keys the rail and the top bar ask about. */
@@ -55,7 +57,7 @@ final class AppPayload
         'settings.branches', 'stock.transfer.view', 'stock.transfer.send',
         'stock.transfer.receive', 'gift_card.view', 'gift_card.add',
         'expense_order.view', 'expense_order.add',
-        'restaurant.view', 'restaurant.manage',
+        'restaurant.view', 'restaurant.manage', 'shop_orders',
     ];
 
     public function __construct(
@@ -102,7 +104,7 @@ final class AppPayload
             'css_ver' => $this->version('css/app.css'),
             'js_ver' => $this->version('js/shell.js'),
             'alpine_ver' => $this->version('js/alpine.min.js'),
-            'nav' => $this->nav->build($perms),
+            'nav' => $this->nav->build($perms, $this->shopEnabled()),
             'perms' => $perms,
             'strings' => $this->translator->slice(
                 array_values(array_unique(array_merge(self::CHROME_KEYS, $extraKeys))),
@@ -136,5 +138,19 @@ final class AppPayload
         }
 
         return $row === false ? [] : $row;
+    }
+
+    /**
+     * Is the Online Store switched on? Asked separately from `setting()` so an
+     * install that never ran the ecommerce migration keeps its whole shell
+     * instead of losing it to one missing column.
+     */
+    private function shopEnabled(): bool
+    {
+        try {
+            return (int) $this->tenant->db()->fetchOne('SELECT ecommerce_enabled FROM site_setting LIMIT 1') === 1;
+        } catch (\Throwable) {
+            return false;
+        }
     }
 }

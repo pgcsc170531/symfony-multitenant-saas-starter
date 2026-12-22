@@ -265,6 +265,32 @@ moves:
   'shop/notifications_json': '/api/shop/notifications'
   'shop/mark_notifications_read': '/api/shop/notifications/read'
   'shop/mark_notification_read': '/api/shop/notifications/{id}/read'
+  # F6.2: the Online Store back office. Same legacy URLs, plus the three
+  # /api/shopadmin/* aliases the backlog named.
+  'shopadmin/index': '/shopadmin'
+  'shopadmin/orders': '/shopadmin/orders'
+  'shopadmin/order_detail': '/shopadmin/order_detail/{id}'
+  'shopadmin/access_requests': '/shopadmin/access_requests'
+  'shopadmin/search_customers_json': '/shopadmin/search_customers_json'
+  'shopadmin/activate': '/api/shopadmin/access/{id}/activate'
+  'shopadmin/reject_request': '/shopadmin/reject_request'
+  'shopadmin/customers': '/shopadmin/customers'
+  'shopadmin/toggle_customer_access': '/shopadmin/toggle_customer_access'
+  'shopadmin/toggle_customer_price': '/shopadmin/toggle_customer_price'
+  'shopadmin/reset_customer_pin': '/shopadmin/reset_customer_pin'
+  'shopadmin/payments': '/shopadmin/payments'
+  'shopadmin/confirm_payment': '/api/shopadmin/payments/{id}/confirm'
+  'shopadmin/decline_payment': '/shopadmin/decline_payment'
+  'shopadmin/confirm_order': '/shopadmin/confirm_order'
+  'shopadmin/confirm_available_only': '/shopadmin/confirm_available_only'
+  'shopadmin/hold_order': '/shopadmin/hold_order'
+  'shopadmin/cancel_order': '/shopadmin/cancel_order'
+  'shopadmin/shipping': '/shopadmin/shipping'
+  'shopadmin/assign_shipper': '/shopadmin/assign_shipper'
+  'shopadmin/mark_shipped': '/shopadmin/mark_shipped'
+  'shopadmin/mark_delivered': '/shopadmin/mark_delivered'
+  'shopadmin/mark_ready_pickup': '/shopadmin/mark_ready_pickup'
+  'shopadmin/mark_picked_up': '/shopadmin/mark_picked_up'
 
 # Overlaps kept ON PURPOSE while both apps are live.
 #

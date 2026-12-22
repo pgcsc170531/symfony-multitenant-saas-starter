@@ -1,3 +1,62 @@
 {# F6.2 — Store admin · /shopadmin/access_requests · legacy view: shopadmin/access_requests.php #}
-{# STATUS: scaffold only. Extend layout.html.twig, render the first page in Twig,
-   then wire the Alpine component in assets/js/pages/shopadmin.js. #}
+{% extends 'layout.html.twig' %}
+
+{% block content %}
+{% set t = strings %}
+{% include 'shopadmin/_tabs.html.twig' %}
+
+<h1 class="mb-4 text-xl font-semibold text-gray-900">{{ t.online_access_requests }}</h1>
+
+{% if requests is empty %}
+<p class="rounded-xl border border-gray-200 bg-white p-6 text-sm text-gray-500 shadow-sm">{{ t.shopadmin_no_requests }}</p>
+{% else %}
+<div class="space-y-3">
+    {% for r in requests %}
+    <div x-data="accessRow({{ r.id }})" class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div class="min-w-0">
+                <p class="font-medium text-gray-900">{{ r.fullname }}</p>
+                <p class="text-sm text-gray-500">{{ r.mobile }}</p>
+                <p class="mt-1 text-xs text-gray-400">
+                    {{ t.shopadmin_requested }} {{ r.created_datetime }} ·
+                    <span class="font-medium">{{ r.status }}</span>
+                </p>
+            </div>
+
+            {% if r.status == 'pending' %}
+            <div class="w-full sm:w-96">
+                <div class="relative">
+                    <input type="text" x-model="q" @input.debounce.400ms="search()"
+                           placeholder="{{ t.shopadmin_link_customer }}" aria-label="{{ t.shopadmin_link_customer }}"
+                           class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-sm">
+                    <div x-show="results.length > 0" x-cloak class="absolute z-10 mt-1 w-full rounded-lg border border-gray-200 bg-white shadow-lg">
+                        <template x-for="c in results" :key="c.id">
+                            <button type="button" @click="select(c)" class="block w-full px-3 py-2 text-left text-sm hover:bg-gray-100">
+                                <span x-text="c.fullname + ' — ' + c.mobile"></span>
+                            </button>
+                        </template>
+                    </div>
+                </div>
+                <p class="mt-1 text-xs text-gray-400">
+                    {{ t.shopadmin_selected_customer }}:
+                    <span x-text="selectedName || '{{ t.shopadmin_new_customer_note }}'"></span>
+                </p>
+                <div class="mt-2 flex gap-2">
+                    <button type="button" @click="activate()" :disabled="busy"
+                            class="min-h-[40px] rounded-lg bg-accent px-3 py-2 text-xs font-medium text-white hover:bg-accent-dark disabled:opacity-60">{{ t.shopadmin_activate }}</button>
+                    <button type="button" @click="reject()" :disabled="busy"
+                            class="min-h-[40px] rounded-lg border border-gray-300 px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-100 disabled:opacity-60">{{ t.shopadmin_reject }}</button>
+                </div>
+                <p x-show="pinIssued" x-cloak class="mt-2 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700">
+                    {{ t.shopadmin_pin_issued }}: <span x-text="pin" class="font-mono font-bold"></span>
+                    — {{ t.shopadmin_relay_pin }}
+                </p>
+                <p x-show="error" x-cloak class="mt-2 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700" x-text="error"></p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

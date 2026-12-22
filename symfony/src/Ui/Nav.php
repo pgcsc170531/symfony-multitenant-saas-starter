@@ -14,9 +14,10 @@ final class Nav
 {
     /**
      * @param array<string,bool> $perms flags from Permissions::flags()
+     * @param bool               $shopEnabled the Online Store switch (Business Profile)
      * @return array<int,array<string,mixed>>
      */
-    public function build(array $perms): array
+    public function build(array $perms, bool $shopEnabled = false): array
     {
         $can = static fn (string $key): bool => (bool) ($perms[$key] ?? false);
 
@@ -95,6 +96,18 @@ final class Nav
             $rail[] = $this->group('stock', [
                 $this->link('inventory', '/inventory/view', 'inventory', true),
                 $this->link('search_product', '/inventory/searchInventory', 'search_product', true),
+            ], true);
+        }
+
+        // Online Store admin — only when the shop is switched on in Business
+        // Profile AND the operator carries the « shop_orders » permission (the
+        // same two conditions the legacy `$show_online_store` used).
+        if ($shopEnabled && $can('shop_orders')) {
+            $rail[] = $this->group('online_store', [
+                $this->link('online_orders', '/shopadmin', 'online_orders', true),
+                $this->link('online_access_requests', '/shopadmin/access_requests', 'online_access_requests', true),
+                $this->link('online_payments', '/shopadmin/payments', 'online_payments', true),
+                $this->link('online_shipping', '/shopadmin/shipping', 'online_shipping', true),
             ], true);
         }
 
