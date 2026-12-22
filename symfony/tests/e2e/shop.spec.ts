@@ -313,6 +313,10 @@ test.describe('F6.1 Customer storefront', () => {
             await add.click();
             await add.click();   // 2 × 250
 
+            // The cart is a slide-over drawer: open it from the cart button beside the search.
+            await s.page.locator('a[href="#shop-cart"]').click();
+            await expect(s.page.locator('#shop-cart')).toBeVisible();
+
             await s.page.locator('#shop-payment-mode').selectOption('cod');
             await Promise.all([
                 s.page.waitForURL(/\/shop\/order\/\d+$/, { timeout: 15_000 }),

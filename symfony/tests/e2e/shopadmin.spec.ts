@@ -194,6 +194,10 @@ async function placeOrder(
     await add.click();
     for (let i = 1; i < product.qty; i++) { await add.click(); }
 
+    // The cart is a slide-over drawer: open it from the cart button beside the search.
+    await s.page.locator('a[href="#shop-cart"]').click();
+    await expect(s.page.locator('#shop-cart')).toBeVisible();
+
     if (opts.delivery) {
         await s.page.locator('#shop-fulfillment').selectOption('delivery');
         await s.page.locator('#shop-address').fill('12 Test Street');

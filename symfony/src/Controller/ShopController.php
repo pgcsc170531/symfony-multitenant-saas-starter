@@ -101,6 +101,10 @@ final class ShopController extends AbstractController
         // product page + modernised chrome
         'shop_quantity', 'shop_in_stock', 'shop_view_cart', 'shop_clear_cart', 'shop_more_like_this',
         'shop_featured', 'shop_items', 'shop_account', 'shop_signin_to_order',
+        // category slider + search results
+        'shop_prev', 'shop_next', 'shop_all_categories', 'shop_results_for',
+        // cart drawer
+        'close', 'shop_keep_shopping',
     ];
 
     public function __construct(
@@ -915,6 +919,8 @@ final class ShopController extends AbstractController
             'app_json' => json_encode($app, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
             'shopper' => $shopper,
             'isLoginPage' => $template === 'shop/login.html.twig',
+            // On the home page the cart button sits beside the search field.
+            'isHomePage' => $template === 'shop/home.html.twig',
             'currency' => $this->shop->currency(),
         ]);
 

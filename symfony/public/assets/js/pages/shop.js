@@ -191,6 +191,13 @@
                 newPin: '',
                 newPin2: '',
                 error: '',
+                // Category rail: arrows when it overflows, a toggle to show them all.
+                catsOpen: false,
+                catOverflow: false,
+                catAtStart: true,
+                catAtEnd: false,
+                // The cart is a slide-over drawer.
+                cartOpen: false,
 
                 init() {
                     try {
@@ -199,6 +206,75 @@
                         this.cart = [];
                     }
                     this.loadCatalog();
+                    this.$nextTick(() => this.hookCats());
+
+                    // Another page can deep-link to the cart (/shop#shop-cart).
+                    if (window.location.hash === '#shop-cart') {
+                        this.cartOpen = true;
+                    }
+                },
+
+                /** Watch the chip rail so the arrows appear only when they are needed. */
+                hookCats() {
+                    const rail = this.$refs.catRail;
+
+                    if (!rail) {
+                        return;
+                    }
+
+                    this.measureCats();
+                    rail.addEventListener('scroll', () => this.measureCats(), { passive: true });
+                    window.addEventListener('resize', () => this.measureCats());
+                    window.addEventListener('orientationchange', () => this.measureCats());
+                },
+
+                measureCats() {
+                    const rail = this.$refs.catRail;
+
+                    if (!rail) {
+                        return;
+                    }
+
+                    if (this.catsOpen) {
+                        this.catOverflow = true;
+                        return;
+                    }
+
+                    this.catOverflow = rail.scrollWidth > rail.clientWidth + 4;
+                    this.catAtStart = rail.scrollLeft <= 2;
+                    this.catAtEnd = rail.scrollLeft + rail.clientWidth >= rail.scrollWidth - 2;
+                },
+
+                /** Slide the chip rail one page-ish to the left (-1) or right (1). */
+                scrollCats(dir) {
+                    const rail = this.$refs.catRail;
+
+                    if (!rail) {
+                        return;
+                    }
+
+                    const step = Math.max(140, Math.round(rail.clientWidth * 0.7));
+                    rail.scrollBy({ left: dir * step, behavior: 'smooth' });
+                },
+
+                toggleCats() {
+                    this.catsOpen = !this.catsOpen;
+                    this.$nextTick(() => this.measureCats());
+                },
+
+                /** After a search the grid may be off-screen: bring it into view. */
+                revealGrid() {
+                    const el = document.getElementById('shop-grid');
+
+                    if (!el) {
+                        return;
+                    }
+
+                    const top = el.getBoundingClientRect().top;
+
+                    if (top < 80 || top > window.innerHeight - 120) {
+                        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }
                 },
 
                 price(p) {
@@ -216,8 +292,19 @@
                 },
 
                 scrollToCart() {
-                    const el = document.getElementById('shop-cart');
-                    if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+                    this.openCart();
+                },
+
+                openCart() {
+                    this.cartOpen = true;
+                },
+
+                closeCart() {
+                    this.cartOpen = false;
+
+                    if (window.location.hash === '#shop-cart') {
+                        history.replaceState(null, '', window.location.pathname);
+                    }
                 },
 
                 dismissPin() {
@@ -253,6 +340,12 @@
                             }
                         });
                         this.products = (data && data.items) ? data.items : [];
+
+                        if (this.search !== '') {
+                            // Typing while scrolled down would otherwise filter a grid
+                            // the shopper cannot see.
+                            this.$nextTick(() => this.revealGrid());
+                        }
                     } catch (e) {
                         this.products = [];
                     } finally {

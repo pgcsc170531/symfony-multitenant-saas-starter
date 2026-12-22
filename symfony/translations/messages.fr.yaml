@@ -1517,3 +1517,12 @@ shop_featured: "À la une"
 shop_items: "articles"
 shop_account: "Compte"
 shop_signin_to_order: "Connectez-vous pour commander"
+
+# F6.1 storefront — category slider + search results
+shop_prev: "Catégories précédentes"
+shop_next: "Catégories suivantes"
+shop_all_categories: "Toutes les catégories"
+shop_results_for: "Résultats pour"
+
+# F6.1 storefront — cart drawer + footer
+shop_keep_shopping: "Continuer mes achats"

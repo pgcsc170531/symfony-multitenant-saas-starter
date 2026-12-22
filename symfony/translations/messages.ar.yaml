@@ -1517,3 +1517,12 @@ shop_featured: "مميز"
 shop_items: "عناصر"
 shop_account: "الحساب"
 shop_signin_to_order: "سجّل الدخول للطلب"
+
+# F6.1 storefront — category slider + search results
+shop_prev: "الفئات السابقة"
+shop_next: "الفئات التالية"
+shop_all_categories: "كل الفئات"
+shop_results_for: "نتائج البحث عن"
+
+# F6.1 storefront — cart drawer + footer
+shop_keep_shopping: "متابعة التسوق"

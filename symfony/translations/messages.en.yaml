@@ -1517,3 +1517,12 @@ shop_featured: "Featured"
 shop_items: "items"
 shop_account: "Account"
 shop_signin_to_order: "Sign in to order"
+
+# F6.1 storefront — category slider + search results
+shop_prev: "Previous categories"
+shop_next: "Next categories"
+shop_all_categories: "All categories"
+shop_results_for: "Results for"
+
+# F6.1 storefront — cart drawer + footer
+shop_keep_shopping: "Keep shopping"

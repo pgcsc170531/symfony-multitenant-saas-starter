@@ -74,20 +74,22 @@ stays.
   same category underneath.
 - The **search field** stays at the top of the page while you scroll, so a
   product can be found by name or code from anywhere in the list. The categories
-  sit in the panel above it.
-- The cart shows **one line per item** (name, quantity, line total, remove) and
-  scrolls inside its own card, so a full cart never stretches the page. On a
-  phone a bar at the bottom keeps the item count and total in view and jumps back
-  to the cart. A quantity cannot go above the stock on the shelf, and the
-  availability wording stays quiet — "Only a few left" appears only near the
-  threshold.
+  sit in the panel above it as a slider: swipe them, tap the edge arrow, or use
+  the chevron to open the whole list at once.
+- The **cart** is a slide-over: the cart button beside the search (or the bar at
+  the bottom of a phone) opens it over the page. It shows one line per item
+  (name, quantity, line total, remove), scrolls inside its own panel, and holds
+  the fulfilment, payment and **Place order** controls at the bottom. A quantity
+  cannot go above the stock on the shelf, and the availability wording stays
+  quiet — "Only a few left" appears only near the threshold.
 - **Pickup** needs nothing more; **Delivery** asks for an address and a city.
 - **Pay on pickup/delivery** is the first choice and marks the order *unpaid*;
   **Bank transfer** shows your bank details and marks it *pending
   confirmation*.
 - After **Place order** the customer lands on the order page: the reference, a
   coloured status pill (amber = waiting, emerald = settled, red = cancelled), the
-  track from *Order placed* to *Picked up*, the lines and the totals. For a
+  track from *Order placed* to *Picked up* (a vertical track on a phone so no
+  label is cut off), the lines and the totals. For a
   transfer it also carries the **Send payment proof on WhatsApp** button and an
   upload box (JPG, PNG or WEBP, up to 2 MB). **My Orders** lists every order the
   customer has placed with the same status pill.
