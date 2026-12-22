@@ -26,36 +26,57 @@ Open **Business Profile → Online Store**:
 | **Free delivery above** | A delivery whose goods subtotal reaches this figure has no delivery fee. 0 turns the rule off. |
 | **Low stock threshold** | At or below this quantity a product shows "Only a few left". |
 | **Checkout stock policy** | **Block** refuses an order that asks for more than the stock; **allow** takes the order and marks the line for you to review. |
-| **Show product images** | Off: a cart placeholder is shown instead of photos. |
-| **Landing page** | What the base address of your shop shows: the storefront, the customer login, or your own login. |
+| **Show product images** | Off: a cart placeholder is shown instead of photos. **On by default.** |
+| **Instant customer accounts** | On: a new customer is active the moment they type their name and can order at once. Off: requests wait for you (see below). **On by default.** |
+| **Show prices to visitors** | Off: visitors see the catalogue and prices appear once they sign in. |
+| **Storefront discount (%)** | Taken off every price on the online store and on the order it writes. 0 = none, 90 is the maximum. |
+| **Landing page** | What the base address of your shop shows: the storefront, the
+customer login, or your own login. |
 | **Customer price** | Retail, or wholesale when a product has a wholesale price (a single customer can be set to wholesale in the shop admin). |
 | **Payment guidelines** | The WhatsApp number and bank details shown to a customer paying by transfer. |
 | **Welcome title / message** | The heading and sentence on the customer login page. Default: your business name. |
 
 ## How a customer gets in
 
-There are no open sign-ups. A customer asks for access, you activate the
-request and hand over the PIN:
+**Instant accounts (default).** One screen, two fields:
 
-1. The customer opens `/shop`, presses **Login**, types their phone number and
-   is told the number is not set up yet — then sends the request with their name.
+1. The customer presses **Sign in or create account**, types their phone number
+   and continues.
+2. A **new** number asks for their name only. The account is active at once, a
+   four-digit **PIN is shown once** for their other devices, and they land on
+   the shop already signed in.
+3. A **known** number asks for its PIN.
+
+**Remember me** is ticked by default: the device stays signed in, so a returning
+customer only types the PIN (their phone is already filled in). Changing or
+resetting a PIN quietly signs every remembered device out.
+
+**Manual approval.** Switch *Instant customer accounts* off in Business Profile
+when you want to vet people yourself:
+
+1. The customer sends a request with their name and phone.
 2. You open **Online Store → Access requests**, link the request to an existing
-   customer (or let it create one), and press **Activate**. A four-digit PIN is
-   shown once — pass it to the customer.
-3. The customer signs in with that PIN and is asked to choose their own before
-   continuing.
+   customer (or let it create one), and press **Activate**. The PIN is shown once
+   — pass it to the customer.
+3. The customer signs in with that PIN and is offered a PIN of their own; they
+   can put that off with **Not now** and still order.
 
-Five wrong PINs for the same number in ten minutes block further tries for ten
+Five wrong PINs for the same phone in ten minutes block further tries for ten
 minutes. **Disable** access on a customer to stop them signing in; their history
 stays.
 
 ## Ordering
 
 - The catalogue shows the online outlet's stock. A product with no stock is
-  listed as **Out of Stock** and cannot be added to the cart.
+  listed as **Out of Stock** and cannot be added to the cart. The stock wording
+  stays quiet — "Only a few left" appears only near the threshold.
+- The cart is one line per item: name, quantity, line total, remove. A quantity
+  cannot go above the stock on the shelf. On a phone a bar at the bottom keeps
+  the cart's item count and total in view.
 - **Pickup** needs nothing more; **Delivery** asks for an address and a city.
-- **Bank transfer** shows your bank details and marks the order *pending
-  confirmation*; **Pay on pickup/delivery** marks it *unpaid*.
+- **Pay on pickup/delivery** is the first choice and marks the order *unpaid*;
+  **Bank transfer** shows your bank details and marks it *pending
+  confirmation*.
 - After **Place order** the customer lands on the order page, which tracks the
   order and (for a transfer) carries the **Send payment proof on WhatsApp**
   button and an upload box (JPG, PNG or WEBP, up to 2 MB).

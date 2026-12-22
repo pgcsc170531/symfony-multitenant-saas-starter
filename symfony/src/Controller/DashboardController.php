@@ -41,6 +41,8 @@ final class DashboardController extends AbstractController
         // Short labels for the phone tab strip (the same keys the legacy
         // dashboard uses, so the two can never say different things).
         'pulse_sales', 'pulse_stock_in', 'pulse_cash',
+        // Link to the customer storefront (shown when the shop is on).
+        'shop_online_view',
     ];
 
     public function __construct(
@@ -98,6 +100,10 @@ final class DashboardController extends AbstractController
             'supply_deliveries' => $supplyDeliveries,
             'values_hidden' => $app['valuesHidden'],
             'currency' => $app['currency'],
+            // The online store is switched on AND this operator is allowed to
+            // see online orders (the same two tests the rail's group uses).
+            'show_shop_link' => (string) $this->setting->get('ecommerce_enabled', '0') === '1'
+                && !empty($data['perms']['shop_orders']),
         ]);
 
         return $this->csrf->attach($response, $token);

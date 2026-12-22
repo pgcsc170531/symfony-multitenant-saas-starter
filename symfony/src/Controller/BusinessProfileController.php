@@ -88,7 +88,9 @@ final class BusinessProfileController extends AbstractController
         'online_store_outlet', 'first_active_outlet', 'delivery_fee',
         'free_delivery_threshold', 'checkout_stock_policy', 'checkout_stock_block',
         'checkout_stock_backorder', 'online_store_show_images',
-        'online_store_show_images_hint', 'landing_page', 'landing_page_shop',
+        'online_store_show_images_hint', 'online_store_open_signup', 'online_store_open_signup_hint',
+        'online_store_show_prices', 'online_store_show_prices_hint', 'online_store_discount_percent',
+        'online_store_discount_percent_hint', 'landing_page', 'landing_page_shop',
         'landing_page_customer_login', 'landing_page_admin_login',
         'online_store_price_mode', 'online_store_price_mode_hint',
         'price_mode_retail', 'price_mode_wholesale', 'payment_guidelines',
@@ -169,7 +171,10 @@ final class BusinessProfileController extends AbstractController
                 'ecommerce_free_delivery_threshold' => (string) ($row['ecommerce_free_delivery_threshold'] ?? '0.00'),
                 'ecommerce_low_stock_threshold' => (string) ($row['ecommerce_low_stock_threshold'] ?? '5'),
                 'ecommerce_checkout_stock_policy' => (string) ($row['ecommerce_checkout_stock_policy'] ?? 'block'),
-                'ecommerce_show_images' => (string) ($row['ecommerce_show_images'] ?? '0'),
+                'ecommerce_show_images' => (string) ($row['ecommerce_show_images'] ?? '1'),
+                'ecommerce_open_signup' => (string) ($row['ecommerce_open_signup'] ?? '1'),
+                'ecommerce_show_prices' => (string) ($row['ecommerce_show_prices'] ?? '1'),
+                'ecommerce_discount_percent' => (string) ($row['ecommerce_discount_percent'] ?? '0'),
                 'ecommerce_landing_page' => (string) ($row['ecommerce_landing_page'] ?? 'shop'),
                 'ecommerce_price_mode' => (string) ($row['ecommerce_price_mode'] ?? 'retail'),
                 'payment_whatsapp_number' => (string) ($row['payment_whatsapp_number'] ?? ''),
@@ -495,6 +500,22 @@ final class BusinessProfileController extends AbstractController
         }
         if ($has('ecommerce_show_images')) {
             $out['ecommerce_show_images'] = $this->flag($input['ecommerce_show_images']);
+        }
+        if ($has('ecommerce_open_signup')) {
+            $out['ecommerce_open_signup'] = $this->flag($input['ecommerce_open_signup']);
+        }
+        if ($has('ecommerce_show_prices')) {
+            $out['ecommerce_show_prices'] = $this->flag($input['ecommerce_show_prices']);
+        }
+        if ($has('ecommerce_discount_percent')) {
+            $pct = $text('ecommerce_discount_percent');
+
+            if ($pct !== '' && !is_numeric($pct)) {
+                return $this->errors(['ecommerce_discount_percent' => 'online_store_discount_percent'], $locale);
+            }
+
+            // 90 is the ceiling: a "100% off" storefront is a mistake, not a promo.
+            $out['ecommerce_discount_percent'] = number_format(min(90, max(0, (float) $pct)), 2, '.', '');
         }
         if ($has('ecommerce_landing_page')) {
             $out['ecommerce_landing_page'] = $this->whitelist(

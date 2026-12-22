@@ -137,10 +137,38 @@ final class ShopRepository
             : 'block';
     }
 
-    /** `shop_show_images()` */
+    /**
+     * Product photos. ON by default — a storefront without photos is a list of
+     * text; the owner only stores `0` when they deliberately want text cards.
+     */
     public function showImages(): bool
     {
-        return (int) $this->setting->get('ecommerce_show_images', 0) === 1;
+        return (string) $this->setting->get('ecommerce_show_images', '1') !== '0';
+    }
+
+    /**
+     * Can a brand-new customer create their account from the storefront and
+     * order straight away? ON by default: waiting for the shop to issue a PIN
+     * is the single biggest friction in the checkout. The owner can require
+     * approval (OFF) and the legacy request -> activate flow takes over.
+     */
+    public function openSignup(): bool
+    {
+        return (string) $this->setting->get('ecommerce_open_signup', '1') !== '0';
+    }
+
+    /** Are prices visible to a visitor who is not signed in? */
+    public function showPrices(): bool
+    {
+        return (string) $this->setting->get('ecommerce_show_prices', '1') !== '0';
+    }
+
+    /** Storefront-wide promo percentage (0 = off), clamped to 0..90. */
+    public function discountPercent(): float
+    {
+        $pct = (float) $this->setting->get('ecommerce_discount_percent', 0);
+
+        return max(0.0, min(90.0, $pct));
     }
 
     /** `shop_customer_price_mode()`: a per-customer override, else the site mode. */
@@ -161,16 +189,23 @@ final class ShopRepository
         return (string) $this->setting->get('ecommerce_price_mode', 'retail') === 'wholesale' ? 'wholesale' : 'retail';
     }
 
-    /** `shop_selling_price()`: retail unless wholesale mode has a wholesale price. */
+    /**
+     * `shop_selling_price()`: retail unless wholesale mode has a wholesale
+     * price — then the storefront-wide promo percentage, when the owner set one.
+     */
     public function priceFor(array $product, ?int $customerId = null): float
     {
+        $base = (float) ($product['retail_price'] ?? 0);
+
         if ($this->priceMode($customerId) === 'wholesale'
             && isset($product['wholesale_price'])
             && (float) $product['wholesale_price'] > 0) {
-            return (float) $product['wholesale_price'];
+            $base = (float) $product['wholesale_price'];
         }
 
-        return (float) ($product['retail_price'] ?? 0);
+        $pct = $this->discountPercent();
+
+        return $pct > 0 ? round($base * (1 - $pct / 100), 2) : $base;
     }
 
     /** `shop_currency_symbol()`: the configured symbol (the legacy `currency` column). */
@@ -921,5 +956,56 @@ final class ShopRepository
             'UPDATE customers SET shop_password_hash = ?, shop_password_is_temp = ? WHERE id = ?',
             [ShopAccess::hashPin($pin), '0', $customerId]
         );
+    }
+
+    /**
+     * Instant storefront signup: create the customer account and record an
+     * already-approved access request, so the shop can see who joined and when.
+     * The PIN returned is the one the customer uses on another device.
+     *
+     * @return array{id:int,fullname:string,mobile:string,pin:string}
+     */
+    public function registerCustomer(string $fullname, string $mobile, string $pin): array
+    {
+        $now = date('Y-m-d H:i:s');
+        $name = strip_tags($fullname);
+        $phone = strip_tags($mobile);
+
+        $row = [
+            'fullname' => $name,
+            'email' => '',
+            'mobile' => $phone,
+            'shop_password_hash' => ShopAccess::hashPin($pin),
+            'shop_access_status' => 'active',
+            'shop_password_is_temp' => '1',
+            'created_user_id' => 0,
+            'created_datetime' => $now,
+            'current_balance' => 0,
+        ];
+
+        if ($this->columnExists('customers', 'branch')) {
+            $row['branch'] = 0;
+        }
+
+        $this->db()->insert('customers', $row);
+        $id = (int) $this->db()->lastInsertId();
+
+        if ($this->tableExists('shop_access_requests')) {
+            try {
+                $this->db()->insert('shop_access_requests', [
+                    'fullname' => $name,
+                    'mobile' => $phone,
+                    'mobile_normalized' => ShopAccess::normalizePhone($phone),
+                    'customer_id' => $id,
+                    'status' => 'approved',
+                    'created_datetime' => $now,
+                    'reviewed_datetime' => $now,
+                ]);
+            } catch (\Throwable) {
+                // The account exists either way; the request row is the shop's record.
+            }
+        }
+
+        return ['id' => $id, 'fullname' => $name, 'mobile' => $phone, 'pin' => $pin];
     }
 }

@@ -37,6 +37,26 @@
         return (e && e.message) ? e.message : '';
     }
 
+    /**
+     * "Set your PIN later" — the prompt may never stand between a customer and
+     * an order, so it is asked once per browser session and then stays quiet.
+     * `pinChangeLater(true)` sets the flag, no argument reads it.
+     */
+    function pinChangeLater(set) {
+        const key = 'sp_shop_pin_later';
+
+        try {
+            if (set === true) {
+                sessionStorage.setItem(key, '1');
+                return true;
+            }
+
+            return sessionStorage.getItem(key) === '1';
+        } catch (e) {
+            return false;
+        }
+    }
+
     document.addEventListener('alpine:init', function () {
 
         /* ------------------------------------------------------------- portal */
@@ -48,17 +68,19 @@
                 products: [],
                 loadingCatalog: false,
                 showImages: !!(A.shop && A.shop.showImages),
+                showPrices: !!(A.shop && A.shop.showPrices),
+                discount: Number((A.shop && A.shop.discount) || 0),
                 currency: A.currency || '',
                 tab: 'shop',
                 cart: [],
                 fulfillment: 'pickup',
                 address: '',
                 city: '',
-                paymentMode: 'bank_transfer',
+                paymentMode: 'cod',
                 placing: false,
                 blockedModal: false,
                 blockedItems: [],
-                changePinOpen: !!(A.shop && A.shop.mustChangePin),
+                changePinOpen: !!(A.shop && A.shop.mustChangePin) && pinChangeLater() === false,
                 newPin: '',
                 newPin2: '',
                 error: '',
@@ -70,6 +92,30 @@
                         this.cart = [];
                     }
                     this.loadCatalog();
+                },
+
+                price(p) {
+                    return this.showPrices ? money(p) : text('shop_signin_for_price', 'Sign in to see price');
+                },
+
+                /** The most of this product the shop can actually give (0 = unknown). */
+                stockFor(id) {
+                    const hit = this.products.find(function (p) { return Number(p.id) === Number(id); });
+                    return (hit && hit.stock_qty) ? Number(hit.stock_qty) : 0;
+                },
+
+                cartCount() {
+                    return this.cart.reduce(function (n, i) { return n + Number(i.qty); }, 0);
+                },
+
+                scrollToCart() {
+                    const el = document.getElementById('shop-cart');
+                    if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+                },
+
+                dismissPin() {
+                    pinChangeLater(true);
+                    this.changePinOpen = false;
                 },
 
                 money(v) {
@@ -108,10 +154,20 @@
                 },
 
                 addToCart(id, name, price, code) {
+                    if (!this.showPrices || price === null || price === undefined) {
+                        window.location.href = '/shop/login';
+                        return;
+                    }
+
                     const existing = this.cart.find(function (i) { return Number(i.product_id) === Number(id); });
+                    const max = this.stockFor(id);
 
                     if (existing) {
-                        existing.qty += 1;
+                        if (max > 0 && Number(existing.qty) >= max) {
+                            existing.qty = max;
+                        } else {
+                            existing.qty = Number(existing.qty) + 1;
+                        }
                     } else {
                         this.cart.push({
                             product_id: Number(id),
@@ -120,10 +176,22 @@
                             code: code,
                             qty: 1,
                             blocked: false,
-                            available: null
+                            available: max > 0 ? max : null
                         });
                     }
 
+                    this.persistCart();
+                },
+
+                /** Keep a typed quantity inside what the shelf holds. */
+                qtyChanged(item) {
+                    const max = this.stockFor(item.product_id) || Number(item.available) || 0;
+                    let qty = Math.floor(Number(item.qty) || 1);
+
+                    if (qty < 1) { qty = 1; }
+                    if (max > 0 && qty > max) { qty = max; }
+
+                    item.qty = qty;
                     this.persistCart();
                 },
 
@@ -244,12 +312,13 @@
 
         /* ---------------------------------------------------------- shopLogin */
 
-        Alpine.data('shopLogin', function () {
+        Alpine.data('shopLogin', function (prefill = '') {
             return {
                 step: 'phone',
-                mobile: '',
+                mobile: prefill || '',
                 pin: '',
                 fullname: '',
+                remember: true,
                 loading: false,
                 error: '',
 
@@ -263,10 +332,35 @@
                             headers: csrf(),
                             body: { mobile: this.mobile }
                         });
-                        this.step = (data && data.status === 'pin') ? 'pin' : 'request';
+                        const status = data && data.status;
+
+                        // A brand-new number with instant accounts on: just ask
+                        // for the name — the account is live on submit.
+                        this.step = (status === 'pin' || status === 'new') ? status : 'request';
                     } catch (e) {
                         this.error = errorOf(e);
                     } finally {
+                        this.loading = false;
+                    }
+                },
+
+                async signup() {
+                    this.loading = true;
+                    this.error = '';
+
+                    try {
+                        await window.App.request('/shop/quick_signup', {
+                            method: 'POST',
+                            headers: csrf(),
+                            body: {
+                                fullname: this.fullname,
+                                mobile: this.mobile,
+                                remember: this.remember ? '1' : '0'
+                            }
+                        });
+                        // App.request followed the redirect (signed in, PIN shown).
+                    } catch (e) {
+                        this.error = errorOf(e);
                         this.loading = false;
                     }
                 },
@@ -279,7 +373,11 @@
                         await window.App.request('/shop/attempt_login', {
                             method: 'POST',
                             headers: csrf(),
-                            body: { mobile: this.mobile, pin: this.pin }
+                            body: {
+                                mobile: this.mobile,
+                                pin: this.pin,
+                                remember: this.remember ? '1' : '0'
+                            }
                         });
                         // App.request followed the redirect to /shop already.
                     } catch (e) {

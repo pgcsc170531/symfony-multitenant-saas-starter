@@ -307,6 +307,34 @@
                 </div>
 
                 <div>
+                    <label for="ecommerce_open_signup" class="mb-1 block text-sm font-medium text-gray-700">{{ t.online_store_open_signup }}</label>
+                    <select id="ecommerce_open_signup" name="ecommerce_open_signup"
+                            class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                        <option value="1" {% if profile.ecommerce_open_signup != '0' %}selected{% endif %}>{{ t.yes }}</option>
+                        <option value="0" {% if profile.ecommerce_open_signup == '0' %}selected{% endif %}>{{ t.no }}</option>
+                    </select>
+                    <p class="mt-1 text-xs text-gray-500">{{ t.online_store_open_signup_hint }}</p>
+                </div>
+
+                <div>
+                    <label for="ecommerce_show_prices" class="mb-1 block text-sm font-medium text-gray-700">{{ t.online_store_show_prices }}</label>
+                    <select id="ecommerce_show_prices" name="ecommerce_show_prices"
+                            class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                        <option value="1" {% if profile.ecommerce_show_prices != '0' %}selected{% endif %}>{{ t.yes }}</option>
+                        <option value="0" {% if profile.ecommerce_show_prices == '0' %}selected{% endif %}>{{ t.no }}</option>
+                    </select>
+                    <p class="mt-1 text-xs text-gray-500">{{ t.online_store_show_prices_hint }}</p>
+                </div>
+
+                <div>
+                    <label for="ecommerce_discount_percent" class="mb-1 block text-sm font-medium text-gray-700">{{ t.online_store_discount_percent }}</label>
+                    <input id="ecommerce_discount_percent" name="ecommerce_discount_percent" type="number" min="0" max="90" step="1"
+                           value="{{ profile.ecommerce_discount_percent }}"
+                           class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                    <p class="mt-1 text-xs text-gray-500">{{ t.online_store_discount_percent_hint }}</p>
+                </div>
+
+                <div>
                     <label for="ecommerce_landing_page" class="mb-1 block text-sm font-medium text-gray-700">{{ t.landing_page }}</label>
                     <select id="ecommerce_landing_page" name="ecommerce_landing_page"
                             class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">

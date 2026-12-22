@@ -16,6 +16,7 @@ use App\Ui\Theme;
 use App\Ui\Translator;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -48,7 +49,7 @@ final class ShopController extends AbstractController
     /** Strings these pages (and the Alpine script) print. Anything not here is an i18n bug. */
     private const STRINGS = [
         'login', 'logout', 'notifications', 'mark_all_read', 'please_wait', 'full_name',
-        'amount', 'total', 'subtotal', 'search', 'all', 'back', 'loading', 'yes', 'no',
+        'amount', 'total', 'subtotal', 'qty', 'search', 'all', 'back', 'loading', 'yes', 'no',
         'delivery_fee', 'bank_transfer_details', 'out_of_stock', 'save', 'cancel',
         'shop_benefit_order', 'shop_benefit_stock', 'shop_benefit_nocall',
         'admin', 'powered_by', 'point_of_sales', 'online_store',
@@ -93,6 +94,10 @@ final class ShopController extends AbstractController
         'shop_msg_proof_type', 'shop_msg_proof_size', 'shop_msg_proof_save',
         'shop_msg_not_logged_in', 'shop_msg_invalid_order', 'shop_msg_invalid_notification',
         'shop_msg_ok', 'shop_unavailable_hint',
+        // frictionless signup + storefront pricing
+        'shop_remember_device', 'shop_create_account', 'shop_signup_note', 'shop_new_customer_lead',
+        'shop_joined_title', 'shop_joined_pin', 'shop_promo', 'shop_signin_for_price', 'shop_later',
+        'shop_msg_signup_closed', 'shop_msg_phone_taken', 'shop_msg_account_ready',
     ];
 
     public function __construct(
@@ -107,8 +112,17 @@ final class ShopController extends AbstractController
         #[Autowire('%kernel.project_dir%')] private readonly string $projectDir,
         private readonly string $assetDir,
         #[Autowire('%env(SP_BRAND)%')] private readonly string $brand,
+        #[Autowire('%env(APP_SECRET)%')] private readonly string $appSecret,
     ) {
     }
+
+    /** A session id created by an auto sign-in, so the response can carry the cookie. */
+    private ?string $freshShopSession = null;
+
+    private const REMEMBER_COOKIE = 'sp_shop_remember';
+    private const PHONE_COOKIE = 'sp_shop_phone';
+    private const REMEMBER_DAYS = 30;
+    private const PHONE_DAYS = 180;
 
     /* -------------------------------------------------------------------- screens */
 
@@ -137,7 +151,13 @@ final class ShopController extends AbstractController
         }
 
         if ($this->shopper($request) !== null) {
-            return $this->redirect('/shop');
+            $response = $this->redirect('/shop');
+
+            if ($this->freshShopSession !== null) {
+                $response->headers->setCookie($this->sessions->cookie($this->freshShopSession, $request));
+            }
+
+            return $response;
         }
 
         $welcome = $this->shop->welcome();
@@ -145,6 +165,8 @@ final class ShopController extends AbstractController
         return $this->page($request, 'shop/login.html.twig', [
             'welcome_title' => $welcome['title'],
             'welcome_message' => $welcome['message'],
+            'prefillPhone' => (string) $request->cookies->get(self::PHONE_COOKIE, ''),
+            'openSignup' => $this->shop->openSignup(),
         ], 'shop_login');
     }
 
@@ -208,9 +230,76 @@ final class ShopController extends AbstractController
             && (string) ($customer['shop_access_status'] ?? '') === 'active'
             && !empty($customer['shop_password_hash'])) {
             $status = 'pin';
+        } elseif ($customer === null && $this->shop->openSignup()) {
+            // Nothing to wait for: the customer creates the account on the spot.
+            $status = 'new';
         }
 
-        return Json::ok(['status' => $status], $this->translator->t('shop_msg_ok', $locale));
+        return Json::ok(
+            ['status' => $status, 'open_signup' => $this->shop->openSignup()],
+            $this->translator->t('shop_msg_ok', $locale)
+        );
+    }
+
+    /**
+     * Frictionless first order: a new customer types their phone and name, the
+     * account is created ACTIVE on the spot with a 4-digit PIN (shown once, for
+     * signing in on another device), and they land back on the shop signed in.
+     */
+    #[Route('/shop/quick_signup', name: 'shop_quick_signup', methods: ['POST'])]
+    public function quickSignup(Request $request): JsonResponse
+    {
+        $locale = $this->session->locale($request);
+        $this->csrf->assert($request);
+
+        if (!$this->shop->enabled()) {
+            return Json::fail($this->translator->t('shop_msg_store_unavailable', $locale));
+        }
+
+        if (!$this->shop->openSignup()) {
+            return Json::fail($this->translator->t('shop_msg_signup_closed', $locale));
+        }
+
+        $fullname = trim(strip_tags((string) $this->input($request, 'fullname')));
+        $mobile = trim(strip_tags((string) $this->input($request, 'mobile')));
+
+        if ($fullname === '') {
+            return Json::fail($this->translator->t('shop_msg_name_required', $locale));
+        }
+
+        if ($mobile === '') {
+            return Json::fail($this->translator->t('shop_msg_phone_required', $locale));
+        }
+
+        $normalized = ShopAccess::normalizePhone($mobile);
+
+        if ($normalized === '') {
+            return Json::fail($this->translator->t('shop_msg_phone_invalid', $locale));
+        }
+
+        if ($this->shop->customerByMobile($mobile) !== null) {
+            return Json::fail($this->translator->t('shop_msg_phone_taken', $locale));
+        }
+
+        $pin = (string) random_int(1000, 9999);
+        $customer = $this->shop->registerCustomer($fullname, $mobile, $pin);
+
+        $sessionId = $this->sessions->setShopCustomer($request, [
+            'id' => $customer['id'],
+            'fullname' => $customer['fullname'],
+            'mobile' => $customer['mobile'],
+        ]);
+
+        $response = Json::ok(
+            ['pin' => $customer['pin'], 'customer_id' => $customer['id']],
+            $this->translator->t('shop_msg_account_ready', $locale),
+            [],
+            '/shop?joined=1&pin=' . rawurlencode((string) $customer['pin'])
+        );
+        $response->headers->setCookie($this->sessions->cookie($sessionId, $request));
+        $this->attachRemember($response, $request, $customer, true);
+
+        return $response;
     }
 
     #[Route('/shop/attempt_login', name: 'shop_attempt_login', methods: ['POST'])]
@@ -290,6 +379,16 @@ final class ShopController extends AbstractController
             '/shop'
         );
         $response->headers->setCookie($this->sessions->cookie($sessionId, $request));
+        $this->attachRemember(
+            $response,
+            $request,
+            [
+                'id' => (int) $customer['id'],
+                'fullname' => (string) $customer['fullname'],
+                'mobile' => (string) ($customer['mobile'] ?? ''),
+            ],
+            (string) $this->input($request, 'remember', '1') !== '0'
+        );
 
         return $response;
     }
@@ -367,7 +466,12 @@ final class ShopController extends AbstractController
     {
         $this->sessions->clearShopCustomer($request);
 
-        return $this->redirect('/shop');
+        $response = $this->redirect('/shop');
+
+        // Forget the device, keep the phone hint so signing back in is one field.
+        $response->headers->clearCookie(self::REMEMBER_COOKIE, '/');
+
+        return $response;
     }
 
     /* ------------------------------------------------------------------ storefront */
@@ -397,7 +501,10 @@ final class ShopController extends AbstractController
         $rows = $this->shop->catalog($search, $category, $limit, $offset, $customerId);
         $total = $this->shop->catalogCount($search, $category);
 
-        $items = array_map(fn (array $row): array => $this->catalogItem($row, $locale), $rows);
+        $items = array_map(
+            fn (array $row): array => $this->catalogItem($row, $locale, $this->shop->showPrices() || $customerId !== null),
+            $rows
+        );
 
         return Json::ok(['items' => $items, 'total' => $total], $this->translator->t('shop_msg_ok', $locale));
     }
@@ -710,23 +817,19 @@ final class ShopController extends AbstractController
         }
         unset($row);
 
-        $orders = $shopper !== null ? $this->shop->customerOrders($customerId, 20) : [];
-
-        foreach ($orders as &$order) {
-            $order['status_label'] = $this->statusLabel($order);
-            $order['fulfillment_label'] = $this->keyLabel('shop_ful_', (string) $order['fulfillment']);
-            $order['mode_label'] = $this->keyLabel('shop_mode_', (string) $order['payment_mode']);
-        }
-        unset($order);
-
         return $this->page($request, 'shop/home.html.twig', [
             'categories' => $this->shop->categories(),
             'bestSellers' => $best,
-            'orders' => $orders,
             'outstanding' => $shopper !== null ? $this->shop->outstanding((int) $shopper['id']) : 0.0,
             'recent' => $shopper !== null ? $this->shop->recentPurchases((int) $shopper['id'], 5) : [],
             'currency' => $currency,
             'showImages' => $this->shop->showImages(),
+            // A visitor is only shown prices when the owner left them on.
+            'priceVisible' => $this->shop->showPrices() || $shopper !== null,
+            'discount' => $this->shop->discountPercent(),
+            // One-time notice after an instant signup: the PIN for other devices.
+            'joined' => (string) $request->query->get('joined', '') === '1',
+            'joinedPin' => preg_replace('/\D+/', '', (string) $request->query->get('pin', '')),
             'uploadUrl' => '/assets/upload/products/',
             'bank' => $this->shop->bank(),
             'hasBank' => $this->shop->hasBank(),
@@ -759,6 +862,11 @@ final class ShopController extends AbstractController
                 'customerMobile' => $shopper !== null ? (string) ($shopper['mobile'] ?? '') : '',
                 'mustChangePin' => $shopper !== null && (string) ($shopper['shop_password_is_temp'] ?? '0') === '1',
                 'showImages' => $this->shop->showImages(),
+                'openSignup' => $this->shop->openSignup(),
+                // A visitor only sees prices when the owner allows it; a
+                // signed-in customer always sees the price of what they order.
+                'showPrices' => $this->shop->showPrices() || $shopper !== null,
+                'discount' => $this->shop->discountPercent(),
             ],
         ];
 
@@ -781,17 +889,47 @@ final class ShopController extends AbstractController
             'currency' => $this->shop->currency(),
         ]);
 
+        // An automatic sign-in (remembered device) created a new session row:
+        // the browser needs the cookie for it.
+        if ($this->freshShopSession !== null) {
+            $response->headers->setCookie($this->sessions->cookie($this->freshShopSession, $request));
+        }
+
         return $this->csrf->attach($response, $token);
     }
 
-    /** The signed-in shopper, or null (a dangling id is cleared from the session). */
+    /**
+     * The signed-in shopper, or null.
+     *
+     * A device that ticked “Remember me” is signed back in from its cookie —
+     * verified against the customer's CURRENT PIN hash, so changing or resetting
+     * the PIN quietly signs every remembered device out.
+     */
     private function shopper(Request $request): ?array
     {
         $data = $this->session->data($request);
         $id = (int) ($data['shop_customer_id'] ?? 0);
 
         if ($id <= 0) {
-            return null;
+            $id = $this->rememberedCustomerId($request);
+
+            if ($id <= 0) {
+                return null;
+            }
+
+            $customer = $this->shop->customer($id);
+
+            if ($customer === null) {
+                return null;
+            }
+
+            $this->freshShopSession = $this->sessions->setShopCustomer($request, [
+                'id' => (int) $customer['id'],
+                'fullname' => (string) $customer['fullname'],
+                'mobile' => (string) ($customer['mobile'] ?? ''),
+            ]);
+
+            return $customer;
         }
 
         $customer = $this->shop->customer($id);
@@ -803,6 +941,90 @@ final class ShopController extends AbstractController
         }
 
         return $customer;
+    }
+
+    /* ------------------------------------------------------- remember this device */
+
+    /**
+     * Set the remembered-device cookie (and the phone hint) after a sign-in.
+     *
+     * @param array{id:int,fullname:string,mobile:string} $customer
+     */
+    private function attachRemember(JsonResponse $response, Request $request, array $customer, bool $remember): void
+    {
+        $phone = (string) ($customer['mobile'] ?? '');
+        $phoneCookie = Cookie::create(
+            self::PHONE_COOKIE,
+            $phone,
+            time() + (self::PHONE_DAYS * 86400),
+            '/',
+            null,
+            $request->isSecure(),
+            true,
+            false,
+            Cookie::SAMESITE_LAX
+        );
+        $response->headers->setCookie($phoneCookie);
+
+        if (!$remember) {
+            return;
+        }
+
+        $expires = time() + (self::REMEMBER_DAYS * 86400);
+        $value = $customer['id'] . '.' . $expires . '.' . $this->rememberSignature((int) $customer['id'], $expires);
+
+        $response->headers->setCookie(Cookie::create(
+            self::REMEMBER_COOKIE,
+            $value,
+            $expires,
+            '/',
+            null,
+            $request->isSecure(),
+            true,
+            false,
+            Cookie::SAMESITE_LAX
+        ));
+    }
+
+    /** The customer id a valid remembered-device cookie names, or 0. */
+    private function rememberedCustomerId(Request $request): int
+    {
+        $raw = (string) $request->cookies->get(self::REMEMBER_COOKIE, '');
+        $parts = explode('.', $raw);
+
+        if (\count($parts) !== 3) {
+            return 0;
+        }
+
+        [$id, $expires, $signature] = $parts;
+        $customerId = (int) $id;
+        $until = (int) $expires;
+
+        if ($customerId <= 0 || $until < time()) {
+            return 0;
+        }
+
+        if (!hash_equals($this->rememberSignature($customerId, $until), $signature)) {
+            return 0;
+        }
+
+        $customer = $this->shop->customer($customerId);
+
+        if ($customer === null || (string) ($customer['shop_access_status'] ?? '') !== 'active') {
+            return 0;
+        }
+
+        // The PIN hash is part of the signature: a changed or reset PIN makes
+        // every remembered device stale in one stroke.
+        return $customerId;
+    }
+
+    private function rememberSignature(int $customerId, int $expires): string
+    {
+        $customer = $this->shop->customer($customerId);
+        $hash = (string) ($customer['shop_password_hash'] ?? '');
+
+        return hash_hmac('sha256', $customerId . '.' . $expires . '.' . $hash, $this->appSecret);
     }
 
     /**
@@ -838,7 +1060,7 @@ final class ShopController extends AbstractController
      * @param  array<string,mixed> $row
      * @return array<string,mixed>
      */
-    private function catalogItem(array $row, string $locale): array
+    private function catalogItem(array $row, string $locale, bool $showPrice = true): array
     {
         return [
             'id' => (int) $row['id'],
@@ -847,7 +1069,8 @@ final class ShopController extends AbstractController
             'thumbnail' => (string) ($row['thumbnail'] ?? ''),
             'category' => $row['category'] !== null ? (int) $row['category'] : 0,
             'category_name' => (string) ($row['category_name'] ?? ''),
-            'selling_price' => (float) $row['selling_price'],
+            'selling_price' => $showPrice ? (float) $row['selling_price'] : null,
+            'price_hidden' => !$showPrice,
             'stock_qty' => (float) $row['stock_qty'],
             'availability' => (string) $row['availability'],
             'availability_label' => $this->translator->t($this->availabilityKey((string) $row['availability']), $locale),

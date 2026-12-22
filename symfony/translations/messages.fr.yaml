@@ -1263,7 +1263,7 @@ sale_edit_audit_hint: "Chaque modification de vente est enregistrée ici avec la
 # F6.1 — customer storefront (shop_*)
 shop_welcome: "Bienvenue"
 shop_guest_lead: "Parcourez nos produits et commandez en ligne."
-shop_login_request: "Connexion / Demander l'accès"
+shop_login_request: "Se connecter ou créer un compte"
 shop_outstanding: "Solde dû"
 shop_my_orders: "Mes commandes"
 shop_popular: "Populaires"
@@ -1484,3 +1484,25 @@ shopadmin_msg_ready_pickup: "Marquée prête pour retrait."
 shopadmin_msg_picked_up: "Marquée comme retirée."
 shopadmin_msg_schema_missing: "Mise à niveau de la base manquante : les tables de la boutique en ligne ne sont pas installées sur ce site."
 shopadmin_msg_price_column_missing: "La colonne shop_price_mode est absente. Veuillez exécuter db_upgrade_018_shop_customer_price.sql."
+
+# F6.1 friction batch — inscription immédiate, appareil mémorisé, prix de la vitrine
+shop_remember_device: "Rester connecté sur cet appareil"
+shop_create_account: "Créer le compte et commander"
+shop_signup_note: "Juste votre nom — le compte est prêt immédiatement et vous pouvez commander."
+shop_new_customer_lead: "Nouveau ici ? Une seule étape."
+shop_joined_title: "Compte prêt"
+shop_joined_pin: "Votre code PIN est %pin% — il ne sert que pour vous connecter sur un autre appareil."
+shop_promo: "-%p% sur tout"
+shop_signin_for_price: "Connectez-vous pour voir le prix"
+shop_later: "Plus tard"
+shop_msg_signup_closed: "La boutique valide les nouveaux comptes manuellement. Demandez l'accès ci-dessous."
+shop_msg_phone_taken: "Ce numéro a déjà un compte. Appuyez sur Continuer et saisissez votre code PIN."
+shop_msg_account_ready: "Bienvenue ! Votre compte est prêt."
+online_store_open_signup: 'Comptes clients immédiats'
+online_store_open_signup_hint: "Oui : un nouveau client est actif dès qu'il saisit son nom et peut commander aussitôt. Non : les demandes attendent votre validation et la remise d'un code PIN."
+online_store_show_prices: 'Afficher les prix aux visiteurs'
+online_store_show_prices_hint: "Non : les visiteurs voient le catalogue, les prix apparaissent après connexion."
+online_store_discount_percent: 'Remise de la vitrine (%)'
+online_store_discount_percent_hint: 'Déduite de chaque prix de la boutique en ligne. 0 = aucune, 90 est le maximum.'
+
+shop_online_view: "Voir la boutique en ligne"

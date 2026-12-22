@@ -1263,7 +1263,7 @@ sale_edit_audit_hint: "Every time a sale is edited, the change is recorded here 
 # F6.1 — customer storefront (shop_*)
 shop_welcome: "Welcome"
 shop_guest_lead: "Browse our products and order online."
-shop_login_request: "Login / Request access"
+shop_login_request: "Sign in or create account"
 shop_outstanding: "Outstanding balance"
 shop_my_orders: "My Orders"
 shop_popular: "Popular"
@@ -1484,3 +1484,25 @@ shopadmin_msg_ready_pickup: "Marked as ready for pickup."
 shopadmin_msg_picked_up: "Marked as picked up."
 shopadmin_msg_schema_missing: "Database upgrade missing: the online store tables are not installed on this shop."
 shopadmin_msg_price_column_missing: "The shop_price_mode column is missing. Please run db_upgrade_018_shop_customer_price.sql."
+
+# F6.1 friction batch — instant signup, remembered device, storefront pricing
+shop_remember_device: "Keep me signed in on this device"
+shop_create_account: "Create account & order"
+shop_signup_note: "Just your name — the account is ready straight away and you can order."
+shop_new_customer_lead: "New here? It takes one step."
+shop_joined_title: "Account ready"
+shop_joined_pin: "Your PIN is %pin% — you only need it to sign in on another device."
+shop_promo: "%p% off everything"
+shop_signin_for_price: "Sign in to see price"
+shop_later: "Not now"
+shop_msg_signup_closed: "The shop reviews new accounts by hand. Ask for access below."
+shop_msg_phone_taken: "That number already has an account. Press Continue and enter your PIN."
+shop_msg_account_ready: "Welcome! Your account is ready."
+online_store_open_signup: 'Instant customer accounts'
+online_store_open_signup_hint: 'Yes: a new customer is active the moment they enter their name and can order at once. No: requests wait for you to approve them and hand over a PIN.'
+online_store_show_prices: 'Show prices to visitors'
+online_store_show_prices_hint: 'No: visitors see the catalogue, and prices appear after they sign in.'
+online_store_discount_percent: 'Storefront discount (%)'
+online_store_discount_percent_hint: 'Taken off every price on the online store. 0 = none, 90 is the maximum.'
+
+shop_online_view: "View online shop"

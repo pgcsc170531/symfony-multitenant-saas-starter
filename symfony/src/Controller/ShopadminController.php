@@ -39,6 +39,7 @@ final class ShopadminController extends AbstractController
     private const STRINGS = [
         'online_store', 'online_orders', 'online_access_requests', 'online_payments',
         'online_shipping', 'shopadmin_title', 'shopadmin_back_to_pos',
+        'shop_online_view',
         'shopadmin_store_customers', 'shopadmin_incoming_orders', 'shopadmin_order',
         'shopadmin_customer', 'shopadmin_items', 'shopadmin_placed', 'shopadmin_view',
         'shopadmin_no_orders', 'shopadmin_status_filter', 'shopadmin_confirm',

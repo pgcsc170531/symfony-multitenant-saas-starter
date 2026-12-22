@@ -3,7 +3,26 @@
 
 {% block content %}
 {% set t = strings %}
-<main class="mx-auto w-full max-w-6xl flex-1 px-4 py-6" x-data="portal()" x-init="init()">
+<main class="mx-auto w-full max-w-6xl flex-1 px-4 py-6 pb-28 lg:pb-6" x-data="portal()" x-init="init()">
+
+    {# One-time notice after an instant signup: the PIN for other devices #}
+    {% if joined and shopper %}
+    <div x-data="{ open: true }" x-show="open" class="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4 sm:flex sm:items-start sm:justify-between sm:gap-4">
+        <div class="min-w-0">
+            <p class="text-sm font-semibold text-emerald-900">{{ t.shop_joined_title }}</p>
+            <p class="mt-1 text-sm text-emerald-800">
+                {% if joinedPin is not empty %}{{ t.shop_joined_pin|replace({'%pin%': joinedPin}) }}{% endif %}
+            </p>
+        </div>
+        <button type="button" @click="open = false" class="mt-2 shrink-0 rounded-lg border border-emerald-300 px-3 py-1.5 text-xs font-medium text-emerald-800 hover:bg-emerald-100 sm:mt-0">{{ t.cancel }}</button>
+    </div>
+    {% endif %}
+
+    {% if discount > 0 %}
+    <div class="mb-5 rounded-xl bg-gray-900 px-4 py-2.5 text-center text-sm font-medium text-white">
+        {{ t.shop_promo|replace({'%p%': discount|number_format(0)}) }}
+    </div>
+    {% endif %}
 
     {# Profile / guest bar #}
     <div class="mb-6 flex flex-col gap-4 rounded-xl border border-gray-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
@@ -12,11 +31,12 @@
             <p class="truncate text-lg font-semibold text-gray-900">{{ shopper.fullname }}</p>
             <p class="text-sm text-gray-500">{{ shopper.mobile }}</p>
         </div>
-        <div class="flex items-center gap-4">
+        <div class="flex flex-wrap items-center gap-3">
             <div class="rounded-lg bg-gray-100 px-4 py-2 text-center">
                 <p class="text-xs text-gray-500">{{ t.shop_outstanding }}</p>
                 <p class="text-lg font-semibold text-gray-900">{{ currency }}{{ outstanding|number_format(2) }}</p>
             </div>
+            <a href="/shop/my_orders" class="rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-700 transition hover:bg-gray-100">{{ t.shop_my_orders }}</a>
             <a href="/shop/logout" class="rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-600 transition hover:bg-gray-100">{{ t.logout }}</a>
         </div>
         {% else %}
@@ -24,19 +44,11 @@
             <p class="text-lg font-semibold text-gray-900">{{ t.shop_welcome }}</p>
             <p class="text-sm text-gray-500">{{ t.shop_guest_lead }}</p>
         </div>
-        <a href="/shop/login" class="rounded-lg bg-gray-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-gray-700">{{ t.shop_login_request }}</a>
+        <a href="/shop/login" class="rounded-lg bg-gray-900 px-4 py-2 text-center text-sm font-medium text-white transition hover:bg-gray-700">{{ t.shop_login_request }}</a>
         {% endif %}
     </div>
 
-    {# Tabs #}
-    <div class="mb-6 flex gap-2">
-        <button type="button" @click="tab = 'shop'" class="rounded-lg px-4 py-2 text-sm font-medium transition"
-                :class="tab === 'shop' ? 'bg-gray-900 text-white' : 'border border-gray-300 bg-white text-gray-700 hover:bg-gray-50'">{{ t.online_store }}</button>
-        <button type="button" @click="tab = 'orders'" class="rounded-lg px-4 py-2 text-sm font-medium transition"
-                :class="tab === 'orders' ? 'bg-gray-900 text-white' : 'border border-gray-300 bg-white text-gray-700 hover:bg-gray-50'">{{ t.shop_my_orders }}</button>
-    </div>
-
-    <div x-show="tab === 'shop'">
+    <div>
         <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
             {# Catalog #}
             <div class="min-w-0 lg:col-span-2">
@@ -46,11 +58,15 @@
                     <div class="flex gap-3 overflow-x-auto pb-2">
                         {% for b in bestSellers %}
                         <button type="button"
-                                @click="addToCart({{ b.id }}, '{{ b.name|e('js') }}', {{ b.selling_price }}, '{{ b.code|e('js') }}')"
+                                @click="addToCart({{ b.id }}, '{{ b.name|e('js') }}', {{ priceVisible ? b.selling_price : 'null' }}, '{{ b.code|e('js') }}')"
                                 class="min-w-[160px] rounded-xl border border-gray-200 bg-white p-3 text-left shadow-sm transition hover:border-gray-300">
                             <p class="truncate text-sm font-medium text-gray-900">{{ b.name }}</p>
-                            <p class="mt-1 text-sm font-semibold text-gray-900">{{ currency }}{{ b.selling_price|number_format(2) }}</p>
-                            <p class="mt-1 text-xs text-gray-500">{{ b.availability_label }}</p>
+                            <p class="mt-1 text-sm font-semibold text-gray-900">
+                                {% if priceVisible %}{{ currency }}{{ b.selling_price|number_format(2) }}{% else %}{{ t.shop_signin_for_price }}{% endif %}
+                            </p>
+                            {% if b.availability != 'available' %}
+                            <p class="mt-1 text-xs {{ b.availability == 'out_of_stock' ? 'text-red-600' : 'text-gray-500' }}">{{ b.availability_label }}</p>
+                            {% endif %}
                         </button>
                         {% endfor %}
                     </div>
@@ -87,8 +103,9 @@
                                 </template>
                             </div>
                             <p class="truncate text-sm font-medium text-gray-900" x-text="p.name"></p>
-                            <p class="mt-1 text-sm font-semibold text-gray-900" x-text="money(p.selling_price)"></p>
-                            <p class="mt-1 text-xs" :class="p.availability === 'out_of_stock' ? 'text-red-600' : 'text-gray-500'" x-text="p.availability_label"></p>
+                            <p class="mt-1 text-sm font-semibold text-gray-900" x-text="price(p.selling_price)"></p>
+                            <p class="mt-1 text-xs" x-show="p.availability !== 'available'"
+                               :class="p.availability === 'out_of_stock' ? 'text-red-600' : 'text-gray-500'" x-text="p.availability_label"></p>
                             <button type="button" @click="addToCart(p.id, p.name, p.selling_price, p.code)"
                                     :disabled="p.availability === 'out_of_stock'"
                                     class="mt-3 min-h-[40px] rounded-lg bg-gray-900 px-3 py-2 text-xs font-medium text-white transition hover:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-40">{{ t.shop_add_to_cart }}</button>
@@ -100,7 +117,7 @@
             </div>
 
             {# Cart #}
-            <div class="min-w-0 lg:col-span-1">
+            <div class="min-w-0 lg:col-span-1" id="shop-cart">
                 <div class="sticky top-4 rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
                     <h2 class="mb-4 text-base font-semibold text-gray-900">{{ t.shop_your_cart }}</h2>
 
@@ -110,17 +127,19 @@
 
                     <div class="space-y-3">
                         <template x-for="(item, idx) in cart" :key="idx">
-                            <div class="rounded-lg border border-gray-100 p-3" :class="item.blocked ? 'border-red-200 bg-red-50' : ''">
-                                <div class="flex items-start justify-between gap-2">
-                                    <p class="text-sm font-medium text-gray-900" x-text="item.name"></p>
+                            {# One line per line item: name · qty · total · remove. #}
+                            <div class="rounded-lg border border-gray-100 p-2" :class="item.blocked ? 'border-red-200 bg-red-50' : ''">
+                                <div class="flex items-center gap-2">
+                                    <div class="min-w-0 flex-1">
+                                        <p class="truncate text-sm font-medium text-gray-900" :title="item.name" x-text="item.name"></p>
+                                        <p x-show="item.blocked" class="truncate text-xs text-red-600" x-text="onlyX(item.available)"></p>
+                                    </div>
+                                    <input type="number" min="1" x-model.number="item.qty" @change="qtyChanged(item)"
+                                           aria-label="{{ t.qty }}"
+                                           class="h-10 w-14 shrink-0 rounded-lg border border-gray-300 px-1 text-center text-sm">
+                                    <p class="w-20 shrink-0 text-end text-sm font-semibold text-gray-900" x-text="money(item.price * item.qty)"></p>
                                     <button type="button" @click="removeFromCart(idx)" aria-label="{{ t.cancel }}"
-                                            class="px-2 text-gray-400 hover:text-red-500">&times;</button>
-                                </div>
-                                <p x-show="item.blocked" class="mt-1 text-xs text-red-600" x-text="onlyX(item.available)"></p>
-                                <div class="mt-2 flex items-center justify-between gap-2">
-                                    <input type="number" min="1" x-model.number="item.qty" @change="persistCart()"
-                                           class="min-h-[40px] w-16 rounded-lg border border-gray-300 px-2 text-sm">
-                                    <p class="text-sm font-semibold text-gray-900" x-text="money(item.price * item.qty)"></p>
+                                            class="shrink-0 px-1 text-lg leading-none text-gray-400 hover:text-red-500">&times;</button>
                                 </div>
                             </div>
                         </template>
@@ -154,8 +173,8 @@
                                 <label class="mb-1 block text-sm font-medium text-gray-700" for="shop-payment-mode">{{ t.shop_payment }}</label>
                                 <select id="shop-payment-mode" x-model="paymentMode"
                                         class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-sm">
-                                    <option value="bank_transfer">{{ t.shop_bank_transfer }}</option>
                                     <option value="cod">{{ t.shop_cod }}</option>
+                                    <option value="bank_transfer">{{ t.shop_bank_transfer }}</option>
                                 </select>
                             </div>
 
@@ -194,31 +213,6 @@
         </div>
     </div>
 
-    {# My Orders tab #}
-    <div x-show="tab === 'orders'" x-cloak>
-        <h2 class="mb-4 text-lg font-semibold text-gray-900">{{ t.shop_my_orders }}</h2>
-        {% if not shopper %}
-        <p class="text-sm text-gray-500">{{ t.shop_login_to_see_orders }} <a href="/shop/login" class="font-medium text-gray-900 underline">{{ t.login }}</a></p>
-        {% elseif orders is empty %}
-        <p class="text-sm text-gray-500">{{ t.shop_no_orders }}</p>
-        {% else %}
-        <div class="space-y-2">
-            {% for o in orders %}
-            <a href="/shop/order/{{ o.id }}" class="flex items-center justify-between gap-3 rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm shadow-sm transition hover:border-gray-300">
-                <div class="min-w-0">
-                    <p class="font-medium text-gray-900">{{ o.order_number }}</p>
-                    <p class="truncate text-xs text-gray-500">{{ o.created_datetime }} · {{ o.fulfillment_label }} · {{ o.mode_label }}</p>
-                </div>
-                <div class="shrink-0 text-end">
-                    <p class="font-semibold text-gray-900">{{ currency }}{{ o.grandtotal|number_format(2) }}</p>
-                    <p class="text-xs text-gray-500">{{ o.status_label }}</p>
-                </div>
-            </a>
-            {% endfor %}
-        </div>
-        {% endif %}
-    </div>
-
     {# Blocked items modal #}
     <div x-show="blockedModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3" @click.self="blockedModal = false">
         <div class="w-full max-w-md rounded-xl bg-white p-5 shadow-xl sm:p-6">
@@ -236,7 +230,7 @@
         </div>
     </div>
 
-    {# Force change PIN modal (a temporary PIN must be replaced) #}
+    {# Force change PIN modal (a temporary PIN must be replaced) — it never blocks an order #}
     {% if mustChangePassword %}
     <div x-show="changePinOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3">
         <div class="w-full max-w-md rounded-xl bg-white p-5 shadow-xl sm:p-6">
@@ -254,9 +248,21 @@
                            class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-sm">
                 </div>
                 <button type="submit" class="min-h-[44px] w-full rounded-lg bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-700">{{ t.shop_save_pin }}</button>
+                <button type="button" @click="dismissPin()" class="min-h-[44px] w-full rounded-lg px-4 py-2 text-sm text-gray-500 hover:text-gray-700">{{ t.shop_later }}</button>
             </form>
         </div>
     </div>
     {% endif %}
+
+    {# Mobile cart bar — one tap back to the cart #}
+    <div x-show="cart.length > 0" x-cloak class="fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 bg-white p-3 shadow-lg lg:hidden">
+        <div class="flex items-center justify-between gap-3">
+            <div class="min-w-0">
+                <p class="text-xs text-gray-500" x-text="cartCount() + ' × ' + '{{ t.shop_your_cart }}'"></p>
+                <p class="text-base font-semibold text-gray-900" x-text="money(cartTotal())"></p>
+            </div>
+            <button type="button" @click="scrollToCart()" class="min-h-[44px] rounded-lg bg-gray-900 px-4 py-2 text-sm font-medium text-white">{{ t.shop_your_cart }}</button>
+        </div>
+    </div>
 </main>
 {% endblock %}

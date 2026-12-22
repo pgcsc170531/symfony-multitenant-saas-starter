@@ -1263,7 +1263,7 @@ sale_edit_audit_hint: "كل تعديل على بيع يُسجّل هنا مع ط
 # F6.1 — customer storefront (shop_*)
 shop_welcome: "مرحبًا"
 shop_guest_lead: "تصفّح منتجاتنا واطلب عبر الإنترنت."
-shop_login_request: "تسجيل الدخول / طلب الوصول"
+shop_login_request: "تسجيل الدخول أو إنشاء حساب"
 shop_outstanding: "الرصيد المستحق"
 shop_my_orders: "طلباتي"
 shop_popular: "الأكثر رواجًا"
@@ -1484,3 +1484,25 @@ shopadmin_msg_ready_pickup: "تم وسمه كجاهز للاستلام."
 shopadmin_msg_picked_up: "تم وسمه كمستلَم."
 shopadmin_msg_schema_missing: "ترقية قاعدة البيانات مفقودة: جداول المتجر الإلكتروني غير مثبتة على هذا المتجر."
 shopadmin_msg_price_column_missing: "العمود shop_price_mode مفقود. يرجى تنفيذ db_upgrade_018_shop_customer_price.sql."
+
+# F6.1 friction batch — تسجيل فوري، جهاز محفوظ، أسعار الواجهة
+shop_remember_device: "أبقني مسجلاً على هذا الجهاز"
+shop_create_account: "إنشاء الحساب والطلب"
+shop_signup_note: "الاسم فقط — الحساب جاهز فورًا ويمكنك الطلب."
+shop_new_customer_lead: "جديد هنا؟ خطوة واحدة فقط."
+shop_joined_title: "الحساب جاهز"
+shop_joined_pin: "رمزك السري %pin% — تحتاجه فقط لتسجيل الدخول على جهاز آخر."
+shop_promo: "خصم %p% على كل شيء"
+shop_signin_for_price: "سجّل الدخول لرؤية السعر"
+shop_later: "لاحقًا"
+shop_msg_signup_closed: "تراجع المتجر الحسابات الجديدة يدويًا. اطلب الوصول أدناه."
+shop_msg_phone_taken: "هذا الرقم لديه حساب بالفعل. اضغط متابعة وأدخل رمزك السري."
+shop_msg_account_ready: "مرحبًا! حسابك جاهز."
+online_store_open_signup: 'تفعيل الحسابات فورًا'
+online_store_open_signup_hint: 'نعم: العميل الجديد يُنشَّط فور إدخال اسمه ويستطيع الطلب مباشرة. لا: تنتظر الطلبات موافقتك وتسليم رمز سري.'
+online_store_show_prices: 'إظهار الأسعار للزوار'
+online_store_show_prices_hint: 'لا: يرى الزوار الكتالوج وتظهر الأسعار بعد تسجيل الدخول.'
+online_store_discount_percent: 'خصم الواجهة (%)'
+online_store_discount_percent_hint: 'يُخصم من كل سعر في المتجر الإلكتروني. 0 = بدون، والحد الأقصى 90.'
+
+shop_online_view: "عرض المتجر الإلكتروني"

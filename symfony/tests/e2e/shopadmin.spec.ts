@@ -65,6 +65,11 @@ async function setStore(page: Page, on: boolean): Promise<void> {
     await page.locator('#ecommerce_enabled').selectOption(on ? '1' : '0');
     await page.locator('#ecommerce_landing_page').selectOption(on ? 'admin_login' : 'customer_login');
 
+    // These cases exercise the manual path (request → activate / reject), so
+    // instant accounts are switched OFF while the store is on and put back to
+    // their default (on) when the store is parked.
+    await page.locator('#ecommerce_open_signup').selectOption(on ? '0' : '1');
+
     await Promise.all([
         page.waitForNavigation({ waitUntil: 'domcontentloaded' }),
         page.locator('button[type="submit"]').first().click(),

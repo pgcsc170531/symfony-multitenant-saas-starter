@@ -11,14 +11,14 @@ import { goto, login, TENANT_URL } from './helpers';
  * same shared `site_setting` row the restaurant spec toggles, so these cases
  * serialise on the same file lock and put the shop back as they found it.
  *
- * A shopper's access is granted the way the product grants it: the customer
- * requests it on the storefront, the shop activates the request and issues a
- * PIN, and the customer signs in with that PIN. Until F6.2 moves the shop admin,
- * that activation screen is still CI3's on :8090 — same database, same session
- * cookie (cookies are host-scoped, not port-scoped).
+ * A shopper's access is granted the way the product grants it now (F6.1
+ * friction batch): the customer types their phone and name on the storefront,
+ * the account is ACTIVE on the spot and a 4-digit PIN is issued for the other
+ * devices. No admin approval step is needed while `ecommerce_open_signup` is
+ * on — the request/approve path is covered in `shopadmin.spec.ts` with the
+ * switch turned off.
  */
 const LOCK = '/tmp/salepoint-restaurant-mode.lock';
-const LEGACY_URL = (process.env.E2E_LEGACY_URL || 'http://demo.localhost:8090').replace(/\/$/, '');
 
 async function lock(): Promise<void> {
     const started = Date.now();
@@ -70,6 +70,10 @@ async function setStore(page: Page, on: boolean): Promise<void> {
     await page.locator('#ecommerce_enabled').selectOption(on ? '1' : '0');
     await page.locator('#ecommerce_landing_page').selectOption(on ? 'admin_login' : 'customer_login');
 
+    // Instant accounts are the storefront's default: these cases sign a new
+    // customer up with phone + name and never wait for the shop.
+    await page.locator('#ecommerce_open_signup').selectOption('1');
+
     await Promise.all([
         page.waitForNavigation({ waitUntil: 'domcontentloaded' }),
         page.locator('button[type="submit"]').first().click(),
@@ -87,9 +91,9 @@ interface Shopper {
 }
 
 /**
- * A signed-in shopper, created the way a real customer is: request access on
- * the storefront, the shop activates it and issues a PIN, then the customer
- * signs in with that PIN (and must replace it before continuing).
+ * A signed-in shopper, created the way a real customer is: phone → name → the
+ * account is live immediately, the storefront shows the issued PIN once and the
+ * “set your own PIN” prompt is open (it can be put off, never blocks an order).
  */
 async function shopper(adminPage: Page, browser: Browser): Promise<Shopper> {
     const stamp = String(Date.now()).slice(-7);
@@ -99,40 +103,36 @@ async function shopper(adminPage: Page, browser: Browser): Promise<Shopper> {
     const context = await browser.newContext({ baseURL: TENANT_URL });
     const page = await context.newPage();
 
-    // 1. The customer asks for access from the storefront.
     await goto(page, '/shop/login');
     await page.locator('#shop-mobile').fill(phone);
     await page.locator('button[type="submit"]:visible').first().click();
 
-    await expect(page.locator('#shop-fullname')).toBeVisible();
-    await page.locator('#shop-fullname').fill(name);
-    await page.locator('#shop-mobile-request').fill(phone);
-    await page.locator('button[type="submit"]:visible').first().click();
-    await expect(page.locator('body')).toContainText('Your request has been received');
-
-    // 2. The shop activates it (still CI3's screen until F6.2) and gets the PIN.
-    await adminPage.goto(LEGACY_URL + '/shopadmin/access_requests', { waitUntil: 'domcontentloaded' });
-    const row = adminPage.locator('div[x-data^="accessRow"]').filter({ hasText: phone }).first();
-    await expect(row).toBeVisible();
-    await row.getByRole('button', { name: 'Activate' }).click();
-    const pinText = row.locator('p:has-text("PIN issued") span');
-    await expect(pinText).toHaveText(/^\d{4}$/);
-    const pin = (await pinText.textContent())!.trim();
-
-    // 3. The customer signs in with that PIN.
-    await goto(page, '/shop/login');
-    await page.locator('#shop-mobile').fill(phone);
-    await page.locator('button[type="submit"]:visible').first().click();
-    await expect(page.locator('#shop-pin')).toBeVisible();
-    await page.locator('#shop-pin').fill(pin);
+    // A brand-new number: one field (the name) stands between them and an order.
+    await expect(page.locator('#shop-fullname-new')).toBeVisible();
+    await page.locator('#shop-fullname-new').fill(name);
     await Promise.all([
-        page.waitForURL(/\/shop$/, { timeout: 15_000 }),
+        page.waitForURL(/\/shop\?joined=1/, { timeout: 15_000 }),
         page.locator('button[type="submit"]:visible').first().click(),
     ]);
 
     await expect(page.locator('body')).toContainText(name);
 
+    // The issued PIN is shown once, on the “account ready” notice.
+    const banner = page.locator('main').getByText(/Your PIN is/).first();
+    await expect(banner).toBeVisible();
+    const m = (await banner.textContent())!.match(/(\d{4})/);
+    const pin = m ? m[1] : '';
+    expect(pin).toMatch(/^\d{4}$/);
+
+    await adminPage.bringToFront();
+
     return { context, page, phone, pin, name };
+}
+
+/** Put off the “set your own PIN” prompt — it must never stand before an order. */
+async function laterPin(page: Page): Promise<void> {
+    await page.getByRole('button', { name: 'Not now' }).click();
+    await expect(page.locator('#shop-new-pin')).toBeHidden();
 }
 
 /** Remove the customer the activation created, so the demo list stays clean. */
@@ -191,7 +191,7 @@ test.describe('F6.1 Customer storefront', () => {
     // worker may wait for the one ahead of it before it starts its own work.
     test.describe.configure({ timeout: 180_000 });
 
-    test('a customer signs in with phone and PIN', async ({ page, browser }) => {
+    test('a new customer creates their account and signs in with their PIN', async ({ page, browser }) => {
         await login(page);
         await lock();
         let s: Shopper | null = null;
@@ -200,8 +200,8 @@ test.describe('F6.1 Customer storefront', () => {
             await setStore(page, true);
             s = await shopper(page, browser);
 
-            // Signed in: the name is on the shop, and the temporary PIN must be
-            // replaced before the shopper can continue.
+            // Signed in on the spot: the name is on the shop, and the issued PIN
+            // is offered as a replacement (which may be put off, never forced).
             await expect(s.page.locator('body')).toContainText(s.name);
             await expect(s.page.locator('#shop-new-pin')).toBeVisible();
 
@@ -210,10 +210,11 @@ test.describe('F6.1 Customer storefront', () => {
             await s.page.locator('#shop-new-pin2').press('Enter');
             await expect(s.page.locator('#shop-new-pin')).toBeHidden();
 
-            // The NEW PIN works.
+            // The device was remembered: after a sign-out the customer is asked
+            // for the phone only, and the NEW PIN signs them back in.
             await goto(s.page, '/shop/logout');
             await goto(s.page, '/shop/login');
-            await s.page.locator('#shop-mobile').fill(s.phone);
+            await expect(s.page.locator('#shop-mobile')).toHaveValue(s.phone);
             await s.page.locator('button[type="submit"]:visible').first().click();
             await s.page.locator('#shop-pin').fill('2468');
             await Promise.all([
@@ -301,11 +302,9 @@ test.describe('F6.1 Customer storefront', () => {
             await setStore(page, true);
             s = await shopper(page, browser);
 
-            // Close the "set a new PIN" modal so the shop is usable.
-            await s.page.locator('#shop-new-pin').fill('1357');
-            await s.page.locator('#shop-new-pin2').fill('1357');
-            await s.page.locator('#shop-new-pin2').press('Enter');
-            await expect(s.page.locator('#shop-new-pin')).toBeHidden();
+            // Put the “set a new PIN” prompt off for now — it must not stand
+            // between the customer and an order.
+            await laterPin(s.page);
 
             await s.page.locator('input[type="search"]').fill(name);
             await s.page.waitForTimeout(800);

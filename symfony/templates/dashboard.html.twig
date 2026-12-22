@@ -14,6 +14,15 @@
             {% endif %}
         </div>
         <div class="flex items-center gap-2">
+            {% if show_shop_link %}
+            <a href="/shop" target="_blank" rel="noopener" data-testid="dashboard-view-shop"
+               class="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-gray-900 px-4 text-sm font-semibold text-white hover:bg-gray-700">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 0 0 3 8.25v10.5A2.25 2.25 0 0 0 5.25 21h10.5A2.25 2.25 0 0 0 18 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
+                </svg>
+                {{ t.shop_online_view }}
+            </a>
+            {% endif %}
             <button type="button" @click="refresh()"
                     class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50">
                 <span x-show="!loading">{{ t.refresh }}</span>

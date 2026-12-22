@@ -23,7 +23,7 @@
         <a href="/shop/order/{{ o.id }}"
            class="flex items-center justify-between gap-3 rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm shadow-sm transition hover:border-gray-300">
             <div class="min-w-0">
-                <p class="font-medium text-gray-900">{{ o.order_number }}</p>
+                <p class="font-medium text-gray-900">#{{ o.order_number|slice(-4) }}</p>
                 <p class="truncate text-xs text-gray-500">{{ o.created_datetime }} · {{ o.fulfillment_label }} · {{ o.mode_label }}</p>
             </div>
             <div class="shrink-0 text-end">

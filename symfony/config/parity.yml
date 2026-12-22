@@ -648,6 +648,7 @@ symfony:
   - /shop/order
   - '/shop/order/{id}'
   - /shop/order_updates_json
+  - /shop/quick_signup
   - /shop/request_access
   - /shop/unavailable
   - /shop/upload_proof
