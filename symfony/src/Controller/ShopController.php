@@ -1274,7 +1274,8 @@ final class ShopController extends AbstractController
     private function statusLabel(array $order): string
     {
         $status = (string) ($order['status'] ?? 'pending');
-        $key = 'shop_status_' . $status;
+        // The key in the packs is `ready_pickup`, the column says `ready_for_pickup`.
+        $key = 'shop_status_' . str_replace('ready_for_pickup', 'ready_pickup', $status);
         $label = $this->translator->t($key);
 
         return $label === $key ? $status : $label;
