@@ -305,39 +305,22 @@ final class ShopRepository
      */
     public function catalog(string $search, int $category, int $limit, int $offset, ?int $customerId): array
     {
-        $outletId = $this->onlineOutletId();
-        $sql = "SELECT p.id, p.code, p.name, p.thumbnail, p.retail_price, p.wholesale_price, p.category,
-                       c.name AS category_name, COALESCE(i.qty, 0) AS stock_qty
-                FROM products p
-                LEFT JOIN category c ON c.id = p.category
-                LEFT JOIN (
-                    SELECT product_code, SUM(qty) AS qty FROM inventory
-                    WHERE outlet_id = ? GROUP BY product_code
-                ) i ON i.product_code = p.code
-                WHERE p.status = '1'";
-        $params = [$outletId];
+        $where = '';
+        $params = [];
 
         if ($category > 0) {
-            $sql .= ' AND p.category = ?';
+            $where .= ' AND p.category = ?';
             $params[] = $category;
         }
 
         if ($search !== '') {
-            $sql .= ' AND (p.name LIKE ? OR p.code LIKE ?)';
+            $where .= ' AND (p.name LIKE ? OR p.code LIKE ?)';
             $like = '%' . $search . '%';
             $params[] = $like;
             $params[] = $like;
         }
 
-        $sql .= ' ORDER BY p.name ASC LIMIT ' . max(1, $limit) . ' OFFSET ' . max(0, $offset);
-
-        try {
-            $rows = $this->db()->fetchAllAssociative($sql, $params);
-        } catch (\Throwable) {
-            return [];
-        }
-
-        return $this->decorate($rows, $customerId, true);
+        return $this->decorate($this->catalogRows($where, $params, $limit, $offset), $customerId, true);
     }
 
     public function catalogCount(string $search, int $category): int
@@ -443,6 +426,60 @@ final class ShopRepository
         }
 
         return $row === false ? null : $row;
+    }
+
+    /**
+     * One product as its own page wants it: the card's fields plus the category
+     * name and this outlet's stock.
+     */
+    public function productDetail(int $id, ?int $customerId): ?array
+    {
+        $rows = array_slice($this->catalogRows(' AND p.id = ?', [$id], 1, 0), 0, 1);
+
+        return $rows === [] ? null : $this->decorate($rows, $customerId, true)[0];
+    }
+
+    /**
+     * More from the same shelf (the product page's “more like this”).
+     *
+     * @return array<int,array<string,mixed>>
+     */
+    public function related(int $categoryId, int $excludeId, int $limit, ?int $customerId): array
+    {
+        if ($categoryId <= 0) {
+            return [];
+        }
+
+        $rows = $this->catalogRows(' AND p.category = ? AND p.id <> ?', [$categoryId, $excludeId], $limit, 0);
+
+        return $this->decorate($rows, $customerId, true);
+    }
+
+    /**
+     * The catalogue SELECT the grid, the product page and “more like this” share
+     * — one stock join, so the three can never disagree about availability.
+     *
+     * @param  array<int,mixed> $params
+     * @return array<int,array<string,mixed>>
+     */
+    private function catalogRows(string $whereSql, array $params, int $limit, int $offset): array
+    {
+        $sql = "SELECT p.id, p.code, p.name, p.thumbnail, p.retail_price, p.wholesale_price, p.category,
+                       c.name AS category_name, COALESCE(i.qty, 0) AS stock_qty
+                FROM products p
+                LEFT JOIN category c ON c.id = p.category
+                LEFT JOIN (
+                    SELECT product_code, SUM(qty) AS qty FROM inventory
+                    WHERE outlet_id = ? GROUP BY product_code
+                ) i ON i.product_code = p.code
+                WHERE p.status = '1'" . $whereSql . '
+                ORDER BY p.name ASC LIMIT ' . max(1, $limit) . ' OFFSET ' . max(0, $offset);
+
+        try {
+            return $this->db()->fetchAllAssociative($sql, array_merge([$this->onlineOutletId()], $params));
+        } catch (\Throwable) {
+            return [];
+        }
     }
 
     /* ----------------------------------------------------------------- customers */

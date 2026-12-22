@@ -1,7 +1,7 @@
 ---
 title: Online store (customer storefront)
-route: shop, shop/home, shop/login, shop/order, shop/unavailable
-summary: What your customers see when the Online Store is switched on — browsing stock, ordering for pickup or delivery, and sending a payment proof.
+route: shop, shop/home, shop/login, shop/order, shop/product, shop/my_orders, shop/unavailable
+summary: What your customers see when the Online Store is switched on — browsing stock, opening a product, ordering for pickup or delivery, and sending a payment proof.
 ---
 
 # Online store (customer storefront)
@@ -67,19 +67,30 @@ stays.
 
 ## Ordering
 
-- The catalogue shows the online outlet's stock. A product with no stock is
-  listed as **Out of Stock** and cannot be added to the cart. The stock wording
-  stays quiet — "Only a few left" appears only near the threshold.
-- The cart is one line per item: name, quantity, line total, remove. A quantity
-  cannot go above the stock on the shelf. On a phone a bar at the bottom keeps
-  the cart's item count and total in view.
+- The catalogue shows the online outlet's stock as compact cards: photo, name,
+  price and a **+** button that adds the product straight to the cart. Tapping the
+  photo or the name opens the **product page** — large picture, the price and
+  stock, a quantity stepper and **Add to cart**, with "more like this" from the
+  same category underneath.
+- The **search field** stays at the top of the page while you scroll, so a
+  product can be found by name or code from anywhere in the list. The categories
+  sit in the panel above it.
+- The cart shows **one line per item** (name, quantity, line total, remove) and
+  scrolls inside its own card, so a full cart never stretches the page. On a
+  phone a bar at the bottom keeps the item count and total in view and jumps back
+  to the cart. A quantity cannot go above the stock on the shelf, and the
+  availability wording stays quiet — "Only a few left" appears only near the
+  threshold.
 - **Pickup** needs nothing more; **Delivery** asks for an address and a city.
 - **Pay on pickup/delivery** is the first choice and marks the order *unpaid*;
   **Bank transfer** shows your bank details and marks it *pending
   confirmation*.
-- After **Place order** the customer lands on the order page, which tracks the
-  order and (for a transfer) carries the **Send payment proof on WhatsApp**
-  button and an upload box (JPG, PNG or WEBP, up to 2 MB).
+- After **Place order** the customer lands on the order page: the reference, a
+  coloured status pill (amber = waiting, emerald = settled, red = cancelled), the
+  track from *Order placed* to *Picked up*, the lines and the totals. For a
+  transfer it also carries the **Send payment proof on WhatsApp** button and an
+  upload box (JPG, PNG or WEBP, up to 2 MB). **My Orders** lists every order the
+  customer has placed with the same status pill.
 
 ## What the shop sees
 

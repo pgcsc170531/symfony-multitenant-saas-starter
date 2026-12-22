@@ -20,3 +20,16 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer utilities {
+    /* Horizontal shelves (product strips, category chips) scroll by drag or
+       flick — a chunky scrollbar under a row of cards breaks the row. */
+    .no-scrollbar {
+        -ms-overflow-style: none;
+        scrollbar-width: none;
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+        display: none;
+    }
+}

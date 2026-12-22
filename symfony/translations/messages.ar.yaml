@@ -1506,3 +1506,14 @@ online_store_discount_percent: 'خصم الواجهة (%)'
 online_store_discount_percent_hint: 'يُخصم من كل سعر في المتجر الإلكتروني. 0 = بدون، والحد الأقصى 90.'
 
 shop_online_view: "عرض المتجر الإلكتروني"
+
+# F6.1 storefront refresh — product page + modern chrome
+shop_quantity: "الكمية"
+shop_in_stock: "متوفر"
+shop_view_cart: "عرض السلة"
+shop_clear_cart: "إفراغ"
+shop_more_like_this: "منتجات مشابهة"
+shop_featured: "مميز"
+shop_items: "عناصر"
+shop_account: "الحساب"
+shop_signin_to_order: "سجّل الدخول للطلب"

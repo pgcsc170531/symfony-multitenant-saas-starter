@@ -25,11 +25,37 @@
     }
 
     function money(amount) {
-        return (A.currency || '') + Number(amount || 0).toFixed(2);
+        const value = Number(amount || 0);
+        const text = value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+        return (A.currency || '') + text;
     }
 
     function csrf() {
         return { 'X-CSRF-Token': A.csrf || '' };
+    }
+
+    /** The cart lives in the browser, under the legacy key (see the file header). */
+    function readCart() {
+        try {
+            const raw = JSON.parse(localStorage.getItem(CART_KEY) || '[]');
+            return Array.isArray(raw) ? raw : [];
+        } catch (e) {
+            return [];
+        }
+    }
+
+    function writeCart(items) {
+        try {
+            localStorage.setItem(CART_KEY, JSON.stringify(items));
+        } catch (e) { /* private mode: the cart simply is not remembered */ }
+
+        // The header badge (and anything else listening) reads it back.
+        window.dispatchEvent(new CustomEvent('shop-cart-changed'));
+    }
+
+    function cartCountOf(items) {
+        return items.reduce(function (n, i) { return n + Number(i.qty || 0); }, 0);
     }
 
     /** The sentence the server refused with, or nothing — never a raw stack. */
@@ -58,6 +84,87 @@
     }
 
     document.addEventListener('alpine:init', function () {
+
+        /* --------------------------------------------------------- cart badge */
+
+        // The header's cart button: how many pieces are in the browser's cart.
+        Alpine.data('shopCartBadge', function () {
+            return {
+                count: 0,
+
+                init() {
+                    this.sync();
+                    window.addEventListener('shop-cart-changed', () => this.sync());
+                    window.addEventListener('storage', () => this.sync());
+                },
+
+                sync() {
+                    this.count = cartCountOf(readCart());
+                }
+            };
+        });
+
+        /* --------------------------------------------------------- shopProduct */
+
+        // The product page: a quantity stepper that writes the same cart row the
+        // grid does, so a product added from its own page shows up everywhere.
+        Alpine.data('shopProduct', function (product) {
+            return {
+                qty: 1,
+                added: false,
+                error: '',
+                max: Number((product && product.stock) || 0),
+                priceVisible: !!(A.shop && A.shop.showPrices),
+
+                bump(by) {
+                    let next = Number(this.qty || 1) + by;
+
+                    if (next < 1) { next = 1; }
+                    if (this.max > 0 && next > this.max) { next = this.max; }
+
+                    this.qty = next;
+                },
+
+                clamp() {
+                    let next = Math.floor(Number(this.qty || 1));
+
+                    if (next < 1) { next = 1; }
+                    if (this.max > 0 && next > this.max) { next = this.max; }
+
+                    this.qty = next;
+                },
+
+                add() {
+                    if (!product) {
+                        return;
+                    }
+
+                    const items = readCart();
+                    const hit = items.find(function (i) { return Number(i.product_id) === Number(product.id); });
+
+                    if (hit) {
+                        hit.qty = Number(hit.qty) + Number(this.qty || 1);
+                    } else {
+                        items.push({
+                            product_id: Number(product.id),
+                            name: product.name,
+                            price: Number(product.price),
+                            code: product.code,
+                            qty: Number(this.qty || 1),
+                            blocked: false,
+                            available: this.max > 0 ? this.max : null
+                        });
+                    }
+
+                    if (this.max > 0 && hit) {
+                        hit.qty = Math.min(Number(hit.qty), this.max);
+                    }
+
+                    writeCart(items);
+                    this.added = true;
+                }
+            };
+        });
 
         /* ------------------------------------------------------------- portal */
 
@@ -201,9 +308,12 @@
                 },
 
                 persistCart() {
-                    try {
-                        localStorage.setItem(CART_KEY, JSON.stringify(this.cart));
-                    } catch (e) { /* private mode: the cart simply is not remembered */ }
+                    writeCart(this.cart);
+                },
+
+                clearCart() {
+                    this.cart = [];
+                    writeCart(this.cart);
                 },
 
                 cartTotal() {

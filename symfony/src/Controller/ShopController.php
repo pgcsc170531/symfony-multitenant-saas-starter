@@ -98,6 +98,9 @@ final class ShopController extends AbstractController
         'shop_remember_device', 'shop_create_account', 'shop_signup_note', 'shop_new_customer_lead',
         'shop_joined_title', 'shop_joined_pin', 'shop_promo', 'shop_signin_for_price', 'shop_later',
         'shop_msg_signup_closed', 'shop_msg_phone_taken', 'shop_msg_account_ready',
+        // product page + modernised chrome
+        'shop_quantity', 'shop_in_stock', 'shop_view_cart', 'shop_clear_cart', 'shop_more_like_this',
+        'shop_featured', 'shop_items', 'shop_account', 'shop_signin_to_order',
     ];
 
     public function __construct(
@@ -170,6 +173,39 @@ final class ShopController extends AbstractController
         ], 'shop_login');
     }
 
+    #[Route('/shop/product/{id}', name: 'shop_product', methods: ['GET'], requirements: ['id' => '\d+'])]
+    public function productPage(Request $request, int $id): Response
+    {
+        if (!$this->shop->enabled()) {
+            return $this->unavailable($request);
+        }
+
+        $shopper = $this->shopper($request);
+        $customerId = $shopper !== null ? (int) $shopper['id'] : null;
+        $row = $this->shop->productDetail($id, $customerId);
+
+        if ($row === null) {
+            throw new NotFoundHttpException('Product not found.');
+        }
+
+        $locale = $this->session->locale($request);
+        $priceVisible = $this->shop->showPrices() || $shopper !== null;
+        $item = $this->catalogItem($row, $locale, $priceVisible);
+
+        return $this->page($request, 'shop/product.html.twig', [
+            'product' => $item,
+            'priceVisible' => $priceVisible,
+            'discount' => $this->shop->discountPercent(),
+            'related' => array_map(
+                fn (array $r): array => $this->catalogItem($r, $locale, $priceVisible),
+                $this->shop->related((int) $row['category'], $id, 8, $customerId)
+            ),
+            'currency' => $this->shop->currency(),
+            'showImages' => $this->shop->showImages(),
+            'uploadUrl' => '/assets/upload/products/',
+        ], 'shop_product');
+    }
+
     #[Route('/shop/order/{id}', name: 'shop_order', methods: ['GET'], requirements: ['id' => '\d+'])]
     #[Route('/shop/order', name: 'shop_order_query', methods: ['GET'])]
     public function order(Request $request, ?int $id = null): Response
@@ -202,6 +238,8 @@ final class ShopController extends AbstractController
             'hasBank' => $this->shop->hasBank(),
             'whatsapp' => $this->shop->whatsapp(),
             'statusLabel' => $this->statusLabel($order),
+            'statusClass' => $this->statusTone((string) ($order['status'] ?? '')),
+            'paymentClass' => $this->paymentTone((string) ($order['payment_status'] ?? '')),
             'fulfillmentLabel' => $this->keyLabel('shop_ful_', (string) $order['fulfillment']),
             'modeLabel' => $this->keyLabel('shop_mode_', (string) $order['payment_mode']),
             'paymentStatusLabel' => $this->keyLabel('shop_pay_', (string) $order['payment_status']),
@@ -590,6 +628,7 @@ final class ShopController extends AbstractController
 
             foreach ($orders as &$order) {
                 $order['status_label'] = $this->statusLabel($order);
+                $order['status_class'] = $this->statusTone((string) ($order['status'] ?? ''));
                 $order['fulfillment_label'] = $this->keyLabel('shop_ful_', (string) $order['fulfillment']);
                 $order['mode_label'] = $this->keyLabel('shop_mode_', (string) $order['payment_mode']);
             }
@@ -806,20 +845,10 @@ final class ShopController extends AbstractController
     private function homePage(Request $request): Response
     {
         $shopper = $this->shopper($request);
-        $customerId = $shopper !== null ? (int) $shopper['id'] : null;
         $currency = $this->shop->currency();
-        $locale = $this->session->locale($request);
-
-        $best = $this->shop->bestSellers(8, $customerId);
-
-        foreach ($best as &$row) {
-            $row['availability_label'] = $this->translator->t($this->availabilityKey((string) $row['availability']), $locale);
-        }
-        unset($row);
 
         return $this->page($request, 'shop/home.html.twig', [
             'categories' => $this->shop->categories(),
-            'bestSellers' => $best,
             'outstanding' => $shopper !== null ? $this->shop->outstanding((int) $shopper['id']) : 0.0,
             'recent' => $shopper !== null ? $this->shop->recentPurchases((int) $shopper['id'], 5) : [],
             'currency' => $currency,
@@ -1062,11 +1091,19 @@ final class ShopController extends AbstractController
      */
     private function catalogItem(array $row, string $locale, bool $showPrice = true): array
     {
+        $thumbnail = (string) ($row['thumbnail'] ?? '');
+
+        // A product whose picture file is missing reads as a broken tile; the
+        // card has a tidy placeholder for exactly that case.
+        if ($thumbnail !== '' && !is_file($this->assetDir . '/upload/products/' . $thumbnail)) {
+            $thumbnail = '';
+        }
+
         return [
             'id' => (int) $row['id'],
             'code' => (string) $row['code'],
             'name' => (string) $row['name'],
-            'thumbnail' => (string) ($row['thumbnail'] ?? ''),
+            'thumbnail' => $thumbnail,
             'category' => $row['category'] !== null ? (int) $row['category'] : 0,
             'category_name' => (string) ($row['category_name'] ?? ''),
             'selling_price' => $showPrice ? (float) $row['selling_price'] : null,
@@ -1144,5 +1181,30 @@ final class ShopController extends AbstractController
         $mtime = @filemtime($this->assetDir . '/' . ltrim($relative, '/'));
 
         return $mtime === false ? '0' : (string) $mtime;
+    }
+
+    /**
+     * Status pills are semantic, never decorative (AGENTS.md §3.1): amber =
+     * waiting, emerald = settled, red = bad, gray = in flight / neutral.
+     */
+    private function statusTone(string $status): string
+    {
+        return match ($status) {
+            'pending' => 'bg-amber-100 text-amber-800',
+            'delivered', 'picked_up' => 'bg-emerald-100 text-emerald-800',
+            'cancelled' => 'bg-red-100 text-red-700',
+            default => 'bg-gray-100 text-gray-700',
+        };
+    }
+
+    /** The same palette for the payment line under the status. */
+    private function paymentTone(string $status): string
+    {
+        return match ($status) {
+            'paid' => 'text-emerald-700',
+            'declined' => 'text-red-600',
+            'unpaid', 'pending_confirmation' => 'text-amber-700',
+            default => 'text-gray-500',
+        };
     }
 }

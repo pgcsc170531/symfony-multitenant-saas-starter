@@ -27,28 +27,48 @@
 </head>
 
 <body class="flex min-h-screen flex-col bg-gray-50 text-gray-800 antialiased">
-<header class="border-b border-gray-200 bg-white">
-    <div class="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3">
-        <a href="/shop" class="min-w-0 truncate text-base font-semibold text-gray-900 sm:text-lg">{{ site_name }}</a>
-        <div class="flex items-center gap-1 sm:gap-2">
-            <div class="flex items-center gap-1 rounded-lg border border-gray-200 bg-white p-1 text-[11px] sm:text-xs">
+<header class="sticky top-0 z-40 border-b border-gray-200/80 bg-white/90 backdrop-blur">
+    <div class="mx-auto flex h-16 max-w-6xl items-center gap-2 px-4">
+        <a href="/shop" class="flex min-w-0 items-center gap-2.5">
+            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent text-base font-bold text-white">
+                {{ site_name|slice(0, 1)|upper }}
+            </span>
+            <span class="hidden min-w-0 sm:block">
+                <span class="block truncate text-sm font-semibold leading-tight text-gray-900">{{ site_name }}</span>
+                <span class="block text-[11px] leading-tight text-gray-400">{{ t.online_store }}</span>
+            </span>
+        </a>
+
+        <div class="ms-auto flex items-center gap-1.5 sm:gap-2">
+            <div class="hidden items-center gap-0.5 rounded-xl border border-gray-200 bg-white p-0.5 text-[11px] sm:flex">
                 <a href="/langSwitch/switchLanguage/english"
-                   class="rounded px-1.5 py-1 sm:px-2 {{ locale == 'english' ? 'bg-accent text-white' : 'text-gray-600 hover:bg-gray-100' }}">EN</a>
+                   class="rounded-lg px-2 py-1 {{ locale == 'english' ? 'bg-accent text-white' : 'text-gray-600 hover:bg-gray-100' }}">EN</a>
                 <a href="/langSwitch/switchLanguage/french"
-                   class="rounded px-1.5 py-1 sm:px-2 {{ locale == 'french' ? 'bg-accent text-white' : 'text-gray-600 hover:bg-gray-100' }}">FR</a>
+                   class="rounded-lg px-2 py-1 {{ locale == 'french' ? 'bg-accent text-white' : 'text-gray-600 hover:bg-gray-100' }}">FR</a>
                 <a href="/langSwitch/switchLanguage/arabic"
-                   class="rounded px-1.5 py-1 sm:px-2 {{ locale == 'arabic' ? 'bg-accent text-white' : 'text-gray-600 hover:bg-gray-100' }}">AR</a>
+                   class="rounded-lg px-2 py-1 {{ locale == 'arabic' ? 'bg-accent text-white' : 'text-gray-600 hover:bg-gray-100' }}">AR</a>
             </div>
 
             <a href="/admin"
-               class="hidden rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 transition hover:bg-gray-100 sm:inline-block">{{ t.admin }}</a>
+               class="hidden rounded-xl border border-gray-200 px-3 py-2 text-xs font-medium text-gray-700 transition hover:bg-gray-50 lg:inline-block">{{ t.admin }}</a>
+
+            {# The cart lives in the browser: the badge reads it on every page. #}
+            <a href="/shop#shop-cart" x-data="shopCartBadge()"
+               class="relative flex h-10 w-10 items-center justify-center rounded-xl border border-gray-200 text-gray-700 transition hover:bg-gray-50"
+               aria-label="{{ t.shop_your_cart }}">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-5 w-5">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 3h1.386c.51 0 .955.343 1.087.835l.383 1.437M7.5 14.25a3 3 0 0 0-3 3h15.75m-12.75-3h11.218c1.121-2.3 2.1-4.684 2.924-7.138a60.114 60.114 0 0 0-16.536-1.84M7.5 14.25 5.106 5.272M6 20.25a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Zm12.75 0a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Z" />
+                </svg>
+                <span x-show="count > 0" x-cloak x-text="count"
+                      class="absolute -end-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-bold text-white"></span>
+            </a>
 
             {% if shopper %}
             <div class="relative" x-data="notifBell()" @click.outside="open = false">
                 <button type="button" @click="toggle()"
-                        class="relative rounded-lg border border-gray-300 px-2 py-1.5 text-gray-600 transition hover:bg-gray-100"
+                        class="relative flex h-10 w-10 items-center justify-center rounded-xl border border-gray-200 text-gray-600 transition hover:bg-gray-50"
                         aria-label="{{ t.notifications }}">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-4 w-4">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-5 w-5">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0" />
                     </svg>
                     <span x-show="unread > 0" x-cloak
@@ -57,7 +77,7 @@
                 </button>
 
                 <div x-show="open" x-cloak
-                     class="absolute end-0 z-50 mt-2 w-72 rounded-xl border border-gray-200 bg-white shadow-lg sm:w-80">
+                     class="absolute end-0 z-50 mt-2 w-72 rounded-2xl border border-gray-200 bg-white shadow-xl sm:w-80">
                     <div class="flex items-center justify-between border-b border-gray-100 px-4 py-3">
                         <p class="text-sm font-semibold text-gray-900">{{ t.notifications }}</p>
                         <button type="button" @click="markRead()" class="text-xs text-gray-500 hover:text-gray-800">{{ t.mark_all_read }}</button>
@@ -86,14 +106,40 @@
                     </div>
                 </div>
             </div>
-            {% endif %}
 
-            {% if shopper %}
-            <a href="/shop/logout"
-               class="rounded-lg border border-gray-300 px-2.5 py-1.5 text-xs font-medium text-gray-700 transition hover:bg-gray-100 sm:px-3">{{ t.logout }}</a>
+            <a href="/shop/my_orders"
+               class="flex h-10 items-center gap-2 rounded-xl border border-gray-200 px-3 text-sm font-medium text-gray-700 transition hover:bg-gray-50">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="h-5 w-5">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 6.75h12M8.25 12h12m-12 5.25h12M3.75 6.75h.008v.008H3.75V6.75Zm0 5.25h.008v.008H3.75V12Zm0 5.25h.008v.008H3.75v-.008Z" />
+                </svg>
+                <span class="hidden sm:inline">{{ t.shop_my_orders }}</span>
+            </a>
+
+            {# Account chip: who is signed in, their orders, and the way out. #}
+            <div class="relative" x-data="{ open: false }" @click.outside="open = false">
+                <button type="button" @click="open = !open"
+                        class="flex h-10 max-w-[10rem] items-center gap-2 rounded-xl border border-gray-200 ps-1 pe-2 transition hover:bg-gray-50">
+                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-sm font-bold text-accent-dark">{{ shopper.fullname|slice(0, 1)|upper }}</span>
+                    <span class="truncate text-sm font-medium text-gray-800">{{ shopper.fullname }}</span>
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="h-4 w-4 shrink-0 text-gray-400">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
+                    </svg>
+                </button>
+
+                <div x-show="open" x-cloak
+                     class="absolute end-0 z-50 mt-2 w-60 rounded-2xl border border-gray-200 bg-white p-1.5 shadow-xl">
+                    <div class="px-3 py-2">
+                        <p class="truncate text-sm font-semibold text-gray-900">{{ shopper.fullname }}</p>
+                        <p class="truncate text-xs text-gray-500">{{ shopper.mobile }}</p>
+                    </div>
+                    <div class="my-1 border-t border-gray-100"></div>
+                    <a href="/shop/my_orders" class="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-gray-700 transition hover:bg-gray-50">{{ t.shop_my_orders }}</a>
+                    <a href="/shop/logout" class="flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-red-600 transition hover:bg-red-50">{{ t.logout }}</a>
+                </div>
+            </div>
             {% elseif not isLoginPage %}
             <a href="/shop/login"
-               class="rounded-lg bg-gray-900 px-2.5 py-1.5 text-xs font-medium text-white transition hover:bg-gray-700 sm:px-3">{{ t.login }}</a>
+               class="flex h-10 items-center rounded-xl bg-accent px-4 text-sm font-semibold text-white transition hover:bg-accent-dark">{{ t.login }}</a>
             {% endif %}
         </div>
     </div>

@@ -3,146 +3,182 @@
 
 {% block content %}
 {% set t = strings %}
-<main class="mx-auto w-full max-w-3xl flex-1 px-4 py-6">
-    <div class="mb-4 flex items-center justify-between">
-        <a href="/shop" class="text-sm text-gray-500 hover:text-gray-800">&larr; {{ t.shop_back_to_shop }}</a>
-    </div>
+<main class="mx-auto w-full max-w-3xl flex-1 px-4 pb-16 pt-5">
 
-    <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
-        <div class="flex items-start justify-between gap-3">
+    <nav class="mb-4 flex items-center justify-between gap-2 text-sm">
+        <a href="/shop" class="inline-flex items-center gap-1.5 rounded-lg py-1 text-gray-500 transition hover:text-gray-900">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="h-4 w-4">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
+            </svg>
+            {{ t.shop_back_to_shop }}
+        </a>
+        <a href="/shop/my_orders" class="rounded-lg py-1 text-gray-500 transition hover:text-gray-900">{{ t.shop_my_orders }}</a>
+    </nav>
+
+    {# Header: the reference, its state, when it was placed #}
+    <div class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+        <div class="flex flex-wrap items-start justify-between gap-3 border-b border-gray-100 p-4 sm:p-6">
             <div class="min-w-0">
-                <h1 class="truncate text-lg font-semibold text-gray-900">#{{ order.order_number|slice(-4) }}</h1>
-                <p class="mt-1 text-sm text-gray-500">{{ order.order_number }} · {{ order.created_datetime }}</p>
+                <div class="flex flex-wrap items-center gap-2">
+                    <h1 class="text-xl font-bold text-gray-900 sm:text-2xl">#{{ order.order_number|slice(-4) }}</h1>
+                    <span class="rounded-full px-2.5 py-1 text-[11px] font-semibold {{ statusClass }}">{{ statusLabel }}</span>
+                </div>
+                <p class="mt-1 text-xs text-gray-500">{{ order.order_number }} · {{ order.created_datetime }}</p>
             </div>
-            <span class="shrink-0 rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-700">{{ statusLabel }}</span>
+
+            <div class="rounded-xl bg-gray-50 px-4 py-2 text-end">
+                <p class="text-[11px] uppercase tracking-wide text-gray-500">{{ t.total }}</p>
+                <p class="text-lg font-bold text-gray-900">{{ currency }}{{ order.grandtotal|number_format(2) }}</p>
+            </div>
         </div>
 
+        {# Track #}
         {% if trackCurrent == -1 %}
-        <div class="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">{{ t.shop_order_cancelled }}</div>
+        <div class="m-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700 sm:mx-6">{{ t.shop_order_cancelled }}</div>
         {% else %}
-        <div class="mt-5 overflow-x-auto border-t border-gray-100 pt-5">
+        <div class="no-scrollbar overflow-x-auto p-4 sm:p-6">
             <div class="flex min-w-max items-start">
                 {% for key in steps %}
                 {% set i = loop.index0 %}
                 {% set done = (i < trackCurrent) or (trackCurrent >= steps|length) %}
                 {% set active = (i == trackCurrent) %}
                 {% if i > 0 %}
-                <div class="mt-3.5 h-0.5 flex-1 {{ done ? 'bg-emerald-500' : 'bg-gray-200' }}"></div>
+                <div class="mt-[15px] h-0.5 min-w-6 flex-1 {{ done ? 'bg-emerald-500' : 'bg-gray-200' }}"></div>
                 {% endif %}
-                <div class="flex flex-col items-center px-1">
-                    <div class="flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold {{ done ? 'bg-emerald-500 text-white' : (active ? 'bg-gray-900 text-white ring-4 ring-gray-100' : 'bg-gray-200 text-gray-500') }}">
-                        {{ done ? '✓' : i + 1 }}
-                    </div>
-                    <p class="mt-1.5 w-20 text-center text-[10px] leading-tight sm:text-xs {{ done ? 'font-medium text-emerald-700' : (active ? 'font-semibold text-gray-900' : 'text-gray-400') }}">{{ t[key] }}</p>
+                <div class="flex w-24 flex-col items-center">
+                    <span class="flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold {{ done ? 'bg-emerald-500 text-white' : (active ? 'bg-accent text-white ring-4 ring-accent-soft' : 'bg-gray-100 text-gray-400') }}">
+                        {% if done %}
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="h-4 w-4">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
+                        </svg>
+                        {% else %}
+                        {{ i + 1 }}
+                        {% endif %}
+                    </span>
+                    <p class="mt-2 text-center text-[11px] leading-tight {{ done ? 'font-medium text-emerald-700' : (active ? 'font-semibold text-gray-900' : 'text-gray-400') }}">{{ t[key] }}</p>
                 </div>
                 {% endfor %}
             </div>
         </div>
         {% endif %}
 
-        <div class="mt-4 grid grid-cols-2 gap-3 text-sm">
-            <div class="rounded-lg bg-gray-50 p-3">
-                <p class="text-xs text-gray-500">{{ t.shop_fulfillment }}</p>
-                <p class="font-medium text-gray-900">{{ fulfillmentLabel }}</p>
+        {# Facts #}
+        <div class="grid grid-cols-1 gap-3 border-t border-gray-100 p-4 sm:grid-cols-2 sm:p-6">
+            <div class="rounded-xl bg-gray-50 p-3.5">
+                <p class="text-[11px] uppercase tracking-wide text-gray-500">{{ t.shop_fulfillment }}</p>
+                <p class="mt-0.5 text-sm font-semibold text-gray-900">{{ fulfillmentLabel }}</p>
             </div>
-            <div class="rounded-lg bg-gray-50 p-3">
-                <p class="text-xs text-gray-500">{{ t.shop_payment }}</p>
-                <p class="font-medium text-gray-900">{{ modeLabel }} · {{ paymentStatusLabel }}</p>
+            <div class="rounded-xl bg-gray-50 p-3.5">
+                <p class="text-[11px] uppercase tracking-wide text-gray-500">{{ t.shop_payment }}</p>
+                <p class="mt-0.5 text-sm font-semibold text-gray-900">
+                    {{ modeLabel }} · <span class="{{ paymentClass }}">{{ paymentStatusLabel }}</span>
+                </p>
             </div>
             {% if order.fulfillment == 'delivery' %}
-            <div class="col-span-2 rounded-lg bg-gray-50 p-3">
-                <p class="text-xs text-gray-500">{{ t.shop_delivery_address }}</p>
-                <p class="font-medium text-gray-900">{{ order.delivery_address }}, {{ order.delivery_city }}</p>
+            <div class="rounded-xl bg-gray-50 p-3.5 sm:col-span-2">
+                <p class="text-[11px] uppercase tracking-wide text-gray-500">{{ t.shop_delivery_address }}</p>
+                <p class="mt-0.5 text-sm font-semibold text-gray-900">{{ order.delivery_address }}, {{ order.delivery_city }}</p>
             </div>
             {% endif %}
         </div>
 
-        <div class="mt-5 border-t border-gray-100 pt-4">
-            {% for item in order['items'] %}
-            <div class="flex items-center justify-between gap-3 py-2 text-sm">
-                <div class="min-w-0">
-                    <p class="truncate font-medium text-gray-900">{{ item.product_name }}</p>
-                    <p class="text-xs text-gray-500">{{ currency }}{{ item.price|number_format(2) }} × {{ item.qty }}</p>
+        {# Lines #}
+        <div class="border-t border-gray-100 p-4 sm:p-6">
+            <div class="space-y-1">
+                {% for item in order['items'] %}
+                <div class="flex items-center justify-between gap-3 rounded-xl px-1 py-2.5 text-sm">
+                    <div class="flex min-w-0 items-center gap-3">
+                        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-xs font-bold text-gray-600">×{{ item.qty }}</span>
+                        <div class="min-w-0">
+                            <p class="truncate font-medium text-gray-900">{{ item.product_name }}</p>
+                            <p class="text-xs text-gray-500">{{ currency }}{{ item.price|number_format(2) }} × {{ item.qty }}</p>
+                        </div>
+                    </div>
+                    <p class="shrink-0 font-semibold text-gray-900">{{ currency }}{{ item.line_total|number_format(2) }}</p>
                 </div>
-                <p class="shrink-0 font-semibold text-gray-900">{{ currency }}{{ item.line_total|number_format(2) }}</p>
+                {% endfor %}
             </div>
-            {% endfor %}
+
+            <div class="mt-3 space-y-1.5 border-t border-gray-100 pt-4 text-sm">
+                <div class="flex justify-between"><span class="text-gray-500">{{ t.subtotal }}</span><span class="font-medium text-gray-900">{{ currency }}{{ order.subtotal|number_format(2) }}</span></div>
+                <div class="flex justify-between"><span class="text-gray-500">{{ t.delivery_fee }}</span><span class="font-medium text-gray-900">{{ currency }}{{ order.delivery_fee|number_format(2) }}</span></div>
+                <div class="flex items-baseline justify-between border-t border-gray-100 pt-2">
+                    <span class="font-semibold text-gray-900">{{ t.total }}</span>
+                    <span class="text-xl font-bold text-gray-900">{{ currency }}{{ order.grandtotal|number_format(2) }}</span>
+                </div>
+            </div>
         </div>
-
-        <div class="mt-4 space-y-1 border-t border-gray-100 pt-4 text-sm">
-            <div class="flex justify-between"><span class="text-gray-600">{{ t.subtotal }}</span><span class="font-medium">{{ currency }}{{ order.subtotal|number_format(2) }}</span></div>
-            <div class="flex justify-between"><span class="text-gray-600">{{ t.delivery_fee }}</span><span class="font-medium">{{ currency }}{{ order.delivery_fee|number_format(2) }}</span></div>
-            <div class="flex justify-between text-base font-semibold"><span>{{ t.total }}</span><span>{{ currency }}{{ order.grandtotal|number_format(2) }}</span></div>
-        </div>
-
-        {% if showPay %}
-        <div class="mt-6 rounded-lg border border-gray-200 p-4" x-data="shopOrder()">
-            <h2 class="text-sm font-semibold text-gray-900">{{ t.shop_how_to_pay }}</h2>
-            <p class="mt-1 text-xs text-gray-500">{{ t.shop_how_to_pay_hint }}</p>
-
-            <div class="mt-3 space-y-1 rounded-lg bg-gray-50 p-3 text-sm">
-                {% if bank.bank_name is not empty %}
-                <p><span class="text-gray-500">{{ t.shop_bank_name }}:</span> <span class="font-medium text-gray-900">{{ bank.bank_name }}</span></p>
-                {% endif %}
-                {% if bank.account_name is not empty %}
-                <p><span class="text-gray-500">{{ t.shop_account_name }}:</span> <span class="font-medium text-gray-900">{{ bank.account_name }}</span></p>
-                {% endif %}
-                {% if bank.account_number is not empty %}
-                <p><span class="text-gray-500">{{ t.shop_account_number }}:</span> <span class="font-medium text-gray-900">{{ bank.account_number }}</span></p>
-                {% endif %}
-                <p><span class="text-gray-500">{{ t.shop_order_id }}:</span> <span class="font-medium text-gray-900">{{ order.order_number }}</span></p>
-                <p><span class="text-gray-500">{{ t.shop_amount }}:</span> <span class="font-medium text-gray-900">{{ currency }}{{ order.grandtotal|number_format(2) }}</span></p>
-            </div>
-
-            {% if whatsapp is not empty %}
-            <button type="button"
-                    @click="sendWhatsApp('{{ whatsapp|e('js') }}', '{{ order.order_number|e('js') }}', '{{ currency }}{{ order.grandtotal|number_format(2) }}', '{{ order.customer_name|e('js') }}')"
-                    class="mt-3 min-h-[44px] w-full rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-emerald-700">{{ t.shop_send_whatsapp }}</button>
-            {% endif %}
-
-            {% if order.proof_sent_datetime is defined and order.proof_sent_datetime is not empty %}
-            <p class="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700">{{ t.shop_proof_sent_note }}</p>
-            {% else %}
-            <button type="button" @click="markProofSent()" :disabled="marking"
-                    class="mt-3 min-h-[44px] w-full rounded-lg border border-emerald-600 px-4 py-2.5 text-sm font-medium text-emerald-700 hover:bg-emerald-50 disabled:opacity-60">
-                <span x-show="!marking">{{ t.shop_mark_proof_sent }}</span>
-                <span x-show="marking">{{ t.shop_saving }}</span>
-            </button>
-            {% endif %}
-
-            <div class="mt-3 text-center">
-                <button type="button" @click="showUpload = !showUpload" class="text-xs text-gray-500 underline hover:text-gray-700">{{ t.shop_or_upload }}</button>
-            </div>
-
-            <div x-show="showUpload" x-cloak class="mt-3 border-t border-gray-100 pt-3">
-                <p class="text-xs text-gray-500">{{ t.shop_upload_hint }}</p>
-                <form @submit.prevent="upload()" class="mt-2 space-y-3" x-ref="proofForm">
-                    <input type="file" name="proof" accept=".jpg,.jpeg,.png,.webp" required aria-label="{{ t.shop_upload_proof }}"
-                           class="block w-full text-sm text-gray-600 file:me-3 file:rounded-lg file:border-0 file:bg-gray-900 file:px-3 file:py-2 file:text-xs file:font-medium file:text-white">
-                    <button type="submit" :disabled="uploading"
-                            class="min-h-[44px] rounded-lg bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-700 disabled:opacity-60">
-                        <span x-show="!uploading">{{ t.shop_upload_proof }}</span>
-                        <span x-show="uploading">{{ t.shop_uploading }}</span>
-                    </button>
-                </form>
-            </div>
-
-            <p x-show="error" x-cloak class="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" x-text="error"></p>
-            <p x-show="notice" x-cloak class="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700" x-text="notice"></p>
-        </div>
-        {% endif %}
-
-        {% if order.payments is not empty %}
-        <div class="mt-6">
-            <h2 class="mb-2 text-sm font-semibold text-gray-900">{{ t.shop_payments }}</h2>
-            {% for p in order.payments %}
-            <div class="flex items-center justify-between rounded-lg bg-gray-50 px-3 py-2 text-sm">
-                <span class="text-gray-600">{{ p.payment_method_name }}</span>
-                <span class="font-medium">{{ p.status }}</span>
-            </div>
-            {% endfor %}
-        </div>
-        {% endif %}
     </div>
+
+    {% if showPay %}
+    <div class="mt-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6" x-data="shopOrder()">
+        <h2 class="text-base font-semibold text-gray-900">{{ t.shop_how_to_pay }}</h2>
+        <p class="mt-1 text-xs text-gray-500">{{ t.shop_how_to_pay_hint }}</p>
+
+        <div class="mt-3 space-y-1 rounded-xl bg-gray-50 p-3.5 text-sm">
+            {% if bank.bank_name is not empty %}
+            <p><span class="text-gray-500">{{ t.shop_bank_name }}:</span> <span class="font-medium text-gray-900">{{ bank.bank_name }}</span></p>
+            {% endif %}
+            {% if bank.account_name is not empty %}
+            <p><span class="text-gray-500">{{ t.shop_account_name }}:</span> <span class="font-medium text-gray-900">{{ bank.account_name }}</span></p>
+            {% endif %}
+            {% if bank.account_number is not empty %}
+            <p><span class="text-gray-500">{{ t.shop_account_number }}:</span> <span class="font-medium text-gray-900">{{ bank.account_number }}</span></p>
+            {% endif %}
+            <p><span class="text-gray-500">{{ t.shop_order_id }}:</span> <span class="font-medium text-gray-900">{{ order.order_number }}</span></p>
+            <p><span class="text-gray-500">{{ t.shop_amount }}:</span> <span class="font-medium text-gray-900">{{ currency }}{{ order.grandtotal|number_format(2) }}</span></p>
+        </div>
+
+        {% if whatsapp is not empty %}
+        <button type="button"
+                @click="sendWhatsApp('{{ whatsapp|e('js') }}', '{{ order.order_number|e('js') }}', '{{ currency }}{{ order.grandtotal|number_format(2) }}', '{{ order.customer_name|e('js') }}')"
+                class="mt-3 h-12 w-full rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white transition hover:bg-emerald-700">{{ t.shop_send_whatsapp }}</button>
+        {% endif %}
+
+        {% if order.proof_sent_datetime is defined and order.proof_sent_datetime is not empty %}
+        <p class="mt-3 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700">{{ t.shop_proof_sent_note }}</p>
+        {% else %}
+        <button type="button" @click="markProofSent()" :disabled="marking"
+                class="mt-3 h-12 w-full rounded-xl border border-emerald-600 px-4 text-sm font-semibold text-emerald-700 transition hover:bg-emerald-50 disabled:opacity-60">
+            <span x-show="!marking">{{ t.shop_mark_proof_sent }}</span>
+            <span x-show="marking">{{ t.shop_saving }}</span>
+        </button>
+        {% endif %}
+
+        <div class="mt-3 text-center">
+            <button type="button" @click="showUpload = !showUpload" class="text-xs text-gray-500 underline hover:text-gray-700">{{ t.shop_or_upload }}</button>
+        </div>
+
+        <div x-show="showUpload" x-cloak class="mt-3 border-t border-gray-100 pt-3">
+            <p class="text-xs text-gray-500">{{ t.shop_upload_hint }}</p>
+            <form @submit.prevent="upload()" class="mt-2 space-y-3" x-ref="proofForm">
+                <input type="file" name="proof" accept=".jpg,.jpeg,.png,.webp" required aria-label="{{ t.shop_upload_proof }}"
+                       class="block w-full text-sm text-gray-600 file:me-3 file:rounded-lg file:border-0 file:bg-gray-900 file:px-3 file:py-2 file:text-xs file:font-medium file:text-white">
+                <button type="submit" :disabled="uploading"
+                        class="h-11 rounded-xl bg-gray-900 px-4 text-sm font-semibold text-white transition hover:bg-gray-700 disabled:opacity-60">
+                    <span x-show="!uploading">{{ t.shop_upload_proof }}</span>
+                    <span x-show="uploading">{{ t.shop_uploading }}</span>
+                </button>
+            </form>
+        </div>
+
+        <p x-show="error" x-cloak class="mt-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700" x-text="error"></p>
+        <p x-show="notice" x-cloak class="mt-3 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-700" x-text="notice"></p>
+    </div>
+    {% endif %}
+
+    {% if order.payments is not empty %}
+    <div class="mt-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
+        <h2 class="mb-3 text-base font-semibold text-gray-900">{{ t.shop_payments }}</h2>
+        <div class="space-y-2">
+            {% for p in order.payments %}
+            <div class="flex items-center justify-between rounded-xl bg-gray-50 px-3.5 py-2.5 text-sm">
+                <span class="text-gray-600">{{ p.payment_method_name }}</span>
+                <span class="font-medium text-gray-900">{{ p.status }}</span>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
 </main>
 {% endblock %}

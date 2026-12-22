@@ -1506,3 +1506,14 @@ online_store_discount_percent: 'Storefront discount (%)'
 online_store_discount_percent_hint: 'Taken off every price on the online store. 0 = none, 90 is the maximum.'
 
 shop_online_view: "View online shop"
+
+# F6.1 storefront refresh — product page + modern chrome
+shop_quantity: "Quantity"
+shop_in_stock: "In stock"
+shop_view_cart: "View cart"
+shop_clear_cart: "Clear"
+shop_more_like_this: "More like this"
+shop_featured: "Featured"
+shop_items: "items"
+shop_account: "Account"
+shop_signin_to_order: "Sign in to order"
