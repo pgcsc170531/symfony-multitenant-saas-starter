@@ -291,6 +291,14 @@ moves:
   'shopadmin/mark_delivered': '/shopadmin/mark_delivered'
   'shopadmin/mark_ready_pickup': '/shopadmin/mark_ready_pickup'
   'shopadmin/mark_picked_up': '/shopadmin/mark_picked_up'
+  # F7.1: the platform console's door, sign-in, sign-out and overview. The
+  # console answers on its own host (`SP_LANDLORD_HOSTS`) with its own operator
+  # table and its own cookie; every other `landlord/*` screen is still CI3's
+  # until F7.2 lands.
+  'console/index': '/console'
+  'landlord/auth/login': '/landlord/login'
+  'landlord/auth/logout': '/landlord/logout'
+  'landlord/dashboard/index': '/landlord/dashboard'
 
 # Overlaps kept ON PURPOSE while both apps are live.
 #

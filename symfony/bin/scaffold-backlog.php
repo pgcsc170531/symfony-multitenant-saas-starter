@@ -439,7 +439,7 @@ $features = [
         'legacy' => 'application/controllers/Console.php + landlord/Auth.php + landlord/Dashboard.php',
         'controller' => 'LandlordAuthController', 'repository' => 'LandlordOperatorRepository', 'js' => 'landlord-auth', 'kind' => 'ui', 'auth' => 'public',
         'screens' => [
-            ['route' => '/console', 'template' => 'landlord/console.html.twig', 'legacy' => 'landlord/login.php'],
+            ['route' => '/console', 'template' => null, 'legacy' => 'Console::index redirects to /landlord/dashboard'],
             ['route' => '/landlord/login', 'template' => 'landlord/login.html.twig', 'legacy' => 'landlord/login.php'],
             ['route' => '/landlord/dashboard', 'template' => 'landlord/dashboard.html.twig', 'legacy' => 'landlord/dashboard.php'],
         ],
@@ -721,7 +721,8 @@ TS;
     /* ---- feature page ---------------------------------------------------- */
     $screenRows = '';
     foreach ($f['screens'] as $s) {
-        $screenRows .= "| `{$s['route']}` | `templates/{$s['template']}` | `{$s['legacy']}` |\n";
+        $template = empty($s['template']) ? '—' : '`templates/' . $s['template'] . '`';
+        $screenRows .= "| `{$s['route']}` | {$template} | `{$s['legacy']}` |\n";
     }
     $screenRows = $screenRows === '' ? "| — | — | — |\n" : $screenRows;
 

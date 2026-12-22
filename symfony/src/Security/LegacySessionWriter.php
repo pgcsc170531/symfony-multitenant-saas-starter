@@ -168,6 +168,25 @@ final class LegacySessionWriter
         );
     }
 
+    /**
+     * Sign out: the same cookie, already expired (logout pairs this with
+     * `destroy()` — the row goes, and the browser stops sending its id).
+     */
+    public function forget(Request $request): Cookie
+    {
+        return Cookie::create(
+            $this->cookieName(),
+            '',
+            time() - 3600,
+            '/',
+            null,
+            $request->isSecure(),
+            true,
+            false,
+            Cookie::SAMESITE_LAX
+        );
+    }
+
     /* ------------------------------------------------------- storefront customer */
 
     /**

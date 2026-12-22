@@ -1,3 +1,9 @@
+parameters:
+    # The platform's own currency, for the vendor console's money — mirrors
+    # SP_PLATFORM_CURRENCY in application/config/constants.php. One parameter, so
+    # changing what the platform charges in is a one-line edit.
+    sp_platform_currency: '₦'
+
 services:
     _defaults:
         autowire: true
@@ -17,6 +23,9 @@ services:
         # A print window is not the shell, so it versions the stylesheet itself.
         bind:
             string $assetDir: '%kernel.project_dir%/public/assets'
+            # The platform's own currency, for the vendor console (never a
+            # business's site_setting currency).
+            string $platformCurrency: '%sp_platform_currency%'
 
     # The software's own mark. Never the client's business name (AGENTS.md §7.6).
     App\Http\AppPayload:

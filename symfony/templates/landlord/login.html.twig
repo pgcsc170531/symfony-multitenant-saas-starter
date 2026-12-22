@@ -1,3 +1,66 @@
-{# F7.1 — Landlord console: auth and dashboard · /landlord/login · legacy view: landlord/login.php #}
-{# STATUS: scaffold only. Extend layout.html.twig, render the first page in Twig,
-   then wire the Alpine component in assets/js/pages/landlord-auth.js. #}
+{# F7.1 — console sign-in · /landlord/login · legacy view landlord/login.php
+ *
+ * The PaySync sign-in shape: a single centred card, the mark above the product
+ * name, no chrome at all. It is a separate door — a separate operator table and
+ * a separate cookie (`sp_sess_landlord`), never a shop session.
+ #}
+{% set t = strings %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="robots" content="noindex, nofollow">
+    <title>{{ t.landlord_sign_in }} · {{ brand }}</title>
+
+    <link rel="icon" href="/assets/img/logo/favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="/assets/img/logo/favicon.png" type="image/png" sizes="64x64">
+
+    <link rel="stylesheet" href="/assets/css/app.css?v={{ css_ver }}">
+    <meta name="csrf-token" content="{{ csrf }}">
+    <style>[x-cloak]{display:none!important}</style>
+
+    <script>window.APP = {{ app_json|raw }};</script>
+    <script defer src="/assets/js/api.js?v={{ api_ver }}"></script>
+    <script defer src="/assets/js/pages/landlord-auth.js?v={{ js_ver }}"></script>
+    <script defer src="/assets/js/alpine.min.js?v={{ alpine_ver }}"></script>
+</head>
+
+<body class="min-h-screen bg-slate-50 text-slate-900 antialiased">
+
+<main class="mx-auto flex min-h-screen w-full max-w-md flex-col justify-center px-4 py-10" x-data="landlordLogin()">
+    <header class="mb-8 text-center">
+        <span class="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-teal-700 text-2xl font-bold text-white">{{ brand|slice(0, 1)|upper }}</span>
+        <h1 class="mt-4 text-2xl font-semibold tracking-tight text-slate-900">{{ brand }}</h1>
+        <p class="mt-1 text-sm text-slate-500">{{ t.landlord_console }} access</p>
+    </header>
+
+    <form method="post" action="/landlord/login" @submit.prevent="submit()"
+          class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+        <p class="mb-5 text-sm leading-6 text-slate-500">{{ t.landlord_sign_in_lead }}</p>
+
+        <div class="mb-4">
+            <label for="email" class="mb-1 block text-sm font-medium text-slate-700">{{ t.landlord_email }}</label>
+            <input id="email" type="email" name="email" x-model="email" autocomplete="username" inputmode="email" required autofocus
+                   class="h-11 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20">
+        </div>
+
+        <div class="mb-4">
+            <label for="password" class="mb-1 block text-sm font-medium text-slate-700">{{ t.landlord_password }}</label>
+            <input id="password" type="password" name="password" x-model="password" autocomplete="current-password" required
+                   class="h-11 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20">
+        </div>
+
+        <p x-show="error" x-cloak class="mb-3 rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" x-text="error"></p>
+
+        <button type="submit" :disabled="busy"
+                class="h-11 w-full rounded-lg bg-teal-700 px-4 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60">
+            <span x-show="!busy">{{ t.landlord_sign_in }}</span>
+            <span x-show="busy" x-cloak>{{ t.landlord_signing_in }}</span>
+        </button>
+    </form>
+
+    <p class="mt-6 text-center text-xs text-slate-400">{{ t.landlord_sign_in_footnote }}</p>
+</main>
+</body>
+</html>

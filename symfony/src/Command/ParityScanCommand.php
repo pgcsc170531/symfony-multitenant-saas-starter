@@ -162,7 +162,14 @@ final class ParityScanCommand extends Command
         $dir = $this->legacyRoot . '/application/controllers';
         $out = [];
 
-        foreach (glob($dir . '/*.php') ?: [] as $file) {
+        // Root controllers (`/customers/view`) and one folder deep
+        // (`/landlord/tenants` → `landlord/tenants/index`). The console lives in
+        // `controllers/landlord/`, so a scan of the root alone would leave the
+        // whole platform tier out of the ownership register.
+        $files = array_merge(glob($dir . '/*.php') ?: [], glob($dir . '/*/*.php') ?: []);
+        sort($files);
+
+        foreach ($files as $file) {
             $name = basename($file, '.php');
 
             if (str_contains($name, 'to_delete') || str_contains($name, ' Copy')) {
@@ -171,7 +178,9 @@ final class ParityScanCommand extends Command
 
             $source = (string) file_get_contents($file);
 
-            if (!preg_match('/class\s+(\w+)/i', $source, $m)) {
+            // Anchored at the start of a line: a docblock that says "this class
+            // is called Console" must not be read as the class name.
+            if (!preg_match('/^\s*(?:final\s+|abstract\s+)?class\s+(\w+)/mi', $source, $m)) {
                 continue;
             }
 
@@ -181,7 +190,12 @@ final class ParityScanCommand extends Command
                 continue;
             }
 
-            $isScreen = !\in_array(strtolower($class), self::NOT_SCREENS, true);
+            $relative = substr($file, \strlen($dir) + 1);
+            $folder = str_contains($relative, '/') ? strtolower(dirname($relative)) : '';
+
+            // The console is the vendor tier, never one of the 25 business
+            // screens (AGENTS.md §9), wherever it sits on disk.
+            $isScreen = $folder === '' && !\in_array(strtolower($class), self::NOT_SCREENS, true);
 
             foreach ($methods as $method) {
                 $methodName = $method[1];
@@ -190,7 +204,7 @@ final class ParityScanCommand extends Command
                     continue;
                 }
 
-                $route = strtolower($class) . '/' . strtolower($methodName);
+                $route = ($folder !== '' ? $folder . '/' : '') . strtolower($class) . '/' . strtolower($methodName);
                 $out[$route] = $isScreen ? 'screen' : 'platform';
             }
         }

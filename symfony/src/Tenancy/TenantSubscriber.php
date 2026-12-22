@@ -21,9 +21,9 @@ final class TenantSubscriber implements EventSubscriberInterface
     public function __construct(
         private readonly Registry $registry,
         private readonly TenantContext $context,
+        private readonly LandlordGate $gate,
         #[Autowire('%env(SP_DEMO_TENANT)%')] private readonly string $demoKey,
         #[Autowire('%env(SP_DEMO_DB)%')] private readonly string $demoDb,
-        #[Autowire('%env(SP_LANDLORD_HOSTS)%')] private readonly string $landlordHosts,
         #[Autowire('%env(SP_BASE_DOMAIN)%')] private readonly string $baseDomain,
     ) {
     }
@@ -40,14 +40,24 @@ final class TenantSubscriber implements EventSubscriberInterface
             return;
         }
 
-        $host = strtolower($event->getRequest()->getHost());
+        $request = $event->getRequest();
+        $host = strtolower($request->getHost());
+        $consolePath = $this->gate->isConsolePath($request->getPathInfo());
 
         // The platform console has its own host and its own auth (docs 03 §8).
-        // It is not a tenant; a later phase wires its own kernel listener.
-        foreach (array_filter(array_map('trim', explode(',', $this->landlordHosts))) as $consoleHost) {
-            if ($host === $consoleHost) {
-                return;
+        // It is not a tenant: the console owns its paths and nothing else is
+        // reachable there — the business app must not answer on the console
+        // host, and the console must not answer on a business host.
+        if ($this->gate->isConsoleHost($host)) {
+            if (!$consolePath) {
+                throw new NotFoundHttpException('This host serves the platform console only.');
             }
+
+            return;
+        }
+
+        if ($consolePath) {
+            throw new NotFoundHttpException('Unknown host.');
         }
 
         try {

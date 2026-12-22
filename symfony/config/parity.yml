@@ -7,6 +7,7 @@ ci3:
   auth/login: retired
   auth/logout: retired
   billing/webhook: platform
+  console/index: retired
   customers/addcustomer: retired
   customers/customer_history: retired
   customers/debit_history: retired
@@ -94,7 +95,42 @@ ci3:
   inventory/updateinventoryqty: retired
   inventory/view: screen
   inventory/view_detail: screen
-  is/index: screen
+  landlord/audit/index: platform
+  landlord/auth/index: platform
+  landlord/auth/login: retired
+  landlord/auth/logout: retired
+  landlord/billing/dunning: platform
+  landlord/billing/index: platform
+  landlord/billing/save: platform
+  landlord/claims/approve: platform
+  landlord/claims/decline: platform
+  landlord/claims/index: platform
+  landlord/claims/proof: platform
+  landlord/dashboard/index: retired
+  landlord/invoices/credit: platform
+  landlord/invoices/generate: platform
+  landlord/invoices/index: platform
+  landlord/invoices/mark_paid: platform
+  landlord/invoices/print_invoice: platform
+  landlord/invoices/renew: platform
+  landlord/invoices/void: platform
+  landlord/jobs/enforce: platform
+  landlord/jobs/index: platform
+  landlord/jobs/migrate: platform
+  landlord/jobs/provision: platform
+  landlord/jobs/retry: platform
+  landlord/jobs/run: platform
+  landlord/jobs/schema: platform
+  landlord/plans/index: platform
+  landlord/plans/save: platform
+  landlord/tenants/add_domain: platform
+  landlord/tenants/close: platform
+  landlord/tenants/create: platform
+  landlord/tenants/index: platform
+  landlord/tenants/resume: platform
+  landlord/tenants/show: platform
+  landlord/tenants/suspend: platform
+  landlord/tenants/update: platform
   langswitch/switchlanguage: retired
   notification/feed: retired
   notification/generate: retired
@@ -374,6 +410,7 @@ symfony:
   - /api/inventory/adjust
   - /api/inventory/expiry
   - /api/inventory/export
+  - /api/landlord/health
   - /api/ledger/payments
   - '/api/ledger/payments/{id}'
   - '/api/ledger/payments/{id}'
@@ -493,6 +530,7 @@ symfony:
   - /auth/index
   - /auth/login
   - /auth/logout
+  - /console
   - /customers/addcustomer
   - /customers/customer_history
   - /customers/debit_history
@@ -542,6 +580,10 @@ symfony:
   - /inventory/searchInventory
   - /inventory/view
   - /inventory/view_detail
+  - /landlord
+  - /landlord/dashboard
+  - /landlord/login
+  - /landlord/logout
   - '/langSwitch/switchLanguage/{language}'
   - /notification
   - /notification/index
@@ -890,3 +932,7 @@ moved:
   shopadmin/mark_delivered: /shopadmin/mark_delivered
   shopadmin/mark_ready_pickup: /shopadmin/mark_ready_pickup
   shopadmin/mark_picked_up: /shopadmin/mark_picked_up
+  console/index: /console
+  landlord/auth/login: /landlord/login
+  landlord/auth/logout: /landlord/logout
+  landlord/dashboard/index: /landlord/dashboard

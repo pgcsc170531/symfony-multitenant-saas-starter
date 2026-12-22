@@ -1,3 +1,124 @@
-{# F7.1 — Landlord console: auth and dashboard · /landlord/dashboard · legacy view: landlord/dashboard.php #}
-{# STATUS: scaffold only. Extend layout.html.twig, render the first page in Twig,
-   then wire the Alpine component in assets/js/pages/landlord-auth.js. #}
+{# F7.1 — console overview · /landlord/dashboard · legacy view landlord/dashboard.php
+ *
+ * The PaySync landlord console layout: an eyebrow, a title, one block of
+ * numbers and then the two lists that need action. Same figures as the CI3
+ * console (active/suspended/requested, run rate per currency, unpaid, collected
+ * this month) — only the dress is the console's own dark one.
+ #}
+{% extends 'landlord/layout.html.twig' %}
+
+{% block content %}
+{% set t = strings %}
+{% set money = platform_currency %}
+
+<div class="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
+    <div>
+        <p class="text-xs font-bold uppercase tracking-[.2em] text-teal-300">{{ t.landlord_restricted }}</p>
+        <h1 class="mt-2 text-3xl font-bold tracking-tight text-white">{{ t.landlord_overview }}</h1>
+        <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-300">{{ t.landlord_lead }}</p>
+    </div>
+</div>
+
+<div class="mt-7 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <div class="rounded-xl border border-white/10 bg-white/5 p-4">
+        <p class="text-xs uppercase tracking-wide text-slate-400">{{ t.landlord_active_businesses }}</p>
+        <p class="mt-2 text-2xl font-bold text-white" data-count="active">{{ counts.active }}</p>
+        <p class="mt-1 text-xs text-slate-400">
+            {{ counts.suspended }} {{ t.landlord_suspended }} &middot; {{ counts.requested }} {{ t.landlord_waiting }}
+        </p>
+    </div>
+
+    <div class="rounded-xl border border-white/10 bg-white/5 p-4">
+        <p class="text-xs uppercase tracking-wide text-slate-400">{{ t.landlord_monthly_run_rate }}</p>
+        {% for code, amount in mrr_by_currency %}
+        <p class="mt-2 text-2xl font-bold text-white">{{ code }} {{ amount|number_format(2) }}</p>
+        {% endfor %}
+        <p class="mt-1 text-xs text-slate-400">{{ t.landlord_mrr_hint }}</p>
+    </div>
+
+    <div class="rounded-xl border border-white/10 bg-white/5 p-4">
+        <p class="text-xs uppercase tracking-wide text-slate-400">{{ t.landlord_outstanding }}</p>
+        <p class="mt-2 text-2xl font-bold text-white" data-count="unpaid-amount">{{ money }}{{ totals.unpaid_amount|number_format(2) }}</p>
+        <p class="mt-1 text-xs text-slate-400">
+            <span data-count="unpaid-count">{{ totals.unpaid_count }}</span> {{ t.landlord_unpaid_invoices }}
+        </p>
+    </div>
+
+    <div class="rounded-xl border border-white/10 bg-white/5 p-4">
+        <p class="text-xs uppercase tracking-wide text-slate-400">{{ t.landlord_collected_month }}</p>
+        <p class="mt-2 text-2xl font-bold text-white">{{ money }}{{ totals.paid_month|number_format(2) }}</p>
+        <p class="mt-1 text-xs text-slate-400">{{ t.landlord_collected_hint }}</p>
+    </div>
+</div>
+
+<div class="mt-6 grid items-start gap-4 lg:grid-cols-3">
+    <section class="min-w-0 rounded-xl border border-white/10 bg-slate-900/70 p-5 lg:col-span-2">
+        <h2 class="text-sm font-semibold text-white">{{ t.landlord_expiring_title }}</h2>
+
+        {% if expiring is empty %}
+        <p class="mt-3 rounded-lg border border-white/10 bg-white/5 px-4 py-3 text-sm text-slate-300">{{ t.landlord_nothing_expiring }}</p>
+        {% else %}
+        <div class="mt-3 overflow-x-auto rounded-xl border border-white/10 bg-slate-900/80 shadow-lg shadow-black/10">
+            <table class="w-full min-w-[26rem] text-left text-sm">
+                <thead class="border-b border-white/10 bg-white/5 text-xs uppercase tracking-wide text-slate-400">
+                    <tr>
+                        <th class="px-4 py-2.5 font-medium">{{ t.landlord_business }}</th>
+                        <th class="px-4 py-2.5 font-medium">{{ t.landlord_period_ends }}</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-white/10">
+                    {% for row in expiring %}
+                    <tr class="transition hover:bg-white/5">
+                        <td class="px-4 py-2.5 font-medium text-slate-200">
+                            {{ row.name }}
+                            <span class="ms-1 font-mono text-xs text-slate-400">{{ row.tenant_key }}</span>
+                        </td>
+                        <td class="whitespace-nowrap px-4 py-2.5 font-mono text-xs text-slate-400">{{ row.period_end }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+    </section>
+
+    <section class="min-w-0 rounded-xl border border-white/10 bg-slate-900/70 p-5">
+        <h2 class="text-sm font-semibold text-white">{{ t.landlord_recent_activity }}</h2>
+
+        {% if recent is empty %}
+        <p class="mt-3 rounded-lg border border-white/10 bg-white/5 px-4 py-3 text-sm text-slate-300">{{ t.landlord_no_activity }}</p>
+        {% else %}
+        <ul class="mt-2 divide-y divide-white/10">
+            {% for row in recent %}
+            <li class="py-3">
+                <p class="text-sm">
+                    <span class="font-medium text-slate-200">{{ row.action }}</span>
+                    <span class="ms-1 font-mono text-xs text-slate-500">{{ row.created_datetime }}</span>
+                </p>
+                {% if row.detail is not empty %}
+                <p class="mt-0.5 line-clamp-2 text-xs leading-5 text-slate-400">{{ row.detail }}</p>
+                {% endif %}
+            </li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+    </section>
+</div>
+
+<section class="mt-6 rounded-xl border border-white/10 bg-slate-900/70 p-5">
+    <h2 class="text-sm font-semibold text-white">{{ t.landlord_fleet_by_status }}</h2>
+    <div class="mt-3 flex flex-wrap gap-2">
+        {% for status, total in counts %}
+        {% set tone = status == 'active' ? 'text-emerald-300 border-emerald-300/25 bg-emerald-300/10'
+            : (status == 'suspended' ? 'text-amber-300 border-amber-300/25 bg-amber-300/10'
+            : (status == 'failed' ? 'text-red-300 border-red-300/25 bg-red-300/10'
+            : 'text-slate-300 border-white/10 bg-white/5')) %}
+        <span data-fleet-status="{{ status }}" data-fleet-count="{{ total }}"
+              class="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs {{ tone }}">
+            {{ status }}
+            <span class="font-semibold">{{ total }}</span>
+        </span>
+        {% endfor %}
+    </div>
+</section>
+{% endblock %}
