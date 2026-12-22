@@ -33,28 +33,22 @@
                 {% else %}{{ t.shop_balance_settled }}{% endif %}
             </p>
 
-            {% if owed %}
-            <button type="button" @click="tab = 'pay'; $nextTick(() => document.getElementById('shop-deposit').scrollIntoView({ behavior: 'smooth' }))"
-                    class="mt-4 inline-flex h-11 items-center rounded-xl bg-accent px-5 text-sm font-semibold text-white transition hover:bg-accent-dark">{{ t.shop_pay_balance }}</button>
-            {% endif %}
+            {# One call to action on the page: “Pay now”. It is here only while
+               the payment form is not the panel on screen (the form opens by
+               default), so the same words never appear twice. #}
+            <button type="button" x-show="tab !== 'pay'" x-cloak
+                    @click="tab = 'pay'; $nextTick(() => document.getElementById('shop-deposit').scrollIntoView({ behavior: 'smooth' }))"
+                    class="mt-4 inline-flex h-11 items-center rounded-xl bg-accent px-5 text-sm font-semibold text-white transition hover:bg-accent-dark">{{ t.shop_tab_pay }}</button>
         </div>
     </section>
 
-    {# Tabs: pay · my payments · movements #}
-    <div class="mb-4 grid grid-cols-3 gap-1 rounded-2xl border border-gray-200 bg-white p-1 shadow-sm">
-        <button type="button" @click="tab = 'pay'"
-                class="flex h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2 text-sm font-semibold transition"
-                :class="tab === 'pay' ? 'bg-gray-900 text-white' : 'text-gray-600 hover:bg-gray-50'">{{ t.shop_tab_pay }}</button>
+    {# Tabs: payments · statement — “Pay now” is reached from the balance card #}
+    <div class="no-scrollbar mb-4 flex gap-1 overflow-x-auto rounded-2xl border border-gray-200 bg-white p-1 shadow-sm">
         <button type="button" @click="tab = 'payments'"
-                class="flex h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2 text-sm font-semibold transition"
-                :class="tab === 'payments' ? 'bg-gray-900 text-white' : 'text-gray-600 hover:bg-gray-50'">
-            {{ t.shop_tab_payments }}
-            {% if deposits is not empty %}
-            <span class="rounded-full bg-gray-100 px-1.5 text-[11px] font-bold text-gray-600">{{ deposits|length }}</span>
-            {% endif %}
-        </button>
+                class="flex h-11 min-w-[4rem] flex-1 items-center justify-center whitespace-nowrap rounded-xl px-2 text-[13px] font-semibold transition sm:text-sm"
+                :class="tab === 'payments' ? 'bg-gray-900 text-white' : 'text-gray-600 hover:bg-gray-50'">{{ t.shop_tab_payments }}</button>
         <button type="button" @click="tab = 'ledger'"
-                class="flex h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2 text-sm font-semibold transition"
+                class="flex h-11 min-w-[4rem] flex-1 items-center justify-center whitespace-nowrap rounded-xl px-2 text-[13px] font-semibold transition sm:text-sm"
                 :class="tab === 'ledger' ? 'bg-gray-900 text-white' : 'text-gray-600 hover:bg-gray-50'">{{ t.shop_tab_statement }}</button>
     </div>
 
@@ -134,6 +128,24 @@
     {# Ledger movements #}
     <section x-show="tab === 'ledger'" x-cloak class="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
         <h2 class="mb-3 text-base font-semibold text-gray-900">{{ t.shop_ledger_title }}</h2>
+
+        {# The full statement — every movement with the balance after it, searchable by date #}
+        <div class="mb-3 flex flex-wrap gap-2">
+            <a href="/shop/statement"
+               class="inline-flex h-10 items-center gap-1.5 rounded-xl border border-gray-200 px-3 text-sm font-medium text-gray-700 transition hover:bg-gray-50">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" class="h-4 w-4">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
+                </svg>
+                {{ t.shop_statement_search }}
+            </a>
+            <a href="/shop/statement.csv"
+               class="inline-flex h-10 items-center gap-1.5 rounded-xl border border-gray-200 px-3 text-sm font-medium text-gray-700 transition hover:bg-gray-50">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" class="h-4 w-4">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" />
+                </svg>
+                {{ t.shop_statement_download }}
+            </a>
+        </div>
 
         {% if ledger is empty %}
         <p class="text-sm text-gray-500">{{ t.shop_ledger_none }}</p>

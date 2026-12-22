@@ -24,10 +24,10 @@ async function lock(): Promise<void> {
         } catch (e) {
             try {
                 const stat = fs.statSync(LOCK);
-                if (Date.now() - stat.mtimeMs > 120_000) { fs.unlinkSync(LOCK); }
+                if (Date.now() - stat.mtimeMs > 300_000) { fs.unlinkSync(LOCK); }
             } catch (ignored) { /* lock disappeared */ }
 
-            if (Date.now() - started > 110_000) {
+            if (Date.now() - started > 240_000) {
                 throw new Error('timed out waiting for the restaurant test lock');
             }
 
@@ -85,7 +85,7 @@ async function saveSheet(page: Page): Promise<void> {
     expect((await response).ok()).toBeTruthy();
 }
 
-test.describe.configure({ timeout: 120_000 });
+test.describe.configure({ timeout: 300_000 });
 
 test.describe('F5.5 Restaurant running cost', () => {
     test('the running cost totals by category', async ({ page }) => {

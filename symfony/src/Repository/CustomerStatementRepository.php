@@ -155,6 +155,95 @@ final class CustomerStatementRepository
      */
     public function ledger(int $customerId, int $limit, int $offset): array
     {
+        $all = $this->journal($customerId);
+        $rows = \array_slice($all, max(0, $offset), max(1, $limit));
+
+        return [
+            'rows' => $rows,
+            'total' => \count($all),
+            'balance' => $this->ledger->balance($customerId),
+        ];
+    }
+
+    /**
+     * The statement for a period — the same journal cut to `$from`..`$to`
+     * (inclusive, `Y-m-d`), plus what the account opened and closed at and the
+     * two totals.
+     *
+     * The running balance is the account's own, never re-started at the period:
+     * a movement before `$from` moves the opening figure, and a movement after
+     * `$to` is simply not listed. That is what lets a customer see how each
+     * payment was taken off what they owed.
+     *
+     * Pass `$describe` when the caller needs the movement worded in another
+     * language (the storefront does): it receives the row — `kind`, `ref`,
+     * `method` — and returns the line to print. The arithmetic is unaffected.
+     *
+     * @param (callable(array<string,mixed>):string)|null $describe
+     *
+     * @return array{rows:array<int,array<string,mixed>>,opening:float,closing:float,debit:float,credit:float,count:int,balance:float}
+     */
+    public function statementRange(int $customerId, ?string $from, ?string $to, ?callable $describe = null): array
+    {
+        $opening = 0.0;
+        $closing = 0.0;
+        $debit = 0.0;
+        $credit = 0.0;
+        $rows = [];
+
+        foreach ($this->journal($customerId) as $row) {
+            $day = substr((string) $row['datetime'], 0, 10);
+
+            if ($from !== null && $day < $from) {
+                $opening = (float) $row['balance'];
+
+                continue;
+            }
+
+            if ($to !== null && $day > $to) {
+                break;
+            }
+
+            if ($describe !== null) {
+                $row['desc'] = $describe($row);
+            }
+
+            $rows[] = $row;
+
+            if ((string) $row['type'] === 'debit') {
+                $debit += (float) $row['amount'];
+            } else {
+                $credit += (float) $row['amount'];
+            }
+
+            $closing = (float) $row['balance'];
+        }
+
+        if ($rows === []) {
+            $closing = $opening;
+        }
+
+        return [
+            'rows' => $rows,
+            'opening' => $opening,
+            'closing' => $closing,
+            'debit' => $debit,
+            'credit' => $credit,
+            'count' => \count($rows),
+            'balance' => $this->ledger->balance($customerId),
+        ];
+    }
+
+    /**
+     * The whole account as a bank journal, oldest first, every row carrying the
+     * balance the account stood at after it. One rule feeds the back-office
+     * ledger tab, the printed statement and the storefront's own statement, so
+     * two screens can never show different running totals.
+     *
+     * @return array<int,array<string,mixed>>
+     */
+    private function journal(int $customerId): array
+    {
         $entries = [];
 
         // 1. What is still owed on orders — the carry rule decides which ones.
@@ -184,6 +273,9 @@ final class CustomerStatementRepository
                 'dt' => (string) $order['ordered_datetime'],
                 'seq' => (int) $order['id'],
                 'type' => 'debit',
+                'kind' => 'sale',
+                'ref' => (string) $order['id'],
+                'method' => '',
                 'desc' => 'Sale #' . $order['id'],
                 'amount' => $debt,
                 'link' => '/pos/view_invoice?id=' . $order['id'],
@@ -200,6 +292,9 @@ final class CustomerStatementRepository
                 'dt' => (string) $row['created_datetime'],
                 'seq' => (int) $row['id'],
                 'type' => $isCredit ? 'credit' : 'debit',
+                'kind' => $isCredit ? 'payment' : 'deposit_used',
+                'ref' => $reference,
+                'method' => $method,
                 'desc' => $isCredit
                     ? trim('Payment' . ($method !== '' ? ' (' . $method . ')' : '') . ' ' . $reference)
                     : trim('Deposit used' . ($reference !== '' ? ' (' . $reference . ')' : '')),
@@ -214,6 +309,9 @@ final class CustomerStatementRepository
                 'dt' => (string) $carry->carried_datetime,
                 'seq' => 0,
                 'type' => 'debit',
+                'kind' => 'carry',
+                'ref' => '',
+                'method' => '',
                 'desc' => 'Balance brought forward (previous software)',
                 'amount' => (float) $carry->carry_amount,
                 'link' => null,
@@ -230,16 +328,15 @@ final class CustomerStatementRepository
         $rows = [];
         $running = 0.0;
 
-        foreach ($entries as $index => $entry) {
+        foreach ($entries as $entry) {
             $running += $entry['type'] === 'debit' ? $entry['amount'] : -$entry['amount'];
-
-            if ($index < $offset || $index >= $offset + max(1, $limit)) {
-                continue;
-            }
 
             $rows[] = [
                 'datetime' => $entry['dt'],
                 'type' => $entry['type'],
+                'kind' => (string) ($entry['kind'] ?? ''),
+                'ref' => (string) ($entry['ref'] ?? ''),
+                'method' => (string) ($entry['method'] ?? ''),
                 'desc' => $entry['desc'],
                 'link' => $entry['link'],
                 'amount' => $entry['amount'],
@@ -247,11 +344,7 @@ final class CustomerStatementRepository
             ];
         }
 
-        return [
-            'rows' => $rows,
-            'total' => \count($entries),
-            'balance' => $this->ledger->balance($customerId),
-        ];
+        return $rows;
     }
 
     /** @return array<int,array<string,mixed>> */

@@ -21,6 +21,33 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer base {
+    /*
+     * Type that answers the screen.
+     *
+     * Every Tailwind text size, spacing and radius is in rem, so one clamp on
+     * the root makes the whole interface follow the device: ~14.6 px on a 320 px
+     * phone, ~15 px on a 390 px one, the full 16.5 px from a tablet up. The floor
+     * keeps body copy legible, and the small fixed-px chips stay exactly as they
+     * were (they are already as small as they should get).
+     */
+    html {
+        font-size: clamp(14.5px, 0.5vw + 13px, 16.5px);
+        -webkit-text-size-adjust: 100%;
+    }
+
+    /* A long product name or a pasted reference breaks inside its card instead
+       of pushing the layout sideways. */
+    body {
+        overflow-wrap: break-word;
+    }
+
+    /* Long tables and address cells read on a phone without hyphen soup. */
+    h1, h2, h3, p, td, th, label, span, a {
+        overflow-wrap: break-word;
+    }
+}
+
 @layer utilities {
     /* Horizontal shelves (product strips, category chips) scroll by drag or
        flick — a chunky scrollbar under a row of cards breaks the row. */

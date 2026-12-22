@@ -17,6 +17,9 @@ import { goto, login, TENANT_URL } from './helpers';
  * devices. No admin approval step is needed while `ecommerce_open_signup` is
  * on — the request/approve path is covered in `shopadmin.spec.ts` with the
  * switch turned off.
+ *
+ * Run with `--workers=1`: every case switches the same `site_setting` row on and
+ * off, so parallel workers only queue on the lock.
  */
 const LOCK = '/tmp/salepoint-restaurant-mode.lock';
 
@@ -30,10 +33,10 @@ async function lock(): Promise<void> {
         } catch (e) {
             try {
                 const stat = fs.statSync(LOCK);
-                if (Date.now() - stat.mtimeMs > 120_000) { fs.unlinkSync(LOCK); }
+                if (Date.now() - stat.mtimeMs > 300_000) { fs.unlinkSync(LOCK); }
             } catch (ignored) { /* lock disappeared */ }
 
-            if (Date.now() - started > 110_000) {
+            if (Date.now() - started > 240_000) {
                 throw new Error('timed out waiting for the shop test lock');
             }
 
@@ -189,7 +192,7 @@ async function createProduct(
 test.describe('F6.1 Customer storefront', () => {
     // The three cases serialise on the shared profile row (the lock), so a
     // worker may wait for the one ahead of it before it starts its own work.
-    test.describe.configure({ timeout: 180_000 });
+    test.describe.configure({ timeout: 300_000 });
 
     test('a new customer creates their account and signs in with their PIN', async ({ page, browser }) => {
         await login(page);
@@ -391,6 +394,80 @@ test.describe('F6.1 Customer storefront', () => {
             const offline = await s.page.request.get('/shop/offline');
             expect(offline.status()).toBe(200);
             expect(await offline.text()).toContain('offline');
+        } finally {
+            if (s) { await dropShopper(page, s); }
+            await setStore(page, false);
+            unlock();
+        }
+    });
+
+    test('a customer searches the statement by date range and downloads it', async ({ page, browser }) => {
+        await login(page);
+        await lock();
+        let s: Shopper | null = null;
+
+        try {
+            await setStore(page, true);
+            s = await shopper(page, browser);
+            await laterPin(s.page);
+
+            // The shop takes a payment on the account (the receive-payment desk),
+            // so the statement has a credit to show.
+            const list = await page.request.get('/api/customers?q=' + encodeURIComponent(s.phone), {
+                headers: { Accept: 'application/json' },
+            });
+            const rows = ((await list.json()).data?.customers || []) as Array<{ id: number; mobile?: string }>;
+            const mine = rows.find((r) => String(r.mobile || '').endsWith(s.phone.slice(-10)));
+            expect(mine, 'the new customer is on the books').toBeTruthy();
+
+            const paid = await page.request.post('/api/ledger/payments', {
+                headers: { 'X-CSRF-Token': await csrf(page), Accept: 'application/json' },
+                data: { customer_id: mine!.id, amount: '500' },
+            });
+            expect(paid.status(), await paid.text()).toBe(200);
+
+            const today = new Date().toISOString().slice(0, 10);
+            const account = s.page;
+
+            // The account's statement tab links to the statement and to its download.
+            await goto(account, '/shop/account');
+            await account.locator('main div.overflow-x-auto button', { hasText: 'Statement' }).click();
+            await expect(account.locator('a[href="/shop/statement"]')).toBeVisible();
+            await expect(account.locator('a[href="/shop/statement.csv"]')).toBeVisible();
+
+            await goto(account, '/shop/statement');
+
+            // Opening 0, the payment −500, closing in credit — the running balance
+            // is what tells the customer their payment came off the account.
+            await expect(account.locator('main')).toContainText('Payment received');
+            await expect(account.locator('main')).toContainText('500.00');
+            await expect(account.locator('main header')).toContainText('All time');
+
+            // A range with nothing in it says so, and keeps the balance it opened at.
+            await goto(account, '/shop/statement?from=2000-01-01&to=2000-01-31');
+            await expect(account.locator('main')).toContainText('No movements in this period.');
+            await expect(account.locator('main header')).toContainText('2000-01-01 → 2000-01-31');
+
+            // Narrowing to today keeps the movement.
+            await goto(account, '/shop/statement?from=' + today + '&to=' + today);
+            await expect(account.locator('main')).toContainText('Payment received');
+
+            // …and the download carries the same range and the same columns.
+            const csv = await account.evaluate(async (day) => {
+                const res = await fetch('/shop/statement.csv?from=' + day + '&to=' + day, { credentials: 'same-origin' });
+
+                return {
+                    type: res.headers.get('content-type') || '',
+                    disposition: res.headers.get('content-disposition') || '',
+                    body: await res.text(),
+                };
+            }, today);
+
+            expect(csv.type).toContain('text/csv');
+            expect(csv.disposition).toContain('attachment; filename="statement-');
+            expect(csv.body).toContain('Date,Description,Debit,Credit,Balance');
+            expect(csv.body).toContain('Payment received');
+            expect(csv.body).toContain('500.00');
         } finally {
             if (s) { await dropShopper(page, s); }
             await setStore(page, false);

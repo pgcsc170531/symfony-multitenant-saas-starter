@@ -128,17 +128,45 @@ their position and pays it down.
 - The dark card on top is the **balance**: *You owe this amount*, *Credit the
   shop holds for you* or *You are fully settled*. It is the same figure the till
   shows — carried balances, orders on credit and ledger entries alike.
-- Three tabs keep it short on a phone:
-  - **Pay now** — the amount (pre-filled with the balance), *bank transfer* (your
-    bank details are shown) or *cash at the shop*, and an optional note.
+- The payment form opens **first**, so there is one action on the page: pick a
+  tab to look at something else and the balance card grows a single **Pay now**
+  button that brings the form back.
+- Two tabs keep it short on a phone:
   - **Payments** — every payment the customer has sent and what you did with it.
   - **Statement** — the account movements: goods on credit (+), payments
     received (−).
+- The payment form asks for the amount (pre-filled with the balance), *bank
+  transfer* (your bank details are shown) or *cash at the shop*, and an optional
+  note.
 - Sending a payment **does not move the balance**. It queues a request, and the
   shop confirms the money arrived on **Online Store → Deposits** — that writes
   the credit into the customer ledger through the same funnel as the till's
   *Receive payment*, produces a receipt number (`RCP…`) and tells the customer.
   A payment that never arrived is simply declined.
+
+### Statement of account
+
+**Search by date range** on the Statement tab opens `/shop/statement`: the
+customer's own journal, oldest first, with the balance after every line — so it
+is plain what each payment took off what was owed.
+
+| Column | What it holds |
+|--------|---------------|
+| **Date** | When the movement was posted |
+| **Description** | *Goods on credit*, *Payment received · Bank transfer · RCP000154* |
+| **Debit** | Added to the account |
+| **Credit** | Paid off the account |
+| **Balance** | What was left after that line — the account's running balance, never re-started by the filter |
+
+- **From / To** narrow the list to a period (either end may be left empty).
+  The first row is the **opening balance** — everything before *From* — and the
+  last is the **closing balance**, with the period's debit and credit totals.
+  A period with nothing in it says so.
+- **Download statement** saves the same rows as a `.csv` file (the range in
+  force is included), which opens in Excel or Sheets. **Print** gives a paper
+  copy with the storefront chrome left off.
+- The figures come from the same journal as the back-office statement
+  (Customers → statement), so the two can never disagree.
 
 ## What the shop sees
 

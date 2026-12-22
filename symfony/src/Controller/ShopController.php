@@ -7,6 +7,7 @@ namespace App\Controller;
 use App\Domain\ShopAccess;
 use App\Http\Csrf;
 use App\Http\Json;
+use App\Repository\CustomerStatementRepository;
 use App\Repository\SettingRepository;
 use App\Repository\ShopDepositRepository;
 use App\Repository\ShopRepository;
@@ -118,8 +119,16 @@ final class ShopController extends AbstractController
         'shop_deposit_mine', 'shop_deposit_none', 'shop_deposit_pending', 'shop_deposit_approved',
         'shop_deposit_rejected', 'shop_deposit_bank_hint', 'shop_ledger_title', 'shop_ledger_none',
         'shop_ledger_debit', 'shop_ledger_credit', 'shop_msg_deposit_amount', 'shop_msg_deposit_pending',
-        'shop_msg_deposit_failed', 'shop_msg_deposit_sent', 'shop_pay_balance',
+        'shop_msg_deposit_failed', 'shop_msg_deposit_sent',
         'shop_tab_pay', 'shop_tab_payments', 'shop_tab_statement',
+        // statement of account: date range + download
+        'shop_statement_title', 'shop_statement_search', 'shop_statement_download',
+        'shop_statement_from', 'shop_statement_to', 'shop_statement_show', 'shop_statement_all',
+        'shop_statement_date', 'shop_statement_desc', 'shop_statement_debit',
+        'shop_statement_credit', 'shop_statement_balance', 'shop_statement_opening',
+        'shop_statement_closing', 'shop_statement_totals', 'shop_statement_none',
+        'shop_statement_print', 'shop_statement_hint', 'shop_statement_period',
+        'shop_statement_carry',
     ];
 
     public function __construct(
@@ -127,6 +136,7 @@ final class ShopController extends AbstractController
         private readonly LegacySessionWriter $sessions,
         private readonly ShopRepository $shop,
         private readonly ShopDepositRepository $deposits,
+        private readonly CustomerStatementRepository $statement,
         private readonly SettingRepository $setting,
         private readonly TenantContext $tenant,
         private readonly Translator $translator,
@@ -315,6 +325,195 @@ final class ShopController extends AbstractController
             'hasBank' => $this->shop->hasBank(),
             'whatsapp' => $this->shop->whatsapp(),
         ], 'shop_account');
+    }
+
+    /**
+     * Statement of account — the customer's own bank-style journal: every debit
+     * (goods taken on credit) and every credit (a payment the shop confirmed),
+     * each with the balance left after it, so it is plain how a payment came off
+     * what was owed.
+     *
+     * The journal itself is `CustomerStatementRepository::statementRange()`, the
+     * same arithmetic as the back-office statement — the storefront never derives
+     * a balance of its own.
+     */
+    #[Route('/shop/statement', name: 'shop_statement', methods: ['GET'])]
+    public function statementPage(Request $request): Response
+    {
+        if (!$this->shop->enabled()) {
+            return $this->unavailable($request);
+        }
+
+        $shopper = $this->shopper($request);
+
+        if ($shopper === null) {
+            return $this->redirect('/shop/login');
+        }
+
+        [$from, $to] = $this->statementRangeInput($request);
+        $locale = $this->session->locale($request);
+        $describe = fn (array $row): string => $this->describeMovement($row, $locale);
+
+        return $this->page($request, 'shop/statement.html.twig', [
+            'customer' => $shopper,
+            'from' => $from ?? '',
+            'to' => $to ?? '',
+            'range' => $this->statement->statementRange((int) $shopper['id'], $from, $to, $describe),
+            'downloadUrl' => $this->statementQuery('/shop/statement.csv', $from, $to),
+            'currency' => $this->shop->currency(),
+        ], 'shop_statement');
+    }
+
+    /**
+     * The same statement as a spreadsheet file — the copy a customer keeps or
+     * forwards to whoever needs it. Same rows, same running balance.
+     */
+    #[Route('/shop/statement.csv', name: 'shop_statement_csv', methods: ['GET'])]
+    public function statementCsv(Request $request): Response
+    {
+        if (!$this->shop->enabled()) {
+            return $this->unavailable($request);
+        }
+
+        $shopper = $this->shopper($request);
+
+        if ($shopper === null) {
+            return $this->redirect('/shop/login');
+        }
+
+        $locale = $this->session->locale($request);
+        $describe = fn (array $row): string => $this->describeMovement($row, $locale);
+        [$from, $to] = $this->statementRangeInput($request);
+        $range = $this->statement->statementRange((int) $shopper['id'], $from, $to, $describe);
+
+        $handle = fopen('php://temp', 'r+');
+
+        // Excel reads a UTF-8 file only when it starts with the byte-order mark.
+        fwrite($handle, "\xEF\xBB\xBF");
+
+        fputcsv($handle, [
+            $this->translator->t('shop_statement_date', $locale),
+            $this->translator->t('shop_statement_desc', $locale),
+            $this->translator->t('shop_statement_debit', $locale),
+            $this->translator->t('shop_statement_credit', $locale),
+            $this->translator->t('shop_statement_balance', $locale),
+        ]);
+
+        fputcsv($handle, [
+            '',
+            $this->translator->t('shop_statement_opening', $locale),
+            '',
+            '',
+            number_format((float) $range['opening'], 2, '.', ''),
+        ]);
+
+        foreach ($range['rows'] as $row) {
+            $isDebit = (string) $row['type'] === 'debit';
+
+            fputcsv($handle, [
+                substr((string) $row['datetime'], 0, 16),
+                (string) $row['desc'],
+                $isDebit ? number_format((float) $row['amount'], 2, '.', '') : '',
+                $isDebit ? '' : number_format((float) $row['amount'], 2, '.', ''),
+                number_format((float) $row['balance'], 2, '.', ''),
+            ]);
+        }
+
+        fputcsv($handle, [
+            '',
+            $this->translator->t('shop_statement_totals', $locale),
+            number_format((float) $range['debit'], 2, '.', ''),
+            number_format((float) $range['credit'], 2, '.', ''),
+            '',
+        ]);
+
+        fputcsv($handle, [
+            '',
+            $this->translator->t('shop_statement_closing', $locale),
+            '',
+            '',
+            number_format((float) $range['closing'], 2, '.', ''),
+        ]);
+
+        rewind($handle);
+        $csv = (string) stream_get_contents($handle);
+        fclose($handle);
+
+        $name = 'statement-' . date('Y-m-d') . '.csv';
+        $response = new Response($csv);
+        $response->headers->set('Content-Type', 'text/csv; charset=UTF-8');
+        $response->headers->set('Content-Disposition', 'attachment; filename="' . $name . '"');
+        $response->headers->set('Cache-Control', 'private, no-store');
+
+        return $response;
+    }
+
+    /* -------------------------------------------------------------- statement helpers */
+
+    /**
+     * The date filter the customer typed. Both ends are optional, must be a real
+     * `Y-m-d` date, and a reversed pair is put back in order rather than refused.
+     *
+     * @return array{0:?string,1:?string}
+     */
+    private function statementRangeInput(Request $request): array
+    {
+        $from = $this->day((string) $request->query->get('from', ''));
+        $to = $this->day((string) $request->query->get('to', ''));
+
+        if ($from !== null && $to !== null && $from > $to) {
+            [$from, $to] = [$to, $from];
+        }
+
+        return [$from, $to];
+    }
+
+    private function day(string $value): ?string
+    {
+        $value = trim(strip_tags($value));
+
+        if (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $parts) !== 1) {
+            return null;
+        }
+
+        return checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1]) ? $value : null;
+    }
+
+    private function statementQuery(string $path, ?string $from, ?string $to): string
+    {
+        $query = array_filter(['from' => $from, 'to' => $to], static fn (?string $v): bool => $v !== null);
+
+        return $query === [] ? $path : $path . '?' . http_build_query($query);
+    }
+
+    /**
+     * How one statement line reads on the storefront, in the shopper's language.
+     * The back office prints the same rows with its own wording.
+     *
+     * @param array<string,mixed> $row
+     */
+    private function describeMovement(array $row, string $locale): string
+    {
+        $kind = (string) ($row['kind'] ?? '');
+        $ref = trim((string) ($row['ref'] ?? ''));
+        $method = trim((string) ($row['method'] ?? ''));
+
+        if ($kind === 'sale') {
+            return $this->translator->t('shop_ledger_debit', $locale) . ($ref !== '' ? ' #' . $ref : '');
+        }
+
+        if ($kind === 'payment') {
+            return $this->translator->t('shop_ledger_credit', $locale)
+                . ($method !== '' ? ' · ' . $method : '')
+                . ($ref !== '' ? ' · ' . $ref : '');
+        }
+
+        if ($kind === 'sale' || $kind === 'deposit_used') {
+            return $this->translator->t('shop_ledger_debit', $locale)
+                . ($ref !== '' ? ' · ' . $ref : '');
+        }
+
+        return $this->translator->t('shop_statement_carry', $locale);
     }
 
     /**

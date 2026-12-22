@@ -658,6 +658,8 @@ symfony:
   - '/shop/product/{id}'
   - /shop/quick_signup
   - /shop/request_access
+  - /shop/statement
+  - /shop/statement.csv
   - /shop/sw.js
   - /shop/unavailable
   - /shop/upload_proof

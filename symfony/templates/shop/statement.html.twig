@@ -1,0 +1,170 @@
+{# F6.1 — Customer storefront · /shop/statement — debit · credit · running balance #}
+{% extends 'shop/layout.html.twig' %}
+
+{% block content %}
+{% set t = strings %}
+{% set period %}
+    {%- if from is not empty and to is not empty -%}{{ from }} → {{ to }}
+    {%- elseif from is not empty -%}{{ from }} → {{ t.shop_statement_all }}
+    {%- elseif to is not empty -%}{{ t.shop_statement_all }} → {{ to }}
+    {%- else -%}{{ t.shop_statement_all }}
+    {%- endif -%}
+{% endset %}
+
+<main class="mx-auto w-full max-w-3xl flex-1 px-4 pb-20 pt-5">
+
+    <nav class="mb-4 flex items-center justify-between gap-2 text-sm print:hidden">
+        <a href="/shop/account" class="inline-flex items-center gap-1.5 rounded-lg py-1 text-gray-500 transition hover:text-gray-900">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="h-4 w-4">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
+            </svg>
+            {{ t.shop_my_account }}
+        </a>
+        <a href="/shop" class="rounded-lg py-1 text-gray-500 transition hover:text-gray-900">{{ t.shop_back_to_shop }}</a>
+    </nav>
+
+    <header class="mb-4">
+        <h1 class="text-xl font-bold text-gray-900 sm:text-2xl">{{ t.shop_statement_title }}</h1>
+        <p class="mt-1 text-sm text-gray-500">{{ site_name }}</p>
+        <p class="text-sm text-gray-500">{{ customer.fullname }}{% if customer.mobile is not empty %} · {{ customer.mobile }}{% endif %}</p>
+        <p class="text-sm text-gray-500">{{ t.shop_statement_period }}: {{ period|trim }}</p>
+    </header>
+
+    {# Search by date range · print · download #}
+    <form method="get" action="/shop/statement"
+          class="mb-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm print:hidden">
+        <div class="mb-3 flex items-center justify-between gap-2">
+            <p class="text-sm font-semibold text-gray-900">{{ t.shop_statement_search }}</p>
+            {% if from is not empty or to is not empty %}
+            <a href="/shop/statement" class="text-xs font-medium text-gray-500 underline-offset-2 transition hover:text-gray-900 hover:underline">{{ t.shop_statement_all }}</a>
+            {% endif %}
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+            <div>
+                <label class="mb-1 block text-xs font-semibold uppercase tracking-wide text-gray-500" for="stmt-from">{{ t.shop_statement_from }}</label>
+                <input id="stmt-from" name="from" type="date" value="{{ from }}"
+                       class="h-11 w-full rounded-xl border border-gray-200 px-3 text-sm focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+            </div>
+            <div>
+                <label class="mb-1 block text-xs font-semibold uppercase tracking-wide text-gray-500" for="stmt-to">{{ t.shop_statement_to }}</label>
+                <input id="stmt-to" name="to" type="date" value="{{ to }}"
+                       class="h-11 w-full rounded-xl border border-gray-200 px-3 text-sm focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+            </div>
+        </div>
+
+        <div class="mt-3 flex gap-2">
+            <button type="submit"
+                    class="h-11 flex-1 rounded-xl bg-accent px-4 text-sm font-semibold text-white transition hover:bg-accent-dark">{{ t.shop_statement_show }}</button>
+            <button type="button" onclick="window.print()" title="{{ t.shop_statement_print }}" aria-label="{{ t.shop_statement_print }}"
+                    class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-gray-200 text-gray-600 transition hover:bg-gray-50">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" class="h-5 w-5">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0 1 10.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0 .229 2.523a1.125 1.125 0 0 1-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0 0 21 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 0 0-1.913-.247M6.34 18H5.25A2.25 2.25 0 0 1 3 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.041 48.041 0 0 1 1.913-.247m10.5 0a48.536 48.536 0 0 0-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18 10.5h.008v.008H18V10.5Zm-3 0h.008v.008H15V10.5Z" />
+                </svg>
+            </button>
+        </div>
+
+        <a href="{{ downloadUrl }}"
+           class="mt-2 flex h-11 items-center justify-center gap-2 rounded-xl border border-gray-200 text-sm font-medium text-gray-700 transition hover:bg-gray-50">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" class="h-4 w-4">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" />
+            </svg>
+            {{ t.shop_statement_download }}
+        </a>
+    </form>
+
+    {# What the account opened and closed the period at #}
+    <section class="mb-4 grid grid-cols-2 gap-2">
+        <div class="rounded-2xl border border-gray-200 bg-white p-3 shadow-sm">
+            <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500">{{ t.shop_statement_opening }}</p>
+            <p class="mt-0.5 text-base font-bold tabular-nums text-gray-900">{{ range.opening < 0 ? '−' : '' }}{{ currency }}{{ (range.opening < 0 ? -range.opening : range.opening)|number_format(2) }}</p>
+        </div>
+        <div class="rounded-2xl border border-gray-200 bg-white p-3 shadow-sm">
+            <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500">{{ t.shop_statement_closing }}</p>
+            <p class="mt-0.5 text-base font-bold tabular-nums {{ range.closing < 0 ? 'text-emerald-700' : 'text-gray-900' }}">{{ range.closing < 0 ? '−' : '' }}{{ currency }}{{ (range.closing < 0 ? -range.closing : range.closing)|number_format(2) }}</p>
+        </div>
+    </section>
+
+    <p class="mb-4 text-xs leading-relaxed text-gray-500">{{ t.shop_statement_hint }}</p>
+
+    {# The journal itself: what was added, what was paid, what was left #}
+    <section class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+        {% if range.rows is empty %}
+        <p class="px-4 py-8 text-center text-sm text-gray-500">{{ t.shop_statement_none }}</p>
+        {% else %}
+        {# A phone reads the journal as a list; the table is for paper and tablets. #}
+        <div class="divide-y divide-gray-100 sm:hidden">
+            <div class="flex items-center justify-between gap-3 bg-gray-50/60 px-4 py-2.5">
+                <span class="text-xs font-medium text-gray-500">{{ t.shop_statement_opening }}</span>
+                <span class="text-sm font-semibold tabular-nums text-gray-700">{{ range.opening < 0 ? '−' : '' }}{{ currency }}{{ (range.opening < 0 ? -range.opening : range.opening)|number_format(2) }}</span>
+            </div>
+
+            {% for row in range.rows %}
+            <div class="flex items-start justify-between gap-3 px-4 py-3">
+                <div class="min-w-0">
+                    <p class="text-sm text-gray-800">{{ row.desc }}</p>
+                    <p class="mt-0.5 text-xs text-gray-500">{{ row.datetime|slice(0, 16) }}</p>
+                </div>
+                <div class="shrink-0 text-right">
+                    <p class="text-sm font-semibold tabular-nums {{ row.type == 'credit' ? 'text-emerald-700' : 'text-gray-900' }}">
+                        {{ row.type == 'credit' ? '−' : '+' }}{{ currency }}{{ row.amount|number_format(2) }}
+                    </p>
+                    <p class="mt-0.5 text-xs tabular-nums text-gray-500">{{ t.shop_statement_balance }} {{ row.balance < 0 ? '−' : '' }}{{ currency }}{{ (row.balance < 0 ? -row.balance : row.balance)|number_format(2) }}</p>
+                </div>
+            </div>
+            {% endfor %}
+
+            <div class="flex items-center justify-between gap-3 bg-gray-50/60 px-4 py-3">
+                <span class="text-sm font-semibold text-gray-700">{{ t.shop_statement_closing }}</span>
+                <span class="text-sm font-bold tabular-nums {{ range.closing < 0 ? 'text-emerald-700' : 'text-gray-900' }}">{{ range.closing < 0 ? '−' : '' }}{{ currency }}{{ (range.closing < 0 ? -range.closing : range.closing)|number_format(2) }}</span>
+            </div>
+        </div>
+
+        <div class="hidden overflow-x-auto sm:block">
+            <table class="w-full min-w-[30rem] text-sm tabular-nums">
+                <thead class="bg-gray-50 text-left text-[11px] uppercase tracking-wide text-gray-500">
+                    <tr>
+                        <th scope="col" class="px-3 py-2.5 font-semibold">{{ t.shop_statement_date }}</th>
+                        <th scope="col" class="px-3 py-2.5 font-semibold">{{ t.shop_statement_desc }}</th>
+                        <th scope="col" class="px-3 py-2.5 text-right font-semibold">{{ t.shop_statement_debit }}</th>
+                        <th scope="col" class="px-3 py-2.5 text-right font-semibold">{{ t.shop_statement_credit }}</th>
+                        <th scope="col" class="px-3 py-2.5 text-right font-semibold">{{ t.shop_statement_balance }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr class="border-t border-gray-100 bg-gray-50/60 text-gray-500">
+                        <td class="px-3 py-2"></td>
+                        <td class="px-3 py-2 font-medium">{{ t.shop_statement_opening }}</td>
+                        <td class="px-3 py-2"></td>
+                        <td class="px-3 py-2"></td>
+                        <td class="px-3 py-2 text-right font-semibold text-gray-700">{{ currency }}{{ range.opening|number_format(2) }}</td>
+                    </tr>
+
+                    {% for row in range.rows %}
+                    <tr class="border-t border-gray-100">
+                        <td class="whitespace-nowrap px-3 py-2 text-xs text-gray-500">{{ row.datetime|slice(0, 16) }}</td>
+                        <td class="px-3 py-2 text-gray-800">{{ row.desc }}</td>
+                        <td class="px-3 py-2 text-right text-gray-900">
+                            {%- if row.type == 'debit' %}{{ currency }}{{ row.amount|number_format(2) }}{% endif -%}
+                        </td>
+                        <td class="px-3 py-2 text-right text-emerald-700">
+                            {%- if row.type == 'credit' %}−{{ currency }}{{ row.amount|number_format(2) }}{% endif -%}
+                        </td>
+                        <td class="px-3 py-2 text-right font-semibold {{ row.balance < 0 ? 'text-emerald-700' : 'text-gray-900' }}">{{ row.balance < 0 ? '−' : '' }}{{ currency }}{{ (row.balance < 0 ? -row.balance : row.balance)|number_format(2) }}</td>
+                    </tr>
+                    {% endfor %}
+
+                    <tr class="border-t border-gray-200 bg-gray-50/60">
+                        <td class="px-3 py-2"></td>
+                        <td class="px-3 py-2 font-semibold text-gray-700">{{ t.shop_statement_closing }}</td>
+                        <td class="px-3 py-2 text-right font-semibold text-gray-700">{{ currency }}{{ range.debit|number_format(2) }}</td>
+                        <td class="px-3 py-2 text-right font-semibold text-emerald-700">−{{ currency }}{{ range.credit|number_format(2) }}</td>
+                        <td class="px-3 py-2 text-right font-bold {{ range.closing < 0 ? 'text-emerald-700' : 'text-gray-900' }}">{{ range.closing < 0 ? '−' : '' }}{{ currency }}{{ (range.closing < 0 ? -range.closing : range.closing)|number_format(2) }}</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+    </section>
+</main>
+{% endblock %}

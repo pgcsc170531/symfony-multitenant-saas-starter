@@ -13,6 +13,10 @@ import { goto, login, TENANT_URL } from './helpers';
  * product makes them: a shopper requests access on `/shop/login`, the admin
  * activates it on `/shopadmin/access_requests`, the shopper signs in and places
  * an order on the storefront.
+ *
+ * Run with `--workers=1`: every case switches the same `site_setting` row on and
+ * off, so parallel workers only queue on the lock (and a queued worker can be
+ * left running while another case parks the store).
  */
 const LOCK = '/tmp/salepoint-restaurant-mode.lock';
 
@@ -26,7 +30,7 @@ async function lock(): Promise<void> {
         } catch (e) {
             try {
                 const stat = fs.statSync(LOCK);
-                if (Date.now() - stat.mtimeMs > 120_000) { fs.unlinkSync(LOCK); }
+                if (Date.now() - stat.mtimeMs > 300_000) { fs.unlinkSync(LOCK); }
             } catch (ignored) { /* lock disappeared */ }
 
             if (Date.now() - started > 170_000) {
@@ -217,7 +221,7 @@ async function placeOrder(
 }
 
 test.describe('F6.2 Store admin', () => {
-    test.describe.configure({ timeout: 240_000 });
+    test.describe.configure({ timeout: 300_000 });
 
     test('an order moves through confirm, ship and deliver', async ({ page, browser }) => {
         await login(page);
