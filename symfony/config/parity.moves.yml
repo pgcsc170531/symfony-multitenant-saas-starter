@@ -227,6 +227,11 @@ moves:
   'pos/deposit': '/pos/deposit'
   'pos/view_invoice': '/pos/view_invoice'
   'pos/view_invoice_a4': '/pos/view_invoice_a4'
+  # F4.2: edit sale and audit. The write is PUT /api/sales/{id}; the audit list
+  # answers at /pos/sale_edits (and the backlog's /sales/sale_edits_list alias).
+  'pos/edit_sale': '/pos/edit_sale'
+  'pos/updatesale': '/api/sales/{id}'
+  'pos/sale_edits': '/pos/sale_edits'
 
 # Overlaps kept ON PURPOSE while both apps are live.
 #

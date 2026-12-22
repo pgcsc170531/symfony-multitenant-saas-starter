@@ -152,6 +152,74 @@ final class SaleRepository
         }
     }
 
+    /* ------------------------------------------------------------ edit sale (F4.2) */
+
+    /** Sale lines as the edit screen shows them (`status = '1'`, port of `Pos::edit_sale`). */
+    public function editItems(int $orderId): array
+    {
+        try {
+            return $this->db()->fetchAllAssociative(
+                "SELECT product_code, product_name, product_category, cost, price, qty"
+                . " FROM order_items WHERE order_id = ? AND status = '1' ORDER BY id ASC",
+                [$orderId]
+            );
+        } catch (\Throwable) {
+            return [];
+        }
+    }
+
+    /** @return array<int,array<string,mixed>> every active product, for the edit screen's add-product box */
+    public function productsForEdit(): array
+    {
+        try {
+            $rows = $this->db()->fetchAllAssociative(
+                "SELECT p.code, p.name, COALESCE(pc.category_name, '') AS category,\n                        p.retail_price, COALESCE(p.wholesale_price, 0) AS wholesale_price\n                   FROM products p\n                   LEFT JOIN product_cat pc ON pc.code = p.code\n                  WHERE p.status = '1'\n                  ORDER BY p.name ASC"
+            );
+        } catch (\Throwable) {
+            return [];
+        }
+
+        return array_map(static fn (array $r): array => [
+            'code' => (string) $r['code'],
+            'name' => (string) $r['name'],
+            'category' => (string) ($r['category'] ?? ''),
+            'price' => (float) $r['retail_price'],
+            'wholesale' => (float) $r['wholesale_price'],
+        ], $rows);
+    }
+
+    /** @return array<int,array<string,mixed>> the audit list, newest first */
+    public function saleEdits(int $limit = 300): array
+    {
+        try {
+            return $this->db()->fetchAllAssociative(
+                'SELECT se.*, o.customer_name, o.outlet_name, u.fullname AS edited_by'
+                . ' FROM sale_edits se'
+                . ' LEFT JOIN orders o ON o.id = se.order_id'
+                . ' LEFT JOIN users u ON u.id = se.edited_user_id'
+                . ' ORDER BY se.id DESC LIMIT ' . max(1, $limit)
+            );
+        } catch (\Throwable) {
+            return [];
+        }
+    }
+
+    /** @return array<int,array<string,mixed>> edits recorded for one order */
+    public function orderEdits(int $orderId): array
+    {
+        try {
+            return $this->db()->fetchAllAssociative(
+                'SELECT se.*, u.fullname AS edited_by'
+                . ' FROM sale_edits se'
+                . ' LEFT JOIN users u ON u.id = se.edited_user_id'
+                . ' WHERE se.order_id = ? ORDER BY se.id DESC',
+                [$orderId]
+            );
+        } catch (\Throwable) {
+            return [];
+        }
+    }
+
     /** The staff name printed on the receipt (`orders.created_user_id`). */
     public function userName(int $userId): string
     {
@@ -730,6 +798,243 @@ final class SaleRepository
         }
 
         return ['type' => $type, 'items' => $count];
+    }
+
+    /**
+     * Save an edited sale — port of `Pos::updateSale()`.
+     *
+     * Same order of work as the legacy: give the old lines' stock back, replace
+     * the item rows, recompute the totals (keeping the original discount), settle
+     * the difference on a paid sale, then write one `sale_edits` audit row.
+     *
+     * @param array<int,array{code?:string,price?:float|int|string,qty?:float|int|string}> $items
+     * @return array{order_id:int,grand_total:float,paid_amt:float,difference:float,settle_mode:string}
+     */
+    public function updateSale(int $orderId, array $items, string $settleMode, int $settleMethodId, int $userId): array
+    {
+        $order = $this->order($orderId);
+
+        if ($order === null) {
+            throw new SaleRefused('That sale no longer exists.', 'order', 404);
+        }
+
+        $clean = [];
+        foreach ($items as $line) {
+            $code = trim((string) ($line['code'] ?? ''));
+            $price = (float) ($line['price'] ?? 0);
+            $qty = (float) ($line['qty'] ?? 0);
+
+            if ($code === '' || $qty <= 0) {
+                continue;
+            }
+
+            $clean[] = ['code' => $code, 'price' => max(0.0, $price), 'qty' => $qty];
+        }
+
+        if ($clean === []) {
+            throw new SaleRefused('A sale must keep at least one item.', 'items', 422);
+        }
+
+        $db = $this->db();
+        $outletId = (int) $order['outlet_id'];
+        $now = date('Y-m-d H:i:s');
+        $wasPaid = (string) ($order['vt_status'] ?? '') === '1';
+        $oldPaid = (float) ($order['paid_amt'] ?? 0);
+        $oldGrand = (float) ($order['grandtotal'] ?? 0);
+
+        $before = [];
+        foreach ($this->editItems($orderId) as $it) {
+            $before[] = [
+                'product_code' => (string) $it['product_code'],
+                'product_name' => (string) $it['product_name'],
+                'price' => (float) $it['price'],
+                'qty' => (float) $it['qty'],
+            ];
+        }
+
+        $db->beginTransaction();
+
+        try {
+            // 1) Reverse the stock of the existing items.
+            foreach ($before as $it) {
+                if ($it['qty'] <= 0) {
+                    continue;
+                }
+
+                $this->addBack($it['product_code'], $outletId, $it['qty']);
+                $this->updateDailyCount(
+                    $it['product_code'],
+                    $now,
+                    $this->inventoryTotal($it['product_code'], $outletId)
+                );
+            }
+
+            // 2) Replace the item rows and deduct the edited stock.
+            $db->delete('order_items', ['order_id' => $orderId]);
+
+            $gross = 0.0;
+            $totalQty = 0.0;
+            $after = [];
+
+            foreach ($clean as $line) {
+                $product = $this->product($line['code']);
+                $name = (string) ($product['name'] ?? '');
+                $category = (string) ($product['category'] ?? '0');
+                $cost = (float) ($product['cost'] ?? 0);
+
+                $db->insert('order_items', [
+                    'order_id' => $orderId,
+                    'product_code' => $line['code'],
+                    'product_name' => $name,
+                    'product_category' => $category,
+                    'cost' => $cost,
+                    'price' => $line['price'],
+                    'qty' => $line['qty'],
+                    'created_user_id' => $userId,
+                    'created_datetime' => $now,
+                    'updated_user_id' => '0',
+                    'updated_datetime' => '0000-00-00 00:00:00',
+                    'status' => '1',
+                ]);
+
+                $after[] = [
+                    'product_code' => $line['code'],
+                    'product_name' => $name,
+                    'price' => $line['price'],
+                    'qty' => $line['qty'],
+                ];
+
+                $gross += $line['price'] * $line['qty'];
+                $totalQty += $line['qty'];
+
+                $this->takeBack($line['code'], $outletId, $line['qty']);
+                $this->updateDailyCount(
+                    $line['code'],
+                    $now,
+                    $this->inventoryTotal($line['code'], $outletId)
+                );
+            }
+
+            // 3) Recompute totals; keep the discount the sale already carried.
+            $pct = trim((string) ($order['discount_percentage'] ?? ''));
+            $discount = 0.0;
+
+            if ($pct !== '' && $pct !== '0' && (float) $pct > 0) {
+                $discount = $gross * ((float) $pct / 100);
+            } elseif ((float) ($order['discount_total'] ?? 0) > 0) {
+                $discount = min((float) $order['discount_total'], $gross);
+            }
+
+            $taxPercent = (float) $this->setting->get('tax', 0);
+            $taxable = round($gross - $discount, 2);
+            $discount = round($discount, 2);
+            $taxTotal = round($taxable * ($taxPercent / 100), 2);
+            $grandTotal = round($taxable + $taxTotal, 2);
+
+            // 4) Settle the difference on a paid sale (same table as Pos::updateSale).
+            $difference = round($grandTotal - $oldGrand, 2);
+            $paidAmt = $oldPaid;
+            $settleNote = '';
+            $settleSaved = '';
+
+            if ($wasPaid && $difference > 0) {
+                if ($settleMode === 'collect') {
+                    $methodName = $this->paymentMethodName((string) $settleMethodId);
+                    $paidAmt = round($oldPaid + $difference, 2);
+                    $db->insert('order_payments', [
+                        'order_id' => $orderId,
+                        'payment_method_id' => $settleMethodId,
+                        'payment_method_name' => $methodName,
+                        'payment_amount' => $difference,
+                        'number' => '',
+                        'created_user_id' => $userId,
+                        'created_datetime' => $now,
+                        'updated_user_id' => '0',
+                        'updated_datetime' => '0000-00-00 00:00:00',
+                        'status' => '1',
+                    ]);
+                    $settleNote = 'Diff collected (' . $methodName . ')';
+                    $settleSaved = 'collect';
+                } else {
+                    $settleNote = 'Diff added to customer balance';
+                    $settleSaved = 'account';
+                }
+            } elseif ($wasPaid && $difference < 0) {
+                if ($settleMode === 'refund') {
+                    // The refund cannot return more than was actually paid.
+                    $paidAmt = max(0.0, round($oldPaid + $difference, 2));
+                    $settleNote = 'Diff refunded to customer';
+                    $settleSaved = 'refund';
+                } else {
+                    $settleNote = 'Diff kept as customer credit';
+                    $settleSaved = 'credit';
+                }
+            } elseif (!$wasPaid && $difference != 0.0) {
+                $settleNote = 'Unpaid sale; balance adjusted by edit';
+                $settleSaved = 'account';
+            }
+
+            $vtStatus = $paidAmt >= round($grandTotal, 2) ? '1' : '0';
+
+            // 5) Write the edited order.
+            $db->update('orders', [
+                'subtotal' => $taxable,
+                'discount_total' => $discount,
+                'tax' => $taxTotal,
+                'grandtotal' => $grandTotal,
+                'total_items' => $totalQty,
+                'paid_amt' => $paidAmt,
+                'vt_status' => $vtStatus,
+                'updated_user_id' => $userId,
+                'updated_datetime' => $now,
+            ], ['id' => $orderId]);
+
+            // 6) Audit log.
+            if ($this->columnExists('sale_edits', 'id')) {
+                $note = 'Sale edited from POS';
+
+                if ($difference != 0.0) {
+                    $note .= ' | Diff: ' . number_format($difference, 2, '.', '');
+                }
+
+                if ($settleNote !== '') {
+                    $note .= ' | ' . $settleNote;
+                }
+
+                $row = [
+                    'order_id' => $orderId,
+                    'edited_user_id' => $userId,
+                    'edited_datetime' => $now,
+                    'old_grandtotal' => $oldGrand,
+                    'new_grandtotal' => $grandTotal,
+                    'before_json' => json_encode($before),
+                    'after_json' => json_encode($after),
+                    'note' => substr($note, 0, 255),
+                ];
+
+                if ($this->columnExists('sale_edits', 'settle_mode')) {
+                    $row['settle_mode'] = $settleSaved !== '' ? $settleSaved : null;
+                }
+
+                $db->insert('sale_edits', $row);
+            }
+
+            $db->commit();
+        } catch (\Throwable $e) {
+            if ($db->isTransactionActive()) {
+                $db->rollBack();
+            }
+
+            throw $e;
+        }
+
+        return [
+            'order_id' => $orderId,
+            'grand_total' => $grandTotal,
+            'paid_amt' => $paidAmt,
+            'difference' => $difference,
+            'settle_mode' => $settleSaved,
+        ];
     }
 
     /** Put quantities back on the shelf, oldest inventory row first. */

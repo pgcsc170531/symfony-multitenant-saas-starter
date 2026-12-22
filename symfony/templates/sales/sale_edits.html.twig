@@ -1,3 +1,77 @@
-{# F4.2 — POS edit sale and audit · /sales/sale_edits_list · legacy view: sale_edits_list.php #}
-{# STATUS: scaffold only. Extend layout.html.twig, render the first page in Twig,
-   then wire the Alpine component in assets/js/pages/pos-edit-sale.js. #}
+{% extends 'layout.html.twig' %}
+{% set t = strings %}
+
+{% block content %}
+<div class="w-full">
+    <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div class="min-w-0">
+            <h1 class="text-2xl font-bold uppercase tracking-wide text-gray-900">{{ t.sale_edit_audit }}</h1>
+            <p class="mt-1 text-sm text-gray-500">{{ t.sale_edit_audit_hint }}</p>
+        </div>
+        <a href="/dashboard" class="inline-flex min-h-[44px] shrink-0 items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-medium text-gray-700 hover:bg-gray-50">{{ t.back }}</a>
+    </div>
+
+    <div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-gray-200 text-sm">
+                <thead class="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500">
+                    <tr>
+                        <th class="px-4 py-3 font-medium">{{ t.date }}</th>
+                        <th class="px-4 py-3 font-medium">{{ t.sale }}</th>
+                        <th class="px-4 py-3 font-medium">{{ t.customer }}</th>
+                        <th class="px-4 py-3 font-medium">{{ t.outlet }}</th>
+                        <th class="px-4 py-3 font-medium">{{ t.edited_by }}</th>
+                        <th class="px-4 py-3 text-right font-medium">{{ t.old_total }}</th>
+                        <th class="px-4 py-3 text-right font-medium">{{ t.new_total }}</th>
+                        <th class="px-4 py-3 text-right font-medium">{{ t.difference }}</th>
+                        <th class="px-4 py-3 font-medium">{{ t.view }}</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    {% if edits is empty %}
+                        <tr><td colspan="9" class="px-4 py-6 text-center text-gray-400">{{ t.no_sale_edits }}</td></tr>
+                    {% endif %}
+                    {% for e in edits %}
+                        <tr>
+                            <td class="whitespace-nowrap px-4 py-3 text-gray-600">{{ e.edited_datetime }}</td>
+                            <td class="whitespace-nowrap px-4 py-3 font-medium text-gray-900">#{{ e.order_id }}</td>
+                            <td class="px-4 py-3 text-gray-600">{{ e.customer_name }}</td>
+                            <td class="px-4 py-3 text-gray-600">{{ e.outlet_name }}</td>
+                            <td class="px-4 py-3 text-gray-600">{{ e.edited_by }}</td>
+                            <td class="whitespace-nowrap px-4 py-3 text-right text-gray-900">{{ currency }}{{ e.old_grandtotal|number_format(2) }}</td>
+                            <td class="whitespace-nowrap px-4 py-3 text-right text-gray-900">{{ currency }}{{ e.new_grandtotal|number_format(2) }}</td>
+                            <td class="whitespace-nowrap px-4 py-3 text-right font-semibold {{ e.difference > 0 ? 'text-amber-600' : (e.difference < 0 ? 'text-emerald-700' : 'text-gray-500') }}">{{ currency }}{{ e.difference|number_format(2) }}</td>
+                            <td class="px-4 py-3">
+                                <details>
+                                    <summary class="cursor-pointer text-gray-700 hover:text-gray-900">{{ t.view }}</summary>
+                                    {% if e.note %}
+                                        <p class="mb-2 text-xs text-gray-600"><span class="font-semibold text-gray-700">{{ t.settlement }}:</span> {{ e.note }}</p>
+                                    {% endif %}
+                                    <div class="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
+                                        <div>
+                                            <p class="mb-1 font-semibold text-gray-700">{{ t.before }}</p>
+                                            <ul class="space-y-0.5 text-gray-600">
+                                                {% for b in e.before %}
+                                                    <li>{{ b.product_name }} — {{ b.qty }} × {{ b.price|number_format(2) }}</li>
+                                                {% endfor %}
+                                            </ul>
+                                        </div>
+                                        <div>
+                                            <p class="mb-1 font-semibold text-gray-700">{{ t.after }}</p>
+                                            <ul class="space-y-0.5 text-gray-600">
+                                                {% for a in e.after %}
+                                                    <li>{{ a.product_name }} — {{ a.qty }} × {{ a.price|number_format(2) }}</li>
+                                                {% endfor %}
+                                            </ul>
+                                        </div>
+                                    </div>
+                                </details>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

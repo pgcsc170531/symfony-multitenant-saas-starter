@@ -184,7 +184,7 @@ Update the **State** column as each feature moves. States: `scaffold` → `build
 | 3 | F3.4 multi-branch | built 2026-12-13 |
 | 3 | F3.5 daily report PDF | built 2026-12-20 |
 | 4 | F4.1 POS deposit/A4 | built 2026-12-22 (receipt, A4, payment fields and /pos/deposit slip) |
-| 4 | F4.2 POS edit sale | scaffold |
+| 4 | F4.2 POS edit sale | built 2026-12-22 |
 | 4 | F4.3 POS offline | scaffold |
 | 4 | F4.4 product printing/photos | built 2026-12-17 |
 | 5 | F5.1 gift cards | built 2026-12-17 |

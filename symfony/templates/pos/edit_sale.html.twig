@@ -1,3 +1,185 @@
-{# F4.2 — POS edit sale and audit · /pos/edit_sale · legacy view: pos_edit_sale.php #}
-{# STATUS: scaffold only. Extend layout.html.twig, render the first page in Twig,
-   then wire the Alpine component in assets/js/pages/pos-edit-sale.js. #}
+{% extends 'layout.html.twig' %}
+{% set t = strings %}
+{% set edit_init = {
+    'orderId': order.id,
+    'currency': currency,
+    'items': items,
+    'products': products,
+    'allowPriceAdjust': allow_price_adjust,
+    'taxPercent': tax_percent,
+    'discountPct': discount_pct,
+    'discountTotal': discount_total,
+    'oldGrandtotal': old_grandtotal,
+    'paidAmt': paid_amt,
+    'wasPaid': was_paid,
+    'settleMethod': payment_methods is not empty ? payment_methods[0].id : 1,
+    'csrf': csrf,
+    'labels': {
+        'minQty': t.edit_min_qty,
+        'editFailed': t.edit_failed,
+        'noChange': t.no_change,
+        'autoAdjust': t.balance_auto_adjust,
+        'owes': t.customer_owes_this,
+        'owed': t.customer_owed_this
+    }
+} %}
+
+{% block content %}
+<div class="w-full" x-data="editSale({{ edit_init|json_encode|e('html_attr') }})">
+    <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div class="min-w-0">
+            <h1 class="text-2xl font-bold uppercase tracking-wide text-gray-900">{{ t.edit_sale }} #{{ order.id }}</h1>
+            <p class="mt-1 text-sm text-gray-500">{{ order.customer_name }} · {{ order.outlet_name }} · {{ order.ordered_datetime }} · {{ order.payment_method_name }}</p>
+        </div>
+        <div class="flex shrink-0 gap-2">
+            <a href="/pos/view_invoice?id={{ order.id }}"
+               class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-medium text-gray-700 hover:bg-gray-50">{{ t.cancel }}</a>
+            <button type="button" @click="submit()" :disabled="saving"
+                    class="inline-flex min-h-[44px] items-center rounded-lg bg-accent px-4 text-sm font-medium text-white hover:bg-accent-dark disabled:opacity-60"
+                    x-text="saving ? '{{ t.loading }}' : '{{ t.save_changes }}'">{{ t.save_changes }}</button>
+        </div>
+    </div>
+
+    {% if was_paid %}
+        <div class="mb-4 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800">{{ t.sale_already_paid_note }}</div>
+    {% endif %}
+
+    <div class="rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-gray-200 text-sm">
+                <thead class="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500">
+                    <tr>
+                        <th class="px-4 py-3 font-medium">{{ t.products }}</th>
+                        <th class="px-4 py-3 text-right font-medium">{{ t.price }}</th>
+                        <th class="px-4 py-3 text-center font-medium">{{ t.qty }}</th>
+                        <th class="px-4 py-3 text-right font-medium">{{ t.total }}</th>
+                        <th class="px-2 py-3"></th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    <template x-for="(it, i) in items" :key="it.pcode + '-' + i">
+                        <tr>
+                            <td class="px-4 py-2">
+                                <p class="font-medium text-gray-900" x-text="it.name"></p>
+                                <p class="text-xs text-gray-500" x-text="it.pcode"></p>
+                            </td>
+                            <td class="px-4 py-2 text-right">
+                                <input type="number" min="0" step="0.01" inputmode="decimal"
+                                       x-model.number="it.price" @change="it.price = Math.max(0, Number(it.price) || 0)"
+                                       :disabled="!allowPriceAdjust"
+                                       class="w-24 rounded-lg border border-gray-300 px-2 py-1 text-right text-sm disabled:bg-gray-50 disabled:text-gray-500" />
+                            </td>
+                            <td class="px-4 py-2">
+                                <div class="inline-flex items-center gap-1">
+                                    <button type="button" class="h-9 w-9 rounded-lg border border-gray-300 text-lg leading-none"
+                                            @click="minus(i)" aria-label="−">−</button>
+                                    <input type="number" min="1" step="1" x-model.number="it.qty"
+                                           @change="setQty(i, it.qty)"
+                                           class="w-16 rounded-lg border border-gray-300 px-2 py-1 text-center text-sm" />
+                                    <button type="button" class="h-9 w-9 rounded-lg border border-gray-300 text-lg leading-none"
+                                            @click="plus(i)" aria-label="+">+</button>
+                                </div>
+                            </td>
+                            <td class="whitespace-nowrap px-4 py-2 text-right font-semibold text-gray-900" x-text="money(lineTotal(it))"></td>
+                            <td class="px-2 py-2 text-right">
+                                <button type="button" @click="removeItem(i)" :aria-label="'{{ t.delete }}'"
+                                        class="rounded-lg px-2 py-1 text-lg leading-none text-red-600 hover:bg-red-50">&times;</button>
+                            </td>
+                        </tr>
+                    </template>
+                </tbody>
+            </table>
+        </div>
+        <p class="px-4 py-2 text-xs text-gray-500" x-show="!items.length">{{ t.no_records }}</p>
+
+        <div class="border-t border-gray-100 p-4">
+            <label class="mb-1 block text-sm font-medium text-gray-700" for="edit-prod">{{ t.add_product }}</label>
+            <div class="relative max-w-md">
+                <input id="edit-prod" type="text" x-model="prodSearch" @input="onProdInput()" @focus="focusProd()"
+                       @keydown.enter.prevent="addByTyped()" @keydown.escape="closeProdResults()"
+                       placeholder="{{ t.search_product_by_namecode }}"
+                       class="w-full rounded-lg border border-gray-400 px-3 py-2 text-sm focus:border-gray-600 focus:outline-none" />
+                <ul x-show="prodResults.length > 0" x-cloak @click.outside="closeProdResults()"
+                    class="absolute inset-x-0 top-full z-20 mt-1 max-h-72 overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-xl">
+                    <template x-for="p in prodResults" :key="p.code">
+                        <li>
+                            <button type="button" @mousedown.prevent="selectProd(p)" @click.stop
+                                    class="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-gray-50">
+                                <span class="min-w-0">
+                                    <span class="block truncate font-medium text-gray-900" x-text="p.name"></span>
+                                    <span class="block text-xs text-gray-500" x-text="p.code + (p.category ? ' · ' + p.category : '')"></span>
+                                </span>
+                                <span class="whitespace-nowrap text-xs text-gray-600" x-text="money(p.price)"></span>
+                            </button>
+                        </li>
+                    </template>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <div class="mt-4 rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div class="border-b border-gray-100 px-4 py-3">
+            <h2 class="text-sm font-semibold uppercase tracking-wide text-gray-500">{{ t.balance_impact }}</h2>
+        </div>
+        <div class="grid gap-4 p-4 sm:grid-cols-4">
+            <div class="min-w-0">
+                <p class="text-xs uppercase tracking-wide text-gray-500">{{ t.old_total }}</p>
+                <p class="mt-1 truncate text-lg font-semibold text-gray-900">{{ currency }}<span x-text="money(oldGrandtotal)"></span></p>
+            </div>
+            <div class="min-w-0">
+                <p class="text-xs uppercase tracking-wide text-gray-500">{{ t.already_paid }}</p>
+                <p class="mt-1 truncate text-lg font-semibold text-gray-900">{{ currency }}<span x-text="money(paidAmt)"></span></p>
+            </div>
+            <div class="min-w-0">
+                <p class="text-xs uppercase tracking-wide text-gray-500">{{ t.new_total }}</p>
+                <p class="mt-1 truncate text-lg font-semibold text-gray-900">{{ currency }}<span x-text="money(newTotal())"></span></p>
+            </div>
+            <div class="min-w-0">
+                <p class="text-xs uppercase tracking-wide text-gray-500">{{ t.difference }}</p>
+                <p class="mt-1 truncate text-lg font-bold" :class="diffClass()">{{ currency }}<span x-text="money(Math.abs(difference()))"></span></p>
+                <p class="text-xs text-gray-500" x-text="diffLabel()"></p>
+            </div>
+        </div>
+
+        <div x-show="wasPaid && difference() > 0" x-cloak class="mx-4 mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3">
+            <p class="text-sm font-medium text-amber-900">{{ t.settle_question_up }}</p>
+            <div class="mt-2 space-y-2">
+                <label class="flex items-start gap-2 text-sm text-gray-800">
+                    <input type="radio" class="mt-0.5 h-4 w-4" :checked="settleMode === 'collect'" @change="settleMode = 'collect'" />
+                    <span>{{ t.settle_collect }}<span class="block text-xs text-gray-500">{{ t.settle_collect_hint }}</span></span>
+                </label>
+                <div x-show="settleMode === 'collect'" x-cloak class="ms-6">
+                    <select x-model.number="settleMethod" class="rounded-lg border border-gray-300 px-3 py-2 text-sm">
+                        {% for pm in payment_methods %}
+                            <option value="{{ pm.id }}">{{ pm.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <label class="flex items-start gap-2 text-sm text-gray-800">
+                    <input type="radio" class="mt-0.5 h-4 w-4" :checked="settleMode !== 'collect'" @change="settleMode = 'account'" />
+                    <span>{{ t.settle_account }}<span class="block text-xs text-gray-500">{{ t.settle_account_hint }}</span></span>
+                </label>
+            </div>
+        </div>
+
+        <div x-show="wasPaid && difference() < 0" x-cloak class="mx-4 mb-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3">
+            <p class="text-sm font-medium text-emerald-900">{{ t.settle_question_down }}</p>
+            <div class="mt-2 space-y-2">
+                <label class="flex items-start gap-2 text-sm text-gray-800">
+                    <input type="radio" class="mt-0.5 h-4 w-4" :checked="settleMode !== 'refund'" @change="settleMode = 'credit'" />
+                    <span>{{ t.settle_credit }}<span class="block text-xs text-gray-500">{{ t.settle_credit_hint }}</span></span>
+                </label>
+                <label class="flex items-start gap-2 text-sm text-gray-800">
+                    <input type="radio" class="mt-0.5 h-4 w-4" :checked="settleMode === 'refund'" @change="settleMode = 'refund'" />
+                    <span>{{ t.settle_refund }}<span class="block text-xs text-gray-500">{{ t.settle_refund_hint }}</span></span>
+                </label>
+            </div>
+        </div>
+
+        <div x-show="!wasPaid && difference() !== 0" x-cloak class="mx-4 mb-4 rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm text-gray-700">
+            {{ t.unpaid_edit_note }}
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -113,7 +113,7 @@ ci3:
   pos/device_ping: screen
   pos/device_save: screen
   pos/devices: screen
-  pos/edit_sale: screen
+  pos/edit_sale: retired
   pos/getopenedbill: screen
   pos/getproductdetail: screen
   pos/getsetdetail: screen
@@ -128,10 +128,10 @@ ci3:
   pos/offline_queue: screen
   pos/offline_sync: screen
   pos/ping: screen
-  pos/sale_edits: screen
+  pos/sale_edits: retired
   pos/send_invoice: retired
   pos/updateowneroutlet: retired
-  pos/updatesale: screen
+  pos/updatesale: retired
   pos/view_hold: screen
   pos/view_invoice: retired
   pos/view_invoice_a4: retired
@@ -443,6 +443,8 @@ symfony:
   - '/api/roles/{id}'
   - /api/sales/export
   - '/api/sales/{id}'
+  - '/api/sales/{id}'
+  - '/api/sales/{id}/edits'
   - '/api/sales/{id}/suspended'
   - /api/session
   - /api/sets
@@ -532,7 +534,9 @@ symfony:
   - /pnl/pnl_report
   - /pos
   - /pos/deposit
+  - /pos/edit_sale
   - /pos/print_deposit
+  - /pos/sale_edits
   - /pos/updateOwnerOutlet
   - /pos/view_hold
   - /pos/view_invoice
@@ -581,6 +585,7 @@ symfony:
   - /sales/list_sales
   - /sales/list_sales_json
   - /sales/opened_bill
+  - /sales/sale_edits_list
   - /setting/addoutlet
   - /setting/addpaymentmethod
   - /setting/addsupplier
@@ -744,3 +749,6 @@ moved:
   pos/deposit: /pos/deposit
   pos/view_invoice: /pos/view_invoice
   pos/view_invoice_a4: /pos/view_invoice_a4
+  pos/edit_sale: /pos/edit_sale
+  pos/updatesale: '/api/sales/{id}'
+  pos/sale_edits: /pos/sale_edits
