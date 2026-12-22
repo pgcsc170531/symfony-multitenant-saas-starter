@@ -405,4 +405,53 @@ test.describe('F6.2 Store admin', () => {
             unlock();
         }
     });
+
+    test('a customer sends a deposit and the shop confirms it', async ({ page, browser }) => {
+        await login(page);
+        await lock();
+        let s: Shopper | null = null;
+
+        try {
+            await setStore(page, true);
+            s = await newShopper(page, browser);
+
+            // The customer asks to pay 1,500 towards the account.
+            await goto(s.page, '/shop/account');
+            await expect(s.page.locator('main')).toContainText('My account');
+            await s.page.locator('#shop-deposit-amount').fill('1500');
+            await s.page.locator('#shop-deposit-method').selectOption('cash');
+            await s.page.locator('#shop-deposit-note').fill('E2E deposit');
+            await Promise.all([
+                s.page.waitForNavigation({ waitUntil: 'domcontentloaded' }).catch(() => null),
+                s.page.getByRole('button', { name: 'Send payment notice' }).click(),
+            ]);
+
+            // Nothing is credited until the shop confirms it.
+            await goto(s.page, '/shop/account');
+            await s.page.getByRole('button', { name: 'Payments' }).click();
+            await expect(s.page.locator('main')).toContainText('Waiting for the shop');
+
+            // The shop confirms it on the deposits screen.
+            await goto(page, '/shopadmin/deposits');
+            const row = page.locator('div[x-data^="depositRow"]').filter({ hasText: '1,500.00' }).first();
+            await expect(row).toContainText(s.name);
+            await Promise.all([
+                page.waitForNavigation({ waitUntil: 'domcontentloaded' }).catch(() => null),
+                row.getByRole('button', { name: 'Confirm received' }).click(),
+            ]);
+            await expect(page.locator('main')).toContainText('Confirmed');
+
+            // The customer sees the payment confirmed and the credit on the account.
+            await goto(s.page, '/shop/account');
+            await s.page.getByRole('button', { name: 'Payments' }).click();
+            await expect(s.page.locator('main')).toContainText('Confirmed');
+            await s.page.getByRole('button', { name: 'Statement' }).click();
+            await expect(s.page.locator('main')).toContainText('Payment received');
+            await expect(s.page.locator('main')).toContainText('1,500.00');
+        } finally {
+            if (s) { await dropShopper(page, s); }
+            await setStore(page, false);
+            unlock();
+        }
+    });
 });

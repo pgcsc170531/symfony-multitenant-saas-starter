@@ -8,6 +8,7 @@ use App\Http\AppPayload;
 use App\Http\Csrf;
 use App\Http\Json;
 use App\Repository\ShopadminRepository;
+use App\Repository\ShopDepositRepository;
 use App\Repository\ShopRepository;
 use App\Security\Ci3SessionBridge;
 use App\Security\SessionUser;
@@ -39,7 +40,13 @@ final class ShopadminController extends AbstractController
     private const STRINGS = [
         'online_store', 'online_orders', 'online_access_requests', 'online_payments',
         'online_shipping', 'shopadmin_title', 'shopadmin_back_to_pos',
-        'shop_online_view',
+        'shop_online_view', 'shopadmin_deposits', 'shopadmin_no_deposits', 'shopadmin_deposit_confirm',
+        'shopadmin_deposit_reject',
+        'shop_deposit_pending', 'shop_deposit_approved', 'shop_deposit_rejected',
+        'shop_deposit_method_bank_transfer', 'shop_deposit_method_cash',
+        'shopadmin_msg_deposit_missing', 'shopadmin_msg_deposit_failed',
+        'shopadmin_msg_deposit_confirmed', 'shopadmin_msg_deposit_rejected',
+        'shopadmin_deposit_confirmed_notice', 'shopadmin_deposit_rejected_notice',
         'shopadmin_store_customers', 'shopadmin_incoming_orders', 'shopadmin_order',
         'shopadmin_customer', 'shopadmin_items', 'shopadmin_placed', 'shopadmin_view',
         'shopadmin_no_orders', 'shopadmin_status_filter', 'shopadmin_confirm',
@@ -87,6 +94,7 @@ final class ShopadminController extends AbstractController
         private readonly AppPayload $payload,
         private readonly ShopadminRepository $admin,
         private readonly ShopRepository $shop,
+        private readonly ShopDepositRepository $deposits,
         private readonly Csrf $csrf,
         private readonly LocaleOverride $locale,
         private readonly Translator $translator,
@@ -161,6 +169,114 @@ final class ShopadminController extends AbstractController
         return $this->screen($request, $user, 'shopadmin/access_requests.html.twig', 'shopadmin_access', [
             'requests' => $this->admin->accessRequests('all'),
         ]);
+    }
+
+    /**
+     * Customer deposits from the storefront: confirming one writes the credit into
+     * the customer ledger — the same funnel the till's "Receive payment" uses.
+     */
+    #[Route('/shopadmin/deposits', name: 'shopadmin_deposits', methods: ['GET'])]
+    public function deposits(Request $request): Response
+    {
+        $user = $this->requireUser($request);
+
+        if ($user instanceof Response) {
+            return $user;
+        }
+
+        $gate = $this->gate($user);
+
+        if ($gate !== null) {
+            return $gate;
+        }
+
+        $rows = [];
+
+        foreach ($this->deposits->recent(60) as $row) {
+            $row['status_label'] = $this->label('shop_deposit_', (string) $row['status']);
+            $row['method_label'] = $this->label('shop_deposit_method_', (string) $row['method']);
+            $row['status_class'] = match ((string) $row['status']) {
+                'approved' => 'bg-emerald-100 text-emerald-800',
+                'rejected' => 'bg-red-100 text-red-700',
+                default => 'bg-amber-100 text-amber-800',
+            };
+            $rows[] = $row;
+        }
+
+        return $this->screen($request, $user, 'shopadmin/deposits.html.twig', 'shopadmin_deposits', [
+            'deposits' => $rows,
+        ]);
+    }
+
+    #[Route('/shopadmin/confirm_deposit', name: 'shopadmin_confirm_deposit', methods: ['POST'])]
+    public function confirmDeposit(Request $request): JsonResponse
+    {
+        if (($gate = $this->jsonGate($request, true)) !== null) {
+            return $gate;
+        }
+
+        $user = $this->session->user($request);
+        $locale = $this->localeOf($request);
+        $depositId = (int) $this->input($request, 'deposit_id', 0);
+        $deposit = $depositId > 0 ? $this->deposits->find($depositId) : null;
+
+        if ($deposit === null || (string) $deposit['status'] !== 'pending') {
+            return Json::fail($this->translator->t('shopadmin_msg_deposit_missing', $locale));
+        }
+
+        $methodName = $this->label('shop_deposit_method_', (string) $deposit['method']);
+        $done = $this->deposits->confirm($depositId, (int) $user->id, $methodName);
+
+        if ($done === null) {
+            return Json::fail($this->translator->t('shopadmin_msg_deposit_failed', $locale), [], Json::SERVER_ERROR);
+        }
+
+        $amount = number_format((float) $deposit['amount'], 2);
+
+        $this->shop->notify(
+            (int) $deposit['customer_id'],
+            0,
+            '',
+            'deposit',
+            str_replace(
+                ['{amount}', '{reference}'],
+                [$amount, $done['reference']],
+                $this->translator->t('shopadmin_deposit_confirmed_notice', $locale)
+            )
+        );
+
+        return Json::ok(
+            ['reference' => $done['reference']],
+            $this->translator->t('shopadmin_msg_deposit_confirmed', $locale)
+        );
+    }
+
+    #[Route('/shopadmin/reject_deposit', name: 'shopadmin_reject_deposit', methods: ['POST'])]
+    public function rejectDeposit(Request $request): JsonResponse
+    {
+        if (($gate = $this->jsonGate($request, true)) !== null) {
+            return $gate;
+        }
+
+        $locale = $this->localeOf($request);
+        $depositId = (int) $this->input($request, 'deposit_id', 0);
+        $deposit = $depositId > 0 ? $this->deposits->find($depositId) : null;
+
+        if ($deposit === null || (string) $deposit['status'] !== 'pending') {
+            return Json::fail($this->translator->t('shopadmin_msg_deposit_missing', $locale));
+        }
+
+        $this->deposits->reject($depositId, (int) $this->session->user($request)->id);
+
+        $this->shop->notify(
+            (int) $deposit['customer_id'],
+            0,
+            '',
+            'deposit',
+            $this->translator->t('shopadmin_deposit_rejected_notice', $locale)
+        );
+
+        return Json::ok(null, $this->translator->t('shopadmin_msg_deposit_rejected', $locale));
     }
 
     #[Route('/shopadmin/customers', name: 'shopadmin_customers', methods: ['GET'])]

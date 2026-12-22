@@ -291,16 +291,52 @@
             };
         });
 
+        /* --------------------------------------------------------- shopDeposit */
+
+        // "Pay towards my balance": the shop confirms the money, so this only
+        // sends the request and then shows the account page again.
+        Alpine.data('shopDeposit', function (init) {
+            const data = init || {};
+
+            return {
+                amount: Number(data.amount || 0) || null,
+                method: 'bank_transfer',
+                note: '',
+                busy: false,
+                error: '',
+
+                async send() {
+                    this.busy = true;
+                    this.error = '';
+
+                    try {
+                        await window.App.request('/shop/deposit', {
+                            method: 'POST',
+                            headers: csrf(),
+                            body: { amount: this.amount, method: this.method, note: this.note }
+                        });
+                        // App.request followed the redirect back to /shop/account.
+                    } catch (e) {
+                        this.error = errorOf(e);
+                        this.busy = false;
+                    }
+                }
+            };
+        });
+
         /* -------------------------------------------------------- shopOrderLive */
 
         // The order page asks the server every few seconds, so the track ticks over
         // (payment confirmed → ready → picked up) without the shopper reloading.
+        // Deliberately gentle: ~9 s with jitter, nothing at all while the tab is
+        // hidden or the order has reached its end, and a slow back-off on errors.
         Alpine.data('shopOrderLive', function (init) {
             const data = init || {};
 
             return {
                 id: Number(data.id || 0),
                 number: String(data.order_number || ''),
+                fulfillment: String(data.fulfillment || 'pickup'),
                 status: String(data.status || ''),
                 statusLabel: String(data.status_label || ''),
                 statusClass: String(data.status_class || ''),
@@ -310,11 +346,59 @@
                 current: Number(data.track_current || 0),
                 labels: Array.isArray(data.labels) ? data.labels : [],
                 timer: null,
+                misses: 0,
 
                 init() {
-                    this.poll();
-                    this.timer = window.setInterval(() => { if (!document.hidden) { this.poll(); } }, 5000);
-                    document.addEventListener('visibilitychange', () => { if (!document.hidden) { this.poll(); } });
+                    if (!this.id || this.finished()) {
+                        return;   // an ended order never changes again
+                    }
+
+                    // Spread the shoppers out so they never all ask on the same tick.
+                    this.timer = window.setTimeout(() => this.tick(), 3000 + Math.floor(Math.random() * 2000));
+                    document.addEventListener('visibilitychange', () => {
+                        if (!document.hidden && !this.finished()) { this.poll(); }
+                    });
+                },
+
+                /**
+                 * Has this order reached its end? A pickup ends when the customer
+                 * collects it; a delivery only when it is DELIVERED — the courier
+                 * collecting it (`picked_up`) is still on the road, so the page keeps
+                 * watching. Cancelled is the end either way.
+                 */
+                finished() {
+                    if (this.status === 'cancelled' || this.status === 'delivered') {
+                        return true;
+                    }
+
+                    if (this.status === 'picked_up') {
+                        return this.fulfillment !== 'delivery';
+                    }
+
+                    return false;
+                },
+
+                tick() {
+                    if (this.finished()) {
+                        return;   // picked up / delivered / cancelled — nothing left to watch
+                    }
+
+                    if (document.hidden) {
+                        this.timer = window.setTimeout(() => this.tick(), 9000);
+                        return;
+                    }
+
+                    this.poll().then(() => {
+                        if (this.finished()) {
+                            return;
+                        }
+
+                        const wait = this.misses > 0
+                            ? Math.min(60000, 8000 * Math.pow(2, Math.min(3, this.misses - 1)))
+                            : 8000 + Math.floor(Math.random() * 2000);
+
+                        this.timer = window.setTimeout(() => this.tick(), wait);
+                    });
                 },
 
                 cancelled() {
@@ -352,8 +436,11 @@
                         const row = body && body.ok && body.data && body.data.orders ? body.data.orders[0] : null;
 
                         if (!row) {
+                            this.misses++;
                             return;
                         }
+
+                        this.misses = 0;
 
                         const changed = row.status !== this.status || row.payment_status !== this.paymentStatus;
 
@@ -379,7 +466,8 @@
                             );
                         }
                     } catch (e) {
-                        /* offline or signed out — the next tick tries again */
+                        // offline or signed out — back off, the next tick tries again
+                        this.misses++;
                     }
                 }
             };
@@ -908,8 +996,15 @@
 
                 init() {
                     this.load();
-                    // New stage → new count, without the shopper reloading.
-                    this.timer = window.setInterval(() => { if (!document.hidden) { this.load(); } }, 15000);
+                    // New stage → new count, without the shopper reloading. Kept
+                    // light: every 20 s, only while the tab is in front.
+                    this.timer = window.setTimeout(() => {
+                        const beat = () => {
+                            if (!document.hidden) { this.load(); }
+                            this.timer = window.setTimeout(beat, 20000 + Math.floor(Math.random() * 5000));
+                        };
+                        beat();
+                    }, 12000 + Math.floor(Math.random() * 5000));
                     document.addEventListener('visibilitychange', () => { if (!document.hidden) { this.load(); } });
                 },
 

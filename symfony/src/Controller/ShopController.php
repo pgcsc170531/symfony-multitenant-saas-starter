@@ -8,6 +8,7 @@ use App\Domain\ShopAccess;
 use App\Http\Csrf;
 use App\Http\Json;
 use App\Repository\SettingRepository;
+use App\Repository\ShopDepositRepository;
 use App\Repository\ShopRepository;
 use App\Security\Ci3SessionBridge;
 use App\Security\LegacySessionWriter;
@@ -109,12 +110,23 @@ final class ShopController extends AbstractController
         'shop_install_title', 'shop_install_hint', 'shop_install_hint_ios', 'shop_install_cta',
         'shop_offline_title', 'shop_offline_hint', 'shop_offline_retry', 'shop_order_update',
         'shop_live_now',
+        // my account: credit balance + deposits
+        'shop_my_account', 'shop_balance', 'shop_balance_owed', 'shop_balance_credit', 'shop_balance_settled',
+        'shop_deposit_title', 'shop_deposit_hint', 'shop_deposit_amount',
+        'shop_deposit_method', 'shop_deposit_method_bank_transfer', 'shop_deposit_method_cash',
+        'shop_deposit_note', 'shop_deposit_note_hint', 'shop_deposit_send', 'shop_deposit_sending',
+        'shop_deposit_mine', 'shop_deposit_none', 'shop_deposit_pending', 'shop_deposit_approved',
+        'shop_deposit_rejected', 'shop_deposit_bank_hint', 'shop_ledger_title', 'shop_ledger_none',
+        'shop_ledger_debit', 'shop_ledger_credit', 'shop_msg_deposit_amount', 'shop_msg_deposit_pending',
+        'shop_msg_deposit_failed', 'shop_msg_deposit_sent', 'shop_pay_balance',
+        'shop_tab_pay', 'shop_tab_payments', 'shop_tab_statement',
     ];
 
     public function __construct(
         private readonly Ci3SessionBridge $session,
         private readonly LegacySessionWriter $sessions,
         private readonly ShopRepository $shop,
+        private readonly ShopDepositRepository $deposits,
         private readonly SettingRepository $setting,
         private readonly TenantContext $tenant,
         private readonly Translator $translator,
@@ -261,6 +273,108 @@ final class ShopController extends AbstractController
         ], 'shop_order');
     }
 
+    /**
+     * My account: what I owe (or the credit the shop holds for me), the recent
+     * ledger movements, and the way to pay something off from the phone.
+     */
+    #[Route('/shop/account', name: 'shop_account', methods: ['GET'])]
+    public function account(Request $request): Response
+    {
+        if (!$this->shop->enabled()) {
+            return $this->unavailable($request);
+        }
+
+        $shopper = $this->shopper($request);
+
+        if ($shopper === null) {
+            return $this->redirect('/shop/login');
+        }
+
+        $customerId = (int) $shopper['id'];
+        $locale = $this->session->locale($request);
+        $balance = $this->shop->outstanding($customerId);
+
+        $deposits = array_map(function (array $row) use ($locale): array {
+            $row['status_label'] = $this->depositLabel('shop_deposit_', (string) $row['status'], $locale);
+            $row['status_class'] = match ((string) $row['status']) {
+                'approved' => 'bg-emerald-100 text-emerald-800',
+                'rejected' => 'bg-red-100 text-red-700',
+                default => 'bg-amber-100 text-amber-800',
+            };
+            $row['method_label'] = $this->depositLabel('shop_deposit_method_', (string) $row['method'], $locale);
+
+            return $row;
+        }, $this->deposits->forCustomer($customerId, 10));
+
+        return $this->page($request, 'shop/account.html.twig', [
+            'balance' => $balance,
+            'ledger' => $this->deposits->ledgerEntries($customerId, 12),
+            'deposits' => $deposits,
+            'currency' => $this->shop->currency(),
+            'bank' => $this->shop->bank(),
+            'hasBank' => $this->shop->hasBank(),
+            'whatsapp' => $this->shop->whatsapp(),
+        ], 'shop_account');
+    }
+
+    /**
+     * Ask to pay something off the balance. Nothing is credited here — the shop
+     * confirms the money on the deposits screen and that writes the ledger row.
+     */
+    #[Route('/shop/deposit', name: 'shop_deposit', methods: ['POST'])]
+    #[Route('/api/shop/deposit', name: 'api_shop_deposit', methods: ['POST'])]
+    public function deposit(Request $request): JsonResponse
+    {
+        $locale = $this->session->locale($request);
+        $this->csrf->assert($request);
+
+        if (!$this->shop->enabled()) {
+            return Json::fail($this->translator->t('shop_msg_store_unavailable', $locale));
+        }
+
+        $shopper = $this->shopper($request);
+
+        if ($shopper === null) {
+            return Json::fail($this->translator->t('shop_msg_login_first', $locale), [], Json::UNAUTHENTICATED);
+        }
+
+        $amount = round((float) $this->input($request, 'amount', 0), 2);
+
+        if ($amount <= 0) {
+            return Json::fail($this->translator->t('shop_msg_deposit_amount', $locale));
+        }
+
+        if ($amount > 100000000) {
+            return Json::fail($this->translator->t('shop_msg_deposit_amount', $locale));
+        }
+
+        $method = trim(strip_tags((string) $this->input($request, 'method', 'bank_transfer')));
+
+        if (!\in_array($method, ShopDepositRepository::METHODS, true)) {
+            $method = 'bank_transfer';
+        }
+
+        $note = trim(strip_tags((string) $this->input($request, 'note', '')));
+        $customerId = (int) $shopper['id'];
+
+        if ($this->deposits->pendingCount($customerId) >= 5) {
+            return Json::fail($this->translator->t('shop_msg_deposit_pending', $locale));
+        }
+
+        try {
+            $id = $this->deposits->create($customerId, $amount, $method, $note);
+        } catch (\Throwable) {
+            return Json::fail($this->translator->t('shop_msg_deposit_failed', $locale), [], Json::SERVER_ERROR);
+        }
+
+        return Json::ok(
+            ['id' => $id, 'amount' => $amount, 'method' => $method],
+            $this->translator->t('shop_msg_deposit_sent', $locale),
+            [],
+            '/shop/account'
+        );
+    }
+
     /* --------------------------------------------------------------------- pwa */
 
     /**
@@ -360,25 +474,24 @@ final class ShopController extends AbstractController
         $wanted = (int) $request->query->get('id', 0);
         $rows = [];
 
-        foreach ($this->shop->customerOrders($customerId, 20) as $order) {
-            if ($wanted > 0 && (int) $order['id'] !== $wanted) {
-                continue;
+        if ($wanted > 0) {
+            // The order page watches ONE order: one indexed row, nothing else.
+            $order = $this->shop->orderState($wanted);
+
+            if ($order === null || (int) $order['customer_id'] !== $customerId) {
+                return Json::fail($this->translator->t('shop_msg_invalid_order', $locale), [], Json::NOT_FOUND);
             }
 
-            $rows[] = $this->liveState($order);
+            return Json::ok(['orders' => [$this->liveState($order)], 'unread' => 0], 'ok');
         }
 
-        $unread = 0;
-
-        foreach ($this->shop->notifications($customerId, 40) as $note) {
-            if (empty($note['read_at'])) {
-                $unread++;
-            }
+        foreach ($this->shop->customerOrders($customerId, 20) as $order) {
+            $rows[] = $this->liveState($order);
         }
 
         return Json::ok([
             'orders' => $rows,
-            'unread' => $unread,
+            'unread' => $this->shop->unreadNotificationCount($customerId),
         ], 'ok');
     }
 
@@ -1262,6 +1375,15 @@ final class ShopController extends AbstractController
     }
 
     /** A `shop_ful_*` / `shop_mode_*` / `shop_pay_*` label, falling back to the raw word. */
+    /** A label whose key is built from a value (i18n checker sees the whole key at call sites). */
+    private function depositLabel(string $prefix, string $value, string $locale): string
+    {
+        $key = $prefix . $value;
+        $label = $this->translator->t($key, $locale);
+
+        return $label === $key ? $value : $label;
+    }
+
     private function keyLabel(string $prefix, string $value): string
     {
         $key = $prefix . $value;
@@ -1306,7 +1428,9 @@ final class ShopController extends AbstractController
             $status === 'cancelled' => -1,
             $status === 'confirmed' => 2,
             $delivery && $status === 'processing' => 3,
-            $delivery && $status === 'shipped' => 4,
+            // For a delivery, `picked_up` is the courier collecting it — the
+            // order is on its way, not finished until it is delivered.
+            $delivery && ($status === 'shipped' || $status === 'picked_up') => 4,
             $delivery && $status === 'delivered' => 5,
             !$delivery && $status === 'ready_for_pickup' => 3,
             !$delivery && $status === 'picked_up' => 4,
@@ -1358,6 +1482,7 @@ final class ShopController extends AbstractController
         return [
             'id' => (int) $order['id'],
             'order_number' => (string) $order['order_number'],
+            'fulfillment' => (string) ($order['fulfillment'] ?? 'pickup'),
             'status' => (string) $order['status'],
             'status_label' => $this->statusLabel($order),
             'status_class' => $this->statusTone((string) ($order['status'] ?? '')),

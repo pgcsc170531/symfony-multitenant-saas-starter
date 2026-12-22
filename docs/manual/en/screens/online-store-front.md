@@ -119,6 +119,27 @@ business, coloured with its accent, scoped to `/shop`) and a service worker
   upload box (JPG, PNG or WEBP, up to 2 MB). **My Orders** lists every order the
   customer has placed with the same status pill.
 
+## Credit balance and payments
+
+**My account** (`/shop/account`, reachable from the account menu and from the
+balance on the storefront home) is where a customer who buys on credit sees
+their position and pays it down.
+
+- The dark card on top is the **balance**: *You owe this amount*, *Credit the
+  shop holds for you* or *You are fully settled*. It is the same figure the till
+  shows — carried balances, orders on credit and ledger entries alike.
+- Three tabs keep it short on a phone:
+  - **Pay now** — the amount (pre-filled with the balance), *bank transfer* (your
+    bank details are shown) or *cash at the shop*, and an optional note.
+  - **Payments** — every payment the customer has sent and what you did with it.
+  - **Statement** — the account movements: goods on credit (+), payments
+    received (−).
+- Sending a payment **does not move the balance**. It queues a request, and the
+  shop confirms the money arrived on **Online Store → Deposits** — that writes
+  the credit into the customer ledger through the same funnel as the till's
+  *Receive payment*, produces a receipt number (`RCP…`) and tells the customer.
+  A payment that never arrived is simply declined.
+
 ## What the shop sees
 
 The order arrives in **Online Store → Orders** with its items, its customer and

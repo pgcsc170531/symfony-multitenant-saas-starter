@@ -412,6 +412,44 @@ final class ShopRepository
         return $rows;
     }
 
+    /**
+     * The leanest read the live poller can make: one order, the columns the
+     * pills and the track need — no items, no payments.
+     *
+     * @return array<string,mixed>|null
+     */
+    public function orderState(int $id): ?array
+    {
+        try {
+            $row = $this->db()->fetchAssociative(
+                'SELECT id, order_number, customer_id, status, payment_status, fulfillment, created_datetime, updated_datetime
+                 FROM shop_orders WHERE id = ? LIMIT 1',
+                [$id]
+            );
+        } catch (\Throwable) {
+            return null;
+        }
+
+        return $row === false ? null : $row;
+    }
+
+    /** Unread notifications for a customer — one COUNT instead of the rows. */
+    public function unreadNotificationCount(int $customerId): int
+    {
+        if (!$this->tableExists('shop_notifications')) {
+            return 0;
+        }
+
+        try {
+            return (int) $this->db()->fetchOne(
+                'SELECT COUNT(*) FROM shop_notifications WHERE customer_id = ? AND read_at IS NULL',
+                [$customerId]
+            );
+        } catch (\Throwable) {
+            return 0;
+        }
+    }
+
     /** `product()`: an ACTIVE product only — a retired product cannot be ordered. */
     public function product(int $id): ?array
     {

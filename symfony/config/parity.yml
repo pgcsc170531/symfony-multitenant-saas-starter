@@ -458,6 +458,7 @@ symfony:
   - /api/shell
   - /api/shop/catalog
   - /api/shop/checkout
+  - /api/shop/deposit
   - /api/shop/notifications
   - /api/shop/notifications/read
   - '/api/shop/notifications/{id}/read'
@@ -633,11 +634,13 @@ symfony:
   - /setting/users
   - /shell-demo
   - /shop
+  - /shop/account
   - /shop/attempt_login
   - /shop/catalog_json
   - /shop/change_password
   - /shop/check_phone
   - /shop/checkout
+  - /shop/deposit
   - /shop/home
   - /shop/login
   - /shop/logout
@@ -664,10 +667,12 @@ symfony:
   - /shopadmin/assign_shipper
   - /shopadmin/cancel_order
   - /shopadmin/confirm_available_only
+  - /shopadmin/confirm_deposit
   - /shopadmin/confirm_order
   - /shopadmin/confirm_payment
   - /shopadmin/customers
   - /shopadmin/decline_payment
+  - /shopadmin/deposits
   - /shopadmin/hold_order
   - /shopadmin/index
   - /shopadmin/mark_delivered
@@ -679,6 +684,7 @@ symfony:
   - /shopadmin/orders
   - '/shopadmin/orders/{status}'
   - /shopadmin/payments
+  - /shopadmin/reject_deposit
   - /shopadmin/reject_request
   - /shopadmin/reset_customer_pin
   - /shopadmin/search_customers_json

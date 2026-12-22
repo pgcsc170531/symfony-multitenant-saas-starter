@@ -1,0 +1,162 @@
+{# F6.1 — Customer storefront · /shop/account — balance, ledger and deposits #}
+{% extends 'shop/layout.html.twig' %}
+
+{% block content %}
+{% set t = strings %}
+<main class="mx-auto w-full max-w-3xl flex-1 px-4 pb-20 pt-5" x-data="{ tab: 'pay' }">
+
+    <nav class="mb-4 flex items-center justify-between gap-2 text-sm">
+        <a href="/shop" class="inline-flex items-center gap-1.5 rounded-lg py-1 text-gray-500 transition hover:text-gray-900">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="h-4 w-4">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
+            </svg>
+            {{ t.shop_back_to_shop }}
+        </a>
+        <a href="/shop/my_orders" class="rounded-lg py-1 text-gray-500 transition hover:text-gray-900">{{ t.shop_my_orders }}</a>
+    </nav>
+
+    <h1 class="mb-4 text-xl font-bold text-gray-900 sm:text-2xl">{{ t.shop_my_account }}</h1>
+
+    {# Balance #}
+    {% set owed = balance > 0.004 %}
+    {% set credit = balance < -0.004 %}
+    <section class="relative mb-4 overflow-hidden rounded-2xl bg-gray-900 p-5 text-white sm:p-6">
+        <div class="pointer-events-none absolute -end-16 -top-20 h-52 w-52 rounded-full bg-accent/40 blur-3xl"></div>
+        <div class="relative">
+            <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-white/50">{{ t.shop_balance }}</p>
+            <p class="mt-1 text-3xl font-bold leading-tight">
+                {{ currency }}{{ (balance < 0 ? -balance : balance)|number_format(2) }}
+            </p>
+            <p class="mt-1 text-sm text-white/70">
+                {% if owed %}{{ t.shop_balance_owed }}
+                {% elseif credit %}{{ t.shop_balance_credit }}
+                {% else %}{{ t.shop_balance_settled }}{% endif %}
+            </p>
+
+            {% if owed %}
+            <button type="button" @click="tab = 'pay'; $nextTick(() => document.getElementById('shop-deposit').scrollIntoView({ behavior: 'smooth' }))"
+                    class="mt-4 inline-flex h-11 items-center rounded-xl bg-accent px-5 text-sm font-semibold text-white transition hover:bg-accent-dark">{{ t.shop_pay_balance }}</button>
+            {% endif %}
+        </div>
+    </section>
+
+    {# Tabs: pay · my payments · movements #}
+    <div class="mb-4 grid grid-cols-3 gap-1 rounded-2xl border border-gray-200 bg-white p-1 shadow-sm">
+        <button type="button" @click="tab = 'pay'"
+                class="flex h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2 text-sm font-semibold transition"
+                :class="tab === 'pay' ? 'bg-gray-900 text-white' : 'text-gray-600 hover:bg-gray-50'">{{ t.shop_tab_pay }}</button>
+        <button type="button" @click="tab = 'payments'"
+                class="flex h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2 text-sm font-semibold transition"
+                :class="tab === 'payments' ? 'bg-gray-900 text-white' : 'text-gray-600 hover:bg-gray-50'">
+            {{ t.shop_tab_payments }}
+            {% if deposits is not empty %}
+            <span class="rounded-full bg-gray-100 px-1.5 text-[11px] font-bold text-gray-600">{{ deposits|length }}</span>
+            {% endif %}
+        </button>
+        <button type="button" @click="tab = 'ledger'"
+                class="flex h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2 text-sm font-semibold transition"
+                :class="tab === 'ledger' ? 'bg-gray-900 text-white' : 'text-gray-600 hover:bg-gray-50'">{{ t.shop_tab_statement }}</button>
+    </div>
+
+    {# Pay towards the balance #}
+    <section id="shop-deposit" x-show="tab === 'pay'" class="scroll-mt-24 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6"
+             x-data="shopDeposit({ amount: {{ owed ? balance|round(2, 'floor') : 0 }}, bank: {{ (hasBank ? 1 : 0) }} })">
+        <h2 class="text-base font-semibold text-gray-900">{{ t.shop_deposit_title }}</h2>
+        <p class="mt-1 text-sm text-gray-500">{{ t.shop_deposit_hint }}</p>
+
+        <form @submit.prevent="send()" class="mt-4 space-y-3">
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                    <label class="mb-1 block text-xs font-semibold uppercase tracking-wide text-gray-500" for="shop-deposit-amount">{{ t.shop_deposit_amount }}</label>
+                    <input id="shop-deposit-amount" type="number" min="1" step="0.01" x-model.number="amount" required inputmode="decimal"
+                           class="h-12 w-full rounded-xl border border-gray-200 px-3 text-base font-semibold text-gray-900 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                </div>
+                <div>
+                    <label class="mb-1 block text-xs font-semibold uppercase tracking-wide text-gray-500" for="shop-deposit-method">{{ t.shop_deposit_method }}</label>
+                    <select id="shop-deposit-method" x-model="method"
+                            class="h-12 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+                        <option value="bank_transfer">{{ t.shop_deposit_method_bank_transfer }}</option>
+                        <option value="cash">{{ t.shop_deposit_method_cash }}</option>
+                    </select>
+                </div>
+            </div>
+
+            <div x-show="method === 'bank_transfer'" x-cloak class="space-y-1 rounded-xl border border-gray-200 bg-gray-50 p-3.5 text-sm">
+                {% if bank.bank_name is not empty %}
+                <p><span class="text-gray-500">{{ t.shop_bank_name }}:</span> <span class="font-medium text-gray-900">{{ bank.bank_name }}</span></p>
+                {% endif %}
+                {% if bank.account_name is not empty %}
+                <p><span class="text-gray-500">{{ t.shop_account_name }}:</span> <span class="font-medium text-gray-900">{{ bank.account_name }}</span></p>
+                {% endif %}
+                {% if bank.account_number is not empty %}
+                <p><span class="text-gray-500">{{ t.shop_account_number }}:</span> <span class="font-medium text-gray-900">{{ bank.account_number }}</span></p>
+                {% endif %}
+                <p class="pt-1 text-xs text-gray-500">{{ t.shop_deposit_bank_hint }}</p>
+            </div>
+
+            <div>
+                <label class="mb-1 block text-xs font-semibold uppercase tracking-wide text-gray-500" for="shop-deposit-note">{{ t.shop_deposit_note }}</label>
+                <input id="shop-deposit-note" type="text" x-model="note" maxlength="255" placeholder="{{ t.shop_deposit_note_hint }}"
+                       class="h-11 w-full rounded-xl border border-gray-200 px-3 text-sm focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+            </div>
+
+            <button type="submit" :disabled="busy"
+                    class="h-12 w-full rounded-xl bg-accent px-4 text-sm font-semibold text-white transition hover:bg-accent-dark disabled:opacity-60">
+                <span x-show="!busy">{{ t.shop_deposit_send }}</span>
+                <span x-show="busy" x-cloak>{{ t.shop_deposit_sending }}</span>
+            </button>
+
+            <p x-show="error" x-cloak class="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700" x-text="error"></p>
+        </form>
+    </section>
+
+    {# My deposit requests #}
+    <section x-show="tab === 'payments'" x-cloak class="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+        <h2 class="mb-3 text-base font-semibold text-gray-900">{{ t.shop_deposit_mine }}</h2>
+
+        {% if deposits is empty %}
+        <p class="text-sm text-gray-500">{{ t.shop_deposit_none }}</p>
+        {% else %}
+        <div class="space-y-2">
+            {% for d in deposits %}
+            <div class="flex items-center justify-between gap-3 rounded-xl border border-gray-100 p-3">
+                <div class="min-w-0">
+                    <p class="text-sm font-semibold text-gray-900">{{ currency }}{{ d.amount|number_format(2) }}</p>
+                    <p class="truncate text-xs text-gray-500">{{ d.created_datetime }} · {{ d.method_label }}{% if d.note is not empty %} · {{ d.note }}{% endif %}</p>
+                </div>
+                <span class="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold {{ d.status_class }}">{{ d.status_label }}</span>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </section>
+
+    {# Ledger movements #}
+    <section x-show="tab === 'ledger'" x-cloak class="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+        <h2 class="mb-3 text-base font-semibold text-gray-900">{{ t.shop_ledger_title }}</h2>
+
+        {% if ledger is empty %}
+        <p class="text-sm text-gray-500">{{ t.shop_ledger_none }}</p>
+        {% else %}
+        <div class="space-y-1">
+            {% for row in ledger %}
+            <div class="flex items-center justify-between gap-3 border-b border-gray-50 py-2.5 last:border-0">
+                <div class="min-w-0">
+                    <p class="text-sm font-medium text-gray-900">
+                        {{ row.entry_type == 'credit' ? t.shop_ledger_credit : t.shop_ledger_debit }}
+                        {% if row.payment_method_name is not empty %}
+                        <span class="text-gray-400">· {{ row.payment_method_name }}</span>
+                        {% endif %}
+                    </p>
+                    <p class="truncate text-xs text-gray-500">{{ row.created_datetime }}{% if row.note is not empty %} · {{ row.note }}{% endif %}</p>
+                </div>
+                <p class="shrink-0 text-sm font-semibold {{ row.entry_type == 'credit' ? 'text-emerald-700' : 'text-gray-900' }}">
+                    {{ row.entry_type == 'credit' ? '−' : '+' }}{{ currency }}{{ row.amount|number_format(2) }}
+                </p>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </section>
+</main>
+{% endblock %}

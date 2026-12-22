@@ -179,6 +179,52 @@
             };
         });
 
+        /* --------------------------------------------------------- depositRow */
+
+        // "Deposits": the shopper says they paid; the shop confirms the money
+        // arrived, which writes the credit into the customer ledger.
+        Alpine.data('depositRow', function (depositId) {
+            return {
+                depositId: depositId,
+                busy: false,
+                error: '',
+
+                async confirm() {
+                    this.busy = true;
+                    this.error = '';
+
+                    try {
+                        await window.App.request('/shopadmin/confirm_deposit', {
+                            method: 'POST',
+                            headers: csrf(),
+                            body: { deposit_id: this.depositId }
+                        });
+                        window.location.reload();
+                    } catch (e) {
+                        this.error = errorOf(e);
+                        this.busy = false;
+                    }
+                },
+
+                async reject() {
+                    this.busy = true;
+                    this.error = '';
+
+                    try {
+                        await window.App.request('/shopadmin/reject_deposit', {
+                            method: 'POST',
+                            headers: csrf(),
+                            body: { deposit_id: this.depositId }
+                        });
+                        window.location.reload();
+                    } catch (e) {
+                        this.error = errorOf(e);
+                        this.busy = false;
+                    }
+                }
+            };
+        });
+
         /* --------------------------------------------------------- accessRow */
 
         Alpine.data('accessRow', function (requestId) {

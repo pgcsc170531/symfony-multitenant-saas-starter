@@ -58,7 +58,7 @@
                     </h1>
                     {% if shopper %}
                     <p class="mt-1 text-sm text-white/60">{{ t.shop_outstanding }}:
-                        <span class="font-semibold text-white">{{ currency }}{{ outstanding|number_format(2) }}</span>
+                        <a href="/shop/account" class="font-semibold text-white underline decoration-white/30 underline-offset-2 transition hover:decoration-white">{{ currency }}{{ outstanding|number_format(2) }}</a>
                     </p>
                     {% else %}
                     <p class="mt-1 text-sm text-white/60">{{ t.shop_guest_lead }}</p>

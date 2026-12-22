@@ -16,6 +16,7 @@ the business profile.
 |---|---|
 | **Orders** | See new orders, confirm them, hold them, cancel them. |
 | **Payments** | Confirm or decline the money customers say they sent. |
+| **Deposits** | Confirm or decline payments a customer sent towards their credit balance; confirming writes the ledger credit. |
 | **Shipping** | Assign a shipper, mark shipped and delivered. |
 | **Access Requests** | People asking to create an account on your shop — approve or reject. |
 | **Customers** | Who can shop with you, their price mode and access. |
