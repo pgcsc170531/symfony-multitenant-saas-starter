@@ -80,7 +80,7 @@ CREATE TABLE IF NOT EXISTS `landlord_users` (
   `fullname`         VARCHAR(120) NOT NULL,
   `email`            VARCHAR(190) NOT NULL,
   `password_hash`    VARCHAR(255) NOT NULL,
-  `role`             ENUM('owner','operator') NOT NULL DEFAULT 'operator',
+  `role`             ENUM('owner','operator','billing','support') NOT NULL DEFAULT 'operator',
   `status`           TINYINT(1)   NOT NULL DEFAULT 1,
   `last_login`       DATETIME NULL,
   `created_datetime` DATETIME NOT NULL,
@@ -88,6 +88,29 @@ CREATE TABLE IF NOT EXISTS `landlord_users` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_email` (`email`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- -----------------------------------------------------------------------------
+-- Console permissions — one key per thing an operator may do, per role.
+-- The keys are `App\Security\ConsolePermissionCatalogue::KEYS`. `owner` is
+-- implicit (every key) and needs no rows here; a role with no rows gets
+-- nothing. `operator` is the column default, kept as read-only so an account
+-- created before roles existed does not keep full access by accident.
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `landlord_role_permissions` (
+  `id`         INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `role`       VARCHAR(20)  NOT NULL,
+  `permission` VARCHAR(60)  NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_role_permission` (`role`, `permission`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT IGNORE INTO `landlord_role_permissions` (`role`, `permission`) VALUES
+  ('billing','console.view'),('billing','console.tenant.view'),('billing','console.billing.view'),
+  ('billing','console.billing.manage'),('billing','console.audit.view'),
+  ('support','console.view'),('support','console.tenant.view'),('support','console.billing.view'),
+  ('support','console.audit.view'),
+  ('operator','console.view'),('operator','console.tenant.view'),('operator','console.billing.view'),
+  ('operator','console.audit.view');
 
 -- -----------------------------------------------------------------------------
 -- Plans — price and limits are copied onto the subscription when it is sold.

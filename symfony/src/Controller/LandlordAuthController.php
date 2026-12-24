@@ -10,6 +10,7 @@ use App\Repository\LandlordAuditRepository;
 use App\Repository\LandlordDashboardRepository;
 use App\Repository\LandlordOperatorRepository;
 use App\Repository\LandlordTenantRepository;
+use App\Security\ConsolePermissions;
 use App\Security\LandlordSession;
 use App\Tenancy\LandlordGate;
 use App\Ui\LandlordConsole;
@@ -57,6 +58,7 @@ final class LandlordAuthController extends AbstractController
         'landlord_fleet_by_status', 'landlord_enter_credentials', 'landlord_bad_credentials',
         'landlord_signed_in', 'landlord_health_up', 'landlord_health_down', 'landlord_lead',
         'landlord_view_all',
+        'landlord_msg_forbidden', 'landlord_forbidden_title', 'landlord_forbidden_lead',
     ];
 
     /** How many days ahead the overview looks for periods about to end. */
@@ -70,6 +72,7 @@ final class LandlordAuthController extends AbstractController
         private readonly LandlordDashboardRepository $dashboard,
         private readonly LandlordTenantRepository $tenants,
         private readonly LandlordConsole $console,
+        private readonly ConsolePermissions $permissions,
         private readonly Translator $translator,
         private readonly Csrf $csrf,
         private readonly string $assetDir,
@@ -217,6 +220,15 @@ final class LandlordAuthController extends AbstractController
             return $this->redirect('/landlord/login');
         }
 
+        if (!$this->permissions->allows($operator, 'console.view')) {
+            $this->forbiddenAudit($request, $operator, 'console.view');
+
+            $response = $this->renderConsole('landlord/forbidden.html.twig', $request, $operator, 'forbidden');
+            $response->setStatusCode(Response::HTTP_FORBIDDEN);
+
+            return $response;
+        }
+
         return $this->renderConsole('landlord/dashboard.html.twig', $request, $operator, 'dashboard', [
             'counts' => $this->tenants->countsByStatus(),
             'mrr_by_currency' => $this->runRate(),
@@ -234,6 +246,14 @@ final class LandlordAuthController extends AbstractController
     public function health(Request $request): JsonResponse
     {
         $this->assertConsole($request);
+
+        $operator = $this->consoleSession->operator($request);
+
+        if ($operator !== null && !$this->permissions->allows($operator, 'console.view')) {
+            $this->forbiddenAudit($request, $operator, 'console.view');
+
+            return Json::fail($this->translator->t('landlord_msg_forbidden', 'english'), [], Json::FORBIDDEN);
+        }
 
         $up = $this->dashboard->registryUp();
 
@@ -280,7 +300,7 @@ final class LandlordAuthController extends AbstractController
             'page' => $page,
             'page_title' => $this->console->title($page, $strings),
             'operator' => $operator,
-            'nav' => $this->console->nav($strings),
+            'nav' => $this->console->nav($strings, $this->permissions->forOperator($operator)),
             'strings' => $strings,
             'platform_currency' => $this->platformCurrency,
             'css_ver' => $this->version('css/app.css'),
@@ -334,6 +354,26 @@ final class LandlordAuthController extends AbstractController
         if (!$this->gate->isConsoleHost($request->getHost())) {
             throw new NotFoundHttpException('This host does not serve the platform console.');
         }
+    }
+
+    /**
+     * A refused route is evidence too: the operator who tried, the key that was
+     * missing and the path they asked for.
+     *
+     * @param array<string,mixed> $operator
+     */
+    private function forbiddenAudit(Request $request, array $operator, string $permission): void
+    {
+        $this->audit->log(
+            'auth.forbidden',
+            'auth',
+            (int) $operator['id'],
+            'Refused ' . $permission . ' for ' . $request->getPathInfo() . ' (' . (string) $operator['role'] . ')',
+            (int) $operator['id'],
+            (string) $operator['email'],
+            $this->ip($request),
+            $this->userAgent($request)
+        );
     }
 
     private function ip(Request $request): string

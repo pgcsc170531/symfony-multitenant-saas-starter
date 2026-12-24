@@ -46,6 +46,23 @@ under it, the screens, and the operator's name with **Sign out** at the bottom.
 - On a phone the sidebar is off-canvas: the menu button in the top bar brings it
   out, and tapping the dark area behind it closes it.
 
+## Who may do what
+
+An operator account has a **role**, and the role decides which screens and
+buttons are theirs. The rail only lists what the role may open, and a direct URL
+to anything else answers **403** — the screen itself says *Not available to your
+account*, and the attempt is written to the audit trail as `auth.forbidden`.
+
+| Role | May |
+|------|-----|
+| `owner` | everything — the vendor's own account |
+| `billing` | view businesses, and act on money |
+| `support` | read only: businesses, invoices, audit trail |
+| `operator` | the old default; read only, like support |
+
+A role with no permissions configured is treated as having none: the console
+refuses rather than guessing.
+
 ## Businesses
 
 `/landlord/tenants` is the register of every business on the platform: its

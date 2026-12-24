@@ -33,6 +33,22 @@ final class LandlordConsole
     ];
 
     /**
+     * What a section requires before it is drawn at all. A section an operator
+     * may not open is not shown muted or as a link: it is not their console.
+     *
+     * @var array<string,string>
+     */
+    private const SECTION_PERMISSION = [
+        'dashboard' => 'console.view',
+        'tenants' => 'console.tenant.view',
+        'jobs' => 'console.jobs.manage',
+        'plans' => 'console.plan.manage',
+        'invoices' => 'console.billing.view',
+        'claims' => 'console.billing.view',
+        'audit' => 'console.audit.view',
+    ];
+
+    /**
      * Which sections are built. A section that is not ready is drawn muted with
      * a "soon" tag instead of as a link that 404s: an entry that does nothing
      * teaches operators the console is unreliable.
@@ -60,13 +76,21 @@ final class LandlordConsole
 
     /**
      * @param  array<string,string>          $strings
+     * @param  array<int,string>|null         $allowed the operator's permission keys;
+     *                                                null means "everything" (the owner)
      * @return array<int,array<string,mixed>>
      */
-    public function nav(array $strings): array
+    public function nav(array $strings, ?array $allowed = null): array
     {
         $nav = [];
 
         foreach (self::SECTIONS as $key => [$labelKey, $href]) {
+            $required = self::SECTION_PERMISSION[$key] ?? 'console.view';
+
+            if ($allowed !== null && !\in_array($required, $allowed, true)) {
+                continue;
+            }
+
             $ready = \in_array($key, self::READY, true);
 
             $nav[] = [
@@ -84,6 +108,10 @@ final class LandlordConsole
     /** The title the top bar shows for a screen. */
     public function title(string $page, array $strings): string
     {
+        if ($page === 'forbidden') {
+            return $strings['landlord_forbidden_title'] ?? 'Not available';
+        }
+
         $labelKey = self::SECTIONS[$page][0] ?? 'landlord_overview';
 
         return $strings[$labelKey] ?? $labelKey;

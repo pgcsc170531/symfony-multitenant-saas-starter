@@ -11,6 +11,7 @@ use App\Repository\LandlordPlanRepository;
 use App\Repository\LandlordProvisioningRepository;
 use App\Repository\LandlordSubscriptionRepository;
 use App\Repository\LandlordTenantRepository;
+use App\Security\ConsolePermissions;
 use App\Security\LandlordSession;
 use App\Tenancy\LandlordGate;
 use App\Tenancy\TenantHealth;
@@ -72,11 +73,13 @@ final class LandlordAdminController extends AbstractController
         'landlord_msg_plan_missing', 'landlord_msg_plan_saved', 'landlord_msg_plan_created',
         'landlord_no_plans', 'landlord_all_actions', 'landlord_msg_signed_out', 'landlord_no_activity',
         'landlord_plan_name', 'landlord_cancel',
+        'landlord_msg_forbidden', 'landlord_forbidden_title', 'landlord_forbidden_lead',
     ];
 
     public function __construct(
         private readonly LandlordGate $gate,
         private readonly LandlordSession $consoleSession,
+        private readonly ConsolePermissions $permissions,
         private readonly LandlordTenantRepository $tenants,
         private readonly LandlordPlanRepository $plans,
         private readonly LandlordSubscriptionRepository $subscriptions,
@@ -97,7 +100,7 @@ final class LandlordAdminController extends AbstractController
     #[Route('/landlord/tenants', name: 'landlord_tenants', methods: ['GET'])]
     public function tenants(Request $request): Response
     {
-        $guard = $this->guard($request);
+        $guard = $this->guard($request, 'console.tenant.view');
 
         if ($guard instanceof Response) {
             return $guard;
@@ -122,7 +125,7 @@ final class LandlordAdminController extends AbstractController
     #[Route('/landlord/tenant/{id}', name: 'landlord_tenant', methods: ['GET'], requirements: ['id' => '\d+'])]
     public function tenant(Request $request, int $id): Response
     {
-        $guard = $this->guard($request);
+        $guard = $this->guard($request, 'console.tenant.view');
 
         if ($guard instanceof Response) {
             return $guard;
@@ -156,7 +159,7 @@ final class LandlordAdminController extends AbstractController
     #[Route('/api/landlord/tenants', name: 'api_landlord_tenants_create', methods: ['POST'])]
     public function createTenant(Request $request): JsonResponse
     {
-        $guard = $this->guard($request, true);
+        $guard = $this->guard($request, 'console.tenant.manage', true);
 
         if ($guard instanceof JsonResponse) {
             return $guard;
@@ -231,7 +234,7 @@ final class LandlordAdminController extends AbstractController
     #[Route('/landlord/tenants/update/{id}', name: 'landlord_tenants_update', methods: ['POST'], requirements: ['id' => '\d+'])]
     public function updateTenant(Request $request, int $id): JsonResponse
     {
-        $guard = $this->guard($request, true);
+        $guard = $this->guard($request, 'console.tenant.manage', true);
 
         if ($guard instanceof JsonResponse) {
             return $guard;
@@ -273,7 +276,7 @@ final class LandlordAdminController extends AbstractController
     #[Route('/landlord/tenants/suspend/{id}', name: 'landlord_tenants_suspend', methods: ['POST'], requirements: ['id' => '\d+'])]
     public function suspendTenant(Request $request, int $id): JsonResponse
     {
-        $guard = $this->guard($request, true);
+        $guard = $this->guard($request, 'console.tenant.manage', true);
 
         if ($guard instanceof JsonResponse) {
             return $guard;
@@ -306,7 +309,7 @@ final class LandlordAdminController extends AbstractController
     #[Route('/landlord/tenants/resume/{id}', name: 'landlord_tenants_resume', methods: ['POST'], requirements: ['id' => '\d+'])]
     public function resumeTenant(Request $request, int $id): JsonResponse
     {
-        $guard = $this->guard($request, true);
+        $guard = $this->guard($request, 'console.tenant.manage', true);
 
         if ($guard instanceof JsonResponse) {
             return $guard;
@@ -340,7 +343,7 @@ final class LandlordAdminController extends AbstractController
     #[Route('/landlord/tenants/close/{id}', name: 'landlord_tenants_close', methods: ['POST'], requirements: ['id' => '\d+'])]
     public function closeTenant(Request $request, int $id): JsonResponse
     {
-        $guard = $this->guard($request, true);
+        $guard = $this->guard($request, 'console.tenant.manage', true);
 
         if ($guard instanceof JsonResponse) {
             return $guard;
@@ -372,7 +375,7 @@ final class LandlordAdminController extends AbstractController
     #[Route('/landlord/tenants/add_domain/{id}', name: 'landlord_tenants_add_domain', methods: ['POST'], requirements: ['id' => '\d+'])]
     public function addDomain(Request $request, int $id): JsonResponse
     {
-        $guard = $this->guard($request, true);
+        $guard = $this->guard($request, 'console.domain.manage', true);
 
         if ($guard instanceof JsonResponse) {
             return $guard;
@@ -405,7 +408,7 @@ final class LandlordAdminController extends AbstractController
     #[Route('/landlord/plans', name: 'landlord_plans', methods: ['GET'])]
     public function plans(Request $request): Response
     {
-        $guard = $this->guard($request);
+        $guard = $this->guard($request, 'console.plan.manage');
 
         if ($guard instanceof Response) {
             return $guard;
@@ -426,7 +429,7 @@ final class LandlordAdminController extends AbstractController
     #[Route('/landlord/plans/save', name: 'landlord_plans_save', methods: ['POST'])]
     public function savePlan(Request $request): JsonResponse
     {
-        $guard = $this->guard($request, true);
+        $guard = $this->guard($request, 'console.plan.manage', true);
 
         if ($guard instanceof JsonResponse) {
             return $guard;
@@ -498,7 +501,7 @@ final class LandlordAdminController extends AbstractController
     #[Route('/landlord/audit', name: 'landlord_audit', methods: ['GET'])]
     public function auditTrail(Request $request): Response
     {
-        $guard = $this->guard($request);
+        $guard = $this->guard($request, 'console.audit.view');
 
         if ($guard instanceof Response) {
             return $guard;
@@ -524,26 +527,63 @@ final class LandlordAdminController extends AbstractController
     /* ----------------------------------------------------------------- helpers */
 
     /**
-     * Console host + signed-in operator, or the refusal (a redirect for a
-     * screen, a 401 envelope for a write).
+     * Console host + signed-in operator + the permission the route needs.
+     *
+     * Three refusals, three different answers on purpose:
+     *   • not a console host      → 404 (the host does not serve the console);
+     *   • no operator session     → redirect to sign-in, or a 401 envelope;
+     *   • operator without the key → a 403 screen, or a 403 envelope, and an
+     *     `auth.forbidden` audit row — a refused action is evidence too.
      *
      * @return array<string,mixed>|Response|JsonResponse
      */
-    private function guard(Request $request, bool $json = false): array|Response
+    private function guard(Request $request, string $permission, bool $json = false): array|Response
     {
         $this->assertConsole($request);
 
         $operator = $this->consoleSession->operator($request);
 
-        if ($operator !== null) {
-            return $operator;
+        if ($operator === null) {
+            if ($json) {
+                return Json::fail($this->line('landlord_msg_signed_out'), [], Json::UNAUTHENTICATED);
+            }
+
+            return $this->redirect('/landlord/login');
         }
 
-        if ($json) {
-            return Json::fail($this->line('landlord_msg_signed_out'), [], Json::UNAUTHENTICATED);
+        if (!$this->permissions->allows($operator, $permission)) {
+            $this->audit->log(
+                'auth.forbidden',
+                'auth',
+                (int) $operator['id'],
+                'Refused ' . $permission . ' for ' . $request->getPathInfo() . ' (' . (string) $operator['role'] . ')',
+                (int) $operator['id'],
+                (string) $operator['email'],
+                $this->ip($request),
+                $this->userAgent($request)
+            );
+
+            if ($json) {
+                return Json::fail($this->line('landlord_msg_forbidden'), [], Json::FORBIDDEN);
+            }
+
+            return $this->forbidden($request, $operator);
         }
 
-        return $this->redirect('/landlord/login');
+        return $operator;
+    }
+
+    /**
+     * The 403 screen: console chrome, one sentence, a way back.
+     *
+     * @param array<string,mixed> $operator
+     */
+    private function forbidden(Request $request, array $operator): Response
+    {
+        $response = $this->renderConsole($request, $operator, 'forbidden', 'landlord/forbidden.html.twig');
+        $response->setStatusCode(Response::HTTP_FORBIDDEN);
+
+        return $response;
     }
 
     /** Console routes exist on a console host only. */
@@ -569,7 +609,7 @@ final class LandlordAdminController extends AbstractController
             'page' => $page,
             'page_title' => $this->console->title($page, $strings),
             'operator' => $operator,
-            'nav' => $this->console->nav($strings),
+            'nav' => $this->console->nav($strings, $this->permissions->forOperator($operator)),
             'strings' => $strings,
             'platform_currency' => $this->platformCurrency,
             'css_ver' => $this->version('css/app.css'),

@@ -179,11 +179,24 @@ narration line. Same reasoning as PaySync's `DISBURSEMENT-FUNDING.md` §88.
 
 ## 5. Permissions — every console route, like the Edus/PaySync catalogs
 
+**Status: built 2026-12-24** (before slice 2, on purpose — money actions must
+not be open to a support login).
+
 The tenant app already has a catalogue (`App\Security\PermissionCatalogue`,
-`App\Security\Permissions`) ported in F1.3. The console has **none**: today any
-operator cookie may do anything, and `landlord_users.role` is stored but never
-read. That is the gap to close before invoices land (money actions must not be
-open to a support login).
+`App\Security\Permissions`) ported in F1.3. The console had **none** until now:
+any operator cookie could do anything, because `landlord_users.role` was stored
+and never read.
+
+| Piece | File |
+|---|---|
+| The catalogue (keys + seeded role map) | `src/Security/ConsolePermissionCatalogue.php` |
+| The resolver (one call per request) | `src/Security/ConsolePermissions.php` |
+| The table accessor | `src/Repository/LandlordRolePermissionRepository.php` |
+| The schema + migration | `sql/landlord_schema.sql`, `sql/landlord_migrations/landlord_003_console_permissions.sql` |
+| The 403 screen | `templates/landlord/forbidden.html.twig` |
+| Unit tests | `tests/Security/ConsolePermissionsTest.php` |
+| Browser cases | `tests/e2e/landlord-permissions.spec.ts` |
+| Dev seeder for a scoped operator | `tools/seed-console-operator.sh` |
 
 Matching PaySync's route filters (`permission:landlord.tenant.manage`,
 `…billing.manage`, `…domain.manage`, `…tenant.view`):
@@ -200,27 +213,38 @@ Matching PaySync's route filters (`permission:landlord.tenant.manage`,
 | `console.jobs.manage` | `/landlord/jobs` + retry/run |
 | `console.audit.view` | `/landlord/audit` |
 
-Storage: a `landlord_role_permissions (role, permission)` table (registry
-migration), with the roles PaySync implies — `owner` (everything), `billing`
-(billing + tenant view), `support` (view only). Seeded for `owner`; unknown
-roles **fail closed** on write routes and stay readable on view routes.
+Storage: `landlord_role_permissions (role, permission)` in the registry.
+`landlord_users.role` is now `ENUM('owner','operator','billing','support')`:
 
-Enforcement: one helper on the console base
-(`LandlordAdminController::guard()` already centralises the operator +
-console-host check — it becomes `guard($request, 'console.billing.manage')`),
-returning `403` with a JSON envelope for writes and a 403 page for screens. The
-audit row for a refusal is `auth.forbidden` — a refused action is evidence too.
+| Role | Holds |
+|------|-------|
+| `owner` | every key, **implicitly** — no rows needed, so the vendor can never be locked out of its own console by a missing seed |
+| `billing` | view everything commercial, and act on money (`console.billing.manage`) |
+| `support` | read only: businesses, invoices, audit |
+| `operator` | the pre-roles default, kept read-only so an old account does not silently keep full access |
 
-Tests: a `tests/Security/LandlordPermissionTest.php` unit suite over the
-catalogue + one Playwright case per role (support cannot suspend; billing cannot
-see the plans screen).
+A role with no rows gets **nothing** (fail closed), and a key the catalogue does
+not define can never be held by anyone — a typo in a route's requirement locks
+the route instead of opening it.
+
+Enforcement: one place per controller. `LandlordAdminController::guard($request,
+'console.billing.manage')` and the same check on the overview / health probe
+(`console.view`). Three refusals, three answers: not a console host → 404; no
+operator session → redirect or 401 envelope; operator without the key → the 403
+screen (`landlord/forbidden.html.twig`) or a 403 envelope, **plus an
+`auth.forbidden` audit row** naming the key, the path and the role. The rail
+also drops the sections the operator may not open — a hidden button is not the
+gate; the server check is.
+
+Roles are assigned by SQL in development (`tools/seed-console-operator.sh`):
+the CI3 console never had an operator-management screen, so none was invented.
 
 ---
 
 ## 6. Order of work (and why)
 
-1. **Permissions** — cheapest to add before there is money to protect; every
-   later slice then lands on a gated route.
+1. **Permissions** — *built 2026-12-24*. Every later slice lands on a gated
+   route.
 2. **Slice 2 (invoices/claims/settings/reminder)** — no gateway, closes F7.2.
 3. **`pending_activation` + status migration** — needed by both the worker and
    the first payment.

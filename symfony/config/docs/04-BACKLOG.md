@@ -197,7 +197,7 @@ Update the **State** column as each feature moves. States: `scaffold` → `build
 | 6 | F6.1 storefront | built 2026-12-22 (catalog, sign-in, checkout, order page; store toggle in Business Profile) |
 | 6 | F6.2 store admin | built 2026-12-22 (orders, payments, shipping, access requests, store customers + rail group) |
 | 7 | F7.1 landlord auth | built 2026-12-22 (console host gate, operator cookie, sign-in/out, overview, health probe) |
-| 7 | F7.2 landlord modules | built 2026-12-24, slice 1 (businesses + register/lifecycle/domains, plans, audit trail, health probe); slices 2–3 pending |
+| 7 | F7.2 landlord modules | built 2026-12-24, slice 1 (businesses + register/lifecycle/domains, plans, audit trail, health probe, per-route console permissions); slices 2–3 pending |
 | 7 | F7.3 worker | scaffold |
 | 7 | F7.4 signup | scaffold |
 | 7 | F7.5 subscription/billing | scaffold |
