@@ -135,8 +135,9 @@ test.describe('F7.2 platform console: businesses, plans, audit', () => {
         await landlordGoto(page, '/landlord/plans');
 
         // The catalogue is real, and each plan carries how many businesses sit
-        // on it.
-        await expect(page.locator('tr[data-plan="standard"]')).toBeVisible();
+        // on it. A phone shows one card per plan, a wide screen the table — so
+        // the spec asks for what is visible rather than for a particular tag.
+        await expect(page.locator('[data-plan="standard"]:visible')).toBeVisible();
 
         // New plan, through the same panel the Edit button uses.
         await page.locator('button', { hasText: 'New plan' }).click();
@@ -151,7 +152,7 @@ test.describe('F7.2 platform console: businesses, plans, audit', () => {
 
         await panel.locator('button', { hasText: 'Save' }).click();
 
-        const created = page.locator(`tr[data-plan="${code}"]`);
+        const created = page.locator(`[data-plan="${code}"]:visible`);
         await expect(created).toBeVisible({ timeout: 15_000 });
         await expect(created).toContainText('7,500.00');
         await expect(created).toContainText('75,000.00');

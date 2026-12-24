@@ -181,6 +181,21 @@
                 rows: Array.isArray(plans) ? plans : [],
                 form: Object.assign({}, empty),
 
+                /*
+                 * The Active box, as a boolean. Alpine has no true-value /
+                 * false-value binding: `x-model` on a checkbox wants a real
+                 * boolean, while the server stores 1 or 0. Without this bridge
+                 * an active plan showed an unticked box, and touching it sent
+                 * `true` where the API expects a number.
+                 */
+                get active() {
+                    return Number(this.form.status) === 1;
+                },
+
+                set active(value) {
+                    this.form.status = value ? 1 : 0;
+                },
+
                 startNew() {
                     this.form = Object.assign({}, empty);
                     this.error = '';
