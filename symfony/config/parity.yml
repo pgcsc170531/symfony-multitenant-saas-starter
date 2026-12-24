@@ -394,6 +394,9 @@ symfony:
   - /api/dashboard
   - /api/dashboard/notifications
   - /api/debit/customers
+  - /api/domains
+  - '/api/domains/{id}/check'
+  - '/api/domains/{id}/primary'
   - /api/expense-categories
   - '/api/expense-categories/{id}'
   - /api/expense-orders
@@ -707,6 +710,7 @@ symfony:
   - /setting/business_profile
   - /setting/change_password
   - /setting/changepassword
+  - /setting/domains
   - /setting/editoutlet
   - /setting/editpaymentmethod
   - /setting/editsupplier

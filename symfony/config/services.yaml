@@ -76,6 +76,11 @@ services:
     App\Branch\BranchTransport:
         alias: App\Branch\CurlBranchTransport
 
+    # Custom-domain verification (08): the DNS lookup sits behind an interface so
+    # a test can answer "the CNAME points at us" without a real zone.
+    App\Domains\DnsResolver:
+        alias: App\Domains\SystemDnsResolver
+
     # Migration tooling: reads the CI3 source through a read-only mount.
     # Never used at request time.
     App\Command\I18nImportCommand:

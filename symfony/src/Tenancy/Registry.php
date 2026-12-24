@@ -13,7 +13,9 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  * `LandlordDb.php`. The precedence rules are NOT to be "improved":
  *
  *   1. the base domain itself is never a tenant;
- *   2. a registered exact host (custom domain in `tenant_domains`) wins;
+ *   2. a registered exact host (custom domain in `tenant_domains`) wins — but
+ *      only while its `status` is `active`: a `pending` or `failed` custom
+ *      domain is a 404, never a half-working shop (08 §3);
  *   3. otherwise a single subdomain label is the tenant key;
  *   4. unknown host → null (caller answers a neutral 404);
  *   5. only active/suspended/provisioning tenants may reach the app.
@@ -49,7 +51,7 @@ final class Registry
             'SELECT t.tenant_key, t.name, t.db_name, t.status
                FROM tenant_domains d
                JOIN tenants t ON t.id = d.tenant_id
-              WHERE d.host = ?',
+              WHERE d.host = ? AND d.status = \'active\'',
             [$host]
         );
 

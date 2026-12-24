@@ -152,6 +152,10 @@ final class Nav
         if ($can('settings.business_profile') || $can('business_profile')) {
             $settings[] = $this->link('business_profile', '/setting/business_profile', 'business_profile', true);
         }
+        if ($can('settings.business_profile') || $can('domains')) {
+            // 08 — the business's own hostnames (Settings → Domains).
+            $settings[] = $this->link('domains', '/setting/domains', 'domains', true);
+        }
         if ($can('settings.payment_methods') || $can('payment_methods')) {
             $settings[] = $this->link('payment_methods', '/setting/payment_methods', 'payment_methods', true);
         }
