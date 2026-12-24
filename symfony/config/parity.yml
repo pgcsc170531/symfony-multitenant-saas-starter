@@ -609,6 +609,7 @@ symfony:
   - '/landlord/tenants/add_domain/{id}'
   - '/landlord/tenants/close/{id}'
   - /landlord/tenants/create
+  - '/landlord/tenants/provision/{id}'
   - '/landlord/tenants/resume/{id}'
   - '/landlord/tenants/suspend/{id}'
   - '/landlord/tenants/update/{id}'

@@ -116,6 +116,12 @@ services:
       SP_DB_USER: ${MYSQL_USER:-salepoint}
       SP_DB_PASS: ${MYSQL_PASSWORD:-salepoint}
       SP_LANDLORD_DB: sp_landlord
+      # Provisioning account (F7.3). ONLY the console commands use it: creating
+      # a database, importing the base schema and granting the runtime account
+      # needs more than the runtime account may do. Production should name a
+      # dedicated user with CREATE + GRANT on `sp\_%` only, never the runtime one.
+      SP_PROVISION_DB_USER: ${SP_PROVISION_DB_USER:-root}
+      SP_PROVISION_DB_PASS: ${SP_PROVISION_DB_PASS:-${MYSQL_ROOT_PASSWORD:-salepoint_root}}
       # Read-only view of the CI3 source, used ONLY by migration tooling
       # (app:i18n:import, app:parity:scan). Nothing serves a request from it.
       SP_LEGACY_ROOT: /legacy

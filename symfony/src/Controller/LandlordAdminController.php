@@ -15,6 +15,7 @@ use App\Security\ConsolePermissions;
 use App\Security\LandlordSession;
 use App\Tenancy\LandlordGate;
 use App\Tenancy\TenantHealth;
+use App\Tenancy\TenantProvisioner;
 use App\Ui\LandlordConsole;
 use App\Ui\Translator;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -78,6 +79,9 @@ final class LandlordAdminController extends AbstractController
         'landlord_no_plans', 'landlord_all_actions', 'landlord_msg_signed_out', 'landlord_no_activity',
         'landlord_plan_name', 'landlord_cancel',
         'landlord_msg_forbidden', 'landlord_forbidden_title', 'landlord_forbidden_lead',
+        // F7.3 — the "Provision now" action on a queued business.
+        'landlord_provision_now', 'landlord_msg_provisioned', 'landlord_temp_password_hint',
+        'landlord_refresh',
     ];
 
     public function __construct(
@@ -90,6 +94,7 @@ final class LandlordAdminController extends AbstractController
         private readonly LandlordProvisioningRepository $provisioning,
         private readonly LandlordAuditRepository $audit,
         private readonly TenantHealth $health,
+        private readonly TenantProvisioner $provisioner,
         private readonly LandlordConsole $console,
         private readonly Translator $translator,
         private readonly Csrf $csrf,
@@ -232,6 +237,52 @@ final class LandlordAdminController extends AbstractController
             $this->line('landlord_msg_registered'),
             [],
             '/landlord/tenant/' . $id
+        );
+    }
+
+    /**
+     * F7.3 — run provisioning for one business now, without waiting for cron.
+     *
+     * The same provisioner the worker calls (`app:tenant:work`), so the console
+     * and the cron can never disagree about what provisioning means. A business
+     * that is already live is refused by the provisioner itself; the answer
+     * carries the one-time password when one was generated, and that password
+     * is never stored anywhere.
+     */
+    #[Route('/landlord/tenants/provision/{id}', name: 'landlord_tenants_provision', methods: ['POST'], requirements: ['id' => '\d+'])]
+    public function provisionTenant(Request $request, int $id): JsonResponse
+    {
+        $guard = $this->guard($request, 'console.tenant.manage', true);
+
+        if ($guard instanceof JsonResponse) {
+            return $guard;
+        }
+
+        $this->csrf->assert($request);
+
+        if ($this->tenants->get($id) === null) {
+            return Json::fail($this->line('landlord_msg_not_found'), [], Json::NOT_FOUND);
+        }
+
+        $result = $this->provisioner->run($id, 'console:' . (int) $guard['id']);
+
+        if (!$result['ok']) {
+            return Json::fail(
+                $result['message'],
+                ['id' => $id, 'state' => $result['state'], 'steps' => $result['steps']],
+                Json::SERVER_ERROR
+            );
+        }
+
+        return Json::ok(
+            [
+                'id' => $id,
+                'state' => $result['state'],
+                'host' => $result['host'],
+                'temp_password' => $result['temp_password'],
+                'steps' => $result['steps'],
+            ],
+            $this->say('landlord_msg_provisioned', ['{host}' => (string) $result['host']])
         );
     }
 
@@ -671,6 +722,12 @@ final class LandlordAdminController extends AbstractController
     private function line(string $key): string
     {
         return $this->translator->t($key, 'english');
+    }
+
+    /** @param array<string,string> $vars */
+    private function say(string $key, array $vars = []): string
+    {
+        return strtr($this->line($key), $vars);
     }
 
     private function ip(Request $request): string

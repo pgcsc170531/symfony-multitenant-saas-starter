@@ -243,6 +243,46 @@
         });
 
         /**
+         * "Provision now" for a business that has no database yet.
+         *
+         * The server generates the owner's one-time password and answers with
+         * it exactly once, so the screen must show it before anything reloads:
+         * it is gone the moment this panel is closed.
+         *
+         * @param {number} id the tenant id
+         */
+        Alpine.data('landlordProvision', function (id) {
+            return {
+                id: Number(id) || 0,
+                busy: false,
+                verdict: '',
+                error: '',
+                password: '',
+
+                async run() {
+                    this.busy = true;
+                    this.error = '';
+                    this.verdict = '';
+
+                    try {
+                        const answer = await window.App.requestEnvelope('/landlord/tenants/provision/' + this.id, {
+                            method: 'POST',
+                            headers: { 'X-CSRF-Token': (window.APP || {}).csrf || '' },
+                            body: {}
+                        });
+
+                        this.verdict = answer.message || '';
+                        this.password = (answer.data && answer.data.temp_password) || '';
+                    } catch (e) {
+                        this.error = (e && e.message) ? e.message : 'Provisioning could not be started.';
+                    } finally {
+                        this.busy = false;
+                    }
+                }
+            };
+        });
+
+        /**
          * One health row and its re-check.
          *
          * "Is it fixed?" is not a guess: the button sends the same request

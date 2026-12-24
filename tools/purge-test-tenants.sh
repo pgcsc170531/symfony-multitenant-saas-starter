@@ -48,6 +48,16 @@ sql "DELETE FROM sp_landlord.tenants WHERE tenant_key LIKE 'zz-test-%';"
 # empty and safe to drop.
 sql "DELETE FROM sp_landlord.plans WHERE code LIKE 'zz\\_test\\_%';"
 
+# Provisioning a test business (F7.3) also creates its database. The registry
+# rows are gone by now; without this every provisioning spec run would leave a
+# sp_zz_test_* schema behind.
+databases=$(docker compose exec -T db mysql -uroot -p"$DB_ROOT_PASS" -N -B \
+  -e "SELECT SCHEMA_NAME FROM information_schema.SCHEMATA WHERE SCHEMA_NAME LIKE 'sp\\_zz\\_test\\_%';" 2>/dev/null | tr -d '\r')
+
+for database in $databases; do
+  sql "DROP DATABASE \`$database\`;"
+done
+
 left=$(docker compose exec -T db mysql -uroot -p"$DB_ROOT_PASS" -N -B \
   -e "SELECT COUNT(*) FROM sp_landlord.tenants WHERE tenant_key LIKE 'zz-test-%';" 2>/dev/null | tr -d '\r')
 

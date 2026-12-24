@@ -77,6 +77,22 @@ database name `sp_…`), a plan and the contact details. Saving creates the row 
 `requested` and **queues the provisioning job**: the business has no database
 until the worker runs, and the console says so instead of pretending otherwise.
 
+**Provision now** — an open business whose status is `requested` or `failed`
+shows that button under its name. It runs the same provisioner the cron worker
+runs, step by step: create the database, load the base schema, apply the
+migrations, seed the business's identity (settings, one outlet, one
+administrator), verify what a shop needs is really there, grant the runtime
+account, attach its hostname, and set it `active` with a 14-day trial. The
+owner's password is generated for you and **shown once** on the page: a console
+registered business has no password of its own until somebody signs in and
+changes it.
+
+The same work runs from the command line (`app:tenant:work --limit=5`, one job
+per call is enough for a cron entry every minute; `app:tenant:migrate` applies
+pending `db_upgrade_*.sql` to one business or every business). A business that
+is already live is refused rather than wiped, so a cron left running can never
+reset a working shop's owner or outlet.
+
 **One business** — `/landlord/tenant/{id}` — is the whole lifecycle on one page:
 
 | Panel | What it shows |
@@ -89,7 +105,7 @@ until the worker runs, and the console says so instead of pretending otherwise.
 | **What changed lately** | The last 15 audit rows for this business |
 | **Close business** | Closing stops the business signing in. Its data and its invoices are kept |
 
-The three buttons in the header are the lifecycle:
+The buttons in the header are the lifecycle:
 
 - **Suspend** — the business can still sign in and read, but writes are refused.
   A closed business cannot be suspended.

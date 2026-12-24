@@ -198,7 +198,7 @@ Update the **State** column as each feature moves. States: `scaffold` → `build
 | 6 | F6.2 store admin | built 2026-12-22 (orders, payments, shipping, access requests, store customers + rail group) |
 | 7 | F7.1 landlord auth | built 2026-12-22 (console host gate, operator cookie, sign-in/out, overview, health probe) |
 | 7 | F7.2 landlord modules | built 2026-12-24: businesses, plans, audit trail, permissions, invoices (settle-once) and payment claims (approve / decline / proof); billing settings, reminders, `pending_activation`, jobs pending |
-| 7 | F7.3 worker | scaffold |
+| 7 | F7.3 worker | building 2026-12-24: provisioning + migrations (`app:tenant:work`, `app:tenant:migrate`, console *Provision now*); the billing ladder (`enforce` / `dunning`) is next |
 | 7 | F7.4 signup | scaffold |
 | 7 | F7.5 subscription/billing | scaffold |
 | 8 | F8.1 parity suites | not started |
