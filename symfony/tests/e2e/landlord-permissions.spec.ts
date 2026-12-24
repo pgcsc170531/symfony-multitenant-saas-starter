@@ -42,11 +42,10 @@ test.describe('F7.2 platform console: per-route permissions', () => {
     test('a read-only operator sees what it may read and nothing more', async ({ page }) => {
         await loginAs(page, supportEmail!, supportPassword!);
 
-        // It can read the businesses and the audit trail … (the register is the
-        // second tab; the screen opens on Register)
+        // It can read the businesses and the audit trail … (the list is the tab
+        // the screen lands on)
         await landlordGoto(page, '/landlord/tenants');
-        await page.locator('[data-tenants-tab="businesses"]').click();
-        await expect(page.locator('tr[data-tenant]').first()).toBeVisible();
+        await expect(page.locator('tr[data-tenant]:visible, [data-tenant-card]:visible').first()).toBeVisible();
 
         // … and the rail offers nothing it may not open: no Plans, and no
         // muted entries it will never be granted.
@@ -95,7 +94,9 @@ test.describe('F7.2 platform console: per-route permissions', () => {
         await landlordLogin(page);
         await landlordGoto(page, '/landlord/plans');
 
-        await expect(page.locator('tr[data-plan]').first()).toBeVisible();
+        // The plan catalogue is a table on a wide screen and one card per plan
+        // on a phone; both carry `data-plan`, so ask for whichever is on screen.
+        await expect(page.locator('[data-plan]:visible').first()).toBeVisible();
         await expect(page.locator('#console-sidebar a[data-label="Audit trail"]')).toBeVisible();
     });
 });

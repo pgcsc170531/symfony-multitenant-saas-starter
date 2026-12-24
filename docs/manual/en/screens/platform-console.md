@@ -93,11 +93,13 @@ refuses rather than guessing.
 `/landlord/tenants` holds two jobs on two tabs, because they used to fight for the
 same screen:
 
-- **Register** (opens first) — the form. It is the thing you come here to do most
-  often, so it gets the whole width and nothing below it;
-- **Businesses** — the register itself, with its count in the tab label.
+- **Businesses** (opens first) — the register itself, with its count in the tab
+  label. Managing the businesses already on the platform is the everyday job;
+  new ones arrive through the website's signup;
+- **Register** — the form for adding one by hand. It gets the whole width, with
+  nothing below it.
 
-The tab is remembered in the URL (`?tab=businesses`), and submitting a filter
+The tab is remembered in the URL (`?tab=register`), and submitting a filter
 always lands on the list — so a refresh, a bookmark or a search never drops you
 back on the form.
 
@@ -106,6 +108,11 @@ plan, period end, how many invoices are still `issued`, and its status. The
 search box matches the **name**, the **address**, the **database** and any
 **domain** of the business; the status list narrows it to one state. Both live
 in the URL, so a filtered register can be bookmarked.
+
+On a phone the register is **one card per business** — name, address, status,
+plan, period and unpaid on the card, and the whole card opens the business.
+The table is for wide screens: on a phone it would be a sideways scroll bar
+hiding four of its six columns.
 
 **Register a business.** The form at the bottom of the page takes the name, the
 address (2–30 characters: lower-case letters, digits or dashes — it becomes the

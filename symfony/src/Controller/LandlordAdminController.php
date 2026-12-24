@@ -129,12 +129,10 @@ final class LandlordAdminController extends AbstractController
             'statuses' => LandlordTenantRepository::STATUSES,
             'q' => $q,
             'status' => $status,
-            // Register first: it is the job this screen exists for. The list
-            // is a tab away, and any filter (or ?tab=businesses) opens it — so a
-            // search never dumps the operator back on the form.
-            'tab' => ($request->query->get('tab') === 'businesses' || $q !== '' || $status !== '')
-                ? 'businesses'
-                : 'register',
+            // The list first: managing the businesses already on the platform is
+            // the everyday job (new ones arrive through the website). Register is
+            // a tab away and `?tab=register` opens it — never lost on a refresh.
+            'tab' => $request->query->get('tab') === 'register' ? 'register' : 'businesses',
         ]);
     }
 

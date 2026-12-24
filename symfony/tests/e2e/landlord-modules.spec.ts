@@ -24,16 +24,18 @@ test.describe('F7.2 platform console: businesses, plans, audit', () => {
         await landlordLogin(page);
         await landlordGoto(page, '/landlord/tenants');
 
-        // The screen opens on REGISTER — the job it exists for — and the register
-        // itself is the second tab, with the count in its label.
-        await expect(page.locator('[data-tenants-panel="register"]')).toBeVisible();
-        await expect(page.locator('[data-tenants-panel="businesses"]')).toBeHidden();
+        // The screen opens on BUSINESSES — managing the businesses already on the
+        // platform is the everyday job — and Register is the second tab.
+        await expect(page.locator('[data-tenants-panel="businesses"]')).toBeVisible();
+        await expect(page.locator('[data-tenants-panel="register"]')).toBeHidden();
         await expect(page.locator('[data-tenants-tab="businesses"]')).toContainText(/\d+/);
 
-        await page.locator('[data-tenants-tab="businesses"]').click();
+        // One row per business on a wide screen, one card per business on a
+        // phone — the same data, so the assertion follows whichever is on screen.
+        const row = (key: string) => page.locator(`tr[data-tenant="${key}"]:visible, [data-tenant-card="${key}"]:visible`);
 
         // The register is real data: the demo business is seeded and active.
-        const demo = page.locator('tr[data-tenant="demo"]');
+        const demo = row('demo');
         await expect(demo).toBeVisible();
         await expect(demo.locator('[data-status]')).toHaveAttribute('data-status', 'active');
 
@@ -42,12 +44,12 @@ test.describe('F7.2 platform console: businesses, plans, audit', () => {
         await page.locator('input[name="q"]').fill('green');
         await page.locator('form[action="/landlord/tenants"] button[type="submit"]').click();
         await expect(page).toHaveURL(/\/landlord\/tenants\?.*q=green/);
-        await expect(page.locator('tr[data-tenant="green-valley"]')).toBeVisible();
-        await expect(page.locator('tr[data-tenant="hilltop"]')).toHaveCount(0);
+        await expect(row('green-valley')).toBeVisible();
+        await expect(row('hilltop')).toHaveCount(0);
 
-        // Manage opens the detail screen, which probes the business's own
+        // Opening it lands on the detail screen, which probes the business's own
         // database read-only and reports real numbers.
-        await page.locator('tr[data-tenant="green-valley"] a', { hasText: 'Manage' }).click();
+        await row('green-valley').locator('a').last().click();
         await expect(page).toHaveURL(/\/landlord\/tenant\/\d+$/);
         await expect(page.locator('[data-health]')).toBeVisible();
         await expect(page.locator('[data-health]')).toContainText('Read-only probe');
@@ -64,6 +66,9 @@ test.describe('F7.2 platform console: businesses, plans, audit', () => {
 
         await landlordLogin(page);
         await landlordGoto(page, '/landlord/tenants');
+
+        // Register is the second tab now: the screen lands on the list.
+        await page.locator('[data-tenants-tab="register"]').click();
 
         // Register: the form queues the provisioning job and opens the new
         // business's own page.
