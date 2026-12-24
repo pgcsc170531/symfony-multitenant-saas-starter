@@ -46,6 +46,8 @@ final class LandlordJobsController extends AbstractController
         'landlord_jobs_rung_paid', 'landlord_jobs_rung_grace', 'landlord_jobs_rung_overdue',
         'landlord_jobs_rung_none', 'landlord_jobs_days_left', 'landlord_jobs_grace_until',
         'landlord_jobs_would', 'landlord_jobs_does_nothing', 'landlord_jobs_position',
+        'landlord_jobs_chip_waiting', 'landlord_jobs_none_waiting', 'landlord_jobs_legend_paid',
+        'landlord_jobs_legend_grace', 'landlord_jobs_legend_overdue', 'landlord_jobs_legend_none',
         'landlord_jobs_msg_retried', 'landlord_jobs_msg_missing', 'landlord_jobs_msg_ran',
         'landlord_jobs_msg_dry', 'landlord_jobs_msg_live', 'landlord_jobs_action',
         'landlord_business', 'landlord_status', 'landlord_when',

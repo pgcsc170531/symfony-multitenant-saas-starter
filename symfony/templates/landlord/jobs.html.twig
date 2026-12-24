@@ -2,10 +2,14 @@
 
 {# F7.3 — console: the platform's own jobs · /landlord/jobs
  *
- * Three questions, top to bottom, so an operator knows where to look:
+ * Three questions, top to bottom:
  *   1. is anything stuck? — the live queue, with Retry and Run now;
  *   2. where does every business stand on the billing ladder today?
- *   3. what has already finished, and the two cron lines for a server.
+ *   3. (folded) the two cron lines, so a server keeps working without a screen.
+ *
+ * Presentation rule: the two cards that need a decision stay loud (a count in a
+ * chip, one primary button each, a legend instead of prose); everything that is
+ * reference material folds into a <details>. A finished job is not news.
  #}
 
 {% block content %}
@@ -13,28 +17,41 @@
 
 <p class="max-w-3xl text-sm leading-6 text-slate-300">{{ t.landlord_jobs_lead }}</p>
 
-{# Split the queue: the rows that need a person come first, the finished ones
-   fold away — a list of forty "completed" hides the two that matter. #}
+{# The rows that need a person come first; the finished ones fold away. #}
 {% set waiting = rows|filter(row => row.status != 'completed') %}
 {% set done = rows|filter(row => row.status == 'completed') %}
 
 {# ── 1. The provisioning queue ───────────────────────────────────────────── #}
 <section class="mt-5 rounded-xl border border-white/10 bg-slate-900/70 p-4 sm:p-5" data-jobs-section>
-    <div class="flex flex-wrap items-center justify-between gap-3">
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div class="min-w-0">
             <h2 class="text-[10px] font-semibold uppercase tracking-[.18em] text-teal-300">{{ t.landlord_jobs_queue }}</h2>
-            <p class="mt-1 text-sm text-slate-400">
-                {{ waiting|length }} {{ t.landlord_jobs_waiting }} &middot; {{ done|length }} {{ t.landlord_jobs_done }}
-            </p>
+            <div class="mt-2 flex flex-wrap items-center gap-2">
+                <span data-jobs-waiting-chip
+                      class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold {{ waiting is not empty ? 'bg-amber-400/15 text-amber-200' : 'bg-white/5 text-slate-400' }}">
+                    {{ t.landlord_jobs_chip_waiting }}
+                    <span class="tabular-nums">{{ waiting|length }}</span>
+                </span>
+                <span data-jobs-done-chip
+                      class="inline-flex items-center gap-1.5 rounded-full bg-white/5 px-2.5 py-1 text-xs font-semibold text-slate-400">
+                    {{ t.landlord_jobs_done }}
+                    <span class="tabular-nums">{{ done|length }}</span>
+                </span>
+            </div>
         </div>
         <button type="button" data-jobs-run
                 x-data="landlordAction({ url: '/landlord/jobs/run', fields: {} })"
                 @click="run()" :disabled="busy"
-                class="h-11 rounded-lg bg-teal-300 px-5 text-sm font-semibold text-slate-950 transition hover:bg-teal-200 disabled:opacity-60">{{ t.landlord_jobs_run }}</button>
+                class="h-11 w-full shrink-0 rounded-lg bg-teal-300 px-5 text-sm font-semibold text-slate-950 transition hover:bg-teal-200 disabled:opacity-60 sm:w-auto">{{ t.landlord_jobs_run }}</button>
     </div>
 
     {% if rows is empty %}
     <p class="mt-4 rounded-lg border border-white/10 bg-white/5 px-4 py-3 text-sm text-slate-300">{{ t.landlord_jobs_empty }}</p>
+    {% elseif waiting is empty %}
+    <p class="mt-4 flex items-center gap-2 rounded-lg border border-emerald-300/20 bg-emerald-300/5 px-3 py-2 text-sm text-emerald-200" data-jobs-calm>
+        <span class="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400"></span>
+        {{ t.landlord_jobs_none_waiting }}
+    </p>
     {% endif %}
 
     {% if waiting is not empty %}
@@ -76,11 +93,14 @@
     {% endif %}
 
     {% if done is not empty %}
-    <details class="mt-4" {% if waiting is empty %}open{% endif %}>
-        <summary class="inline-flex min-h-[44px] cursor-pointer items-center text-xs font-semibold text-slate-300">
+    {# Collapsed by default: the chip already carries the count, and four
+       finished rows would push the ladder — the part with decisions in it —
+       below the fold. #}
+    <details class="mt-4">
+        <summary class="inline-flex min-h-[44px] cursor-pointer items-center gap-1 text-xs font-semibold text-slate-400 hover:text-slate-200">
             {{ t.landlord_jobs_done }} ({{ done|length }})
         </summary>
-        <ul class="mt-1 space-y-2" data-jobs-done>
+        <ul class="mt-1 space-y-1.5" data-jobs-done>
             {% for row in done %}
             <li class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-white/[.03] px-3 py-2"
                 data-job="{{ row.id }}" data-job-status="completed">
@@ -99,18 +119,24 @@
 {# ── 2. The billing ladder ───────────────────────────────────────────────── #}
 <section class="mt-5 rounded-xl border border-white/10 bg-slate-900/70 p-4 sm:p-5"
          x-data="billingLadder()" data-ladder>
-    <div class="flex flex-wrap items-start justify-between gap-3">
-        <div class="min-w-0">
-            <h2 class="text-[10px] font-semibold uppercase tracking-[.18em] text-teal-300">{{ t.landlord_jobs_ladder }}</h2>
-            <p class="mt-1 max-w-3xl text-sm leading-6 text-slate-300">{{ t.landlord_jobs_ladder_hint }}</p>
-        </div>
-        <div class="flex flex-wrap items-center gap-2">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <h2 class="text-[10px] font-semibold uppercase tracking-[.18em] text-teal-300">{{ t.landlord_jobs_ladder }}</h2>
+        <div class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
             <button type="button" @click="run(false)" :disabled="busy" data-ladder-check
                     class="h-11 rounded-lg border border-white/15 px-4 text-sm font-semibold text-slate-200 transition hover:bg-white/10 disabled:opacity-60">{{ t.landlord_jobs_check }}</button>
             <button type="button" @click="run(true)" :disabled="busy" data-ladder-apply
                     class="h-11 rounded-lg bg-teal-300 px-5 text-sm font-semibold text-slate-950 transition hover:bg-teal-200 disabled:opacity-60">{{ t.landlord_jobs_apply }}</button>
         </div>
     </div>
+
+    {# The four rungs as a legend: one line, colour-coded, instead of a paragraph
+       the operator has to read to learn what the badges mean. #}
+    <ul class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-400" data-ladder-legend>
+        <li class="flex items-center gap-1.5"><span class="inline-block h-1.5 w-1.5 rounded-full bg-emerald-400"></span>{{ t.landlord_jobs_legend_paid }}</li>
+        <li class="flex items-center gap-1.5"><span class="inline-block h-1.5 w-1.5 rounded-full bg-amber-400"></span>{{ t.landlord_jobs_legend_grace }}</li>
+        <li class="flex items-center gap-1.5"><span class="inline-block h-1.5 w-1.5 rounded-full bg-red-400"></span>{{ t.landlord_jobs_legend_overdue }}</li>
+        <li class="flex items-center gap-1.5"><span class="inline-block h-1.5 w-1.5 rounded-full bg-slate-500"></span>{{ t.landlord_jobs_legend_none }}</li>
+    </ul>
 
     <p x-show="verdict" x-cloak x-text="verdict" role="status"
        class="mt-3 break-words rounded-lg bg-white/5 px-3 py-2 text-sm text-slate-200" data-ladder-verdict></p>
@@ -141,7 +167,12 @@
         {% for row in ladder %}
         <li class="rounded-lg border border-white/10 bg-white/5 px-3 py-2" data-ladder-row="{{ row.tenant_key }}" data-rung="{{ row.rung }}">
             <div class="flex items-center justify-between gap-2">
-                <span class="min-w-0 truncate text-sm font-medium text-slate-200">{{ row.business }}</span>
+                <span class="min-w-0">
+                    <span class="block truncate text-sm font-medium text-slate-200">{{ row.business }}</span>
+                    {% if row.status != 'active' %}
+                    <span class="mt-0.5 inline-block rounded-full bg-red-400/15 px-1.5 text-[10px] font-semibold text-red-200">{{ row.status }}</span>
+                    {% endif %}
+                </span>
                 <span class="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold
                     {{ row.rung == 'paid' ? 'bg-emerald-400/15 text-emerald-200'
                         : (row.rung == 'grace' ? 'bg-amber-400/15 text-amber-200'
@@ -150,8 +181,9 @@
             <p class="mt-1 text-[11px] text-slate-500">
                 {% if row.rung == 'paid' and row.days is not null %}{{ row.days }} {{ t.landlord_jobs_days_left }}
                 {% elseif row.rung == 'grace' or row.rung == 'overdue' %}{{ t.landlord_jobs_grace_until }} {{ row.grace_until }}
-                {% else %}{{ row.status }}{% endif %}
-                {% if row.action %} &middot; {{ t.landlord_jobs_would }} {{ row.action }}{% endif %}
+                {% elseif row.rung == 'none' %}{{ t.landlord_jobs_does_nothing }}
+                {% endif %}
+                {% if row.action %} &middot; {{ t.landlord_jobs_would }} <span class="font-semibold text-amber-200">{{ row.action }}</span>{% endif %}
             </p>
         </li>
         {% endfor %}
@@ -162,7 +194,6 @@
             <thead class="border-b border-white/10 bg-white/5 text-[11px] uppercase tracking-wide text-slate-400">
                 <tr>
                     <th class="px-3 py-2 font-medium">{{ t.landlord_business }}</th>
-                    <th class="px-3 py-2 font-medium">{{ t.landlord_status }}</th>
                     <th class="px-3 py-2 font-medium">{{ t.landlord_jobs_position }}</th>
                     <th class="px-3 py-2 font-medium">{{ t.landlord_jobs_would }}</th>
                 </tr>
@@ -173,21 +204,27 @@
                     <td class="px-3 py-2">
                         <a href="/landlord/tenant/{{ row.tenant_id }}" class="font-medium text-slate-200 hover:text-teal-200">{{ row.business }}</a>
                         <span class="ms-1 break-all font-mono text-xs text-slate-500">{{ row.tenant_key }}</span>
+                        {% if row.status != 'active' %}
+                        <span class="ms-1.5 rounded-full bg-red-400/15 px-1.5 text-[10px] font-semibold text-red-200">{{ row.status }}</span>
+                        {% endif %}
                     </td>
-                    <td class="px-3 py-2 text-xs text-slate-400">{{ row.status }}</td>
                     <td class="px-3 py-2">
                         <span class="rounded-full px-2 py-0.5 text-[11px] font-semibold
                             {{ row.rung == 'paid' ? 'bg-emerald-400/15 text-emerald-200'
                                 : (row.rung == 'grace' ? 'bg-amber-400/15 text-amber-200'
                                 : (row.rung == 'overdue' ? 'bg-red-400/15 text-red-200' : 'bg-white/10 text-slate-300')) }}">{{ t['landlord_jobs_rung_' ~ row.rung] }}</span>
-                        <span class="ms-2 text-xs text-slate-400">
+                        <span class="ms-2 text-xs tabular-nums text-slate-400">
                             {% if row.rung == 'paid' and row.days is not null %}{{ row.days }} {{ t.landlord_jobs_days_left }}
                             {% elseif row.rung == 'grace' or row.rung == 'overdue' %}{{ t.landlord_jobs_grace_until }} {{ row.grace_until }}
                             {% endif %}
                         </span>
                     </td>
-                    <td class="px-3 py-2 text-xs {{ row.action ? 'font-semibold text-amber-200' : 'text-slate-500' }}">
-                        {{ row.action ?: t.landlord_jobs_does_nothing }}
+                    <td class="px-3 py-2 text-xs">
+                        {% if row.action %}
+                        <span class="font-semibold text-amber-200">{{ row.action }}</span>
+                        {% else %}
+                        <span class="text-slate-600" aria-label="{{ t.landlord_jobs_does_nothing }}">&mdash;</span>
+                        {% endif %}
                     </td>
                 </tr>
                 {% endfor %}
@@ -197,11 +234,15 @@
     {% endif %}
 </section>
 
-{# ── 3. The two cron lines, so a server keeps working without the console ─── #}
-<section class="mt-5 rounded-xl border border-white/10 bg-slate-900/70 p-4 sm:p-5">
-    <h2 class="text-[10px] font-semibold uppercase tracking-[.18em] text-slate-400">{{ t.landlord_jobs_cron }}</h2>
-    <pre class="mt-3 overflow-x-auto rounded-lg bg-black/40 p-3 text-[11px] leading-5 text-slate-300">* * * * * cd /app &amp;&amp; php bin/console app:tenant:work --limit=5
+{# ── 3. Reference: the two cron lines (folded — nothing to decide here) ──── #}
+<section class="mt-5 rounded-xl border border-white/10 bg-slate-900/70">
+    <details class="p-4 sm:p-5" data-jobs-cron>
+        <summary class="flex cursor-pointer items-center justify-between gap-2 text-[10px] font-semibold uppercase tracking-[.18em] text-slate-400 hover:text-slate-200">
+            {{ t.landlord_jobs_cron }}
+        </summary>
+        <pre class="mt-3 overflow-x-auto rounded-lg bg-black/40 p-3 text-[11px] leading-5 text-slate-300">* * * * * cd /app &amp;&amp; php bin/console app:tenant:work --limit=5
 0 6 * * * cd /app &amp;&amp; php bin/console app:tenant:enforce --live</pre>
-    <p class="mt-2 text-[11px] text-slate-500">{{ t.landlord_jobs_cron_hint }} {{ provision_user }}</p>
+        <p class="mt-2 text-[11px] text-slate-500">{{ t.landlord_jobs_cron_hint }} {{ provision_user }}</p>
+    </details>
 </section>
 {% endblock %}
