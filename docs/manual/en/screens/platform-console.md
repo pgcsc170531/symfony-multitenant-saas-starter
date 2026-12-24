@@ -1,6 +1,6 @@
 ---
 title: Platform console
-route: landlord/login, landlord/dashboard, landlord/tenants, landlord/plans, landlord/invoices, landlord/claims, landlord/audit
+route: landlord/login, landlord/dashboard, landlord/tenants, landlord/plans, landlord/invoices, landlord/claims, landlord/tickets, landlord/ticket, landlord/health, landlord/audit
 roles: 99
 summary: Salepoint's own console — operator sign-in, the overview, the businesses, the plan catalogue, the invoices and the audit trail. Not part of any business's back office.
 ---
@@ -199,3 +199,39 @@ statement against the registry and answers the usual JSON envelope.
 
 - [Online Store (store admin)](help/online-store)
 - [Business profile](help/settings-business-profile)
+
+## Support tickets
+
+`/landlord/tickets` is the platform's half of the support desk. A business opens a
+ticket from its own **Support** screen; you answer it here. The rail shows how many are
+waiting for us, and the list can be filtered to **Waiting for us**, **Answered** or
+**Closed**.
+
+On `/landlord/ticket/{id}` you read the whole thread — the business's messages and ours,
+each with its author and time — then:
+
+- **Answer the business** — writes your reply. The ticket becomes *Answered* and the
+  reply appears on the business's own thread; the state flips back to *Waiting for us*
+  if they write again.
+- **Close ticket** — ends the thread. The business can still read it and open a new
+  one; nothing is deleted.
+
+## Health
+
+`/landlord/health` answers one question: **what is breaking, for whom, since when**.
+
+Every 5xx the application raises is recorded, grouped by fingerprint (exception class,
+route and message) rather than per request — a fault that repeats a thousand times is
+one row with a bigger count, so the other problems stay visible. Each row shows:
+
+- the exception, the route and method, and the business it touched;
+- how many times it happened, and when it was first and last seen;
+- **What to do** — a plain-English next step derived from the kind of failure.
+
+The count at the top is the last 24 hours, which is the same number the overview's
+health tile shows in green (clean) or red (not). 4xx answers are deliberately not
+recorded: a refused permission or a mistyped URL is the app doing its job and would
+drown the real failures.
+
+The registry tile beside it says whether the database every business's billing lives in
+is reachable at all.

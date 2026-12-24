@@ -82,3 +82,14 @@ pay the supplier now or settle later.
 - [Sales Report](help/sales-report)
 - [Daily Report](help/daily-report)
 - [Read the numbers](help/read-the-numbers)
+
+## The subscription notice
+
+If the platform has issued an invoice for your subscription, this screen opens with a
+coloured card at the top: the invoice number, the amount and the due date, with a
+**Review and pay** button that opens *Subscription & billing*. It turns red once the
+date has passed.
+
+**Turn on alerts** lets your browser show the same message as a notification on the
+phone — one a day per invoice, and only after you press the button. The card disappears
+as soon as the invoice is settled.

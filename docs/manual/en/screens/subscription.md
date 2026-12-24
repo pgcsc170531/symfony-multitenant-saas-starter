@@ -70,8 +70,27 @@ read, report and print, but nothing new can be saved. A centred prompt appears o
 the reason and a **Renew subscription** button that brings you back here. Settle the open invoice (or
 send the claim) and access returns automatically once the payment is confirmed.
 
+
+## You are told on the dashboard
+
+You do not have to remember that this screen exists. When we issue an invoice the
+**dashboard** shows a card at the top with the invoice number, the amount and the due
+date, and one button — *Review and pay* — that brings you here. It turns red when the
+date has passed, and disappears by itself once the invoice is settled.
+
+If your period is about to end and nothing is owed yet, the same card says so in a
+quieter tone: we raise the next invoice for you to look at, nothing is required now.
+
+**Turn on alerts** asks your browser to show that message as a phone notification, so
+you see it without opening the app. Permission is only asked when you press the button.
+Turning alerts on does not change what you owe or when.
+
 ## Common questions
 
+- **An invoice appeared that I had not seen before.** An invoice only exists for you
+  once it is *issued* — a renewal we prepare for the next period stays invisible until
+  someone on our side reviews it and sends it to you. When it is sent, it appears here
+  and on your dashboard at the same time.
 - **I paid but the invoice still says issued.** A bank transfer only becomes a payment when it is
   confirmed. Submit the claim with the reference; we match it to the statement.
 - **I overpaid.** The extra is held against the invoice and shown on the document. Tell us and we
