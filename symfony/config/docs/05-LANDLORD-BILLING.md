@@ -106,10 +106,15 @@ settlement runs in a transaction with the invoice row locked, so the second
 press cannot pass the status check — the "an invoice cannot be settled twice"
 Playwright case is green.
 
-**Still to build:** the claims screen (`/landlord/claims` + approve / decline /
-proof), the billing settings screen (`/landlord/billing` + dunning run), the
-**Send reminder** button, the printable invoice (`/landlord/invoices/print/{id}`,
+**Still to build:** the billing settings screen (`/landlord/billing` + dunning run),
+the **Send reminder** button, the printable invoice (`/landlord/invoices/print/{id}`,
 waiting on the shared document renderer from F7.5) and `pending_activation`.
+
+**Claims built 2026-12-24:** `/landlord/claims`, approve, decline, proof, plus
+`App\Billing\BillingNotifier` (records a `billing_notices` row for every attempt).
+Approving runs the same `PlatformBilling::settle()`, so a claim cannot be
+approved twice or applied to a void invoice, and the notice says honestly whether
+mail went out.
 
 | New route | Method | What it does |
 |-----------|--------|--------------|

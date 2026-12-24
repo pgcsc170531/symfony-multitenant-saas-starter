@@ -32,6 +32,12 @@ services:
         arguments:
             $brand: '%env(SP_BRAND)%'
             $assetDir: '%kernel.project_dir%/public/assets'
+    # Billing email: the signature and the domain a business's billing link is
+    # built from (`<key>.<base domain>`).
+    App\Billing\BillingNotifier:
+        arguments:
+            $brand: '%env(SP_BRAND)%'
+            $baseDomain: '%env(SP_BASE_DOMAIN)%'
 
     App\Http\ExceptionToJsonListener:
         arguments:

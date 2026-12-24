@@ -1,6 +1,6 @@
 ---
 title: Platform console
-route: landlord/login, landlord/dashboard, landlord/tenants, landlord/plans, landlord/invoices, landlord/audit
+route: landlord/login, landlord/dashboard, landlord/tenants, landlord/plans, landlord/invoices, landlord/claims, landlord/audit
 roles: 99
 summary: Salepoint's own console — operator sign-in, the overview, the businesses, the plan catalogue, the invoices and the audit trail. Not part of any business's back office.
 ---
@@ -39,10 +39,10 @@ under it, the screens, and the operator's name with **Sign out** at the bottom.
 
 - **Type in the filter** and the list narrows as you go — by the section's name.
   A word that matches nothing says *No matching records found*.
-- **Overview**, **Businesses**, **Plans**, **Invoices** and **Audit trail** are
-  live links. *Provisioning* and *Payment claims* are listed muted with a
-  **soon** tag until their screens arrive; they are not links yet, on purpose.
-  An entry that does nothing teaches operators the console is unreliable.
+- **Overview**, **Businesses**, **Plans**, **Invoices**, **Payment claims** and
+  **Audit trail** are live links. *Provisioning* is listed muted with a **soon**
+  tag until its screen arrives; it is not a link yet, on purpose. An entry that
+  does nothing teaches operators the console is unreliable.
 - On a phone the sidebar is off-canvas: the menu button in the top bar brings it
   out, and tapping the dark area behind it closes it.
 
@@ -128,6 +128,28 @@ An **issued** invoice offers its three moves:
 
 A partially paid invoice shows what is still owed under its status. There is no
 "overdue" status: an issued invoice past its due date is still `issued`.
+
+## Payment claims
+
+`/landlord/claims` is the *customer's side* of a bank transfer, answered. A
+business can report “I paid this, here is the slip” — but a claim is a **report,
+not a payment**. Money is only recorded when an operator confirms it against the
+bank.
+
+Each pending claim shows the business, the invoice, the amount, the method, the
+reference the shop quoted, the uploaded slip (when there is one) and its note.
+Two answers:
+
+- **Confirm payment** — records the money through the same settlement as every
+  other payment, so the invoice, the paid period and the business's status move
+  together. The transfer reference is tagged with the claim number, so the same
+transfer cannot be applied twice.
+- **Decline** — needs a sentence. The shop reads it, and the invoice stays open.
+
+Answered claims are listed below the queue with who answered them and why. Both
+answers are written to the audit trail (`billing.claim_approved` /
+`billing.claim_declined`), and the shop is emailed either way — the notice row
+in `billing_notices` records whether the mail actually went out.
 
 ## Audit trail
 

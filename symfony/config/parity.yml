@@ -583,6 +583,10 @@ symfony:
   - /inventory/view_detail
   - /landlord
   - /landlord/audit
+  - /landlord/claims
+  - '/landlord/claims/approve/{id}'
+  - '/landlord/claims/decline/{id}'
+  - '/landlord/claims/proof/{id}'
   - /landlord/dashboard
   - /landlord/invoices
   - /landlord/invoices/credit
