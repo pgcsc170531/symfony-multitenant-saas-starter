@@ -16,8 +16,31 @@
 
 <p class="max-w-3xl text-sm leading-6 text-slate-300">{{ t.landlord_claims_lead }}</p>
 
-<h2 class="mt-6 text-[10px] font-semibold uppercase tracking-[.18em] text-teal-300">{{ t.landlord_claim_pending }}</h2>
+{# Two tabs, not two stacked sections: the waiting claims are what the operator
+   came for, and an answered list of forty rows must not push the one thing
+   still needing a decision below the fold. Each tab carries its count so
+   nothing hides behind a click. #}
+{% set claims_tab = pending is not empty ? 'pending' : 'answered' %}
 
+<div class="mt-6" x-data="{ claimTab: '{{ claims_tab }}' }">
+    <div class="flex flex-wrap gap-1 border-b border-white/10 pb-2" role="tablist">
+        <button type="button" role="tab" data-claims-tab="pending" @click="claimTab = 'pending'"
+                :class="claimTab === 'pending' ? 'bg-teal-300 text-slate-950' : 'text-slate-300 hover:bg-white/10'"
+                :aria-selected="claimTab === 'pending' ? 'true' : 'false'"
+                class="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-semibold transition">
+            {{ t.landlord_claim_pending }}
+            <span class="rounded-full bg-black/10 px-1.5 text-[11px] font-bold">{{ pending|length }}</span>
+        </button>
+        <button type="button" role="tab" data-claims-tab="answered" @click="claimTab = 'answered'"
+                :class="claimTab === 'answered' ? 'bg-teal-300 text-slate-950' : 'text-slate-300 hover:bg-white/10'"
+                :aria-selected="claimTab === 'answered' ? 'true' : 'false'"
+                class="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-semibold transition">
+            {{ t.landlord_claim_recent }}
+            <span class="rounded-full bg-black/10 px-1.5 text-[11px] font-bold">{{ recent|length }}</span>
+        </button>
+    </div>
+
+<div x-show="claimTab === 'pending'" data-claims-panel="pending">
 {% if pending is empty %}
 <div class="mt-3 rounded-xl border border-white/10 bg-white/5 px-4 py-6 text-center text-sm text-slate-400">
     {{ t.landlord_no_claims }}
@@ -92,9 +115,9 @@
     {% endfor %}
 </div>
 {% endif %}
+</div>
 
-<h2 class="mt-8 text-[10px] font-semibold uppercase tracking-[.18em] text-teal-300">{{ t.landlord_claim_recent }}</h2>
-
+<div x-show="claimTab === 'answered'" x-cloak data-claims-panel="answered">
 {% if recent is empty %}
 <div class="mt-3 rounded-xl border border-white/10 bg-white/5 px-4 py-6 text-center text-sm text-slate-400">
     {{ t.landlord_no_claims_history }}
@@ -137,4 +160,6 @@
     </table>
 </div>
 {% endif %}
+</div>
+</div>
 {% endblock %}

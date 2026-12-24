@@ -146,8 +146,13 @@ Two answers:
 transfer cannot be applied twice.
 - **Decline** — needs a sentence. The shop reads it, and the invoice stays open.
 
-Answered claims are listed below the queue with who answered them and why. Both
-answers are written to the audit trail (`billing.claim_approved` /
+The screen has two tabs, each carrying its count, so the queue is never pushed
+off screen by a long history and nothing hides behind a click:
+
+- **Waiting for confirmation** — the claims that still need a decision.
+- **Already answered** — who answered each one, and why.
+
+Both answers are written to the audit trail (`billing.claim_approved` /
 `billing.claim_declined`), and the shop is emailed either way — the notice row
 in `billing_notices` records whether the mail actually went out.
 

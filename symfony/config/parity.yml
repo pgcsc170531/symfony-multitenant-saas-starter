@@ -531,6 +531,7 @@ symfony:
   - /auth/index
   - /auth/login
   - /auth/logout
+  - /billing/webhook
   - /console
   - /customers/addcustomer
   - /customers/customer_history
@@ -762,6 +763,10 @@ symfony:
   - /stock_take/start_new
   - /stock_take/view_report
   - /stock_transfers
+  - /subscription
+  - /subscription/callback
+  - /subscription/claim
+  - /subscription/pay
   - /verify/daily-report
   - '/{path}'
 moved:

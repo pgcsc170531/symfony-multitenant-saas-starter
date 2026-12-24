@@ -5,6 +5,14 @@
  * The CI3 `landlord/tenant` screen, in the console's dress: who it is, what it
  * answers on, what it pays, what the worker did, and the read-only health probe.
  *
+ * The layout answers one question per band, top to bottom, so an operator can
+ * find the thing to press without reading the whole page:
+ *   1. who this is + the ONE lifecycle button that applies now (suspend/resume),
+ *   2. is it alive — four numbers, read straight from its own database,
+ *   3. three tabs — contact & domains / agreements / activity — instead of a
+ *      page that was five stacked sections tall,
+ *   4. closing, on its own, in red, at the very bottom.
+ *
  * The three buttons in the header are the whole lifecycle:
  *   Suspend  — the business can sign in and read; writes are refused.
  *   Resume   — only from suspended or failed.
@@ -16,15 +24,23 @@
 {% set money = platform_currency %}
 {% set st = tenant.status %}
 
+{# ── 1. Who, and the one thing to do about it ───────────────────────────── #}
 <div class="flex flex-wrap items-start justify-between gap-4">
     <div class="min-w-0">
         <p class="text-[10px] font-semibold uppercase tracking-[.18em] text-teal-300">{{ tenant.tenant_key }}</p>
-        <h2 class="mt-1 text-xl font-bold text-white" data-tenant-name>{{ tenant.name }}</h2>
-        <p class="mt-1 text-xs text-slate-400">
-            {{ t.landlord_database }}: <span class="font-mono text-slate-300">{{ tenant.db_name }}</span>
-            &middot; {{ t.landlord_created }}: {{ tenant.created_datetime }}
-        </p>
+        <h2 class="mt-1 text-2xl font-bold leading-tight text-white" data-tenant-name>{{ tenant.name }}</h2>
+        <div class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-400">
+            <span class="rounded-md bg-white/5 px-2 py-1 font-mono text-slate-300">{{ tenant.db_name }}</span>
+            {% if current %}
+            <span class="rounded-md bg-white/5 px-2 py-1">
+                {{ t.landlord_plan }}: <span class="font-semibold text-slate-200">{{ current.plan_name }}</span>
+                {% if current.period_end %}&middot; {{ t.landlord_period_end }} {{ current.period_end }}{% endif %}
+            </span>
+            {% endif %}
+            <span class="px-1">{{ t.landlord_created }} {{ tenant.created_datetime }}</span>
+        </div>
     </div>
+
     <div class="flex flex-wrap items-center gap-2">
         {% if st == 'active' %}
             {% set pill = 'bg-emerald-400/15 text-emerald-200 ring-emerald-400/30' %}
@@ -36,209 +52,300 @@
             {% set pill = 'bg-amber-400/15 text-amber-200 ring-amber-400/30' %}
         {% endif %}
         <span data-status="{{ st }}"
-              class="inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ring-1 {{ pill }}">{{ st }}</span>
+              class="inline-flex h-11 items-center rounded-full px-4 text-sm font-semibold ring-1 {{ pill }}">{{ st }}</span>
 
         {% if st != 'suspended' and st != 'closed' %}
         <button type="button"
                 x-data="landlordAction({ url: '/landlord/tenants/suspend/{{ tenant.id }}', fields: {} })"
                 @click="run()" :disabled="busy"
-                class="h-10 rounded-lg border border-white/15 px-4 text-xs font-semibold text-slate-200 transition hover:bg-white/10 disabled:opacity-60">{{ t.landlord_suspend }}</button>
+                class="h-11 rounded-lg border border-white/15 px-5 text-sm font-semibold text-slate-200 transition hover:bg-white/10 disabled:opacity-60">{{ t.landlord_suspend }}</button>
         {% endif %}
 
         {% if st == 'suspended' or st == 'failed' %}
         <button type="button"
                 x-data="landlordAction({ url: '/landlord/tenants/resume/{{ tenant.id }}', fields: {} })"
                 @click="run()" :disabled="busy"
-                class="h-10 rounded-lg bg-teal-300 px-4 text-xs font-semibold text-slate-950 transition hover:bg-teal-200 disabled:opacity-60">{{ t.landlord_resume }}</button>
+                class="h-11 rounded-lg bg-teal-300 px-5 text-sm font-semibold text-slate-950 transition hover:bg-teal-200 disabled:opacity-60">{{ t.landlord_resume }}</button>
         {% endif %}
     </div>
 </div>
 
-{# Health: four numbers and one sentence, read straight from the business's own
-   database. Read-only — the console never writes into a business's books. #}
-<section class="mt-6 rounded-xl border border-white/10 bg-white/5 p-4">
-    <div class="flex items-center justify-between gap-3">
+{# ── 2. Is it alive — four numbers, read-only, from its own database ────── #}
+<section class="mt-5 rounded-xl border border-white/10 bg-white/5 p-4 sm:p-5">
+    <div class="flex flex-wrap items-center justify-between gap-3">
         <h3 class="text-[10px] font-semibold uppercase tracking-[.18em] text-teal-300">{{ t.landlord_health }}</h3>
         <a href="/landlord/tenant/{{ tenant.id }}"
-           class="text-xs font-semibold text-teal-300 hover:text-teal-200">{{ t.landlord_health_check }}</a>
+           class="inline-flex h-9 items-center rounded-lg border border-white/15 px-3 text-xs font-semibold text-teal-300 transition hover:bg-white/10">{{ t.landlord_health_check }}</a>
     </div>
-    <div class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div>
-            <p class="text-xs text-slate-400">{{ t.landlord_health_products }}</p>
-            <p class="mt-0.5 text-lg font-bold text-white">{{ health.products ?? '—' }}</p>
+    <div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
+        <div class="rounded-lg bg-slate-900/50 p-3">
+            <p class="text-[11px] uppercase tracking-wide text-slate-400">{{ t.landlord_health_products }}</p>
+            <p class="mt-1 text-2xl font-bold tabular-nums text-white">{{ health.products ?? '—' }}</p>
         </div>
-        <div>
-            <p class="text-xs text-slate-400">{{ t.landlord_health_customers }}</p>
-            <p class="mt-0.5 text-lg font-bold text-white">{{ health.customers ?? '—' }}</p>
+        <div class="rounded-lg bg-slate-900/50 p-3">
+            <p class="text-[11px] uppercase tracking-wide text-slate-400">{{ t.landlord_health_customers }}</p>
+            <p class="mt-1 text-2xl font-bold tabular-nums text-white">{{ health.customers ?? '—' }}</p>
         </div>
-        <div>
-            <p class="text-xs text-slate-400">{{ t.landlord_health_orders }}</p>
-            <p class="mt-0.5 text-lg font-bold text-white">{{ health.orders ?? '—' }}</p>
+        <div class="rounded-lg bg-slate-900/50 p-3">
+            <p class="text-[11px] uppercase tracking-wide text-slate-400">{{ t.landlord_health_orders }}</p>
+            <p class="mt-1 text-2xl font-bold tabular-nums text-white">{{ health.orders ?? '—' }}</p>
         </div>
-        <div>
-            <p class="text-xs text-slate-400">{{ t.landlord_health_last_sale }}</p>
-            <p class="mt-0.5 text-sm font-semibold text-white">{{ health.last_sale ?? '—' }}</p>
+        <div class="rounded-lg bg-slate-900/50 p-3">
+            <p class="text-[11px] uppercase tracking-wide text-slate-400">{{ t.landlord_health_last_sale }}</p>
+            <p class="mt-1 text-sm font-semibold leading-6 text-white">{{ health.last_sale ?? '—' }}</p>
         </div>
     </div>
-    <p class="mt-3 text-xs {{ health.ok ? 'text-slate-400' : 'text-amber-200' }}" data-health>
-        <span class="me-1 inline-block h-1.5 w-1.5 rounded-full {{ health.ok ? 'bg-emerald-400' : 'bg-amber-400' }}"></span>{{ health.message }}
+    <p class="mt-3 flex items-start gap-2 text-xs {{ health.ok ? 'text-slate-400' : 'text-amber-200' }}" data-health>
+        <span class="mt-1 inline-block h-1.5 w-1.5 shrink-0 rounded-full {{ health.ok ? 'bg-emerald-400' : 'bg-amber-400' }}"></span>
+        <span>{{ health.message }}</span>
     </p>
 </section>
 
-<div class="mt-6 grid gap-6 lg:grid-cols-2">
+{# ── 3. The detail, on three tabs ───────────────────────────────────────── #}
+<div class="mt-5" x-data="{ tenantTab: 'contact' }">
+    <div class="flex flex-wrap gap-1 border-b border-white/10 pb-2" role="tablist">
+        <button type="button" role="tab" data-tenant-tab="contact" @click="tenantTab = 'contact'"
+                :class="tenantTab === 'contact' ? 'bg-teal-300 text-slate-950' : 'text-slate-300 hover:bg-white/10'"
+                :aria-selected="tenantTab === 'contact' ? 'true' : 'false'"
+                class="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-lg px-3 text-[13px] font-semibold transition sm:px-4 sm:text-sm">
+            {{ t.landlord_tab_contact }}
+        </button>
+        <button type="button" role="tab" data-tenant-tab="billing" @click="tenantTab = 'billing'"
+                :class="tenantTab === 'billing' ? 'bg-teal-300 text-slate-950' : 'text-slate-300 hover:bg-white/10'"
+                :aria-selected="tenantTab === 'billing' ? 'true' : 'false'"
+                class="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-lg px-3 text-[13px] font-semibold transition sm:px-4 sm:text-sm">
+            {{ t.landlord_tab_billing }}
+            <span class="rounded-full bg-black/10 px-1.5 text-[11px] font-bold">{{ subscriptions|length }}</span>
+        </button>
+        <button type="button" role="tab" data-tenant-tab="activity" @click="tenantTab = 'activity'"
+                :class="tenantTab === 'activity' ? 'bg-teal-300 text-slate-950' : 'text-slate-300 hover:bg-white/10'"
+                :aria-selected="tenantTab === 'activity' ? 'true' : 'false'"
+                class="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-lg px-3 text-[13px] font-semibold transition sm:px-4 sm:text-sm">
+            {{ t.landlord_tab_activity }}
+            <span class="rounded-full bg-black/10 px-1.5 text-[11px] font-bold">{{ audit_rows|length }}</span>
+        </button>
+    </div>
 
-    {# Contact details and notes. The key and the database name never change:
-       both are the business's address. #}
-    <section class="min-w-0 rounded-xl border border-white/10 bg-slate-900/70 p-5"
-             x-data="landlordAction({ url: '/landlord/tenants/update/{{ tenant.id }}', fields: { name: {{ tenant.name|json_encode|e('html_attr') }}, contact_name: {{ tenant.contact_name|json_encode|e('html_attr') }}, contact_email: {{ tenant.contact_email|json_encode|e('html_attr') }}, contact_phone: {{ tenant.contact_phone|json_encode|e('html_attr') }}, notes: {{ tenant.notes|json_encode|e('html_attr') }} } })">
-        <h3 class="text-[10px] font-semibold uppercase tracking-[.18em] text-teal-300">{{ t.landlord_contact }}</h3>
-        <div class="mt-4 grid gap-3 sm:grid-cols-2">
-            <label class="block min-w-0 sm:col-span-2">
-                <span class="mb-1 block text-xs text-slate-400">{{ t.landlord_name }}</span>
-                <input type="text" x-model="fields.name" required
-                       class="h-11 w-full rounded-lg border border-white/15 bg-white/5 px-3 text-sm text-white focus:border-teal-300/40 focus:outline-none focus:ring-2 focus:ring-teal-300/20">
-            </label>
-            <label class="block min-w-0">
-                <span class="mb-1 block text-xs text-slate-400">{{ t.landlord_contact_name }}</span>
-                <input type="text" x-model="fields.contact_name"
-                       class="h-11 w-full rounded-lg border border-white/15 bg-white/5 px-3 text-sm text-white focus:border-teal-300/40 focus:outline-none focus:ring-2 focus:ring-teal-300/20">
-            </label>
-            <label class="block min-w-0">
-                <span class="mb-1 block text-xs text-slate-400">{{ t.landlord_contact_phone }}</span>
-                <input type="text" x-model="fields.contact_phone"
-                       class="h-11 w-full rounded-lg border border-white/15 bg-white/5 px-3 text-sm text-white focus:border-teal-300/40 focus:outline-none focus:ring-2 focus:ring-teal-300/20">
-            </label>
-            <label class="block min-w-0 sm:col-span-2">
-                <span class="mb-1 block text-xs text-slate-400">{{ t.landlord_contact_email }}</span>
-                <input type="email" x-model="fields.contact_email"
-                       class="h-11 w-full rounded-lg border border-white/15 bg-white/5 px-3 text-sm text-white focus:border-teal-300/40 focus:outline-none focus:ring-2 focus:ring-teal-300/20">
-            </label>
-            <label class="block min-w-0 sm:col-span-2">
-                <span class="mb-1 block text-xs text-slate-400">{{ t.landlord_notes }}</span>
-                <textarea x-model="fields.notes" rows="2"
-                          class="w-full rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-sm text-white focus:border-teal-300/40 focus:outline-none focus:ring-2 focus:ring-teal-300/20"></textarea>
-            </label>
-        </div>
-        <p x-show="error" x-cloak x-text="error" role="alert"
-           class="mt-3 rounded-lg bg-red-400/10 px-3 py-2 text-sm text-red-200 ring-1 ring-red-400/30"></p>
-        <button type="button" @click="run()" :disabled="busy"
-                class="mt-4 inline-flex h-11 items-center justify-center rounded-lg bg-teal-300 px-5 text-sm font-semibold text-slate-950 transition hover:bg-teal-200 disabled:opacity-60">{{ t.landlord_save }}</button>
-    </section>
+    {# 3a. Contact & domains — who to ring, and what hostnames it answers on. #}
+    <div x-show="tenantTab === 'contact'" data-tenant-panel="contact">
+        <div class="mt-4 grid gap-4 md:grid-cols-2">
+            <section class="min-w-0 rounded-xl border border-white/10 bg-slate-900/70 p-5"
+                     x-data="landlordAction({ url: '/landlord/tenants/update/{{ tenant.id }}', fields: { name: {{ tenant.name|json_encode|e('html_attr') }}, contact_name: {{ tenant.contact_name|json_encode|e('html_attr') }}, contact_email: {{ tenant.contact_email|json_encode|e('html_attr') }}, contact_phone: {{ tenant.contact_phone|json_encode|e('html_attr') }}, notes: {{ tenant.notes|json_encode|e('html_attr') }} } })">
+                <h3 class="text-[10px] font-semibold uppercase tracking-[.18em] text-teal-300">{{ t.landlord_contact }}</h3>
+                <p class="mt-1 text-xs leading-5 text-slate-400">{{ t.landlord_contact_hint }}</p>
+                <div class="mt-4 grid gap-3 sm:grid-cols-2">
+                    <label class="block min-w-0 sm:col-span-2">
+                        <span class="mb-1 block text-xs text-slate-400">{{ t.landlord_name }}</span>
+                        <input type="text" x-model="fields.name" required
+                               class="h-11 w-full rounded-lg border border-white/15 bg-white/5 px-3 text-sm text-white focus:border-teal-300/40 focus:outline-none focus:ring-2 focus:ring-teal-300/20">
+                    </label>
+                    <label class="block min-w-0">
+                        <span class="mb-1 block text-xs text-slate-400">{{ t.landlord_contact_name }}</span>
+                        <input type="text" x-model="fields.contact_name"
+                               class="h-11 w-full rounded-lg border border-white/15 bg-white/5 px-3 text-sm text-white focus:border-teal-300/40 focus:outline-none focus:ring-2 focus:ring-teal-300/20">
+                    </label>
+                    <label class="block min-w-0">
+                        <span class="mb-1 block text-xs text-slate-400">{{ t.landlord_contact_phone }}</span>
+                        <input type="text" x-model="fields.contact_phone" inputmode="tel"
+                               class="h-11 w-full rounded-lg border border-white/15 bg-white/5 px-3 text-sm text-white focus:border-teal-300/40 focus:outline-none focus:ring-2 focus:ring-teal-300/20">
+                    </label>
+                    <label class="block min-w-0 sm:col-span-2">
+                        <span class="mb-1 block text-xs text-slate-400">{{ t.landlord_contact_email }}</span>
+                        <input type="email" x-model="fields.contact_email" inputmode="email"
+                               class="h-11 w-full rounded-lg border border-white/15 bg-white/5 px-3 text-sm text-white focus:border-teal-300/40 focus:outline-none focus:ring-2 focus:ring-teal-300/20">
+                    </label>
+                    <label class="block min-w-0 sm:col-span-2">
+                        <span class="mb-1 block text-xs text-slate-400">{{ t.landlord_notes }}</span>
+                        <textarea x-model="fields.notes" rows="2"
+                                  class="w-full rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-sm text-white focus:border-teal-300/40 focus:outline-none focus:ring-2 focus:ring-teal-300/20"></textarea>
+                    </label>
+                </div>
+                <p x-show="error" x-cloak x-text="error" role="alert"
+                   class="mt-3 rounded-lg bg-red-400/10 px-3 py-2 text-sm text-red-200 ring-1 ring-red-400/30"></p>
+                <button type="button" @click="run()" :disabled="busy"
+                        class="mt-4 inline-flex h-11 items-center justify-center rounded-lg bg-teal-300 px-6 text-sm font-semibold text-slate-950 transition hover:bg-teal-200 disabled:opacity-60">{{ t.landlord_save }}</button>
+            </section>
 
-    {# Domains: what hostnames the business answers on. #}
-    <section class="min-w-0 rounded-xl border border-white/10 bg-slate-900/70 p-5">
-        <h3 class="text-[10px] font-semibold uppercase tracking-[.18em] text-teal-300">{{ t.landlord_domains }}</h3>
-        {% if domains is empty %}
-            <p class="mt-3 text-sm text-slate-400">{{ t.landlord_no_domains }}</p>
-        {% else %}
-            <ul class="mt-3 space-y-1 text-sm">
-                {% for d in domains %}
-                <li class="flex items-center justify-between gap-3 rounded-lg bg-white/5 px-3 py-2">
-                    <span class="font-mono text-slate-200">{{ d.host }}</span>
-                    {% if d.is_primary %}<span class="text-[10px] uppercase tracking-wide text-teal-300">&starf;</span>{% endif %}
-                </li>
-                {% endfor %}
-            </ul>
-        {% endif %}
-
-        <div class="mt-4"
-             x-data="landlordAction({ url: '/landlord/tenants/add_domain/{{ tenant.id }}', fields: { host: '' } })">
-            <label class="block min-w-0">
-                <span class="mb-1 block text-xs text-slate-400">{{ t.landlord_domain_add }}</span>
-                <input type="text" x-model="fields.host" autocomplete="off" spellcheck="false" placeholder="shop.example.com"
-                       class="h-11 w-full rounded-lg border border-white/15 bg-white/5 px-3 text-sm text-white placeholder:text-slate-500 focus:border-teal-300/40 focus:outline-none focus:ring-2 focus:ring-teal-300/20">
-            </label>
-            <p class="mt-1 text-xs text-slate-500">{{ t.landlord_domain_hint }}</p>
-            <p x-show="error" x-cloak x-text="error" role="alert"
-               class="mt-2 rounded-lg bg-red-400/10 px-3 py-2 text-sm text-red-200 ring-1 ring-red-400/30"></p>
-            <button type="button" @click="run()" :disabled="busy"
-                    class="mt-3 inline-flex h-11 items-center justify-center rounded-lg border border-white/15 px-5 text-sm font-semibold text-slate-200 transition hover:bg-white/10 disabled:opacity-60">{{ t.landlord_domain_add }}</button>
-        </div>
-    </section>
-
-    {# Agreements: the price a business signed up at, never today's catalogue. #}
-    <section class="min-w-0 rounded-xl border border-white/10 bg-slate-900/70 p-5">
-        <h3 class="text-[10px] font-semibold uppercase tracking-[.18em] text-teal-300">{{ t.landlord_agreements }}</h3>
-        {% if subscriptions is empty %}
-            <p class="mt-3 text-sm text-slate-400">{{ t.landlord_no_agreements }}</p>
-        {% else %}
-            <div class="mt-3 overflow-x-auto">
-                <table class="w-full min-w-[420px] text-sm">
-                    <thead>
-                        <tr class="border-b border-white/10 text-[10px] uppercase tracking-wide text-slate-400">
-                            <th class="py-2 text-start font-semibold">{{ t.landlord_plan }}</th>
-                            <th class="py-2 text-start font-semibold">{{ t.landlord_status }}</th>
-                            <th class="py-2 text-start font-semibold">{{ t.landlord_period_end }}</th>
-                            <th class="py-2 text-end font-semibold">{{ t.landlord_price_monthly }}</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for s in subscriptions %}
-                        <tr class="border-b border-white/5 last:border-0">
-                            <td class="py-2 pe-2 text-slate-200">{{ s.plan_name }}</td>
-                            <td class="py-2 pe-2 text-slate-300">{{ s.status }}</td>
-                            <td class="py-2 pe-2 text-slate-300">{{ s.period_end|default('—') }}</td>
-                            <td class="py-2 text-end text-slate-200">{{ money }}{{ s.price_snapshot|number_format(2) }}</td>
-                        </tr>
+            <section class="min-w-0 rounded-xl border border-white/10 bg-slate-900/70 p-5">
+                <h3 class="text-[10px] font-semibold uppercase tracking-[.18em] text-teal-300">{{ t.landlord_domains }}</h3>
+                <p class="mt-1 text-xs leading-5 text-slate-400">{{ t.landlord_domains_hint }}</p>
+                {% if domains is empty %}
+                    <p class="mt-3 rounded-lg bg-white/5 px-3 py-3 text-sm text-slate-400">{{ t.landlord_no_domains }}</p>
+                {% else %}
+                    <ul class="mt-3 space-y-1.5 text-sm">
+                        {% for d in domains %}
+                        <li class="flex items-center justify-between gap-3 rounded-lg bg-white/5 px-3 py-2.5">
+                            <span class="min-w-0 break-all font-mono text-slate-200">{{ d.host }}</span>
+                            {% if d.is_primary %}<span class="shrink-0 rounded-full bg-teal-300/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-teal-300">&starf; {{ t.landlord_domain_primary }}</span>{% endif %}
+                        </li>
                         {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-        {% endif %}
-    </section>
+                    </ul>
+                {% endif %}
 
-    {# What the worker did — the queue row and its step log. #}
-    <section class="min-w-0 rounded-xl border border-white/10 bg-slate-900/70 p-5">
-        <h3 class="text-[10px] font-semibold uppercase tracking-[.18em] text-teal-300">{{ t.landlord_provisioning }}</h3>
-        {% if queue %}
-            <p class="mt-3 text-sm text-slate-300">
-                {{ t.landlord_job_queue }} #{{ queue.id }} &middot;
-                <span data-queue-status="{{ queue.status }}" class="font-semibold text-white">{{ queue.status }}</span>
-                &middot; {{ queue.attempts }} attempt(s)
-            </p>
-            {% if queue.last_error %}
-                <p class="mt-2 rounded-lg bg-red-400/10 px-3 py-2 text-xs text-red-200 ring-1 ring-red-400/30">{{ queue.last_error }}</p>
+                <div class="mt-4"
+                     x-data="landlordAction({ url: '/landlord/tenants/add_domain/{{ tenant.id }}', fields: { host: '' } })">
+                    <label class="block min-w-0">
+                        <span class="mb-1 block text-xs text-slate-400">{{ t.landlord_domain_add }}</span>
+                        <input type="text" x-model="fields.host" autocomplete="off" spellcheck="false" placeholder="shop.example.com"
+                               class="h-11 w-full rounded-lg border border-white/15 bg-white/5 px-3 text-sm text-white placeholder:text-slate-500 focus:border-teal-300/40 focus:outline-none focus:ring-2 focus:ring-teal-300/20">
+                    </label>
+                    <p class="mt-1 text-xs text-slate-500">{{ t.landlord_domain_hint }}</p>
+                    <p x-show="error" x-cloak x-text="error" role="alert"
+                       class="mt-2 rounded-lg bg-red-400/10 px-3 py-2 text-sm text-red-200 ring-1 ring-red-400/30"></p>
+                    <button type="button" @click="run()" :disabled="busy"
+                            class="mt-3 inline-flex h-11 items-center justify-center rounded-lg border border-white/15 px-5 text-sm font-semibold text-slate-200 transition hover:bg-white/10 disabled:opacity-60">{{ t.landlord_domain_add }}</button>
+                </div>
+            </section>
+        </div>
+    </div>
+
+    {# 3b. Agreements — the price the business signed up at, never today's
+       catalogue — and the one money action: sell the next period. #}
+    <div x-show="tenantTab === 'billing'" x-cloak data-tenant-panel="billing">
+        <section class="mt-4 min-w-0 rounded-xl border border-white/10 bg-slate-900/70 p-5">
+            <h3 class="text-[10px] font-semibold uppercase tracking-[.18em] text-teal-300">{{ t.landlord_agreements }}</h3>
+            <p class="mt-1 text-xs leading-5 text-slate-400">{{ t.landlord_agreements_hint }}</p>
+            {% if subscriptions is empty %}
+                <p class="mt-3 rounded-lg bg-white/5 px-3 py-3 text-sm text-slate-400">{{ t.landlord_no_agreements }}</p>
+            {% else %}
+                <div class="mt-3 divide-y divide-white/5 sm:hidden">
+                    {% for s in subscriptions %}
+                    <div class="flex items-start justify-between gap-3 py-3">
+                        <div class="min-w-0">
+                            <p class="text-sm font-semibold text-slate-100">{{ s.plan_name }}</p>
+                            <p class="mt-0.5 text-xs text-slate-400">
+                                {{ t.landlord_status }}: {{ s.status }}
+                                {% if s.period_end %}&middot; {{ t.landlord_period_end }} {{ s.period_end }}{% endif %}
+                            </p>
+                        </div>
+                        <p class="shrink-0 text-sm font-semibold tabular-nums text-slate-200">{{ money }}{{ s.price_snapshot|number_format(2) }}</p>
+                    </div>
+                    {% endfor %}
+                </div>
+                <div class="mt-3 hidden overflow-x-auto sm:block">
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="border-b border-white/10 text-[10px] uppercase tracking-wide text-slate-400">
+                                <th class="py-2 text-start font-semibold">{{ t.landlord_plan }}</th>
+                                <th class="py-2 text-start font-semibold">{{ t.landlord_status }}</th>
+                                <th class="py-2 text-start font-semibold">{{ t.landlord_period_end }}</th>
+                                <th class="py-2 text-end font-semibold">{{ t.landlord_price_monthly }}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for s in subscriptions %}
+                            <tr class="border-b border-white/5 last:border-0">
+                                <td class="py-2.5 pe-2 text-slate-200">{{ s.plan_name }}</td>
+                                <td class="py-2.5 pe-2 text-slate-300">{{ s.status }}</td>
+                                <td class="py-2.5 pe-2 text-slate-300">{{ s.period_end|default('—') }}</td>
+                                <td class="py-2.5 text-end tabular-nums text-slate-200">{{ money }}{{ s.price_snapshot|number_format(2) }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
             {% endif %}
-        {% endif %}
-        {% if story is empty %}
-            <p class="mt-3 text-sm text-slate-400">{{ t.landlord_no_story }}</p>
-        {% else %}
-            <ol class="mt-3 space-y-2 text-xs" data-story>
-                {% for step in story %}
-                <li class="flex flex-wrap items-baseline gap-2">
-                    <span class="font-mono text-slate-500">{{ step.created_datetime }}</span>
-                    <span class="font-semibold text-slate-200">{{ step.step }}</span>
-                    <span class="text-slate-400">{{ step.status }}</span>
-                    {% if step.message %}<span class="text-slate-500">{{ step.message }}</span>{% endif %}
-                </li>
-                {% endfor %}
-            </ol>
-        {% endif %}
-    </section>
+
+            {# Sell the next period: a new agreement at today's price plus its invoice.
+               The term starts when the money is recorded, not when the invoice is cut. #}
+            {% if tenant.status != 'closed' %}
+            <div class="mt-5 rounded-lg border border-white/10 bg-white/5 p-4"
+                 x-data="landlordAction({ url: '/landlord/invoices/renew', fields: {
+                     tenant_id: {{ tenant.id }},
+                     plan_id: {{ current.plan_id|default(tenant.plan_id)|default(0) }},
+                     cycle: 'monthly'
+                 } })">
+                <h4 class="text-sm font-semibold text-white">{{ t.landlord_sell_period }}</h4>
+                <p class="mt-1 text-xs leading-5 text-slate-400">{{ t.landlord_sell_period_hint }}</p>
+                <div class="mt-3 grid gap-2 sm:grid-cols-3">
+                    <label class="block">
+                        <span class="mb-1 block text-xs text-slate-400">{{ t.landlord_plan }}</span>
+                        <select x-model="fields.plan_id"
+                                class="h-11 w-full rounded-lg border border-white/15 bg-slate-900 px-3 text-sm text-white focus:border-teal-300/40 focus:outline-none focus:ring-2 focus:ring-teal-300/20">
+                            {% for p in plans %}
+                            <option value="{{ p.id }}">{{ p.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </label>
+                    <label class="block">
+                        <span class="mb-1 block text-xs text-slate-400">{{ t.landlord_cycle }}</span>
+                        <select x-model="fields.cycle"
+                                class="h-11 w-full rounded-lg border border-white/15 bg-slate-900 px-3 text-sm text-white focus:border-teal-300/40 focus:outline-none focus:ring-2 focus:ring-teal-300/20">
+                            <option value="monthly">{{ t.landlord_price_monthly }}</option>
+                            <option value="yearly">{{ t.landlord_price_yearly }}</option>
+                        </select>
+                    </label>
+                    <div class="flex items-end">
+                        <button type="button" @click="run()" :disabled="busy"
+                                data-sell-period
+                                class="h-11 w-full rounded-lg bg-teal-300 px-5 text-sm font-semibold text-slate-950 transition hover:bg-teal-200 disabled:opacity-60">
+                            {{ t.landlord_sell_period_cta }}
+                        </button>
+                    </div>
+                </div>
+                <p x-show="error" x-cloak x-text="error" role="alert"
+                   class="mt-2 rounded-lg bg-red-400/10 px-3 py-2 text-xs text-red-200 ring-1 ring-red-400/30"></p>
+            </div>
+            {% endif %}
+        </section>
+    </div>
+
+    {# 3c. Activity — what the worker did, and everything the console changed. #}
+    <div x-show="tenantTab === 'activity'" x-cloak data-tenant-panel="activity">
+        <div class="mt-4 grid gap-4 lg:grid-cols-2">
+            <section class="min-w-0 rounded-xl border border-white/10 bg-slate-900/70 p-5">
+                <h3 class="text-[10px] font-semibold uppercase tracking-[.18em] text-teal-300">{{ t.landlord_provisioning }}</h3>
+                {% if queue %}
+                    <p class="mt-3 flex flex-wrap items-center gap-2 text-sm text-slate-300">
+                        <span>{{ t.landlord_job_queue }} #{{ queue.id }}</span>
+                        <span data-queue-status="{{ queue.status }}" class="rounded-full bg-white/10 px-2 py-0.5 text-xs font-semibold text-white">{{ queue.status }}</span>
+                        <span class="text-xs text-slate-500">{{ queue.attempts }} attempt(s)</span>
+                    </p>
+                    {% if queue.last_error %}
+                        <p class="mt-2 rounded-lg bg-red-400/10 px-3 py-2 text-xs text-red-200 ring-1 ring-red-400/30">{{ queue.last_error }}</p>
+                    {% endif %}
+                {% endif %}
+                {% if story is empty %}
+                    <p class="mt-3 rounded-lg bg-white/5 px-3 py-3 text-sm text-slate-400">{{ t.landlord_no_story }}</p>
+                {% else %}
+                    <ol class="mt-3 space-y-2 text-xs" data-story>
+                        {% for step in story %}
+                        <li class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 rounded-lg bg-white/5 px-3 py-2">
+                            <span class="font-mono text-slate-500">{{ step.created_datetime }}</span>
+                            <span class="font-semibold text-slate-200">{{ step.step }}</span>
+                            <span class="text-slate-400">{{ step.status }}</span>
+                            {% if step.message %}<span class="w-full text-slate-500">{{ step.message }}</span>{% endif %}
+                        </li>
+                        {% endfor %}
+                    </ol>
+                {% endif %}
+            </section>
+
+            <section class="min-w-0" data-tenant-audit>
+                <h3 class="text-[10px] font-semibold uppercase tracking-[.18em] text-teal-300">{{ t.landlord_audit_tab }}</h3>
+                {% if audit_rows is empty %}
+                    <p class="mt-3 rounded-lg bg-white/5 px-3 py-3 text-sm text-slate-400">{{ t.landlord_no_activity }}</p>
+                {% else %}
+                    <ul class="mt-3 space-y-2 text-sm">
+                        {% for row in audit_rows %}
+                        <li class="rounded-lg border border-white/10 bg-white/5 px-3 py-2.5">
+                            <div class="flex flex-wrap items-baseline justify-between gap-2">
+                                <span class="font-mono text-xs text-teal-300" data-audit-action="{{ row.action }}">{{ row.action }}</span>
+                                <span class="text-xs text-slate-500">{{ row.created_datetime }}</span>
+                            </div>
+                            <p class="mt-1 text-slate-200">{{ row.detail }}</p>
+                            <p class="mt-0.5 text-xs text-slate-500">{{ row.actor_email }}</p>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                {% endif %}
+            </section>
+        </div>
+    </div>
 </div>
 
-{# What changed lately, for this business only. #}
-<section class="mt-6">
-    <h3 class="text-[10px] font-semibold uppercase tracking-[.18em] text-teal-300">{{ t.landlord_audit_tab }}</h3>
-    {% if audit_rows is empty %}
-        <p class="mt-3 text-sm text-slate-400">{{ t.landlord_no_activity }}</p>
-    {% else %}
-        <ul class="mt-3 space-y-2 text-sm" data-tenant-audit>
-            {% for row in audit_rows %}
-            <li class="rounded-lg border border-white/10 bg-white/5 px-3 py-2">
-                <div class="flex flex-wrap items-baseline justify-between gap-2">
-                    <span class="font-mono text-xs text-teal-300" data-audit-action="{{ row.action }}">{{ row.action }}</span>
-                    <span class="text-xs text-slate-500">{{ row.created_datetime }}</span>
-                </div>
-                <p class="mt-1 text-slate-200">{{ row.detail }}</p>
-                <p class="mt-0.5 text-xs text-slate-500">{{ row.actor_email }}</p>
-            </li>
-            {% endfor %}
-        </ul>
-    {% endif %}
-</section>
-
-{# Closing: reversible in nothing but the record, so the address is typed out. #}
+{# ── 4. Closing: irreversible in everything but the record, so the address is
+   typed out — and it sits alone, at the bottom, in red. ─────────────────── #}
 {% if st != 'closed' %}
 <section class="mt-6 rounded-xl border border-red-400/20 bg-red-400/5 p-5"
          x-data="landlordAction({ url: '/landlord/tenants/close/{{ tenant.id }}', fields: {}, confirm: { field: 'confirm', expect: {{ tenant.tenant_key|json_encode|e('html_attr') }} } })">
@@ -252,7 +359,7 @@
     <p x-show="error" x-cloak x-text="error" role="alert"
        class="mt-3 rounded-lg bg-red-400/10 px-3 py-2 text-sm text-red-200 ring-1 ring-red-400/30"></p>
     <button type="button" @click="run()" :disabled="blocked"
-            class="mt-4 inline-flex h-11 items-center justify-center rounded-lg border border-red-400/40 px-5 text-sm font-semibold text-red-200 transition hover:bg-red-400/10 disabled:cursor-not-allowed disabled:opacity-40">{{ t.landlord_close }}</button>
+            class="mt-4 inline-flex h-11 items-center justify-center rounded-lg border border-red-400/40 px-6 text-sm font-semibold text-red-200 transition hover:bg-red-400/10 disabled:cursor-not-allowed disabled:opacity-40">{{ t.landlord_close }}</button>
 </section>
 {% endif %}
 {% endblock %}

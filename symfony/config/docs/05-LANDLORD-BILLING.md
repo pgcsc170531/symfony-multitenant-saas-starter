@@ -157,6 +157,30 @@ in `billing_notices` is the record — the same shape as provisioning.
 
 ### Slice 4 — self-service signup + paying from the business (F7.4 / F7.5)
 
+**Built so far (2026-12-24, F7.5 first half):** the Subscription desk
+(`/subscription`) — plan + period on one tabbed card with the outstanding
+amount as the second tab (three stacked cards pushed the invoice a screen down
+on a phone), the bank details, the *I have paid this* claim form with an
+optional slip upload (`POST /subscription/claim`, 4 MB, jpg/png/webp/pdf, stored
+under `assets/upload/billing_proofs/<tenant_key>/`) and the claim history
+rendered as a list on phones, never a sideways-scrolling table. A claim hides
+the payment options on that invoice until the console answers it, so the same
+invoice cannot be paid twice.
+
+**Card path also built:** `App\Billing\PaystackGateway` (port of the CI3
+`Tenancy\Paystack`, cURL only — no HTTP package), `POST /subscription/pay` →
+hosted checkout, `GET /subscription/callback` → `verify()` then `settle()`, and
+`POST /billing/webhook` on the apex host only: HMAC-SHA512 over the **raw**
+body, `charge.success` only, reference shape `SP<invoice id>-<token10>` (the
+legacy format, so no lookup table is needed), replay answers 200 and settles
+nothing. The switch is doubly closed: `landlord_settings.online_payments` **and**
+`SP_PAYSTACK_SECRET_KEY`/`SP_PAYSTACK_PUBLIC_KEY` must be present — no key, no
+button. Fee from the webhook is written to `invoices.gateway_fee`.
+
+Still to come in this slice: `payment_attempts` / `payment_events` /
+`virtual_accounts` migrations (a DVA makes the transfer self-identifying), the
+console switch screen (`/landlord/billing`), and the signup host.
+
 ```
 apex host            registry                           business host
 /signup  ----> tenants(status=requested) + queue

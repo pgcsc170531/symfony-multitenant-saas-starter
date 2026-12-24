@@ -3,6 +3,9 @@ parameters:
     # SP_PLATFORM_CURRENCY in application/config/constants.php. One parameter, so
     # changing what the platform charges in is a one-line edit.
     sp_platform_currency: '₦'
+    # Paystack's API root. A parameter (not a bare env) so the gateway keeps a
+    # working default when the variable is absent; dev overrides it in .env.
+    sp_paystack_api: 'https://api.paystack.co'
 
 services:
     _defaults:

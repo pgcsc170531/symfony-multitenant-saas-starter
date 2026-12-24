@@ -15,14 +15,16 @@ Only administrator-level roles see it. Cashiers never can.
 
 ## What is on the screen
 
-- **Your plan** — the plan name and the price per month or year. A shop with no plan shows
-  *No active plan*.
-- **Period** — the last paid day, or *Trial ends* when the shop has not paid yet. The number under it
-  is how many days are left; it turns amber in the last week.
-- **Outstanding** — what you still owe across all open invoices. Zero is shown in green.
-- **Open invoices** — each one shows its number, due date, the period it pays for, and the balance.
-- **Bank transfer details** — the account to pay into. Quote the invoice number as the reference.
-- **Invoices & receipts** — every document, newest first. *View* opens it; the same page prints.
+- **Your plan** (first tab) — the plan name, the price per month or year, **when the period ends** and
+  the status of the agreement. A shop with no plan shows *No active plan*. Plan and period are one
+  tab because they answer one question.
+- **Outstanding** (second tab) — what you still owe across all open invoices, with the amount on the
+  tab itself so you do not have to open it to see the figure. Zero is shown in green.
+- **Open invoices** — each one shows its number, due date, the period it pays for and the balance,
+  then how to pay it: **Pay online** when the platform offers card payment, and the bank details
+  plus the *I have paid this* form.
+- **What you have told us** — every claim you have submitted, with the reference and where it
+  stands.
 
 ## Paying by bank transfer
 
@@ -31,7 +33,7 @@ Only administrator-level roles see it. Cashiers never can.
 3. Come back here and press **I have paid** on that invoice.
 4. Enter the amount you paid and the bank reference or teller number. Attaching the slip (PDF or
    photo) speeds it up — it is optional, the reference is not.
-5. Submit. The claim shows *Waiting for review* until we confirm it against the bank.
+5. Submit. The claim shows *Waiting for confirmation* until we confirm it against the bank.
 
 We answer every claim: the status changes to **Confirmed** and the invoice becomes *paid*, or it
 becomes **Declined** with the reason in an email. A claim does not move money by itself — this is
@@ -39,9 +41,13 @@ deliberate.
 
 ## Paying online
 
-When the platform offers card payment, each open invoice shows **Pay online**. You are taken to the
-payment page, and on return the invoice is only marked paid after the provider confirms the amount
-server-side. If the page says online payment is not available, use the bank details.
+When the platform offers card payment, each open invoice shows **Pay online** above the bank
+details. You are taken to the provider's own secure payment page, and the invoice is only marked
+paid after the provider confirms the amount server-side. If the page says online payment is not
+available, use the bank details.
+
+A claim you have already submitted hides both payment options on that invoice until it is answered —
+this is deliberate, so the same invoice cannot be paid twice.
 
 ## Reading the document
 
@@ -60,9 +66,9 @@ A paid document is a **receipt**: it also lists every payment with its method an
 ## If the shop becomes read-only
 
 When a period ends and its grace window passes, the account becomes read-only: you can still sign in,
-read, report and print, but nothing new can be saved. A red banner appears on every screen with the
-reason, and links back here. Settle the open invoice (or send the claim) and access returns
-automatically once the payment is confirmed.
+read, report and print, but nothing new can be saved. A centred prompt appears on every screen with
+the reason and a **Renew subscription** button that brings you back here. Settle the open invoice (or
+send the claim) and access returns automatically once the payment is confirmed.
 
 ## Common questions
 

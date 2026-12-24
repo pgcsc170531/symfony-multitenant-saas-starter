@@ -1,3 +1,270 @@
-{# F7.5 — Subscription desk and billing webhook · /subscription · legacy view: subscription.php #}
-{# STATUS: scaffold only. Extend layout.html.twig, render the first page in Twig,
-   then wire the Alpine component in assets/js/pages/subscription.js. #}
+{% extends 'layout.html.twig' %}
+{% set t = strings %}
+
+{# F7.5 — the shop's billing desk · /subscription · legacy view: subscription.php
+ *
+ * What the shop sees when it has to pay: its plan, the period, what is owed,
+ * the bank details to transfer to, and the form that says "I have paid this"
+ * (reference + optional slip). A claim is a REPORT: the console confirms it
+ * against the bank and only then does the invoice settle and the shop go live.
+ *
+ * This is the page the subscription gate points at, and it stays reachable
+ * while the shop is read-only — paying is the way out.
+ #}
+
+{% block content %}
+{% set money = billing_currency %}
+<div class="w-full" x-data="subscriptionPage()">
+
+    <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <div>
+            <h1 class="text-2xl font-bold uppercase tracking-wide text-gray-900">{{ t.billing_and_plan }}</h1>
+            <p class="mt-1 text-sm text-gray-500">{{ billing_tenant.name }} &middot; {{ billing_tenant.tenant_key }}</p>
+        </div>
+        <a href="/dashboard" class="text-sm text-gray-500 hover:text-gray-800">&larr; {{ t.dashboard }}</a>
+    </div>
+
+    {% if read_only %}
+    <div class="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3" data-desk-readonly>
+        <p class="text-sm font-semibold text-amber-900">{{ t.account_read_only }}</p>
+        <p class="mt-1 text-sm text-amber-800">{{ t.read_only_reason }}</p>
+    </div>
+    {% endif %}
+
+    {# The facts: plan, period, what is owed — ONE tabbed card, not three stacked
+       cards. Three cards pushed the invoice and its "I have paid this" form a
+       full screen down on a phone, and the numbers a shop actually came for were
+       the ones off screen. Each tab shows its own value, so nothing hides behind
+       a click. #}
+    <div class="mb-6 rounded-xl border border-gray-200 bg-white shadow-sm" x-data="{ fact: 'plan' }">
+        <div class="flex flex-wrap gap-1 border-b border-gray-100 px-2 py-2 sm:px-3" role="tablist">
+            <button type="button" role="tab" data-fact-tab="plan" @click="fact = 'plan'"
+                    :class="fact === 'plan' ? 'bg-accent-soft text-accent ring-1 ring-accent' : 'text-gray-600 hover:bg-gray-50'"
+                    :aria-selected="fact === 'plan' ? 'true' : 'false'"
+                    class="inline-flex min-h-[44px] shrink-0 items-center rounded-lg px-3 text-[13px] font-semibold sm:text-sm">
+                {{ t.your_plan }}
+            </button>
+            <button type="button" role="tab" data-fact-tab="owed" @click="fact = 'owed'"
+                    :class="fact === 'owed' ? 'bg-amber-50 text-amber-900 ring-1 ring-amber-300' : 'text-gray-600 hover:bg-gray-50'"
+                    :aria-selected="fact === 'owed' ? 'true' : 'false'"
+                    class="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-lg px-3 text-[13px] font-semibold sm:text-sm">
+                {{ t.outstanding_balance }}
+                <span class="rounded-full bg-amber-100 px-1.5 text-[11px] font-bold text-amber-900" data-fact-badge>{{ money }}{{ outstanding|number_format(2) }}</span>
+            </button>
+        </div>
+
+        {# Plan and period are one thought — what am I on, and until when — so they
+           share one panel. Splitting them cost a tab for no information. #}
+        <div class="p-4" data-fact-panel="plan" x-show="fact === 'plan'">
+            <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                <p class="text-lg font-semibold text-gray-900">{{ plan ? plan.name : t.no_active_plan }}</p>
+                {% if current %}
+                <p class="text-sm text-gray-600">
+                    {{ money }} {{ current.billing_cycle == 'yearly' ? plan.price_yearly|number_format(2) : plan.price_monthly|number_format(2) }}
+                    / {{ current.billing_cycle == 'yearly' ? t.billing_per_year : t.billing_per_month }}
+                </p>
+                {% endif %}
+            </div>
+            {% if current %}
+            <p class="mt-2 flex flex-wrap items-baseline gap-x-2 text-xs text-gray-500">
+                <span>{{ t.landlord_period_end }}:
+                    <span class="font-medium text-gray-800">{{ current.period_end ?: '—' }}</span>
+                </span>
+                <span aria-hidden="true">&middot;</span>
+                <span>{{ t.billing_status }}:
+                    <span class="font-medium {{ current.status == 'active' ? 'text-emerald-700' : 'text-amber-700' }}">{{ current.status }}</span>
+                </span>
+            </p>
+            {% endif %}
+        </div>
+
+        <div class="p-4" data-fact-panel="owed" x-show="fact === 'owed'" x-cloak>
+            <p class="text-lg font-semibold {{ outstanding > 0 ? 'text-amber-900' : 'text-emerald-700' }}">{{ money }} {{ outstanding|number_format(2) }}</p>
+            {% if outstanding > 0 %}
+            <p class="mt-1 text-xs text-gray-500">{{ t.billing_pay_amount_due }}</p>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if open_invoices is empty %}
+    <div class="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-4 text-sm text-emerald-800" data-no-open-invoice>
+        {{ t.billing_nothing_owed }}
+    </div>
+    {% else %}
+    {% for inv in open_invoices %}
+    {% set left = inv.total - inv.amount_paid %}
+    {% set claimed = inv.id in pending_invoice_ids|default([]) %}
+    <section class="mb-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:p-5"
+             data-invoice-card="{{ inv.invoice_no }}"
+             x-data="billingInvoice({{ {
+                 invoiceId: inv.id,
+                 outstanding: left|number_format(2, '.', ''),
+                 currency: money,
+                 online: online|default(false),
+                 claimed: claimed,
+             }|json_encode|e('html_attr') }})">
+
+        <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+                <p class="font-mono text-sm font-semibold text-gray-900">{{ inv.invoice_no }}</p>
+                <p class="mt-0.5 text-xs text-gray-500">
+                    {{ t.due_on }} {{ inv.due_date }}
+                    {% if inv.period_start and inv.period_end %}
+                    &middot; {{ inv.period_start }} &rarr; {{ inv.period_end }}
+                    {% endif %}
+                </p>
+            </div>
+            <div class="text-end">
+                <p class="text-lg font-bold text-gray-900">{{ money }} {{ left|number_format(2) }}</p>
+                {% if inv.amount_paid > 0 %}
+                <p class="text-xs text-gray-500">{{ money }} {{ inv.amount_paid|number_format(2) }} {{ t.billing_paid_so_far }}</p>
+                {% endif %}
+            </div>
+        </div>
+
+        {% if online and not claimed %}
+        {# Card first, when the platform has switched online payment on: one
+           press takes the shop to Paystack's own hosted page, so no card
+           detail ever touches this server. The transfer path stays below for a
+           shop that would rather pay from its bank app. #}
+        <div class="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-accent/30 bg-accent-soft px-4 py-3">
+            <button type="button" @click="pay()" :disabled="busy" data-pay-online
+                    class="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-accent px-5 text-sm font-semibold text-white shadow-sm hover:bg-accent-dark disabled:opacity-60">
+                <span x-text="busy ? '…' : {{ t.pay_online|json_encode|e('html_attr') }}"></span>
+            </button>
+            <p class="min-w-0 flex-1 text-xs text-gray-700">{{ t.billing_card_hint }}</p>
+        </div>
+        {% endif %}
+
+        {% if claimed %}
+        <p class="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" data-claim-waiting>
+            {{ t.billing_claim_pending }}
+        </p>
+        {% else %}
+        {% if bank_lines is not empty %}
+        <div class="mt-4 rounded-lg border border-gray-200 bg-gray-50 px-4 py-3">
+            <p class="text-xs font-semibold uppercase tracking-wide text-gray-500">{{ t.billing_bank_details }}</p>
+            <ul class="mt-1 space-y-0.5 text-sm text-gray-800">
+                {% for line in bank_lines %}
+                <li>{{ line }}</li>
+                {% endfor %}
+            </ul>
+            <p class="mt-2 text-xs text-gray-600">{{ t.billing_pay_hint }}</p>
+        </div>
+        {% else %}
+        <p class="mt-4 text-xs text-gray-500">{{ t.billing_pay_hint_nobank }}</p>
+        {% endif %}
+
+        <form class="mt-4 grid gap-3 sm:grid-cols-2" @submit.prevent="submit()">
+            <label class="block">
+                <span class="mb-1 block text-xs font-medium text-gray-600">{{ t.amount }}</span>
+                <input type="text" x-model="amount" inputmode="decimal" required
+                       class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+            </label>
+            <label class="block">
+                <span class="mb-1 block text-xs font-medium text-gray-600">{{ t.reference }}</span>
+                <input type="text" x-model="reference" required autocomplete="off"
+                       class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+            </label>
+            <label class="block">
+                <span class="mb-1 block text-xs font-medium text-gray-600">{{ t.billing_claim_proof }}</span>
+                <input type="file" @change="pickFile($event)" accept="image/*,application/pdf"
+                       class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm">
+            </label>
+            <label class="block">
+                <span class="mb-1 block text-xs font-medium text-gray-600">{{ t.note }}</span>
+                <input type="text" x-model="note"
+                       class="min-h-[44px] w-full rounded-lg border border-gray-300 px-3 text-base focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+            </label>
+
+            <p x-show="error" x-cloak x-text="error" role="alert"
+               class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 sm:col-span-2"></p>
+
+            <div class="sm:col-span-2">
+                <button type="submit" :disabled="busy"
+                        class="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-accent px-5 text-sm font-semibold text-white shadow-sm hover:bg-accent-dark disabled:opacity-60">
+                    <span x-text="busy ? '…' : {{ t.billing_claim_submit|json_encode|e('html_attr') }}"></span>
+                </button>
+            </div>
+        </form>
+        {% endif %}
+    </section>
+    {% endfor %}
+    {% endif %}
+
+    {% if claims is not empty %}
+    <section class="mt-6">
+        <h2 class="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">{{ t.billing_claims_history }}</h2>
+
+        {# A phone reads this as a list of claims; the table is for tablets and
+           desktops. A four-column table on 390 px can only be read by scrolling
+           it sideways, and a reference is not worth a two-finger gesture. #}
+        <div class="divide-y divide-gray-100 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm sm:hidden">
+            {% for c in claims %}
+            <div class="px-4 py-3" data-claim-row="{{ c.id }}">
+                <div class="flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                        <p class="font-mono text-xs text-gray-700">{{ c.invoice_no|default('—') }}</p>
+                        <p class="mt-1 text-sm font-semibold tabular-nums text-gray-900">{{ money }} {{ c.amount|number_format(2) }}</p>
+                    </div>
+                    <div class="shrink-0 text-end">
+                        {% if c.status == 'approved' %}
+                        <span class="inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-emerald-200">{{ c.status }}</span>
+                        {% elseif c.status == 'pending' %}
+                        <span class="inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-amber-200">{{ t.billing_claim_waiting }}</span>
+                        {% else %}
+                        <span class="inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-700 ring-1 ring-gray-200">{{ c.status }}</span>
+                        {% endif %}
+                    </div>
+                </div>
+                <dl class="mt-2 space-y-0.5 text-xs text-gray-500">
+                    <div class="flex gap-1.5">
+                        <dt class="shrink-0">{{ t.reference }}:</dt>
+                        <dd class="min-w-0 break-words text-gray-800">{{ c.reference|default('—') }}</dd>
+                    </div>
+                    {% if c.review_note %}
+                    <div class="flex gap-1.5">
+                        <dt class="shrink-0">{{ t.billing_status }}:</dt>
+                        <dd class="min-w-0 break-words text-gray-700">{{ c.review_note }}</dd>
+                    </div>
+                    {% endif %}
+                </dl>
+            </div>
+            {% endfor %}
+        </div>
+
+        <div class="hidden overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm sm:block">
+            <table class="w-full text-sm">
+                <thead class="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500">
+                    <tr>
+                        <th class="px-4 py-2 font-medium">{{ t.invoice_no }}</th>
+                        <th class="px-4 py-2 font-medium">{{ t.amount }}</th>
+                        <th class="px-4 py-2 font-medium">{{ t.reference }}</th>
+                        <th class="px-4 py-2 font-medium">{{ t.billing_status }}</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    {% for c in claims %}
+                    <tr data-claim-row-table="{{ c.id }}">
+                        <td class="px-4 py-2 font-mono text-xs text-gray-700">{{ c.invoice_no|default('—') }}</td>
+                        <td class="px-4 py-2 text-gray-800">{{ money }} {{ c.amount|number_format(2) }}</td>
+                        <td class="px-4 py-2 text-gray-700">{{ c.reference|default('—') }}</td>
+                        <td class="px-4 py-2">
+                            {% if c.status == 'approved' %}
+                            <span class="inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-emerald-200">{{ c.status }}</span>
+                            {% elseif c.status == 'pending' %}
+                            <span class="inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-amber-200">{{ t.billing_claim_waiting }}</span>
+                            {% else %}
+                            <span class="inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-700 ring-1 ring-gray-200">{{ c.status }}</span>
+                            {% endif %}
+                            {% if c.review_note %}<span class="ms-1 text-xs text-gray-500">{{ c.review_note }}</span>{% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+    {% endif %}
+</div>
+{% endblock %}
