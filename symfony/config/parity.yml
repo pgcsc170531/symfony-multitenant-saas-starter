@@ -623,6 +623,8 @@ symfony:
   - '/landlord/tenants/resume/{id}'
   - '/landlord/tenants/suspend/{id}'
   - '/landlord/tenants/update/{id}'
+  - '/landlord/tenants/{id}/attach'
+  - '/landlord/tenants/{id}/detach'
   - /landlord/ticket/close
   - /landlord/ticket/reply
   - '/landlord/ticket/{id}'

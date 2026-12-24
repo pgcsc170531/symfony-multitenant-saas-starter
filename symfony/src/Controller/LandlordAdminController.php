@@ -11,8 +11,11 @@ use App\Repository\LandlordPlanRepository;
 use App\Repository\LandlordProvisioningRepository;
 use App\Repository\LandlordSubscriptionRepository;
 use App\Repository\LandlordTenantRepository;
+use App\Repository\TenantGroupRepository;
 use App\Security\ConsolePermissions;
 use App\Security\LandlordSession;
+use App\Tenancy\CompanyGroup;
+use App\Tenancy\GroupRefusedException;
 use App\Tenancy\LandlordGate;
 use App\Tenancy\TenantHealth;
 use App\Tenancy\TenantProvisioner;
@@ -83,6 +86,14 @@ final class LandlordAdminController extends AbstractController
         // F7.3 — the "Provision now" action on a queued business.
         'landlord_provision_now', 'landlord_msg_provisioned', 'landlord_temp_password_hint',
         'landlord_refresh',
+        // 07 — the group band on the tenant page: parent, branches, attach/detach.
+        'landlord_group', 'landlord_group_hint', 'landlord_group_hq', 'landlord_group_branch',
+        'landlord_group_solo', 'landlord_group_of', 'landlord_group_parent', 'landlord_group_open',
+        'landlord_group_attach', 'landlord_group_attach_hint', 'landlord_group_attach_choose',
+        'landlord_group_detach', 'landlord_group_msg_attached', 'landlord_group_msg_detached',
+        'landlord_group_msg_self', 'landlord_group_msg_not_a_parent', 'landlord_group_msg_already_in_group',
+        'landlord_group_msg_has_children', 'landlord_group_msg_closed', 'landlord_group_msg_choose',
+        'landlord_group_msg_not_branch', 'landlord_group_msg_failed',
     ];
 
     public function __construct(
@@ -96,6 +107,7 @@ final class LandlordAdminController extends AbstractController
         private readonly LandlordAuditRepository $audit,
         private readonly TenantHealth $health,
         private readonly TenantProvisioner $provisioner,
+        private readonly TenantGroupRepository $groups,
         private readonly LandlordConsole $console,
         private readonly Translator $translator,
         private readonly Csrf $csrf,
@@ -151,6 +163,8 @@ final class LandlordAdminController extends AbstractController
             throw new NotFoundHttpException('That business does not exist.');
         }
 
+        $children = $this->groups->children($id);
+
         return $this->renderConsole($request, $guard, 'tenants', 'landlord/tenant.html.twig', [
             // The top bar names the page the operator is actually looking at.
             'page_title' => (string) $tenant['name'],
@@ -163,6 +177,11 @@ final class LandlordAdminController extends AbstractController
             'queue' => $this->provisioning->queueFor($id),
             'story' => $this->provisioning->logFor($id),
             'health' => $this->health->probe((string) $tenant['db_name']),
+            // 07 — the group this tenant belongs to, or the one it leads.
+            'group_role' => CompanyGroup::role($tenant, \count($children)),
+            'group_parent' => $this->groups->parent($id),
+            'group_children' => $children,
+            'group_candidates' => $this->canAttach($tenant, $children) ? $this->groups->candidateParents($id) : [],
         ]);
     }
 
@@ -469,6 +488,136 @@ final class LandlordAdminController extends AbstractController
         $this->audit($request, $guard, 'tenant.domain_added', 'tenant', $id, 'Domain ' . $host . ' attached to ' . $tenant['name']);
 
         return Json::ok(['host' => $host], $this->line('landlord_msg_host_added'));
+    }
+
+    /**
+     * 07 — make this tenant a branch of an HQ (a tenant that already trades).
+     *
+     * The console action is the same code path `app:tenant:adopt --parent=` will
+     * use (09 §3): the parent pointer, `billing_mode='group'` and the group link
+     * with a fresh token, in one transaction. Depth is 1 — a branch is never a
+     * parent and a tenant never gets a second parent (E11).
+     */
+    #[Route('/landlord/tenants/{id}/attach', name: 'landlord_tenants_attach', methods: ['POST'], requirements: ['id' => '\d+'])]
+    public function attachToGroup(Request $request, int $id): JsonResponse
+    {
+        $guard = $this->guard($request, 'console.tenant.manage', true);
+
+        if ($guard instanceof JsonResponse) {
+            return $guard;
+        }
+
+        $this->csrf->assert($request);
+        $tenant = $this->tenants->get($id);
+
+        if ($tenant === null) {
+            return Json::fail($this->line('landlord_msg_not_found'), [], Json::NOT_FOUND);
+        }
+
+        $input = $this->body($request);
+        $hqId = (int) ($input['parent_tenant_id'] ?? 0);
+
+        if ($hqId <= 0) {
+            return Json::fail($this->line('landlord_group_msg_choose'), [], Json::BAD_REQUEST);
+        }
+
+        try {
+            $result = $this->groups->attach($id, $hqId, (int) $guard['id']);
+        } catch (GroupRefusedException $e) {
+            return Json::fail($this->line($this->groupRefusal($e->reason)), [], Json::CONFLICT);
+        } catch (\Throwable) {
+            return Json::fail($this->line('landlord_group_msg_failed'), [], Json::SERVER_ERROR);
+        }
+
+        $hq = $this->tenants->get($hqId);
+        $hqName = (string) ($hq['name'] ?? '#' . $hqId);
+
+        $this->audit(
+            $request,
+            $guard,
+            'tenant.attached',
+            'tenant',
+            $id,
+            'Attached ' . $tenant['name'] . ' to the group of ' . $hqName . ' (link #' . $result['link_id'] . ')'
+        );
+
+        return Json::ok(
+            ['id' => $id, 'parent_tenant_id' => $hqId, 'link_id' => $result['link_id']],
+            $this->say('landlord_group_msg_attached', ['{hq}' => $hqName])
+        );
+    }
+
+    /**
+     * 07 — take a branch out of its group. The period already paid runs to its
+     * end; the next invoice is the branch's own again (`billing_mode='self'`).
+     */
+    #[Route('/landlord/tenants/{id}/detach', name: 'landlord_tenants_detach', methods: ['POST'], requirements: ['id' => '\d+'])]
+    public function detachFromGroup(Request $request, int $id): JsonResponse
+    {
+        $guard = $this->guard($request, 'console.tenant.manage', true);
+
+        if ($guard instanceof JsonResponse) {
+            return $guard;
+        }
+
+        $this->csrf->assert($request);
+        $tenant = $this->tenants->get($id);
+
+        if ($tenant === null) {
+            return Json::fail($this->line('landlord_msg_not_found'), [], Json::NOT_FOUND);
+        }
+
+        $parent = $this->groups->parent($id);
+
+        if ($parent === null) {
+            return Json::fail($this->line('landlord_group_msg_not_branch'), [], Json::CONFLICT);
+        }
+
+        try {
+            $this->groups->detach($id, 'Detached from ' . $parent['name'] . ' by console operator #' . (int) $guard['id']);
+        } catch (GroupRefusedException) {
+            return Json::fail($this->line('landlord_group_msg_not_branch'), [], Json::CONFLICT);
+        }
+
+        $this->audit(
+            $request,
+            $guard,
+            'tenant.detached',
+            'tenant',
+            $id,
+            'Detached ' . $tenant['name'] . ' from the group of ' . $parent['name']
+        );
+
+        return Json::ok(['id' => $id, 'parent_tenant_id' => null], $this->line('landlord_group_msg_detached'));
+    }
+
+    /**
+     * May this tenant be attached to a group at all? A tenant that is already a
+     * branch, or already a parent, is not offered the picker — the rule itself
+     * still refuses it (attaching is not a way to build a tree of depth 2).
+     *
+     * @param array<string,mixed>       $tenant
+     * @param list<array<string,mixed>> $children
+     */
+    private function canAttach(array $tenant, array $children): bool
+    {
+        return ($tenant['parent_tenant_id'] ?? null) === null
+            && $children === []
+            && (string) ($tenant['status'] ?? '') !== 'closed'
+            && (string) ($tenant['kind'] ?? 'business') === 'business';
+    }
+
+    /** The sentence for a refused attach (`CompanyGroup` code → language key). */
+    private function groupRefusal(string $reason): string
+    {
+        return match ($reason) {
+            CompanyGroup::SELF => 'landlord_group_msg_self',
+            CompanyGroup::NOT_A_PARENT => 'landlord_group_msg_not_a_parent',
+            CompanyGroup::ALREADY_IN_GROUP => 'landlord_group_msg_already_in_group',
+            CompanyGroup::HAS_CHILDREN => 'landlord_group_msg_has_children',
+            CompanyGroup::CLOSED => 'landlord_group_msg_closed',
+            default => 'landlord_group_msg_not_a_parent',
+        };
     }
 
     /* ------------------------------------------------------------------- plans */

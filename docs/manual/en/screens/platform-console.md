@@ -156,6 +156,7 @@ reset a working shop's owner or outlet.
 
 | Panel | What it shows |
 |-------|---------------|
+| **Group** | Whether this business is a head office, a branch, or in no group — and the one action that applies: attach it to a head office, or detach it |
 | **Health** | A read-only probe of that business's own database: products, customers, orders and the last sale, with one sentence saying whether it answered. A database that has not been created yet is reported as a fact, never as an error page |
 | **Contact details** | Name, contact name, phone, email and notes. The address and the database name never change: both are the business's identity |
 | **Domains** | The hostnames the business answers on, and the form that attaches another one |
@@ -171,6 +172,38 @@ The buttons in the header are the lifecycle:
 - **Resume** — only a suspended or failed business can be resumed.
 - **Close business** — asks you to type the business **address** to confirm, and
   the button stays disabled until it matches. Closing is not a delete.
+
+## Groups of companies
+
+A **group** is one head office (HQ) and the branches under it. A branch is its
+own business — its own database, catalogue, users and stock — not an outlet of
+the HQ. What makes it a branch is one fact on its registry row: who its parent
+is.
+
+The **Group** panel on the business page says which of the three a business is:
+
+| Badge | Means |
+|-------|-------|
+| **Head office** | One or more businesses are attached to it. It lists them — name, plan, period end, status — and each one opens its own page |
+| **Branch** | Attached to a head office, which is named and linked. **Detach from the group** puts it back on its own |
+| **Not in a group** | A plain business. Pick a head office from the list and press **Attach to this group** |
+
+**To build a group**, open the business that will be the branch and attach it to
+the head office; you do not start from the HQ. Attaching writes the group link
+with a fresh API token, so the HQ's **Branches** screen can read the branch
+straight away (see [Branches](help/branches)).
+
+Two refusals say what the rule is rather than what to try next:
+
+- a group is **one level deep** — a business that has branches of its own is a
+  head office and can never become a branch;
+- a branch has **one** head office — detach it before attaching it elsewhere;
+- a closed business takes no part in a group.
+
+When a branch is attached, the head office is billed for it from the next
+period and the branch's own invoice stops; detaching reverses that from the
+next period, and the period already paid runs to its end. Every attach and
+detach is an audit row (`tenant.attached`, `tenant.detached`).
 
 ## Plans
 
