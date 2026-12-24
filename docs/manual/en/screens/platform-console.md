@@ -163,7 +163,7 @@ happened, the action (`tenant.suspended`, `plan.updated`, `auth.signed_in`…),
 which operator did it, the detail line, and the browser's user agent. You can
 search across those columns and filter by one action. Rows are never edited or
 deleted — an audit trail that can be rewritten proves nothing. The **View all**
-link on the overview's *Recent activity* card opens this screen.
+link on the overview's *Activity* tab opens this screen.
 
 ## The overview
 
@@ -177,12 +177,16 @@ shows four figures, all read from the registry:
 | **Outstanding** | Invoices with status `issued`: how many and how much |
 | **Collected this month** | Invoices marked `paid` since the 1st of the month |
 
-Then the two lists that need action:
+Then one card with two tabs, each carrying its own count in the label:
 
-- **Periods ending within 14 days** — active businesses whose paid period runs
-  out inside a fortnight, soonest first.
-- **Recent activity** — the last eight audit rows, newest first, with a **View
-  all** link that opens the audit trail.
+- **Ending soon** — active businesses whose paid period runs out inside a
+  fortnight, soonest first, with the business key under its name and the day the
+  period ends on the right.
+- **Activity** — the last eight audit rows, newest first, with a **View all**
+  link that opens the audit trail.
+
+Under the tab card:
+
 - **Fleet by status** — how many tenants sit in each state (`requested`,
   `provisioning`, `active`, `suspended`, `closed`, `failed`).
 
@@ -235,3 +239,21 @@ drown the real failures.
 
 The registry tile beside it says whether the database every business's billing lives in
 is reachable at all.
+
+### "Is it fixed?" — the re-check
+
+Each row carries **Check again**. It does not guess from an old row: it sends that same
+request to that same business again and reads the HTTP status that comes back, then
+prints the answer beside the button:
+
+- **under 500** — the request no longer throws. A redirect (a page that wants a
+  signed-in user) counts as an answer too, and says so.
+- **500 or more** — still failing, right now. The row stays.
+- **not replayed** — the row was not a `GET`. Replaying a write could book something
+  twice, so the console refuses instead of risking it.
+
+The row remembers the last check (`Checked … · HTTP …`), and the hit count is not
+touched: a check is not a customer hitting the bug. Once you have confirmed a fault is
+gone, **Clear this row** removes it so the count and the overview's health tile return
+to green. Clearing is written to the audit trail (`health.cleared`) with the status the
+check got — an untracked delete would make the health screen worthless.

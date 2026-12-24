@@ -241,6 +241,74 @@
                 }
             };
         });
+
+        /**
+         * One health row and its re-check.
+         *
+         * "Is it fixed?" is not a guess: the button sends the same request
+         * again and the server answers with the status it got back. A verdict
+         * under 500 also offers to clear the row, and clearing reloads the
+         * screen so the numbers the operator sees are the database's.
+         *
+         * @param {number} id the `app_errors` row
+         * @param {string} checkedLabel the word the row uses for "checked"
+         */
+        Alpine.data('healthCheck', function (id, checkedLabel) {
+            return {
+                id: Number(id) || 0,
+                label: checkedLabel || 'Checked',
+                busy: false,
+                verdict: '',
+                stamp: '',
+                fixed: false,
+
+                async run() {
+                    this.busy = true;
+                    this.verdict = '';
+                    this.stamp = '';
+                    this.fixed = false;
+
+                    try {
+                        const answer = await window.App.requestEnvelope('/landlord/health/check', {
+                            method: 'POST',
+                            headers: { 'X-CSRF-Token': (window.APP || {}).csrf || '' },
+                            body: { id: this.id }
+                        });
+
+                        this.verdict = answer.message || '';
+                        this.fixed = Boolean(answer.data && answer.data.fixed);
+
+                        const status = answer.data && answer.data.status;
+
+                        if (status !== null && status !== undefined) {
+                            this.stamp = this.label + ' ' + new Date().toTimeString().slice(0, 8)
+                                + ' · HTTP ' + status;
+                        }
+                    } catch (e) {
+                        this.verdict = (e && e.message) ? e.message : 'The request could not be sent.';
+                    } finally {
+                        this.busy = false;
+                    }
+                },
+
+                async clear() {
+                    this.busy = true;
+
+                    try {
+                        await window.App.request('/landlord/health/clear', {
+                            method: 'POST',
+                            headers: { 'X-CSRF-Token': (window.APP || {}).csrf || '' },
+                            body: { id: this.id }
+                        });
+
+                        window.location.reload();
+                    } catch (e) {
+                        this.verdict = (e && e.message) ? e.message : 'The row could not be cleared.';
+                        this.busy = false;
+                    }
+                }
+            };
+        });
     });
 })();
 /**

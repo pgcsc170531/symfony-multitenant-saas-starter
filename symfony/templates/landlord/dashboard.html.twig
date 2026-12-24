@@ -41,9 +41,60 @@
 <p class="mt-5 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-slate-400" data-attention-empty>{{ t.landlord_attention_none }}</p>
 {% endif %}
 
-{# Four numbers: what the platform is worth and what it is owed. Two across on
-   a phone, four across on a wide screen. #}
-<div class="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+{# Four numbers: what the platform is worth and what it is owed. On a phone
+   they are four tabs over ONE card — four stacked cards spent the whole screen
+   on four lines. From sm up they are four cards again. #}
+<div class="mt-5 sm:hidden" x-data="{ fig: 'active' }">
+    <div class="rounded-xl border border-white/10 bg-white/5">
+        <div class="grid grid-cols-4 gap-1 border-b border-white/10 p-2" role="tablist">
+            <button type="button" role="tab" data-stat-tab="active" @click="fig = 'active'"
+                    :class="fig === 'active' ? 'bg-teal-300 text-slate-950' : 'text-slate-300 hover:bg-white/10'"
+                    :aria-selected="fig === 'active' ? 'true' : 'false'"
+                    class="inline-flex min-h-[44px] items-center justify-center rounded-lg px-1 text-[11px] font-semibold leading-tight transition">{{ t.landlord_tab_businesses }}</button>
+            <button type="button" role="tab" data-stat-tab="mrr" @click="fig = 'mrr'"
+                    :class="fig === 'mrr' ? 'bg-teal-300 text-slate-950' : 'text-slate-300 hover:bg-white/10'"
+                    :aria-selected="fig === 'mrr' ? 'true' : 'false'"
+                    class="inline-flex min-h-[44px] items-center justify-center rounded-lg px-1 text-[11px] font-semibold leading-tight transition">{{ t.landlord_tab_run_rate }}</button>
+            <button type="button" role="tab" data-stat-tab="owed" @click="fig = 'owed'"
+                    :class="fig === 'owed' ? 'bg-teal-300 text-slate-950' : 'text-slate-300 hover:bg-white/10'"
+                    :aria-selected="fig === 'owed' ? 'true' : 'false'"
+                    class="inline-flex min-h-[44px] items-center justify-center rounded-lg px-1 text-[11px] font-semibold leading-tight transition">{{ t.landlord_outstanding }}</button>
+            <button type="button" role="tab" data-stat-tab="month" @click="fig = 'month'"
+                    :class="fig === 'month' ? 'bg-teal-300 text-slate-950' : 'text-slate-300 hover:bg-white/10'"
+                    :aria-selected="fig === 'month' ? 'true' : 'false'"
+                    class="inline-flex min-h-[44px] items-center justify-center rounded-lg px-1 text-[11px] font-semibold leading-tight transition">{{ t.landlord_tab_collected }}</button>
+        </div>
+
+        <div class="p-4" data-stat-panel="active" x-show="fig === 'active'">
+            <p class="text-[11px] uppercase tracking-wide text-slate-400">{{ t.landlord_active_businesses }}</p>
+            <p class="mt-1 text-2xl font-bold tabular-nums text-white" data-stat-value="active">{{ counts.active }}</p>
+            <p class="mt-1 text-xs text-slate-400">
+                {{ counts.suspended }} {{ t.landlord_suspended }} &middot; {{ counts.requested }} {{ t.landlord_waiting }}
+            </p>
+        </div>
+        <div class="p-4" data-stat-panel="mrr" x-show="fig === 'mrr'" x-cloak>
+            <p class="text-[11px] uppercase tracking-wide text-slate-400">{{ t.landlord_monthly_run_rate }}</p>
+            {% for code, amount in mrr_by_currency %}
+            <p class="mt-1 text-2xl font-bold tabular-nums text-white">{{ code }} {{ amount|number_format(2) }}</p>
+            {% endfor %}
+            <p class="mt-1 text-xs text-slate-400">{{ t.landlord_mrr_hint }}</p>
+        </div>
+        <div class="p-4" data-stat-panel="owed" x-show="fig === 'owed'" x-cloak>
+            <p class="text-[11px] uppercase tracking-wide text-slate-400">{{ t.landlord_outstanding }}</p>
+            <p class="mt-1 text-2xl font-bold tabular-nums text-white" data-stat-value="unpaid-amount">{{ money }}{{ totals.unpaid_amount|number_format(2) }}</p>
+            <p class="mt-1 text-xs text-slate-400">
+                <span data-stat-value="unpaid-count">{{ totals.unpaid_count }}</span> {{ t.landlord_unpaid_invoices }}
+            </p>
+        </div>
+        <div class="p-4" data-stat-panel="month" x-show="fig === 'month'" x-cloak>
+            <p class="text-[11px] uppercase tracking-wide text-slate-400">{{ t.landlord_collected_month }}</p>
+            <p class="mt-1 text-2xl font-bold tabular-nums text-white" data-stat-value="month-total">{{ money }}{{ totals.paid_month|number_format(2) }}</p>
+            <p class="mt-1 text-xs text-slate-400">{{ t.landlord_collected_hint }}</p>
+        </div>
+    </div>
+</div>
+
+<div class="mt-5 hidden gap-3 sm:grid sm:grid-cols-2 xl:grid-cols-4">
     <div class="rounded-xl border border-white/10 bg-white/5 p-4">
         <p class="text-xs uppercase tracking-wide text-slate-400">{{ t.landlord_active_businesses }}</p>
         <p class="mt-2 text-2xl font-bold text-white" data-count="active">{{ counts.active }}</p>
@@ -75,48 +126,68 @@
     </div>
 </div>
 
-<div class="mt-6 grid items-start gap-4 lg:grid-cols-3">
-    <section class="min-w-0 rounded-xl border border-white/10 bg-slate-900/70 p-5 lg:col-span-2">
-        <h2 class="text-sm font-semibold text-white">{{ t.landlord_expiring_title }}</h2>
+{# ── Two lists, two tabs ─────────────────────────────────────────────────────
+   They used to sit side by side: the narrow column squeezed the table until it
+   grew a sideways scrollbar. One card now, one tab each, the count in the
+   label. The table also drops its fixed width and wraps, so a phone reads it
+   straight down. #}
+<div class="mt-6 rounded-xl border border-white/10 bg-slate-900/70 p-4 sm:p-5" x-data="{ dashTab: 'expiring' }">
+    <div class="flex flex-wrap items-center gap-1 border-b border-white/10 pb-2" role="tablist">
+        <button type="button" role="tab" data-dash-tab="expiring" @click="dashTab = 'expiring'"
+                :class="dashTab === 'expiring' ? 'bg-teal-300 text-slate-950' : 'text-slate-300 hover:bg-white/10'"
+                :aria-selected="dashTab === 'expiring' ? 'true' : 'false'"
+                class="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-lg px-3 text-[13px] font-semibold transition sm:px-4 sm:text-sm">
+            {{ t.landlord_tab_expiring }}
+            <span class="rounded-full bg-black/10 px-1.5 text-[11px] font-bold">{{ expiring|length }}</span>
+        </button>
+        <button type="button" role="tab" data-dash-tab="activity" @click="dashTab = 'activity'"
+                :class="dashTab === 'activity' ? 'bg-teal-300 text-slate-950' : 'text-slate-300 hover:bg-white/10'"
+                :aria-selected="dashTab === 'activity' ? 'true' : 'false'"
+                class="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-lg px-3 text-[13px] font-semibold transition sm:px-4 sm:text-sm">
+            {{ t.landlord_tab_activity }}
+            <span class="rounded-full bg-black/10 px-1.5 text-[11px] font-bold">{{ recent|length }}</span>
+        </button>
+    </div>
+
+    {# 1. Businesses whose paid period runs out inside a fortnight, soonest first. #}
+    <div x-show="dashTab === 'expiring'" data-dash-panel="expiring">
+        <p class="mt-3 text-xs text-slate-400">{{ t.landlord_expiring_title }}</p>
 
         {% if expiring is empty %}
-        <p class="mt-3 rounded-lg border border-white/10 bg-white/5 px-4 py-3 text-sm text-slate-300">{{ t.landlord_nothing_expiring }}</p>
+        <p class="mt-2 rounded-lg border border-white/10 bg-white/5 px-4 py-3 text-sm text-slate-300">{{ t.landlord_nothing_expiring }}</p>
         {% else %}
-        <div class="mt-3 overflow-x-auto rounded-xl border border-white/10 bg-slate-900/80 shadow-lg shadow-black/10">
-            <table class="w-full min-w-[26rem] text-left text-sm">
+        <div class="mt-2 overflow-hidden rounded-xl border border-white/10 bg-slate-900/80">
+            <table class="w-full table-fixed text-left text-sm">
                 <thead class="border-b border-white/10 bg-white/5 text-xs uppercase tracking-wide text-slate-400">
                     <tr>
                         <th class="px-4 py-2.5 font-medium">{{ t.landlord_business }}</th>
-                        <th class="px-4 py-2.5 font-medium">{{ t.landlord_period_ends }}</th>
+                        <th class="w-28 px-4 py-2.5 font-medium">{{ t.landlord_period_ends }}</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-white/10">
                     {% for row in expiring %}
                     <tr class="transition hover:bg-white/5">
-                        <td class="px-4 py-2.5 font-medium text-slate-200">
-                            {{ row.name }}
-                            <span class="ms-1 font-mono text-xs text-slate-400">{{ row.tenant_key }}</span>
+                        <td class="px-4 py-2.5">
+                            <span class="block break-words font-medium text-slate-200">{{ row.name }}</span>
+                            <span class="block break-all font-mono text-xs text-slate-400">{{ row.tenant_key }}</span>
                         </td>
-                        <td class="whitespace-nowrap px-4 py-2.5 font-mono text-xs text-slate-400">{{ row.period_end }}</td>
+                        <td class="whitespace-nowrap px-4 py-2.5 font-mono text-xs text-slate-300">{{ row.period_end }}</td>
                     </tr>
                     {% endfor %}
                 </tbody>
             </table>
         </div>
         {% endif %}
-    </section>
+    </div>
 
-    <section class="min-w-0 rounded-xl border border-white/10 bg-slate-900/70 p-5">
-        <div class="flex items-center justify-between gap-3">
-            <h2 class="text-sm font-semibold text-white">{{ t.landlord_recent_activity }}</h2>
-            <a href="/landlord/audit" data-view-all-audit
-               class="text-xs font-semibold text-teal-300 hover:text-teal-200">{{ t.landlord_view_all }}</a>
-        </div>
+    {# 2. The last operator actions, newest first, with the way into the full trail. #}
+    <div x-show="dashTab === 'activity'" data-dash-panel="activity">
+        <p class="mt-3 text-xs text-slate-400">{{ t.landlord_recent_activity }}</p>
 
         {% if recent is empty %}
-        <p class="mt-3 rounded-lg border border-white/10 bg-white/5 px-4 py-3 text-sm text-slate-300">{{ t.landlord_no_activity }}</p>
+        <p class="mt-2 rounded-lg border border-white/10 bg-white/5 px-4 py-3 text-sm text-slate-300">{{ t.landlord_no_activity }}</p>
         {% else %}
-        <ul class="mt-2 divide-y divide-white/10">
+        <ul class="mt-1 divide-y divide-white/10">
             {% for row in recent %}
             <li class="py-3">
                 <p class="text-sm">
@@ -129,8 +200,12 @@
             </li>
             {% endfor %}
         </ul>
+        <div class="mt-2 flex justify-end">
+            <a href="/landlord/audit" data-view-all-audit
+               class="inline-flex min-h-[44px] items-center text-xs font-semibold text-teal-300 hover:text-teal-200">{{ t.landlord_view_all }} &rarr;</a>
+        </div>
         {% endif %}
-    </section>
+    </div>
 </div>
 
 {# ── System health, one line ────────────────────────────────────────────────

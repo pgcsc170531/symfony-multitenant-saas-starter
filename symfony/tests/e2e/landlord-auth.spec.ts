@@ -145,8 +145,10 @@ test.describe('F7.1 Landlord console: auth and dashboard', () => {
             await page.locator('#console-sidebar button', { hasText: '×' }).click();
         }
 
-        // …and the sign-in that just happened is the first audit row.
-        await expect(page.locator('main ul li').first()).toContainText('auth.signed_in');
+        // …and the sign-in that just happened is the first row of the Activity
+        // tab, which is one of the two lists in the tab card.
+        await page.locator('[data-dash-tab="activity"]').click();
+        await expect(page.locator('[data-dash-panel="activity"] li').first()).toContainText('auth.signed_in');
 
         // Sign out really ends it: the cookie is gone and the dashboard bounces.
         await landlordGoto(page, '/landlord/logout');

@@ -63,10 +63,11 @@ final class ErrorLog
             $now = date('Y-m-d H:i:s');
 
             $this->db()->executeStatement(
-                'INSERT INTO app_errors (fingerprint, kind, message, route, method, status, tenant_key, hits, first_seen, last_seen)'
-                . ' VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)'
+                'INSERT INTO app_errors (fingerprint, kind, message, route, method, status, tenant_key, host, hits, first_seen, last_seen)'
+                . ' VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)'
                 . ' ON DUPLICATE KEY UPDATE hits = hits + 1, last_seen = VALUES(last_seen),'
-                . ' status = VALUES(status), message = VALUES(message), tenant_key = VALUES(tenant_key)',
+                . ' status = VALUES(status), message = VALUES(message), tenant_key = VALUES(tenant_key),'
+                . ' host = VALUES(host)',
                 [
                     $fingerprint,
                     substr($kind, 0, 120),
@@ -75,6 +76,7 @@ final class ErrorLog
                     substr($method, 0, 10),
                     $status,
                     substr($tenantKey, 0, 60),
+                    substr($request !== null ? strtolower($request->getHost()) : '', 0, 120),
                     $now,
                     $now,
                 ]
@@ -97,6 +99,51 @@ final class ErrorLog
             );
         } catch (\Throwable) {
             return [];
+        }
+    }
+
+    /**
+     * One row, for the re-check: the probe needs its method, route and host.
+     *
+     * @return array<string,mixed>|null
+     */
+    public function get(int $id): ?array
+    {
+        try {
+            $row = $this->db()->fetchAssociative('SELECT * FROM app_errors WHERE id = ? LIMIT 1', [$id]);
+
+            return $row === false ? null : $row;
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /**
+     * Remember that the row was re-checked, and what the replay answered.
+     * The hit counter is left alone: a check is not a customer hitting the bug.
+     */
+    public function markChecked(int $id, ?int $status): void
+    {
+        try {
+            $this->db()->executeStatement(
+                'UPDATE app_errors SET last_checked_at = ?, last_check_status = ? WHERE id = ?',
+                [date('Y-m-d H:i:s'), $status, $id]
+            );
+        } catch (\Throwable) {
+            // A failed bookkeeping must not turn into a second failure.
+        }
+    }
+
+    /**
+     * Drop a row an operator has confirmed is no longer happening. Only ever
+     * called from the console's deliberate "clear" action, which is audited.
+     */
+    public function forget(int $id): void
+    {
+        try {
+            $this->db()->executeStatement('DELETE FROM app_errors WHERE id = ?', [$id]);
+        } catch (\Throwable) {
+            // Nothing to do: the row is still there, the operator can retry.
         }
     }
 

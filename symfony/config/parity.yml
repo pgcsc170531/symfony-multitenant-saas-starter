@@ -590,6 +590,8 @@ symfony:
   - '/landlord/claims/proof/{id}'
   - /landlord/dashboard
   - /landlord/health
+  - /landlord/health/check
+  - /landlord/health/clear
   - /landlord/invoices
   - /landlord/invoices/credit
   - /landlord/invoices/discard
