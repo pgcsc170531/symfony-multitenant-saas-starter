@@ -297,3 +297,22 @@ the CI3 console never had an operator-management screen, so none was invented.
 Each slice keeps the same definition of done as the rest of the migration
 (AGENTS.md §11): JSON envelope, translation packs, 390 px, parity move, no
 `fixme`, manual page.
+
+---
+
+## 7. Built since this plan was written (2026-12-24)
+
+| Piece | Where | Note |
+|-------|-------|------|
+| Renewal **proposals** | `invoices.status = 'draft'` (migration `landlord_004`), `PlatformBilling::proposeRenewals()`, `POST /landlord/invoices/issue` / `/discard` | A computed draft, invisible to the business until an operator presses Issue. Scan runs when the invoices screen opens; `renewal_lead_days` (default 30) decides how early. One open thing per business. |
+| The shop is **told** | `DashboardController::billingNotice()` + card on `dashboard.html.twig` | Issued invoice → amount, due date, *Review and pay*. Period ending with nothing owed → quieter line. Red when overdue. |
+| Native **alerts** | `public/sw.js` (notifications only, caches nothing), `manifest-app.webmanifest`, `assets/js/alerts.js` | Permission asked on a button, one alert a day per invoice; `sw.js` already listens for `push` so server push only needs the sender side (VAPID). |
+| **Health feed** | `app_errors` (migration `landlord_005`), `App\Health\ErrorLog`, `/landlord/health` | One row per distinct 5xx (fingerprint), hit counter, first/last seen, plain-English hint. 4xx deliberately excluded. Grant added to `docker/initdb/05-grants.sh`. |
+| **Overview** | `/landlord/dashboard` | "Needs your word" queue (proposals, claims, overdue invoices) + health tile. |
+| **Support desk** | `support_tickets` + `support_messages` (migration `landlord_006`), `/support`, `/landlord/tickets` | A thread per question; state follows who spoke last. |
+
+### Still open
+
+1. **Server push (VAPID)** — deliver a notification while the app is closed. Needs a key pair, a `push_subscriptions` table and a sender called by the same worker that sends reminders.
+2. **`/landlord/billing`** — the settings screen that flips `online_payments`, `renewal_lead_days`, `due_days`, VAT and the bank lines without SQL.
+3. **Dedicated virtual accounts** (`virtual_accounts`) — the transfer path that identifies a shop by its account number.
