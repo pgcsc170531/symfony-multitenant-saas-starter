@@ -123,16 +123,25 @@ hiding four of its six columns.
 
 **Register a business.** The form at the bottom of the page takes the name, the
 address (2–30 characters: lower-case letters, digits or dashes — it becomes the
-database name `sp_…`), a plan and the contact details. Saving creates the row as
-`requested` and **queues the provisioning job**: the business has no database
-until the worker runs, and the console says so instead of pretending otherwise.
+database name `sp_…`), a plan, the contact details and **Start on the 14-day
+trial** (ticked by default). Saving creates the row as `requested` and **queues
+the provisioning job**: the business has no database until the worker runs, and
+the console says so instead of pretending otherwise.
+
+Untick the trial and the shop is provisioned as **`pending_activation`**: it
+exists, its owner can sign in and read every screen and the Subscription desk,
+but nothing can be saved until the first period is paid. That is the state for
+a customer who agreed a plan and has not paid yet — the shop is ready for them,
+and it starts selling the day the money arrives (the billing ladder switches it
+on, `billing.activate`).
 
 **Provision now** — an open business whose status is `requested` or `failed`
 shows that button under its name. It runs the same provisioner the cron worker
 runs, step by step: create the database, load the base schema, apply the
 migrations, seed the business's identity (settings, one outlet, one
 administrator), verify what a shop needs is really there, grant the runtime
-account, attach its hostname, and set it `active` with a 14-day trial. The
+account, attach its hostname, and switch it on: `active` with a 14-day trial, or
+`pending_activation` when the trial was withheld. The
 owner's password is generated for you and **shown once** on the page: a console
 registered business has no password of its own until somebody signs in and
 changes it.
@@ -254,7 +263,8 @@ Then one card with two tabs, each carrying its own count in the label:
 Under the tab card:
 
 - **Fleet by status** — how many tenants sit in each state (`requested`,
-  `provisioning`, `active`, `suspended`, `closed`, `failed`).
+  `provisioning`, `pending_activation`, `active`, `suspended`, `closed`,
+  `failed`).
 
 ## Health probe
 

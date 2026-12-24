@@ -143,4 +143,35 @@ final class BillingEnforcerTest extends TestCase
     {
         self::assertNull($this->enforcer->decide($this->tenant(), null, '2026-12-24'));
     }
+
+    public function testAPendingBusinessIsSwitchedOnByItsFirstPayment(): void
+    {
+        $decision = $this->enforcer->decide(
+            $this->tenant(['status' => 'pending_activation']),
+            $this->subscription(['status' => 'active', 'period_end' => '2027-01-31']),
+            '2026-12-24'
+        );
+
+        self::assertNotNull($decision);
+        self::assertSame('activate', $decision['action']);
+        self::assertSame(9, $decision['subscription_id']);
+    }
+
+    public function testAPendingBusinessIsNeverWarnedOrSuspended(): void
+    {
+        // It cannot trade, so there is nothing to take away: an unpaid period on
+        // a shop that has never sold is not a suspension, it is the same fact.
+        self::assertNull($this->enforcer->decide(
+            $this->tenant(['status' => 'pending_activation']),
+            $this->subscription(['status' => 'past_due', 'period_end' => '2026-11-01']),
+            '2026-12-24'
+        ));
+
+        // …and a pending shop with no agreement and no trial measures nothing.
+        self::assertNull($this->enforcer->decide(
+            $this->tenant(['status' => 'pending_activation']),
+            null,
+            '2026-12-24'
+        ));
+    }
 }

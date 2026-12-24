@@ -59,7 +59,7 @@ final class LandlordAdminController extends AbstractController
         'landlord_agreements', 'landlord_no_agreements', 'landlord_contact', 'landlord_save',
         'landlord_sell_period', 'landlord_sell_period_cta', 'landlord_cycle',
         'landlord_tab_contact', 'landlord_tab_billing', 'landlord_tab_activity', 'landlord_contact_hint',
-        'landlord_tab_register', 'landlord_tab_businesses',
+        'landlord_tab_register', 'landlord_trial', 'landlord_trial_hint', 'landlord_tab_businesses',
         'landlord_domains_hint', 'landlord_domain_primary', 'landlord_agreements_hint',
         'landlord_sell_period_hint',
         'landlord_suspend', 'landlord_resume', 'landlord_close', 'landlord_close_confirm',
@@ -213,11 +213,18 @@ final class LandlordAdminController extends AbstractController
             $planId = 0;
         }
 
+        // The 14-day trial is the default; the register form can withhold it,
+        // which lands the business in `pending_activation` (it can sign in and
+        // read, and starts selling when the first period is paid).
+        $trial = !\array_key_exists('trial', $input)
+            || filter_var($input['trial'], \FILTER_VALIDATE_BOOLEAN);
+
         $id = $this->tenants->create([
             'tenant_key' => $key,
             'name' => $name,
             'db_name' => $dbName,
             'plan_id' => $planId,
+            'trial_days' => $trial ? null : 0,
             'contact_name' => $contact,
             'contact_email' => $email,
             'contact_phone' => $phone,

@@ -22,11 +22,19 @@ final class Tenant
 
     /**
      * Statuses allowed to reach the application — identical to
-     * TenantResolver::$serviceable in the legacy app.
+     * TenantResolver::$serviceable in the legacy app, plus
+     * `pending_activation`: a provisioned shop that has not paid for its first
+     * period yet. It reaches the app READ-ONLY (isReadOnly() below), so its
+     * owner can sign in, read and open the Subscription desk — which is the only
+     * way it can ever become `active`.
      */
     public function isServiceable(): bool
     {
-        return \in_array($this->status, ['active', 'suspended', 'provisioning'], true);
+        return \in_array(
+            $this->status,
+            ['active', 'suspended', 'provisioning', 'pending_activation'],
+            true
+        );
     }
 
     /** Read-only tenants may look but not write (suspended, provisioning). */

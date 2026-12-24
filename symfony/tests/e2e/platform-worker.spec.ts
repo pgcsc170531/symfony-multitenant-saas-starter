@@ -124,6 +124,78 @@ test.describe('F7.3 Platform worker commands', () => {
         await expect(page.locator('[data-status]')).toHaveAttribute('data-status', 'active');
     });
 
+    /**
+     * `pending_activation` (migration 010): provisioned but never granted a
+     * trial. The shop exists and its owner can sign in and read — it just may
+     * not trade until the first period is paid, so the ladder must leave it
+     * alone rather than warn or suspend a business that has never sold.
+     */
+    test('a business registered without the trial waits for its first payment', async ({ page }) => {
+        await landlordLogin(page);
+        await landlordGoto(page, '/landlord/tenants');
+
+        const key = `zz-test-p${Date.now().toString(36)}`;
+        const token = await csrf(page);
+
+        const created = await page.request.post(`${LANDLORD_URL}/landlord/tenants/create`, {
+            headers: { 'X-CSRF-Token': token, 'Content-Type': 'application/json' },
+            data: {
+                tenant_key: key,
+                name: `Pending Shop ${key}`,
+                plan_id: 0,
+                contact_name: 'Pia Pending',
+                contact_email: `${key}@example.test`,
+                contact_phone: '08000000000',
+                notes: 'registered without a trial',
+                trial: false
+            }
+        });
+        const id = (await created.json()).data.id as number;
+
+        const provisioned = await page.request.post(`${LANDLORD_URL}/landlord/tenants/provision/${id}`, {
+            headers: { 'X-CSRF-Token': token, 'Content-Type': 'application/json' },
+            data: {}
+        });
+        expect(provisioned.ok()).toBe(true);
+        const body = await provisioned.json();
+        expect(body.ok).toBe(true);
+        expect(body.data.state).toBe('pending_activation');
+
+        // The console says it as plainly as the database does.
+        await landlordGoto(page, `/landlord/tenant/${id}`);
+        await expect(page.locator('[data-status]')).toHaveAttribute('data-status', 'pending_activation');
+
+        // It exists and answers: the shop's own sign-in screen is up.
+        const host = body.data.host as string;
+        const login = await page.request.get(`http://${host}:8091/auth/login`, {
+            headers: { Host: host },
+            maxRedirects: 0
+        });
+        expect(login.status()).toBeLessThan(400);
+
+        // …but it is read-only: the page reads, the write is refused, and the
+        // refusal names the way out (the Subscription desk).
+        const write = await page.request.post(`http://${host}:8091/api/customers`, {
+            headers: { Host: host, 'Content-Type': 'application/json' },
+            data: { name: 'Nobody' }
+        });
+        expect(write.status()).toBe(403);
+        const refused = await write.json();
+        expect(refused.ok).toBe(false);
+        expect(refused.message).toContain('read-only');
+        expect(refused.meta.subscribe_url).toBe('/subscription');
+
+        // The ladder has nothing to say about a shop that cannot trade.
+        const dry = await page.request.post(`${LANDLORD_URL}/landlord/jobs/enforce`, {
+            headers: { 'X-CSRF-Token': token, 'Content-Type': 'application/json' },
+            data: { live: false }
+        });
+        const ladder = await dry.json();
+        const named = (ladder.data.actions as Array<{ tenant_key: string }>)
+            .filter((a) => a.tenant_key === key);
+        expect(named).toHaveLength(0);
+    });
+
     test('the jobs screen runs the billing ladder as a dry run', async ({ page }) => {
         await landlordLogin(page);
         await landlordGoto(page, '/landlord/jobs');
@@ -148,7 +220,7 @@ test.describe('F7.3 Platform worker commands', () => {
 
         // Every action names the rung it would take.
         for (const action of body.data.actions as Array<{ action: string; reason: string }>) {
-            expect(['grace', 'suspend', 'resume', 'recovered']).toContain(action.action);
+            expect(['grace', 'suspend', 'resume', 'recovered', 'activate']).toContain(action.action);
             expect(action.reason.length).toBeGreaterThan(0);
         }
 

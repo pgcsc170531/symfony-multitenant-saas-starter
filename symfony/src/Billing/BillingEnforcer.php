@@ -52,7 +52,8 @@ final class BillingEnforcer
     {
         $today = date('Y-m-d');
         $tenants = $this->db()->fetchAllAssociative(
-            "SELECT * FROM tenants WHERE status IN ('active','suspended') ORDER BY id ASC"
+            "SELECT * FROM tenants WHERE status IN ('active','suspended','pending_activation')"
+            . ' ORDER BY id ASC'
         );
 
         $actions = [];
@@ -94,7 +95,8 @@ final class BillingEnforcer
     {
         $today = date('Y-m-d');
         $tenants = $this->db()->fetchAllAssociative(
-            "SELECT * FROM tenants WHERE status IN ('active','suspended') ORDER BY id ASC"
+            "SELECT * FROM tenants WHERE status IN ('active','suspended','pending_activation')"
+            . ' ORDER BY id ASC'
         );
 
         $rows = [];
@@ -160,8 +162,20 @@ final class BillingEnforcer
         $graceUntil = $measure['grace_until'];
         $subscriptionId = $measure['subscription_id'];
 
-        /* Paid and in date — recover a business that was suspended for money. */
+        /* Paid and in date — recover a business that was suspended for money,
+           and switch on one that was waiting for its first payment. */
         if ($days >= 0) {
+            if ($status === 'pending_activation') {
+                return [
+                    'action' => 'activate',
+                    'source' => $source,
+                    'anchor' => $anchor,
+                    'days' => $days,
+                    'reason' => 'First payment received; period covers today.',
+                    'subscription_id' => $subscriptionId,
+                ];
+            }
+
             if ($status === 'suspended') {
                 return [
                     'action' => 'resume',
@@ -194,6 +208,12 @@ final class BillingEnforcer
         // Already off: only a paid period brings a business back (above), so
         // there is nothing to repeat every night.
         if ($status === 'suspended') {
+            return null;
+        }
+
+        // Never switched on: it cannot trade, so there is nothing to take away.
+        // Warning it or suspending it would only relabel the same fact.
+        if ($status === 'pending_activation') {
             return null;
         }
 
@@ -314,6 +334,7 @@ final class BillingEnforcer
 
                 break;
 
+            case 'activate':
             case 'resume':
             case 'recovered':
                 $db->update('tenants', [

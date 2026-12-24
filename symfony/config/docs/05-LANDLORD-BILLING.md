@@ -55,7 +55,17 @@ Two rules that follow from the schema and must survive the port:
 
 ---
 
-## 3. `pending_activation` — provisioned but not yet paid
+## 3. `pending_activation` — provisioned but not yet paid  *(built 2026-12-24)*
+
+**Built as:** `landlord_010_pending_activation.sql` (one enum value + `tenants.trial_days`).
+`trial_days` NULL = the platform's 14 days; `0` = no trial, which is what the
+register form's *Start on the 14-day trial* checkbox turns off. Provisioning then
+finishes in `pending_activation` instead of `active`; `Tenant::isServiceable()`
+lets that status reach the app and `isReadOnly()` refuses every write with the
+Subscription desk as the way out; the ladder's new `activate` rung (first paid
+period) flips it to `active`, and never warns or suspends a shop that has never
+traded.
+
 
 Today `tenants.status` is
 `requested | provisioning | active | suspended | closed | failed`, and

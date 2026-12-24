@@ -17,7 +17,9 @@ use Doctrine\DBAL\Connection;
 final class LandlordTenantRepository
 {
     /** The states a tenant row can carry, in the console's display order. */
-    public const STATUSES = ['requested', 'provisioning', 'active', 'suspended', 'closed', 'failed'];
+    public const STATUSES = [
+        'requested', 'provisioning', 'pending_activation', 'active', 'suspended', 'closed', 'failed',
+    ];
 
     public function __construct(private readonly Registry $registry)
     {
@@ -123,6 +125,9 @@ final class LandlordTenantRepository
             'db_name' => (string) $data['db_name'],
             'status' => 'requested',
             'plan_id' => !empty($data['plan_id']) ? (int) $data['plan_id'] : null,
+            // NULL = the platform's 14-day trial; 0 = none, so provisioning
+            // finishes in `pending_activation` (migration 010).
+            'trial_days' => isset($data['trial_days']) ? (int) $data['trial_days'] : null,
             'contact_name' => (string) ($data['contact_name'] ?? ''),
             'contact_email' => (string) ($data['contact_email'] ?? ''),
             'contact_phone' => (string) ($data['contact_phone'] ?? ''),

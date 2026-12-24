@@ -184,11 +184,15 @@ final class TenantProvisioner
             $this->queueComplete($tenantId);
 
             $host = $this->hostFor($tenant);
+            $pending = $this->trialDays($tenantId) <= 0;
 
             $this->audit(
                 'tenant.provisioned',
                 $tenantId,
-                'Business live at ' . $host . '; trial until ' . $this->trialEnd($tenantId),
+                'Business live at ' . $host
+                    . ($pending
+                        ? '; awaiting the first payment'
+                        : '; trial until ' . $this->trialEnd($tenantId)),
                 $actor
             );
 
@@ -196,7 +200,7 @@ final class TenantProvisioner
                 true,
                 'Business provisioned and live at ' . $host . '.',
                 $steps,
-                'active',
+                $pending ? 'pending_activation' : 'active',
                 $host,
                 $tempPassword
             );
@@ -539,6 +543,19 @@ final class TenantProvisioner
 
     private function activate(int $tenantId): string
     {
+        // No trial granted (the console's register form can say so): the shop
+        // exists and its owner can sign in and read the Subscription desk, but
+        // it may not trade until the first period is paid. The billing ladder
+        // turns it on (billing.activate) the moment money arrives.
+        if ($this->trialDays($tenantId) <= 0) {
+            $this->setTenant($tenantId, [
+                'status' => 'pending_activation',
+                'trial_ends' => null,
+            ]);
+
+            return 'live; awaiting the first payment';
+        }
+
         $trial = $this->trialEnd($tenantId);
 
         $this->setTenant($tenantId, [
@@ -704,6 +721,23 @@ final class TenantProvisioner
         return (string) $tenant['tenant_key'] . '.' . $base;
     }
 
+    /**
+     * How many trial days this business was granted.
+     *
+     * NULL means "the platform default" (TRIAL_DAYS); 0 means no trial at all,
+     * which is what lands a business in `pending_activation`.
+     */
+    private function trialDays(int $tenantId): int
+    {
+        $tenant = $this->tenants->get($tenantId);
+
+        if ($tenant === null || $tenant['trial_days'] === null) {
+            return self::TRIAL_DAYS;
+        }
+
+        return max(0, (int) $tenant['trial_days']);
+    }
+
     private function trialEnd(int $tenantId): string
     {
         $tenant = $this->tenants->get($tenantId);
@@ -712,7 +746,7 @@ final class TenantProvisioner
             return (string) $tenant['trial_ends'];
         }
 
-        return date('Y-m-d', strtotime('+' . self::TRIAL_DAYS . ' days'));
+        return date('Y-m-d', strtotime('+' . $this->trialDays($tenantId) . ' days'));
     }
 
     /**
