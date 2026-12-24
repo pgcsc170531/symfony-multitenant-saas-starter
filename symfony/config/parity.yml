@@ -610,6 +610,10 @@ symfony:
   - '/landlord/tenants/resume/{id}'
   - '/landlord/tenants/suspend/{id}'
   - '/landlord/tenants/update/{id}'
+  - /landlord/ticket/close
+  - /landlord/ticket/reply
+  - '/landlord/ticket/{id}'
+  - /landlord/tickets
   - '/langSwitch/switchLanguage/{language}'
   - /notification
   - /notification/index
@@ -770,6 +774,10 @@ symfony:
   - /subscription/callback
   - /subscription/claim
   - /subscription/pay
+  - /support
+  - /support/new
+  - /support/reply
+  - '/support/ticket/{id}'
   - /verify/daily-report
   - '/{path}'
 moved:

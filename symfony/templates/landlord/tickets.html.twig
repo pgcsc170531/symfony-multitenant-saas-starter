@@ -1,0 +1,51 @@
+{% extends 'landlord/layout.html.twig' %}
+
+{# F7.2 — console: support tickets · /landlord/tickets
+ * The platform's half of the support desk. A business writes from /support; the
+ * operator answers here. The list opens on what is waiting for us. #}
+
+{% block content %}
+{% set t = strings %}
+
+<p class="max-w-3xl text-sm leading-6 text-slate-300">{{ t.landlord_support_lead }}</p>
+
+<div class="mt-4 flex flex-wrap items-center gap-2" role="tablist">
+    <a href="/landlord/tickets"
+       class="inline-flex min-h-[44px] items-center gap-2 rounded-lg px-3 text-sm font-semibold transition {{ status == '' ? 'bg-teal-300 text-slate-950' : 'text-slate-300 hover:bg-white/10' }}">
+        {{ t.landlord_support }} <span class="rounded-full bg-black/10 px-1.5 text-[11px] font-bold">{{ waiting }}</span>
+    </a>
+    {% for name in statuses %}
+    {% set status_key = 'support_' ~ name %}
+    <a href="/landlord/tickets?status={{ name }}"
+       class="inline-flex min-h-[44px] items-center gap-2 rounded-lg px-3 text-sm font-semibold transition {{ status == name ? 'bg-teal-300 text-slate-950' : 'text-slate-300 hover:bg-white/10' }}">
+        {{ t[status_key] }}
+    </a>
+    {% endfor %}
+</div>
+
+{% if rows is empty %}
+<p class="mt-4 rounded-xl border border-white/10 bg-white/5 px-4 py-8 text-center text-sm text-slate-400" data-tickets-empty>{{ t.landlord_support_none }}</p>
+{% else %}
+<div class="mt-4 space-y-2">
+    {% for row in rows %}
+    {% set status_key = 'support_' ~ row.status %}
+    <a href="/landlord/ticket/{{ row.id }}"
+       class="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-white/10 bg-white/5 p-4 transition hover:border-teal-300/40 hover:bg-white/10"
+       data-ticket-row="{{ row.id }}">
+        <div class="min-w-0">
+            <p class="text-sm font-semibold text-white">{{ row.subject }}</p>
+            <p class="mt-0.5 text-xs text-slate-400">
+                <span class="font-mono">{{ row.tenant_key }}</span>
+                &middot; {{ t.landlord_support_updated }} {{ row.updated_datetime ?: row.created_datetime }}
+                &middot; {{ row.messages }}
+            </p>
+        </div>
+        <span class="shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ring-1
+            {{ row.status == 'open' ? 'bg-amber-400/15 text-amber-200 ring-amber-400/30' : (row.status == 'answered' ? 'bg-emerald-400/15 text-emerald-200 ring-emerald-400/30' : 'bg-white/10 text-slate-300 ring-white/15') }}">
+            {{ t[status_key] }}
+        </span>
+    </a>
+    {% endfor %}
+</div>
+{% endif %}
+{% endblock %}
