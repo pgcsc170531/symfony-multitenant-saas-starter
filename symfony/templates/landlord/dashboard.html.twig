@@ -162,6 +162,7 @@
                     <tr>
                         <th class="px-4 py-2.5 font-medium">{{ t.landlord_business }}</th>
                         <th class="w-28 px-4 py-2.5 font-medium">{{ t.landlord_period_ends }}</th>
+                        <th class="w-28 px-4 py-2.5 font-medium"><span class="sr-only">{{ t.landlord_expiring_remind }}</span></th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-white/10">
@@ -172,6 +173,16 @@
                             <span class="block break-all font-mono text-xs text-slate-400">{{ row.tenant_key }}</span>
                         </td>
                         <td class="whitespace-nowrap px-4 py-2.5 font-mono text-xs text-slate-300">{{ row.period_end }}</td>
+                        <td class="px-4 py-2 text-end">
+                            {# One business, one message — the notice the daily job
+                               would pick, through the same once-a-day guard. #}
+                            <button type="button" data-remind="{{ row.tenant_key }}"
+                                    x-data="landlordAction({ url: '/landlord/billing/remind/{{ row.id }}', fields: {} })"
+                                    @click="run()" :disabled="busy"
+                                    class="h-9 rounded-lg border border-white/15 px-3 text-xs font-semibold text-slate-200 transition hover:bg-white/10 disabled:opacity-60">{{ t.landlord_expiring_remind }}</button>
+                            <p x-show="error" x-cloak x-text="error" role="alert"
+                               class="mt-1 text-[11px] leading-4 text-red-200"></p>
+                        </td>
                     </tr>
                     {% endfor %}
                 </tbody>

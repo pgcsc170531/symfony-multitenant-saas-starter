@@ -586,6 +586,10 @@ symfony:
   - /inventory/view_detail
   - /landlord
   - /landlord/audit
+  - /landlord/billing
+  - /landlord/billing/dunning
+  - '/landlord/billing/remind/{id}'
+  - /landlord/billing/save
   - /landlord/claims
   - '/landlord/claims/approve/{id}'
   - '/landlord/claims/decline/{id}'

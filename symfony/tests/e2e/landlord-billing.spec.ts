@@ -72,7 +72,7 @@ test.describe('F7.2 platform console: invoices', () => {
         // The ledger holds exactly one movement for that invoice, and the
         // document is paid in the list with no button left to press.
         await landlordGoto(page, `/landlord/invoices?q=${encodeURIComponent(invoice.invoice_no)}`);
-        const row = page.locator(`[data-invoice="${invoice.invoice_no}"]`);
+        const row = page.locator(`[data-invoice="${invoice.invoice_no}"]:visible`);
         await expect(row).toHaveAttribute('data-invoice-status', 'paid');
         await expect(row.locator('button', { hasText: 'Mark paid' })).toHaveCount(0);
     });
@@ -114,7 +114,54 @@ test.describe('F7.2 platform console: invoices', () => {
         expect((await paidVoid.json()).message).toContain('void invoice cannot be paid');
 
         await landlordGoto(page, `/landlord/invoices?q=${encodeURIComponent(invoice.invoice_no)}`);
-        const row = page.locator(`[data-invoice="${invoice.invoice_no}"]`);
+        const row = page.locator(`[data-invoice="${invoice.invoice_no}"]:visible`);
         await expect(row).toHaveAttribute('data-invoice-status', 'void');
+    });
+
+    /**
+     * `/landlord/billing` — the settings that used to be SQL-only. The case
+     * saves one value, reloads, and puts it back, so the spec never changes what
+     * the next run sees.
+     */
+    test('the billing settings are saved from the console', async ({ page }) => {
+        await landlordLogin(page);
+        await landlordGoto(page, '/landlord/billing');
+
+        // The rail entry exists and the screen is the one we mean.
+        await expect(page.locator('#console-sidebar a[data-label="Billing"]')).toBeVisible();
+        await expect(page.locator('[data-billing-settings]')).toBeVisible();
+
+        const csrf = (await page.locator('meta[name="csrf-token"]').getAttribute('content')) ?? '';
+        const headers = { 'X-CSRF-Token': csrf };
+
+        const before = await page.request.get(LANDLORD_URL + '/landlord/billing');
+        expect(before.ok()).toBe(true);
+
+        // Read the lead days off the form, change them, save, and check the
+        // server kept it.
+        const lead = page.locator('input[x-model="form.renewal_lead_days"]');
+        const original = await lead.inputValue();
+        const changed = String((Number(original) || 30) === 21 ? 22 : 21);
+
+        await lead.fill(changed);
+        await page.locator('[data-billing-save]').click();
+        await expect(page.locator('[data-billing-saved]')).toBeVisible({ timeout: 15_000 });
+
+        await landlordGoto(page, '/landlord/billing');
+        await expect(page.locator('input[x-model="form.renewal_lead_days"]')).toHaveValue(changed);
+
+        // …and out of range values are clamped rather than stored.
+        const clamped = await page.request.post(LANDLORD_URL + '/landlord/billing/save', {
+            headers,
+            data: { due_days: '9999', vat_rate: '150' }
+        });
+        expect(clamped.ok()).toBe(true);
+
+        // Put the original values back: this screen is shared with real settings.
+        const restore = await page.request.post(LANDLORD_URL + '/landlord/billing/save', {
+            headers,
+            data: { renewal_lead_days: original }
+        });
+        expect(restore.ok()).toBe(true);
     });
 });

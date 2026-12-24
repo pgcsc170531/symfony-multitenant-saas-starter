@@ -18,7 +18,7 @@ final class LandlordConsole
         'landlord_console', 'landlord_overview', 'landlord_sign_out', 'landlord_menu',
         'landlord_close_menu', 'landlord_footer_tail', 'landlord_not_built',
         'landlord_tenants', 'landlord_jobs', 'landlord_plans', 'landlord_invoices',
-        'landlord_audit', 'claims', 'search', 'no_match_found', 'landlord_health_nav', 'landlord_support', 'support_open', 'support_answered', 'support_closed',
+        'landlord_audit', 'claims', 'landlord_billing', 'search', 'no_match_found', 'landlord_health_nav', 'landlord_support', 'support_open', 'support_answered', 'support_closed',
     ];
 
     /** section key => [label key, href] — rail order. */
@@ -29,6 +29,7 @@ final class LandlordConsole
         'plans' => ['landlord_plans', '/landlord/plans'],
         'invoices' => ['landlord_invoices', '/landlord/invoices'],
         'claims' => ['claims', '/landlord/claims'],
+        'billing' => ['landlord_billing', '/landlord/billing'],
         'tickets' => ['landlord_support', '/landlord/tickets'],
         'health' => ['landlord_health_nav', '/landlord/health'],
         'audit' => ['landlord_audit', '/landlord/audit'],
@@ -47,6 +48,7 @@ final class LandlordConsole
         'plans' => 'console.plan.manage',
         'invoices' => 'console.billing.view',
         'claims' => 'console.billing.view',
+        'billing' => 'console.billing.manage',
         'tickets' => 'console.view',
         'health' => 'console.view',
         'audit' => 'console.audit.view',
@@ -57,7 +59,10 @@ final class LandlordConsole
      * a "soon" tag instead of as a link that 404s: an entry that does nothing
      * teaches operators the console is unreliable.
      */
-    private const READY = ['dashboard', 'tenants', 'jobs', 'plans', 'invoices', 'claims', 'tickets', 'health', 'audit'];
+    private const READY = [
+        'dashboard', 'tenants', 'jobs', 'plans', 'invoices', 'claims', 'billing',
+        'tickets', 'health', 'audit',
+    ];
 
     public function __construct(private readonly Translator $translator)
     {

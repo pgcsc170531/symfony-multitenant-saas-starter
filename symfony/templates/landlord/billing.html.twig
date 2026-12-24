@@ -1,0 +1,213 @@
+{% extends 'landlord/layout.html.twig' %}
+
+{# F7.2 — console: the platform's billing desk · /landlord/billing
+ *
+ * The settings that used to be SQL-only, and the reminders that used to be
+ * nobody's job. Two cards, both doing something:
+ *   1. the settings (payments, the ladder's dates, the bank lines);
+ *   2. the reminder job — what would go out today, the two buttons, and the
+ *      last notices with the reason each one was skipped.
+ #}
+
+{% block content %}
+{% set t = strings %}
+
+<p class="max-w-3xl text-sm leading-6 text-slate-300">{{ t.landlord_billing_lead }}</p>
+
+{# ── 1. Settings ──────────────────────────────────────────────────────────── #}
+<section class="mt-5 rounded-xl border border-white/10 bg-slate-900/70 p-4 sm:p-5"
+         x-data="billingSettings({ online_payments: {{ settings.online_payments == '1' ? 'true' : 'false' }}, reminders_enabled: {{ settings.reminders_enabled == '1' ? 'true' : 'false' }}, due_days: '{{ settings.due_days|e('js') }}', renewal_lead_days: '{{ settings.renewal_lead_days|e('js') }}', grace_days: '{{ settings.grace_days|e('js') }}', vat_rate: '{{ settings.vat_rate|e('js') }}', company_name: '{{ settings.company_name|e('js') }}', company_email: '{{ settings.company_email|e('js') }}', company_phone: '{{ settings.company_phone|e('js') }}', bank_name: '{{ settings.bank_name|e('js') }}', bank_account_name: '{{ settings.bank_account_name|e('js') }}', bank_account_number: '{{ settings.bank_account_number|e('js') }}' })"
+         data-billing-settings>
+    <h2 class="text-[10px] font-semibold uppercase tracking-[.18em] text-teal-300">{{ t.landlord_billing_settings }}</h2>
+    <p class="mt-1 max-w-2xl text-sm leading-6 text-slate-400">{{ t.landlord_billing_settings_hint }}</p>
+
+    <div class="mt-4 grid gap-3 sm:grid-cols-2">
+        <label class="flex items-start gap-3 rounded-lg border border-white/10 bg-white/5 p-3">
+            <input type="checkbox" x-model="form.online_payments" data-billing-online
+                   class="mt-0.5 h-5 w-5 shrink-0 rounded border-white/25 bg-white/10 text-teal-300 focus:ring-2 focus:ring-teal-300/30">
+            <span class="min-w-0">
+                <span class="block text-sm font-medium text-white">{{ t.landlord_billing_payments }}</span>
+                <span class="mt-0.5 block text-xs leading-5 text-slate-400">{{ t.landlord_billing_payments_hint }}</span>
+            </span>
+        </label>
+
+        <label class="flex items-start gap-3 rounded-lg border border-white/10 bg-white/5 p-3">
+            <input type="checkbox" x-model="form.reminders_enabled" data-billing-reminders
+                   class="mt-0.5 h-5 w-5 shrink-0 rounded border-white/25 bg-white/10 text-teal-300 focus:ring-2 focus:ring-teal-300/30">
+            <span class="min-w-0">
+                <span class="block text-sm font-medium text-white">{{ t.landlord_billing_reminders }}</span>
+                <span class="mt-0.5 block text-xs leading-5 text-slate-400">{{ t.landlord_billing_reminders_hint }}</span>
+            </span>
+        </label>
+
+        <label class="block">
+            <span class="mb-1 block text-[10px] font-semibold uppercase tracking-[.18em] text-teal-300">{{ t.landlord_billing_due_days }}</span>
+            <input type="number" min="0" max="365" x-model="form.due_days"
+                   class="h-11 w-full rounded-lg border border-white/15 bg-white/5 px-3 text-sm text-white focus:border-teal-300/40 focus:outline-none focus:ring-2 focus:ring-teal-300/20">
+            <span class="mt-1 block text-xs leading-5 text-slate-500">{{ t.landlord_billing_due_days_hint }}</span>
+        </label>
+
+        <label class="block">
+            <span class="mb-1 block text-[10px] font-semibold uppercase tracking-[.18em] text-teal-300">{{ t.landlord_billing_lead_days }}</span>
+            <input type="number" min="0" max="365" x-model="form.renewal_lead_days"
+                   class="h-11 w-full rounded-lg border border-white/15 bg-white/5 px-3 text-sm text-white focus:border-teal-300/40 focus:outline-none focus:ring-2 focus:ring-teal-300/20">
+            <span class="mt-1 block text-xs leading-5 text-slate-500">{{ t.landlord_billing_lead_days_hint }}</span>
+        </label>
+
+        <label class="block">
+            <span class="mb-1 block text-[10px] font-semibold uppercase tracking-[.18em] text-teal-300">{{ t.landlord_billing_grace_days }}</span>
+            <input type="number" min="0" max="365" x-model="form.grace_days"
+                   class="h-11 w-full rounded-lg border border-white/15 bg-white/5 px-3 text-sm text-white focus:border-teal-300/40 focus:outline-none focus:ring-2 focus:ring-teal-300/20">
+            <span class="mt-1 block text-xs leading-5 text-slate-500">{{ t.landlord_billing_grace_days_hint }}</span>
+        </label>
+
+        <label class="block">
+            <span class="mb-1 block text-[10px] font-semibold uppercase tracking-[.18em] text-teal-300">{{ t.landlord_billing_vat }}</span>
+            <input type="number" min="0" max="100" step="0.01" x-model="form.vat_rate"
+                   class="h-11 w-full rounded-lg border border-white/15 bg-white/5 px-3 text-sm text-white focus:border-teal-300/40 focus:outline-none focus:ring-2 focus:ring-teal-300/20">
+            <span class="mt-1 block text-xs leading-5 text-slate-500">{{ t.landlord_billing_vat_hint }}</span>
+        </label>
+    </div>
+
+    <h3 class="mt-6 text-[10px] font-semibold uppercase tracking-[.18em] text-slate-400">{{ t.landlord_billing_bank }}</h3>
+    <p class="mt-1 text-xs leading-5 text-slate-500">{{ t.landlord_billing_bank_hint }}</p>
+
+    <div class="mt-3 grid gap-3 sm:grid-cols-3">
+        <label class="block">
+            <span class="mb-1 block text-[10px] font-semibold uppercase tracking-[.18em] text-teal-300">{{ t.landlord_billing_bank_name }}</span>
+            <input type="text" x-model="form.bank_name"
+                   class="h-11 w-full rounded-lg border border-white/15 bg-white/5 px-3 text-sm text-white focus:border-teal-300/40 focus:outline-none focus:ring-2 focus:ring-teal-300/20">
+        </label>
+        <label class="block">
+            <span class="mb-1 block text-[10px] font-semibold uppercase tracking-[.18em] text-teal-300">{{ t.landlord_billing_bank_account }}</span>
+            <input type="text" x-model="form.bank_account_name"
+                   class="h-11 w-full rounded-lg border border-white/15 bg-white/5 px-3 text-sm text-white focus:border-teal-300/40 focus:outline-none focus:ring-2 focus:ring-teal-300/20">
+        </label>
+        <label class="block">
+            <span class="mb-1 block text-[10px] font-semibold uppercase tracking-[.18em] text-teal-300">{{ t.landlord_billing_bank_number }}</span>
+            <input type="text" x-model="form.bank_account_number" inputmode="numeric" autocomplete="off"
+                   class="h-11 w-full rounded-lg border border-white/15 bg-white/5 px-3 font-mono text-sm text-white focus:border-teal-300/40 focus:outline-none focus:ring-2 focus:ring-teal-300/20">
+        </label>
+    </div>
+
+    <h3 class="mt-6 text-[10px] font-semibold uppercase tracking-[.18em] text-slate-400">{{ t.landlord_billing_company }}</h3>
+    <div class="mt-3 grid gap-3 sm:grid-cols-3">
+        <label class="block">
+            <span class="mb-1 block text-[10px] font-semibold uppercase tracking-[.18em] text-teal-300">{{ t.landlord_billing_company_name }}</span>
+            <input type="text" x-model="form.company_name"
+                   class="h-11 w-full rounded-lg border border-white/15 bg-white/5 px-3 text-sm text-white focus:border-teal-300/40 focus:outline-none focus:ring-2 focus:ring-teal-300/20">
+        </label>
+        <label class="block">
+            <span class="mb-1 block text-[10px] font-semibold uppercase tracking-[.18em] text-teal-300">{{ t.landlord_billing_company_email }}</span>
+            <input type="email" x-model="form.company_email" autocomplete="off"
+                   class="h-11 w-full rounded-lg border border-white/15 bg-white/5 px-3 text-sm text-white focus:border-teal-300/40 focus:outline-none focus:ring-2 focus:ring-teal-300/20">
+        </label>
+        <label class="block">
+            <span class="mb-1 block text-[10px] font-semibold uppercase tracking-[.18em] text-teal-300">{{ t.landlord_billing_company_phone }}</span>
+            <input type="text" x-model="form.company_phone" autocomplete="off"
+                   class="h-11 w-full rounded-lg border border-white/15 bg-white/5 px-3 text-sm text-white focus:border-teal-300/40 focus:outline-none focus:ring-2 focus:ring-teal-300/20">
+        </label>
+    </div>
+
+    <p x-show="error" x-cloak x-text="error" role="alert" data-billing-error
+       class="mt-3 rounded-lg bg-red-400/10 px-3 py-2 text-sm text-red-200 ring-1 ring-red-400/30"></p>
+    <p x-show="saved" x-cloak role="status" data-billing-saved
+       class="mt-3 rounded-lg bg-emerald-400/10 px-3 py-2 text-sm text-emerald-200">{{ t.landlord_billing_saved }}</p>
+
+    <button type="button" @click="save()" :disabled="busy" data-billing-save
+            class="mt-4 h-11 w-full rounded-lg bg-teal-300 px-5 text-sm font-semibold text-slate-950 transition hover:bg-teal-200 disabled:opacity-60 sm:w-auto">{{ t.landlord_billing_save }}</button>
+</section>
+
+{# ── 2. The reminders ─────────────────────────────────────────────────────── #}
+<section class="mt-5 rounded-xl border border-white/10 bg-slate-900/70 p-4 sm:p-5"
+         x-data="billingDunning()" data-billing-dunning>
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div class="min-w-0">
+            <h2 class="text-[10px] font-semibold uppercase tracking-[.18em] text-teal-300">{{ t.landlord_billing_send }}</h2>
+            <p class="mt-1 max-w-2xl text-sm leading-6 text-slate-400">{{ t.landlord_billing_send_hint }}</p>
+        </div>
+        <div class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+            <button type="button" @click="run(false)" :disabled="busy" data-dunning-check
+                    class="h-11 rounded-lg border border-white/15 px-4 text-sm font-semibold text-slate-200 transition hover:bg-white/10 disabled:opacity-60">{{ t.landlord_billing_check }}</button>
+            <button type="button" @click="run(true)" :disabled="busy" data-dunning-send
+                    class="h-11 rounded-lg bg-teal-300 px-5 text-sm font-semibold text-slate-950 transition hover:bg-teal-200 disabled:opacity-60">{{ t.landlord_billing_send }}</button>
+        </div>
+    </div>
+
+    {# What the daily job would send today — a real dry run, not a guess. #}
+    {% if preview.enabled %}
+        {% if preview.actions is empty %}
+        <p class="mt-4 rounded-lg border border-emerald-300/20 bg-emerald-300/5 px-3 py-2 text-sm text-emerald-200" data-dunning-nothing>
+            {{ t.landlord_billing_nothing }}
+        </p>
+        {% else %}
+        <h3 class="mt-5 text-[10px] font-semibold uppercase tracking-[.18em] text-slate-400">{{ t.landlord_billing_check }}</h3>
+        <ul class="mt-2 space-y-2" data-dunning-preview>
+            {% for row in preview.actions %}
+            <li class="flex flex-wrap items-start justify-between gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-2" data-dunning-row>
+                <span class="min-w-0">
+                    <span class="block text-sm text-slate-200">{{ row.business }}</span>
+                    <span class="block break-all font-mono text-[11px] text-slate-500">{{ row.tenant }}</span>
+                </span>
+                <span class="min-w-0 basis-full text-xs leading-5 text-slate-400 sm:basis-auto sm:text-end">
+                    <span class="me-1.5 rounded-full bg-white/10 px-2 py-0.5 font-mono text-[10px] text-slate-300">{{ row.notice }}</span>
+                    {{ row.detail }}
+                </span>
+            </li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+    {% else %}
+    <p class="mt-4 rounded-lg border border-amber-300/25 bg-amber-300/5 px-3 py-2 text-sm text-amber-200" data-dunning-off>
+        {{ t.landlord_billing_msg_off }}
+    </p>
+    {% endif %}
+
+    <p x-show="verdict" x-cloak x-text="verdict" role="status" data-dunning-verdict
+       class="mt-3 break-words rounded-lg bg-white/5 px-3 py-2 text-sm text-slate-200"></p>
+    <p x-show="error" x-cloak x-text="error" role="alert" data-dunning-error
+       class="mt-3 rounded-lg bg-red-400/10 px-3 py-2 text-sm text-red-200 ring-1 ring-red-400/30"></p>
+</section>
+
+{# ── 3. What was said, and whether it arrived ─────────────────────────────── #}
+<section class="mt-5 rounded-xl border border-white/10 bg-slate-900/70 p-4 sm:p-5" data-billing-notices>
+    <h2 class="text-[10px] font-semibold uppercase tracking-[.18em] text-teal-300">{{ t.landlord_billing_notices }}</h2>
+
+    {% if notices is empty %}
+    <p class="mt-3 rounded-lg border border-white/10 bg-white/5 px-4 py-3 text-sm text-slate-300">{{ t.landlord_billing_notices_empty }}</p>
+    {% else %}
+    <div class="mt-3 overflow-x-auto rounded-lg border border-white/10">
+        <table class="w-full min-w-[560px] text-left text-sm">
+            <thead class="border-b border-white/10 bg-white/5 text-[11px] uppercase tracking-wide text-slate-400">
+                <tr>
+                    <th class="px-3 py-2 font-medium">{{ t.landlord_business }}</th>
+                    <th class="px-3 py-2 font-medium">{{ t.landlord_billing_notice }}</th>
+                    <th class="px-3 py-2 font-medium">{{ t.landlord_status }}</th>
+                    <th class="px-3 py-2 font-medium">{{ t.landlord_when }}</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-white/10">
+                {% for row in notices %}
+                <tr class="transition hover:bg-white/5">
+                    <td class="px-3 py-2">
+                        <span class="block text-slate-200">{{ row.name ?? '—' }}</span>
+                        <span class="block break-all font-mono text-[11px] text-slate-500">{{ row.tenant_key }}</span>
+                    </td>
+                    <td class="px-3 py-2 font-mono text-xs text-slate-300">{{ row.notice }}</td>
+                    <td class="px-3 py-2">
+                        <span class="rounded-full px-2 py-0.5 text-[11px] font-semibold
+                            {{ row.status == 'sent' ? 'bg-emerald-400/15 text-emerald-200'
+                                : (row.status == 'failed' ? 'bg-red-400/15 text-red-200' : 'bg-white/10 text-slate-300') }}">{{ row.status }}</span>
+                        {% if row.detail %}
+                        <span class="mt-0.5 block break-words text-[11px] leading-4 text-slate-500">{{ row.detail }}</span>
+                        {% endif %}
+                    </td>
+                    <td class="whitespace-nowrap px-3 py-2 font-mono text-[11px] text-slate-400">{{ row.created_datetime }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+</section>
+{% endblock %}

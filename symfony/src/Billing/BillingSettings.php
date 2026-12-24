@@ -81,6 +81,41 @@ final class BillingSettings
         return $this->get($key, '0') === '1';
     }
 
+    /**
+     * Write a set of settings (the `/landlord/billing` screen).
+     *
+     * Only the keys the caller names are touched, so a form that shows four of
+     * the fifteen settings cannot silently reset the other eleven. The memoised
+     * copy is dropped so the same request reads back what it just wrote.
+     *
+     * @param array<string,string> $values key => value
+     */
+    public function put(array $values): int
+    {
+        $now = date('Y-m-d H:i:s');
+        $written = 0;
+
+        foreach ($values as $key => $value) {
+            $key = trim((string) $key);
+
+            if ($key === '' || preg_match('/^[a-z0-9_]{1,64}$/', $key) !== 1) {
+                continue;
+            }
+
+            $this->db()->executeStatement(
+                'INSERT INTO landlord_settings (skey, svalue, updated_datetime) VALUES (?, ?, ?)'
+                . ' ON DUPLICATE KEY UPDATE svalue = VALUES(svalue), updated_datetime = VALUES(updated_datetime)',
+                [$key, (string) $value, $now]
+            );
+
+            $written++;
+        }
+
+        $this->values = null;
+
+        return $written;
+    }
+
     /** @return array<string,string> */
     public function all(): array
     {

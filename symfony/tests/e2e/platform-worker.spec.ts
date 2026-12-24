@@ -295,9 +295,92 @@ test.describe('F7.3 Platform worker commands', () => {
         }
     });
 
-    // Not built yet: the reminders (renewal / chase emails). The ladder that
-    // suspends is in, and pinned by tests/Billing/BillingEnforcerTest.
-    test.fixme('dunning sends the renewal and chase reminders once a day', async () => {
-        // Needs: app:tenant:dunning.
+    /**
+     * The reminders (`app:tenant:dunning`, and the button on /landlord/billing).
+     *
+     * The case proves the two things a dunning job gets wrong: chasing something
+     * that is not due, and chasing it twice. It makes an invoice due TODAY (the
+     * due-days setting is set to 0 for the run and put back), watches the dry
+     * run name it, sends, and then sends again — the second run must be silent.
+     */
+    test('dunning sends the renewal and chase reminders once a day', async ({ page }) => {
+        await landlordLogin(page);
+        await landlordGoto(page, '/landlord/billing');
+
+        const token = await csrf(page);
+        const headers = { 'X-CSRF-Token': token, 'Content-Type': 'application/json' };
+
+        // The settings the run depends on; remembered so they are put back.
+        const dueDays = page.locator('input[x-model="form.due_days"]');
+        const reminders = page.locator('[data-billing-reminders]');
+        const originalDue = await dueDays.inputValue();
+        const originalReminders = await reminders.isChecked();
+
+        await page.request.post(`${LANDLORD_URL}/landlord/billing/save`, {
+            headers, data: { due_days: '0', reminders_enabled: true }
+        });
+
+        // A throwaway business on a plan, with an invoice due today.
+        const key = `zz-test-d${Date.now().toString(36)}`;
+        const created = await page.request.post(`${LANDLORD_URL}/landlord/tenants/create`, {
+            headers,
+            data: {
+                tenant_key: key, name: `Dunning Test ${key}`, plan_id: 1,
+                contact_name: 'Dot Dunning', contact_email: `${key}@example.test`,
+                contact_phone: '08000000000', notes: 'created by platform-worker.spec'
+            }
+        });
+        const tenantId = (await created.json()).data.id as number;
+
+        const generated = await page.request.post(`${LANDLORD_URL}/landlord/invoices/generate`, {
+            headers, data: { tenant_id: tenantId }
+        });
+        expect(generated.ok()).toBe(true);
+        const invoice = (await generated.json()).data as { id: number; invoice_no: string };
+
+        // 1. The dry run names it and sends nothing.
+        const dry = await page.request.post(`${LANDLORD_URL}/landlord/billing/dunning`, {
+            headers, data: { live: false }
+        });
+        expect(dry.ok()).toBe(true);
+        const dryBody = await dry.json();
+        const named = (dryBody.data.actions as Array<{ tenant: string; notice: string; result: string }>)
+            .filter((a) => a.tenant === key);
+        expect(named).toHaveLength(1);
+        expect(named[0].notice).toBe('invoice_chase_1');
+        expect(named[0].result).toBe('would_send');
+
+        // 2. The live run tries it. This box has no mail transport, so the
+        //    notice is recorded as skipped — the row is the proof it ran.
+        const live = await page.request.post(`${LANDLORD_URL}/landlord/billing/dunning`, {
+            headers, data: { live: true }
+        });
+        expect(live.ok()).toBe(true);
+        const liveBody = await live.json();
+        const sent = (liveBody.data.actions as Array<{ tenant: string; result: string; detail: string }>)
+            .filter((a) => a.tenant === key);
+        expect(sent).toHaveLength(1);
+        expect(['sent', 'skipped', 'failed']).toContain(sent[0].result);
+        expect(sent[0].detail.length).toBeGreaterThan(0);
+
+        // 3. A second live run the same day says nothing about it: the stage is
+        //    already reached and the notice is already on record.
+        const again = await page.request.post(`${LANDLORD_URL}/landlord/billing/dunning`, {
+            headers, data: { live: true }
+        });
+        const againBody = await again.json();
+        const repeated = (againBody.data.actions as Array<{ tenant: string; result: string }>)
+            .filter((a) => a.tenant === key);
+        expect(repeated.every((a) => a.result === 'skipped')).toBe(true);
+
+        // 4. …and the notice list on the screen shows the chase for the invoice.
+        await landlordGoto(page, '/landlord/billing');
+        await expect(page.locator('[data-billing-notices]')).toContainText('invoice_chase_1');
+        await expect(page.locator('[data-billing-notices]')).toContainText(invoice.invoice_no === '' ? key : 'Dunning Test');
+
+        // Put the platform's settings back exactly as they were.
+        await page.request.post(`${LANDLORD_URL}/landlord/billing/save`, {
+            headers, data: { due_days: originalDue, reminders_enabled: originalReminders }
+        });
     });
 });

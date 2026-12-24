@@ -56,7 +56,7 @@ final class LandlordAuthController extends AbstractController
         'landlord_active_businesses', 'landlord_suspended', 'landlord_waiting',
         'landlord_monthly_run_rate', 'landlord_mrr_hint', 'landlord_outstanding',
         'landlord_unpaid_invoices', 'landlord_collected_month', 'landlord_collected_hint',
-        'landlord_expiring_title', 'landlord_nothing_expiring', 'landlord_business',
+        'landlord_expiring_title', 'landlord_nothing_expiring', 'landlord_expiring_remind', 'landlord_business',
         'landlord_period_ends', 'landlord_recent_activity', 'landlord_no_activity',
         'landlord_tab_expiring', 'landlord_tab_activity',
         'landlord_tab_businesses', 'landlord_tab_run_rate', 'landlord_tab_collected',

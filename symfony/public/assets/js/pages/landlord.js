@@ -321,6 +321,95 @@
         });
 
         /**
+         * The billing settings form (/landlord/billing).
+         *
+         * Every field is a string in the payload except the two switches, so the
+         * server can decide what a number is — a form that posts numbers cannot
+         * tell "0" from "empty" once a browser has typed into it.
+         *
+         * @param {object} initial the values the page was rendered with
+         */
+        Alpine.data('billingSettings', function (initial) {
+            const start = initial || {};
+
+            const form = {
+                online_payments: Boolean(start.online_payments),
+                reminders_enabled: Boolean(start.reminders_enabled),
+                due_days: String(start.due_days || ''),
+                renewal_lead_days: String(start.renewal_lead_days || ''),
+                grace_days: String(start.grace_days || ''),
+                vat_rate: String(start.vat_rate || ''),
+                company_name: String(start.company_name || ''),
+                company_email: String(start.company_email || ''),
+                company_phone: String(start.company_phone || ''),
+                bank_name: String(start.bank_name || ''),
+                bank_account_name: String(start.bank_account_name || ''),
+                bank_account_number: String(start.bank_account_number || '')
+            };
+
+            return {
+                busy: false,
+                error: '',
+                saved: false,
+                form,
+
+                async save() {
+                    this.busy = true;
+                    this.error = '';
+                    this.saved = false;
+
+                    try {
+                        const answer = await window.App.requestEnvelope('/landlord/billing/save', {
+                            method: 'POST',
+                            headers: { 'X-CSRF-Token': (window.APP || {}).csrf || '' },
+                            body: this.form
+                        });
+
+                        this.saved = true;
+                        void answer;
+                    } catch (e) {
+                        this.error = (e && e.message) ? e.message : 'The settings could not be saved.';
+                    } finally {
+                        this.busy = false;
+                    }
+                }
+            };
+        });
+
+        /**
+         * The reminder job: a dry run first, then the real send — the same two
+         * steps the command line offers. The server answers with what it did,
+         * and the screen prints that sentence rather than guessing.
+         */
+        Alpine.data('billingDunning', function () {
+            return {
+                busy: false,
+                verdict: '',
+                error: '',
+
+                async run(live) {
+                    this.busy = true;
+                    this.error = '';
+                    this.verdict = '';
+
+                    try {
+                        const answer = await window.App.requestEnvelope('/landlord/billing/dunning', {
+                            method: 'POST',
+                            headers: { 'X-CSRF-Token': (window.APP || {}).csrf || '' },
+                            body: { live: Boolean(live) }
+                        });
+
+                        this.verdict = answer.message || '';
+                    } catch (e) {
+                        this.error = (e && e.message) ? e.message : 'The reminders could not be run.';
+                    } finally {
+                        this.busy = false;
+                    }
+                }
+            };
+        });
+
+        /**
          * One health row and its re-check.
          *
          * "Is it fixed?" is not a guess: the button sends the same request
