@@ -64,7 +64,34 @@
 </section>
 {% endif %}
 
-<div class="mt-6 grid gap-3 sm:grid-cols-2">
+{# Two figures. On a phone they are two tabs over one card — two stacked cards
+   spent a whole screen on two numbers. From sm up they are two cards again. #}
+<div class="mt-6 sm:hidden" x-data="{ stat: 'unpaid' }">
+    <div class="rounded-xl border border-white/10 bg-white/5">
+        <div class="flex gap-1 border-b border-white/10 p-2" role="tablist">
+            <button type="button" role="tab" data-stat-tab="unpaid" @click="stat = 'unpaid'"
+                    :class="stat === 'unpaid' ? 'bg-teal-300 text-slate-950' : 'text-slate-300 hover:bg-white/10'"
+                    class="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-lg px-3 text-[13px] font-semibold transition">
+                {{ t.landlord_outstanding_amt }}
+            </button>
+            <button type="button" role="tab" data-stat-tab="month" @click="stat = 'month'"
+                    :class="stat === 'month' ? 'bg-teal-300 text-slate-950' : 'text-slate-300 hover:bg-white/10'"
+                    class="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-lg px-3 text-[13px] font-semibold transition">
+                {{ t.landlord_collected_month }}
+            </button>
+        </div>
+        <div class="p-4" data-stat-panel="unpaid" x-show="stat === 'unpaid'">
+            <p class="text-2xl font-bold tabular-nums text-white">{{ money }}{{ totals.unpaid_amount|number_format(2) }}</p>
+            <p class="mt-1 text-xs text-slate-400">{{ totals.unpaid_count }} {{ t.landlord_unpaid_invoices }}</p>
+        </div>
+        <div class="p-4" data-stat-panel="month" x-show="stat === 'month'" x-cloak>
+            <p class="text-2xl font-bold tabular-nums text-white">{{ money }}{{ totals.paid_month|number_format(2) }}</p>
+            <p class="mt-1 text-xs text-slate-400">{{ t.landlord_collected_hint }}</p>
+        </div>
+    </div>
+</div>
+
+<div class="mt-6 hidden gap-3 sm:grid sm:grid-cols-2">
     <div class="rounded-xl border border-white/10 bg-white/5 p-4">
         <p class="text-xs uppercase tracking-wide text-slate-400">{{ t.landlord_outstanding_amt }}</p>
         <p class="mt-2 text-2xl font-bold text-white" data-invoice-total="unpaid">{{ money }}{{ totals.unpaid_amount|number_format(2) }}</p>
@@ -97,7 +124,70 @@
             class="h-11 shrink-0 rounded-lg bg-teal-300 px-5 text-sm font-semibold text-slate-950 transition hover:bg-teal-200">{{ t.landlord_filter }}</button>
 </form>
 
-<div class="mt-4 overflow-x-auto rounded-xl border border-white/10 bg-white/5">
+{# A phone reads one card per invoice; the table is for wide screens. #}
+{% if rows is not empty %}
+<div class="mt-4 space-y-2 sm:hidden">
+    {% for row in rows %}
+    {% set st = row.status %}
+    {% set outstanding = row.total - row.amount_paid %}
+    <article x-data="landlordInvoiceRow({{ row.id }})"
+             class="rounded-xl border border-white/10 bg-white/5 p-4"
+             data-invoice="{{ row.invoice_no }}" data-invoice-status="{{ st }}">
+        <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+                <p class="font-mono text-xs text-white">{{ row.invoice_no }}</p>
+                <a href="/landlord/tenant/{{ row.tenant_id }}"
+                   class="mt-1 block text-sm font-semibold text-slate-200 hover:text-teal-300">{{ row.tenant_name }}</a>
+            </div>
+            {% if st == 'paid' %}
+                {% set pill = 'bg-emerald-400/15 text-emerald-200 ring-emerald-400/30' %}
+            {% elseif st == 'void' %}
+                {% set pill = 'bg-white/10 text-slate-300 ring-white/15' %}
+            {% elseif st == 'draft' %}
+                {% set pill = 'bg-amber-300/20 text-amber-100 ring-amber-300/40' %}
+            {% else %}
+                {% set pill = 'bg-amber-400/15 text-amber-200 ring-amber-400/30' %}
+            {% endif %}
+            <span class="shrink-0 inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ring-1 {{ pill }}">{{ st }}</span>
+        </div>
+
+        <dl class="mt-3 grid grid-cols-2 gap-2 text-xs">
+            <div class="rounded-lg bg-slate-900/50 px-3 py-2">
+                <dt class="text-[10px] uppercase tracking-wide text-slate-400">{{ t.landlord_total }}</dt>
+                <dd class="mt-0.5 text-base font-bold tabular-nums text-white">{{ money }}{{ row.total|number_format(2) }}</dd>
+            </div>
+            <div class="rounded-lg bg-slate-900/50 px-3 py-2">
+                <dt class="text-[10px] uppercase tracking-wide text-slate-400">{{ t.landlord_paid_amt }}</dt>
+                <dd class="mt-0.5 text-base font-bold tabular-nums text-slate-200">{{ money }}{{ row.amount_paid|number_format(2) }}</dd>
+            </div>
+        </dl>
+
+        <p class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-400">
+            <span>{{ t.landlord_issued }} <span class="text-slate-200">{{ row.issued_date }}</span></span>
+            <span aria-hidden="true">·</span>
+            <span>{{ t.landlord_due }} <span class="text-slate-200">{{ row.due_date }}</span></span>
+        </p>
+        {% if st == 'issued' and outstanding > 0 %}
+        <p class="mt-1 text-xs text-amber-200">{{ money }}{{ outstanding|number_format(2) }} {{ t.landlord_outstanding_amt|lower }}</p>
+        {% endif %}
+
+        {% if st == 'issued' %}
+        <div class="mt-3 flex flex-wrap gap-2">
+            <button type="button" @click="open('paid')"
+                    class="inline-flex h-11 flex-1 items-center justify-center rounded-lg bg-teal-300 px-4 text-sm font-semibold text-slate-950 transition hover:bg-teal-200">{{ t.landlord_mark_paid }}</button>
+            <button type="button" @click="open('void')"
+                    class="inline-flex h-11 flex-1 items-center justify-center rounded-lg border border-white/15 px-4 text-sm font-semibold text-slate-200 transition hover:bg-white/10">{{ t.landlord_void }}</button>
+        </div>
+        <div x-show="panel !== ''" x-cloak class="mt-3 border-t border-white/10 pt-3">
+            {% include 'landlord/_invoice_actions.html.twig' %}
+        </div>
+        {% endif %}
+    </article>
+    {% endfor %}
+</div>
+{% endif %}
+
+<div class="mt-4 hidden overflow-x-auto rounded-xl border border-white/10 bg-white/5 sm:block">
     <table class="w-full min-w-[900px] text-sm">
         <thead>
             <tr class="border-b border-white/10 text-[10px] uppercase tracking-[.18em] text-teal-300">
@@ -162,35 +252,7 @@
             {% if st == 'issued' %}
             <tr x-show="panel !== ''" x-cloak>
                 <td colspan="8" class="px-4 pb-4">
-                    <p x-show="error" x-text="error" role="alert"
-                       class="mb-2 rounded-lg bg-red-400/10 px-3 py-2 text-sm text-red-200 ring-1 ring-red-400/30"></p>
-
-                    <div x-show="panel === 'paid'" class="grid gap-3 sm:grid-cols-3">
-                        <label class="block sm:col-span-2">
-                            <span class="mb-1 block text-xs text-slate-400">{{ t.landlord_reference }}</span>
-                            <input type="text" x-model="reference" autocomplete="off"
-                                   class="h-11 w-full rounded-lg border border-white/15 bg-white/5 px-3 text-sm text-white focus:border-teal-300/40 focus:outline-none focus:ring-2 focus:ring-teal-300/20">
-                            <span class="mt-1 block text-xs text-slate-500">{{ t.landlord_reference_hint }}</span>
-                        </label>
-                        <label class="block">
-                            <span class="mb-1 block text-xs text-slate-400">{{ t.landlord_paid_date }}</span>
-                            <input type="date" x-model="paidDate"
-                                   class="h-11 w-full rounded-lg border border-white/15 bg-white/5 px-3 text-sm text-white focus:border-teal-300/40 focus:outline-none focus:ring-2 focus:ring-teal-300/20">
-                        </label>
-                        <div class="flex flex-wrap gap-2 sm:col-span-3">
-                            <button type="button" @click="markPaid()" :disabled="busy"
-                                    class="inline-flex h-11 items-center justify-center rounded-lg bg-teal-300 px-5 text-sm font-semibold text-slate-950 transition hover:bg-teal-200 disabled:opacity-60">{{ t.landlord_mark_paid }}</button>
-                            <button type="button" @click="panel = ''"
-                                    class="inline-flex h-11 items-center justify-center rounded-lg border border-white/15 px-5 text-sm font-semibold text-slate-200 transition hover:bg-white/10">{{ t.landlord_cancel }}</button>
-                        </div>
-                    </div>
-
-                    <div x-show="panel === 'void'" class="flex flex-wrap gap-2">
-                        <button type="button" @click="voidInvoice()" :disabled="busy"
-                                class="inline-flex h-11 items-center justify-center rounded-lg border border-red-400/40 px-5 text-sm font-semibold text-red-200 transition hover:bg-red-400/10 disabled:opacity-60">{{ t.landlord_void }}</button>
-                        <button type="button" @click="panel = ''"
-                                class="inline-flex h-11 items-center justify-center rounded-lg border border-white/15 px-5 text-sm font-semibold text-slate-200 transition hover:bg-white/10">{{ t.landlord_cancel }}</button>
-                    </div>
+                    {% include 'landlord/_invoice_actions.html.twig' %}
                 </td>
             </tr>
             {% endif %}
