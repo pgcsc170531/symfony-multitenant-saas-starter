@@ -150,17 +150,30 @@ test.describe('F7.2 platform console: invoices', () => {
         await landlordGoto(page, '/landlord/billing');
         await expect(page.locator('input[x-model="form.renewal_lead_days"]')).toHaveValue(changed);
 
-        // …and out of range values are clamped rather than stored.
+        // Out of range values are clamped rather than stored, and the originals
+        // are put back afterwards: these are the platform's real settings.
+        const due = page.locator('input[x-model="form.due_days"]');
+        const vat = page.locator('input[x-model="form.vat_rate"]');
+        const originalDue = await due.inputValue();
+        const originalVat = await vat.inputValue();
+
         const clamped = await page.request.post(LANDLORD_URL + '/landlord/billing/save', {
             headers,
             data: { due_days: '9999', vat_rate: '150' }
         });
         expect(clamped.ok()).toBe(true);
 
-        // Put the original values back: this screen is shared with real settings.
+        await landlordGoto(page, '/landlord/billing');
+        await expect(page.locator('input[x-model="form.due_days"]')).toHaveValue('365');
+        await expect(page.locator('input[x-model="form.vat_rate"]')).toHaveValue('100');
+
         const restore = await page.request.post(LANDLORD_URL + '/landlord/billing/save', {
             headers,
-            data: { renewal_lead_days: original }
+            data: {
+                renewal_lead_days: original,
+                due_days: originalDue,
+                vat_rate: originalVat
+            }
         });
         expect(restore.ok()).toBe(true);
     });

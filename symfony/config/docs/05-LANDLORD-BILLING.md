@@ -324,5 +324,8 @@ Each slice keeps the same definition of done as the rest of the migration
 ### Still open
 
 1. **Server push (VAPID)** — deliver a notification while the app is closed. Needs a key pair, a `push_subscriptions` table and a sender called by the same worker that sends reminders.
-2. **`/landlord/billing`** — the settings screen that flips `online_payments`, `renewal_lead_days`, `due_days`, VAT and the bank lines without SQL.
+2. ~~**`/landlord/billing`**~~ — **built 2026-12-24**: settings, the reminder
+   preview + send, and the notice history. Also the dunning job itself
+   (`app:tenant:dunning`, `App\Billing\Dunning`) and the overview's
+   *Send reminder* button.
 3. **Dedicated virtual accounts** (`virtual_accounts`) — the transfer path that identifies a shop by its account number.
