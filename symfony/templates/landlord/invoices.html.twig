@@ -23,14 +23,31 @@
    business cannot see it, cannot pay it and it does not count as owed until an
    operator reads it and presses Issue. Nothing is billed by machine. #}
 {% if drafts is not empty %}
-<section class="mt-5 rounded-xl border border-amber-300/30 bg-amber-300/5 p-4 sm:p-5" data-proposals>
-    <div class="flex flex-wrap items-center justify-between gap-2">
+<section class="mt-5 rounded-xl border border-amber-300/30 bg-amber-300/5 p-4 sm:p-5"
+         data-proposals
+         x-data="{ hidden: !!(window.SpSnooze && window.SpSnooze.is('proposals')) }"
+         x-show="!hidden" x-cloak>
+    <div class="flex flex-wrap items-start justify-between gap-2">
         <h2 class="text-[10px] font-semibold uppercase tracking-[.18em] text-amber-200">
             {{ t.landlord_proposals }}
             <span class="ms-1 rounded-full bg-amber-300/20 px-2 py-0.5 text-[11px] font-bold text-amber-100" data-proposal-count>{{ drafts|length }}</span>
         </h2>
-        <p class="text-xs text-slate-400">{{ t.landlord_proposals_hint }}</p>
+        {# "Not now": hide the band until tomorrow — this is about one operator's
+           screen, so it is remembered in the browser and nothing changes in the
+           registry. #}
+        <div class="flex items-center gap-3">
+            <p class="hidden text-xs text-slate-400 sm:block">{{ t.landlord_proposals_hint }}</p>
+            <button type="button" @click="window.SpSnooze.set('proposals'); hidden = true"
+                    data-proposals-dismiss
+                    aria-label="{{ t.close }}" title="{{ t.close }}"
+                    class="-me-1 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-amber-200 transition hover:bg-amber-300/15 hover:text-amber-100">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="h-5 w-5">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
     </div>
+    <p class="mt-1 text-xs text-slate-400 sm:hidden">{{ t.landlord_proposals_hint }}</p>
 
     <div class="mt-3 space-y-2">
         {% for d in drafts %}

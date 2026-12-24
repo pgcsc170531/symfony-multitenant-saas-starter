@@ -14,12 +14,16 @@
        template change; the mtime is the cache key. #}
     <link rel="stylesheet" href="/assets/css/app.css?v={{ css_ver }}">
     <meta name="csrf-token" content="{{ csrf|default('') }}">
+    {# Installable + a notification shade the owner can actually see on a phone #}
+    <link rel="manifest" href="/manifest-app.webmanifest">
+    <meta name="theme-color" content="{{ themeVars['--sp-accent']|default('#0f766e') }}">
     <style>[x-cloak]{display:none!important}</style>
 
     <script>window.APP = {{ app_json|raw }};</script>
     <script defer src="/assets/js/api.js?v={{ js_ver }}"></script>
     <script defer src="/assets/js/gate.js?v={{ js_ver }}"></script>
     <script defer src="/assets/js/shell.js?v={{ js_ver }}"></script>
+    <script defer src="/assets/js/alerts.js?v={{ js_ver }}"></script>
     {% if pageJs is defined and pageJs %}
     {# One component per screen, loaded only by that screen. #}
     <script defer src="{{ pageJs }}?v={{ js_ver }}"></script>

@@ -59,7 +59,7 @@ final class LandlordInvoiceController extends AbstractController
         'landlord_msg_paid_recorded', 'landlord_msg_voided', 'landlord_msg_renewed',
         'landlord_msg_not_a_proposal', 'landlord_msg_proposal_issued', 'landlord_msg_proposal_discarded',
         'landlord_proposals', 'landlord_proposals_hint', 'landlord_issue', 'landlord_discard',
-        'landlord_period', 'landlord_no_proposals',
+        'landlord_period', 'landlord_no_proposals', 'close',
         'landlord_unpaid_invoices', 'landlord_collected_month', 'landlord_collected_hint',
         'landlord_cancel',
     ];

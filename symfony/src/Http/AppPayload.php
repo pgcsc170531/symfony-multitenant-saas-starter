@@ -28,7 +28,7 @@ final class AppPayload
         // The subscription gate (shell/_subscription_gate.html.twig) is on every
         // shell page, so its words travel with the chrome, not with one screen.
         'subscription_expired_title', 'subscription_expired_body', 'subscription_expired_cta',
-        'notifications', 'mark_all_read', 'logout', 'help_for_this_page',
+        'notifications', 'mark_all_read', 'logout', 'help_for_this_page', 'support',
         'change_password', 'point_of_sales', 'read_only_reason',
         'account_read_only', 'loading', 'save', 'cancel', 'close',
         'dashboard', 'customers', 'receive_payment', 'deposit_list', 'sales',

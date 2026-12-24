@@ -93,3 +93,55 @@
         });
     });
 })();
+
+/**
+ * The billing notice's "Turn on alerts" button.
+ *
+ * Kept here rather than in alerts.js because it is this one card's business:
+ * permission is asked on a click, and the notification repeats the sentence the
+ * card already shows so the owner never learns two different facts.
+ */
+document.addEventListener('alpine:init', function () {
+    Alpine.data('billingAlerts', function (notice) {
+        const n = notice || {};
+
+        return {
+            on: false,
+            canEnable: false,
+
+            init() {
+                if (!window.SpAlerts || !window.SpAlerts.supported()) {
+                    return;
+                }
+
+                // A browser that already said no cannot be asked again: hide
+                // the button rather than offer a switch that does nothing.
+                this.canEnable = window.Notification.permission !== 'denied';
+                this.on = window.SpAlerts.granted();
+
+                if (this.on && n.invoice) {
+                    window.SpAlerts.notifyOnce(
+                        'invoice-' + n.invoice,
+                        'Subscription invoice ' + n.invoice + ' is due',
+                        (n.currency ? n.currency + ' ' : '') + (n.amount || '') + ' — due ' + (n.due || ''),
+                        '/subscription'
+                    );
+                }
+            },
+
+            async turnOn() {
+                const ok = await window.SpAlerts.enable();
+                this.on = ok;
+
+                if (ok && n.invoice) {
+                    await window.SpAlerts.notify(
+                        'Subscription invoice ' + n.invoice + ' is due',
+                        (n.currency ? n.currency + ' ' : '') + (n.amount || '') + ' — due ' + (n.due || ''),
+                        '/subscription',
+                        'invoice-' + n.invoice
+                    );
+                }
+            },
+        };
+    });
+});

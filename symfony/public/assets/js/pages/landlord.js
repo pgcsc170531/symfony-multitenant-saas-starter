@@ -243,3 +243,34 @@
         });
     });
 })();
+/**
+ * "Not now" for a panel an operator does not want to see again today.
+ *
+ * Deliberately client-side and per browser: hiding the renewal proposals is a
+ * decision about *this person's* screen, not about the business. Nothing is
+ * stored in the registry, no invoice changes, and it comes back tomorrow by
+ * itself — `sp.snoozed.<name>` holds today's date.
+ */
+window.SpSnooze = {
+    key: 'sp.snoozed.',
+
+    today() {
+        const d = new Date();
+        const pad = (n) => String(n).padStart(2, '0');
+        return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+    },
+
+    is(name) {
+        try {
+            return window.localStorage.getItem(this.key + name) === this.today();
+        } catch (e) {
+            return false;
+        }
+    },
+
+    set(name) {
+        try {
+            window.localStorage.setItem(this.key + name, this.today());
+        } catch (e) { /* private mode: the panel simply stays visible */ }
+    },
+};
