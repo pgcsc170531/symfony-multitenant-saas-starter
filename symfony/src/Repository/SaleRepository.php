@@ -976,6 +976,16 @@ final class SaleRepository
 
             $vtStatus = $paidAmt >= round($grandTotal, 2) ? '1' : '0';
 
+            // The walk-in account may never carry a balance, so an edit that
+            // would leave one is refused — the refusal rolls the stock back.
+            if ($vtStatus === '0' && $this->setting->isWalkIn((int) $order['customer_id'])) {
+                throw new SaleRefused(
+                    'The walk-in account cannot carry a balance. Collect the difference, or choose the customer.',
+                    'settle'
+                );
+            }
+
+
             // 5) Write the edited order.
             $db->update('orders', [
                 'subtotal' => $taxable,
@@ -1155,6 +1165,17 @@ final class SaleRepository
         $allPaid = round($tendered + $sale->paidPos + $sale->paidBank + $depositUsed, 2);
         $vtStatus = $allPaid >= $sale->payable() ? '1' : '0';
         $unpaidAfter = max(0.0, round($sale->payable() - $allPaid, 2));
+
+        // THE WALK-IN ACCOUNT CARRIES NO BALANCE. It is a counter name, not a
+        // person: a debt parked on it can never be chased, and a deposit against
+        // it is money nobody owes. So a walk-in sale is paid in full at the
+        // counter — short of the total is refused here, not carried.
+        if ($walkInId > 0 && (int) $customerId === $walkInId && $unpaidAfter > 0.0) {
+            throw new SaleRefused(
+                'The walk-in account cannot carry a balance. Take the full payment, or choose the customer.',
+                'paid'
+            );
+        }
         $payName = $this->paymentMethodName($sale->paidBy);
 
         // The name printed on the receipt: what the cashier typed, else the customer's

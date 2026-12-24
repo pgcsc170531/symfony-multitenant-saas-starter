@@ -80,6 +80,58 @@ final class BillingEnforcer
     }
 
     /**
+     * Where every business sits on the ladder TODAY — the read-only view the
+     * console shows beside the two buttons.
+     *
+     * One row per business that is trading (or suspended), with the date the
+     * clock runs from, the rung it is on and what the next real run would do.
+     * The ladder is otherwise invisible: an operator sees a suspension and never
+     * the week of grace that preceded it.
+     *
+     * @return array<int,array<string,mixed>>
+     */
+    public function positions(): array
+    {
+        $today = date('Y-m-d');
+        $tenants = $this->db()->fetchAllAssociative(
+            "SELECT * FROM tenants WHERE status IN ('active','suspended') ORDER BY id ASC"
+        );
+
+        $rows = [];
+
+        foreach ($tenants as $tenant) {
+            $subscription = $this->currentAgreement((int) $tenant['id']);
+            $measure = $this->measure($tenant, $subscription, $today);
+            $decision = $this->decide($tenant, $subscription, $today);
+
+            if ($measure === null) {
+                $rung = 'none';
+            } elseif ($measure['days'] >= 0) {
+                $rung = 'paid';
+            } elseif (-$measure['days'] <= $measure['grace']) {
+                $rung = 'grace';
+            } else {
+                $rung = 'overdue';
+            }
+
+            $rows[] = [
+                'tenant_id' => (int) $tenant['id'],
+                'tenant_key' => (string) $tenant['tenant_key'],
+                'business' => (string) $tenant['name'],
+                'status' => (string) $tenant['status'],
+                'rung' => $rung,
+                'source' => $measure['source'] ?? '',
+                'anchor' => $measure['anchor'] ?? '',
+                'grace_until' => $measure['grace_until'] ?? '',
+                'days' => $measure['days'] ?? null,
+                'action' => $decision['action'] ?? '',
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
      * What should happen to this business today?
      *
      * Pure on purpose: the whole ladder is one function of the tenant row, its
@@ -94,28 +146,19 @@ final class BillingEnforcer
      */
     public function decide(array $tenant, ?array $subscription, string $today): ?array
     {
-        $grace = max(0, (int) ($subscription['grace_days'] ?? self::DEFAULT_GRACE_DAYS));
-        $status = (string) ($tenant['status'] ?? '');
+        $measure = $this->measure($tenant, $subscription, $today);
 
-        if ($subscription !== null && !empty($subscription['period_end'])) {
-            $anchor = (string) $subscription['period_end'];
-            $source = 'subscription';
-        } elseif ($subscription !== null) {
-            // An unpaid agreement has no dates by design (PlatformBilling): the
-            // grace window runs from the day it was opened.
-            $anchor = date('Y-m-d', (int) strtotime((string) $subscription['created_datetime'] . ' +' . $grace . ' days'));
-            $source = 'unpaid_invoice';
-        } elseif (!empty($tenant['trial_ends'])) {
-            $anchor = (string) $tenant['trial_ends'];
-            $source = 'trial';
-        } else {
-            // Registered by hand and never provisioned: nothing to enforce.
+        if ($measure === null) {
             return null;
         }
 
-        $days = (int) floor(((int) strtotime($anchor . ' 00:00:00') - (int) strtotime($today . ' 00:00:00')) / 86400);
-        $graceUntil = date('Y-m-d', (int) strtotime($anchor . ' +' . $grace . ' days'));
-        $subscriptionId = $subscription !== null ? (int) ($subscription['id'] ?? 0) : null;
+        $grace = $measure['grace'];
+        $status = (string) ($tenant['status'] ?? '');
+        $anchor = $measure['anchor'];
+        $days = $measure['days'];
+        $source = $measure['source'];
+        $graceUntil = $measure['grace_until'];
+        $subscriptionId = $measure['subscription_id'];
 
         /* Paid and in date — recover a business that was suspended for money. */
         if ($days >= 0) {
@@ -187,6 +230,45 @@ final class BillingEnforcer
             'days' => $days,
             'reason' => 'Ended ' . $anchor . '; grace expired ' . $graceUntil . '.',
             'subscription_id' => $subscriptionId,
+        ];
+    }
+
+    /**
+     * The clock behind both `decide()` and `positions()`: which date the ladder
+     * counts from, how many days are left and when the grace window closes.
+     *
+     * @param array<string,mixed>      $tenant
+     * @param array<string,mixed>|null $subscription
+     *
+     * @return array{source:string,anchor:string,days:int,grace:int,grace_until:string,subscription_id:?int}|null
+     */
+    private function measure(array $tenant, ?array $subscription, string $today): ?array
+    {
+        $grace = max(0, (int) ($subscription['grace_days'] ?? self::DEFAULT_GRACE_DAYS));
+
+        if ($subscription !== null && !empty($subscription['period_end'])) {
+            $anchor = (string) $subscription['period_end'];
+            $source = 'subscription';
+        } elseif ($subscription !== null) {
+            // An unpaid agreement has no dates by design (PlatformBilling): the
+            // grace window runs from the day it was opened.
+            $anchor = date('Y-m-d', (int) strtotime((string) $subscription['created_datetime'] . ' +' . $grace . ' days'));
+            $source = 'unpaid_invoice';
+        } elseif (!empty($tenant['trial_ends'])) {
+            $anchor = (string) $tenant['trial_ends'];
+            $source = 'trial';
+        } else {
+            // Registered by hand and never provisioned: nothing to enforce.
+            return null;
+        }
+
+        return [
+            'source' => $source,
+            'anchor' => $anchor,
+            'days' => (int) floor(((int) strtotime($anchor . ' 00:00:00') - (int) strtotime($today . ' 00:00:00')) / 86400),
+            'grace' => $grace,
+            'grace_until' => date('Y-m-d', (int) strtotime($anchor . ' +' . $grace . ' days')),
+            'subscription_id' => $subscription !== null ? (int) ($subscription['id'] ?? 0) : null,
         ];
     }
 

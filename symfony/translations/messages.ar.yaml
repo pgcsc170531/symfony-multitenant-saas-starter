@@ -1112,6 +1112,8 @@ walk_in_account_hint: 'الحساب الذي تُسجَّل عليه المبي�
 walk_in_credit_needs_account: 'البيع بالأجل يتطلب حساب عميل — اختر العميل أو أضف عميلاً جديداً.'
 walk_in_customer_name: 'اسم العميل العابر'
 walk_in_no_debit: 'العملاء العابرون لا يمكنهم الشراء بالأجل.'
+walk_in_no_payment: 'حساب العميل العابر ليس عليه أي رصيد يُحصَّل. اختر العميل الذي دفع، أو أضفه أولًا.'
+walk_in_no_balance: 'حساب العميل العابر — بلا رصيد: لا بيع بالأجل ولا تحصيل.'
 we_owe: 'نحن مدينون'
 welcome_message: 'رسالة الترحيب'
 welcome_title: 'عنوان الترحيب'
@@ -1737,6 +1739,18 @@ landlord_jobs_cron_hint: "سطرا كرون يُبقيان الخادم يعمل
 landlord_jobs_msg_retried: "أُعيد إلى الطابور."
 landlord_jobs_msg_missing: "هذا النشاط ليس في الطابور."
 landlord_jobs_msg_ran: "تمت معالجة {n} مهمة."
+landlord_jobs_waiting: "قيد الانتظار أو فشل"
+landlord_jobs_done: "منتهية"
+landlord_jobs_ladder_now: "أين يقف كل نشاط اليوم"
+landlord_jobs_position: "الموضع"
+landlord_jobs_rung_paid: "مدفوع"
+landlord_jobs_rung_grace: "مهلة السماح"
+landlord_jobs_rung_overdue: "متأخر"
+landlord_jobs_rung_none: "بلا خطة بعد"
+landlord_jobs_days_left: "يومًا متبقيًا"
+landlord_jobs_grace_until: "السماح حتى"
+landlord_jobs_would: "التشغيل القادم"
+landlord_jobs_does_nothing: "لا تغيير"
 landlord_jobs_msg_dry: "فُحص {n} نشاطًا؛ {a} سيتبدل. لم يُكتب شيء."
 landlord_jobs_msg_live: "فُحص {n} نشاطًا؛ {a} تبدّل."
 landlord_msg_provisioned: "تمت تهيئة النشاط وأصبح متاحًا على {host}."

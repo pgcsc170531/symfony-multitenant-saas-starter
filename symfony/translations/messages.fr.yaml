@@ -1112,6 +1112,8 @@ walk_in_account_hint: 'Le compte sur lequel sont enregistrées les ventes anonym
 walk_in_credit_needs_account: 'Le crédit nécessite un compte client — choisissez ou créez un client.'
 walk_in_customer_name: 'Nom du client de passage'
 walk_in_no_debit: 'Les clients de passage ne peuvent pas acheter à crédit.'
+walk_in_no_payment: 'Le compte client de passage n''a aucun solde à encaisser. Choisissez le client qui a payé, ou créez-le d''abord.'
+walk_in_no_balance: 'Compte client de passage — aucun solde : ni vente à crédit, ni encaissement.'
 we_owe: 'Nous devons'
 welcome_message: 'Message de bienvenue'
 welcome_title: 'Titre de bienvenue'
@@ -1737,6 +1739,18 @@ landlord_jobs_cron_hint: "Deux lignes de cron font tourner le serveur sans ouvri
 landlord_jobs_msg_retried: "Remis en file."
 landlord_jobs_msg_missing: "Ce commerce n'est pas dans la file."
 landlord_jobs_msg_ran: "{n} tâche(s) traitée(s)."
+landlord_jobs_waiting: "En attente ou en échec"
+landlord_jobs_done: "Terminés"
+landlord_jobs_ladder_now: "Où en est chaque commerce aujourd'hui"
+landlord_jobs_position: "Position"
+landlord_jobs_rung_paid: "Payé"
+landlord_jobs_rung_grace: "Délai de grâce"
+landlord_jobs_rung_overdue: "En retard"
+landlord_jobs_rung_none: "Pas encore de forfait"
+landlord_jobs_days_left: "jours restants"
+landlord_jobs_grace_until: "grâce jusqu'au"
+landlord_jobs_would: "prochaine exécution"
+landlord_jobs_does_nothing: "rien à changer"
 landlord_jobs_msg_dry: "{n} commerce(s) vérifié(s) ; {a} changeraient. Rien n'a été écrit."
 landlord_jobs_msg_live: "{n} commerce(s) vérifié(s) ; {a} modifié(s)."
 landlord_msg_provisioned: "Entreprise provisionnée et en ligne sur {host}."

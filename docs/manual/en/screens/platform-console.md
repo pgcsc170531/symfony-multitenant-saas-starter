@@ -59,6 +59,12 @@ under it, the screens, and the operator's name with **Sign out** at the bottom.
   (grace over, read-only), `resume` (a suspended business whose period is paid
   again) or `recovered` (a `past_due` agreement that now covers today). Nothing
   is written until you apply, and a suspended business is never suspended twice.
+- **Where every business stands today** — one row per trading business: its
+  status, its position on the ladder (`Paid` with the days left, `Grace` with the
+  date the grace closes, `Overdue`, or `No plan yet`) and what the next real run
+  would do (`nothing to change`, or the rung). The ladder is otherwise invisible:
+  without this table an operator sees a suspension and never the week of grace
+  that preceded it.
 - **Let the server do it** — the two cron lines, with the provisioning account
   named underneath.
 

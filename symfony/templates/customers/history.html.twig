@@ -54,6 +54,9 @@
                    class="inline-flex min-h-[44px] items-center rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-dark">
                     {{ t.receive_payment }}
                 </a>
+            {% elseif is_walk_in %}
+                <span data-testid="walk-in-note"
+                      class="inline-flex min-h-[44px] max-w-xs items-center rounded-lg border border-gray-200 bg-gray-50 px-3 text-xs leading-4 text-gray-500">{{ t.walk_in_no_balance }}</span>
             {% endif %}
             <a href="/customers/view"
                class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 px-4 text-sm font-medium text-gray-700 hover:bg-gray-50">

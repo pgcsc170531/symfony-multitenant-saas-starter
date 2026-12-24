@@ -61,7 +61,7 @@ final class DebitController extends AbstractController
         'lg_deleted', 'lg_restored', 'lg_payment_not_found', 'lg_receive_failed',
         'lg_update_failed', 'lg_delete_failed', 'lg_restore_failed',
         'lg_customer_not_found', 'lg_already_reversed', 'lg_debit_not_allowed',
-        'proceed_to_complete_sale',
+        'walk_in_no_payment', 'proceed_to_complete_sale',
     ];
 
     public function __construct(
@@ -354,6 +354,13 @@ final class DebitController extends AbstractController
 
         if ($customer === null) {
             return Json::fail($this->translator->t('lg_customer_not_found', $locale), [], Json::NOT_FOUND);
+        }
+
+        // The walk-in account carries no balance: it is a counter name, not a
+        // person, so there is nothing it can owe and nothing to pay off. Money
+        // was handed over by SOMEONE — record it against that customer.
+        if ($this->setting->isWalkIn($customerId)) {
+            return Json::fail($this->translator->t('walk_in_no_payment', $locale), [], Json::BAD_REQUEST);
         }
 
         $amount = round((float) ($input['amount'] ?? 0), 2);

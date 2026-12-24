@@ -36,9 +36,13 @@ async function firstCustomer(page: Page): Promise<{ id: number; fullname: string
     expect(response.ok()).toBeTruthy();
 
     const body = await response.json();
-    const customer = body.data && body.data.customers ? body.data.customers[0] : null;
+    // Never the walk-in account: it carries no balance, so a payment against it
+    // is refused (see tests/e2e/walkin-ledger.spec.ts) — this spec needs a
+    // customer who can actually owe money.
+    const customers = (body.data && body.data.customers) || [];
+    const customer = customers.find((c: { is_walk_in?: boolean }) => !c.is_walk_in) || null;
 
-    expect(customer, 'this spec needs at least one customer in the tenant').toBeTruthy();
+    expect(customer, 'this spec needs at least one customer besides the walk-in').toBeTruthy();
 
     return customer;
 }

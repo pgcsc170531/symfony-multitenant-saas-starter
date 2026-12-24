@@ -78,6 +78,22 @@ final class SettingRepository
         return $this->has('default_customer_id') ? (int) $this->get('default_customer_id', 0) : 0;
     }
 
+    /**
+     * Is this the walk-in account the till falls back to?
+     *
+     * The walk-in account is a counter name, not a person: nobody pays it, and
+     * nobody is chased for it. It may carry NO balance at all — no credit (a
+     * sale it never finished paying) and no deposit (money received against a
+     * debt it cannot have). Every place that writes money asks this one
+     * question instead of comparing ids by hand.
+     */
+    public function isWalkIn(int $customerId): bool
+    {
+        $default = $this->defaultCustomerId();
+
+        return $default > 0 && $customerId === $default;
+    }
+
     /** Low-stock warning level (business profile), legacy default 5. */
     public function lowStockThreshold(): int
     {

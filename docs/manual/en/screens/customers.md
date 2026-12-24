@@ -59,8 +59,13 @@ customer account with a real history — not a placeholder:
 - Every anonymous counter sale is filed on it, so **History** shows all of them,
   with the same sales, ledger and payments tabs as any other customer.
 - The receipt for such a sale carries the name **Walk-in Customer**.
-- It can never take a credit sale, and it cannot be deleted (the till needs it as
-  its starting point).
+- **It carries no balance, ever.** It is a counter name, not a person: nobody is
+  chased for it and nobody pays it off. So a sale to it is paid in full at the
+  counter (short of the total is refused, and so is Debit), and **Receive
+  Payment** is neither offered on its history nor accepted by the server —
+  there is nothing it can owe and nothing to receive. Its statement always reads
+  **₦0.00 · Account settled**.
+- It cannot be deleted (the till needs it as its starting point).
 - The shop chooses which account that is in **Settings → Business Profile →
   walk-in customer**. Rename it if you prefer "Counter sale"; the till labels it
   *Walk-in customer* on screen either way.

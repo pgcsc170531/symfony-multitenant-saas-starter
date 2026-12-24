@@ -94,7 +94,10 @@
                     try {
                         const res = await window.App.request('/api/debit/customers?q=' + encodeURIComponent(term));
 
-                        this.results = (res && res.customers) || [];
+                        // The walk-in account carries no balance, so there is
+                        // nothing to pay off on it: it is never offered here,
+                        // and the server refuses it if it is posted anyway.
+                        this.results = ((res && res.customers) || []).filter((c) => !c.is_walk_in);
                         this.looked = true;
                     } catch (e) {
                         this.error = e.message || 'Error';

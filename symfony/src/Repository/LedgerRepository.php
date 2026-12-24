@@ -22,8 +22,10 @@ final class LedgerRepository
 {
     private ?array $carries = null;
 
-    public function __construct(private readonly TenantContext $tenant)
-    {
+    public function __construct(
+        private readonly TenantContext $tenant,
+        private readonly SettingRepository $setting,
+    ) {
     }
 
     private function db(): Connection
@@ -147,6 +149,15 @@ final class LedgerRepository
      */
     public function balance(int $customerId): float
     {
+        // THE WALK-IN ACCOUNT CARRIES NO BALANCE (see SettingRepository::isWalkIn).
+        // Nothing may be booked to it any more, but rows recorded before that rule
+        // existed may still be on disk — a stray deposit, an old part-paid sale.
+        // Its position is zero, so no screen and no report can show the shop
+        // "owing" or being owed by a counter name with nobody to call.
+        if ($this->setting->isWalkIn($customerId)) {
+            return 0.0;
+        }
+
         $carry = $this->carry($customerId);
         $carryAmount = $carry ? (float) $carry->carry_amount : 0.0;
 
@@ -198,6 +209,10 @@ final class LedgerRepository
      */
     public function balanceAsOf(int $customerId, string $asOf): float
     {
+        if ($this->setting->isWalkIn($customerId)) {
+            return 0.0;
+        }
+
         if ($customerId <= 0 || $asOf === '') {
             return $this->balance($customerId);
         }
@@ -455,6 +470,9 @@ final class LedgerRepository
 
         foreach ($rows as $index => $row) {
             $rows[$index]['balance'] = $this->balance((int) $row['id']);
+            // The walk-in account has nothing to receive: the picker hides it
+            // and the endpoint refuses it, so say which one it is.
+            $rows[$index]['is_walk_in'] = $this->setting->isWalkIn((int) $row['id']);
         }
 
         return $rows;

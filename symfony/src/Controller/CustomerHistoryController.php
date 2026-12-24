@@ -52,7 +52,7 @@ final class CustomerHistoryController extends AbstractController
         'grand_total', 'account_settled', 'balance_owes', 'balance_in_credit',
         'outstanding_amount_due', 'deposit_credit_note', 'ch_how_balance',
         'ch_carry', 'ch_customer_not_found', 'ch_invoice_payment', 'payment',
-        'deposit', 'export', 'breakdown',
+        'deposit', 'export', 'breakdown', 'walk_in_no_balance',
     ];
 
     public function __construct(
@@ -111,7 +111,9 @@ final class CustomerHistoryController extends AbstractController
             'currency' => $this->setting->currencySymbol(),
             'summary' => $this->statement->statement((int) $customer['id']),
             'per_page' => $this->setting->perPage(),
-            'can_receive' => $this->permissions->can($user, 'debit.receive_payment'),
+            'can_receive' => $this->permissions->can($user, 'debit.receive_payment')
+                && !$this->setting->isWalkIn((int) $customer['id']),
+            'is_walk_in' => $this->setting->isWalkIn((int) $customer['id']),
         ]);
 
         return $this->csrf->attach($response, $token);

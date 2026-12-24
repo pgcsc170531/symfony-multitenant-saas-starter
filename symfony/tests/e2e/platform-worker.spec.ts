@@ -157,6 +157,72 @@ test.describe('F7.3 Platform worker commands', () => {
         await expect(page.locator('[data-ladder-verdict]')).toContainText('business(es)');
     });
 
+    /**
+     * The ladder is invisible by nature: an operator sees a suspension and never
+     * the week of grace before it. So the screen says where every business
+     * stands (Paid / Grace / Overdue) and what the next real run would do —
+     * and the check never writes.
+     */
+    test('the ladder shows where every business stands and writes nothing on a check', async ({ page }) => {
+        await landlordLogin(page);
+        await landlordGoto(page, '/landlord/jobs');
+
+        // The ladder draws the same facts twice — a table on a wide screen and
+        // one line per business on a phone — so the assertion follows whichever
+        // one is on screen.
+        const rows = page.locator('[data-ladder-row]:visible');
+        await expect(rows.first()).toBeVisible();
+
+        const rungs = await rows.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-rung')));
+
+        expect(rungs.length).toBeGreaterThan(0);
+        // Every row is on one rung, and none of them is a surprise value.
+        for (const rung of rungs) {
+            expect(['paid', 'grace', 'overdue', 'none']).toContain(rung);
+        }
+
+        // The businesses that paid their period read "Paid" with days left.
+        const paid = page.locator('[data-ladder-row][data-rung="paid"]:visible').first();
+        await expect(paid).toContainText('days left');
+
+        // A check writes nothing: the rungs are the same before and after.
+        await page.locator('[data-ladder-check]').click();
+        await expect(page.locator('[data-ladder-verdict]')).toContainText('Nothing was written');
+
+        const after = await rows.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-rung')));
+        expect(after).toEqual(rungs);
+
+        // …and the real apply answers with an envelope too (a second safe run:
+        // the first one already left nothing to change).
+        const token = await csrf(page);
+        const applied = await page.request.post(`${LANDLORD_URL}/landlord/jobs/enforce`, {
+            headers: { 'X-CSRF-Token': token, 'Content-Type': 'application/json' },
+            data: { live: true }
+        });
+        expect(applied.ok()).toBe(true);
+        const body = await applied.json();
+        expect(body.ok).toBe(true);
+        expect(body.data.live).toBe(true);
+
+        // The last column is never blank: it names the action or says there is none.
+        if (await page.locator('[data-ladder-table]').isVisible()) {
+            const lastCells = await page.locator('[data-ladder-table] tbody tr td:last-child').allInnerTexts();
+
+            expect(lastCells.length).toBeGreaterThan(0);
+
+            for (const cell of lastCells) {
+                expect(cell.trim().length, 'the next-run column must never be empty').toBeGreaterThan(0);
+            }
+        } else {
+            const lines = await page.locator('[data-ladder-positions] li').allInnerTexts();
+
+            expect(lines.length).toBeGreaterThan(0);
+            for (const line of lines) {
+                expect(line.trim().length, 'a phone ladder line must never be empty').toBeGreaterThan(0);
+            }
+        }
+    });
+
     // Not built yet: the reminders (renewal / chase emails). The ladder that
     // suspends is in, and pinned by tests/Billing/BillingEnforcerTest.
     test.fixme('dunning sends the renewal and chase reminders once a day', async () => {

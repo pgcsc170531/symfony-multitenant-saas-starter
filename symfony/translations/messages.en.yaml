@@ -1112,6 +1112,8 @@ walk_in_account_hint: 'The account every anonymous counter sale is filed on. Its
 walk_in_credit_needs_account: 'Credit needs a customer account — pick the customer or add one first.'
 walk_in_customer_name: 'Walk in Customer Name'
 walk_in_no_debit: 'Walk-in customers cannot buy on credit.'
+walk_in_no_payment: 'The walk-in account has no balance to receive. Choose the customer who paid, or add them first.'
+walk_in_no_balance: 'Walk-in account — carries no balance: no credit sales, no payments.'
 we_owe: 'We owe'
 welcome_message: 'Welcome message'
 welcome_title: 'Welcome title'
@@ -1741,6 +1743,18 @@ landlord_jobs_cron_hint: "Two cron lines keep a server moving without anybody op
 landlord_jobs_msg_retried: "Queued again."
 landlord_jobs_msg_missing: "That business is not in the queue."
 landlord_jobs_msg_ran: "{n} job(s) processed."
+landlord_jobs_waiting: "Waiting or failed"
+landlord_jobs_done: "Finished"
+landlord_jobs_ladder_now: "Where every business stands today"
+landlord_jobs_position: "Position"
+landlord_jobs_rung_paid: "Paid"
+landlord_jobs_rung_grace: "Grace"
+landlord_jobs_rung_overdue: "Overdue"
+landlord_jobs_rung_none: "No plan yet"
+landlord_jobs_days_left: "days left"
+landlord_jobs_grace_until: "grace until"
+landlord_jobs_would: "next run would"
+landlord_jobs_does_nothing: "nothing to change"
 landlord_jobs_msg_dry: "Checked {n} business(es); {a} would change. Nothing was written."
 landlord_jobs_msg_live: "Checked {n} business(es); {a} changed."
 landlord_msg_provisioned: "Business provisioned and live at {host}."

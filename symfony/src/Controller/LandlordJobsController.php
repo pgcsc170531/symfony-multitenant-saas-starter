@@ -42,6 +42,10 @@ final class LandlordJobsController extends AbstractController
         'landlord_jobs_run', 'landlord_jobs_retry', 'landlord_jobs_attempts',
         'landlord_jobs_last_error', 'landlord_jobs_ladder', 'landlord_jobs_ladder_hint',
         'landlord_jobs_check', 'landlord_jobs_apply', 'landlord_jobs_cron', 'landlord_jobs_cron_hint',
+        'landlord_jobs_waiting', 'landlord_jobs_done', 'landlord_jobs_ladder_now',
+        'landlord_jobs_rung_paid', 'landlord_jobs_rung_grace', 'landlord_jobs_rung_overdue',
+        'landlord_jobs_rung_none', 'landlord_jobs_days_left', 'landlord_jobs_grace_until',
+        'landlord_jobs_would', 'landlord_jobs_does_nothing', 'landlord_jobs_position',
         'landlord_jobs_msg_retried', 'landlord_jobs_msg_missing', 'landlord_jobs_msg_ran',
         'landlord_jobs_msg_dry', 'landlord_jobs_msg_live', 'landlord_jobs_action',
         'landlord_business', 'landlord_status', 'landlord_when',
@@ -75,6 +79,7 @@ final class LandlordJobsController extends AbstractController
 
         return $this->renderConsole($request, $guard, 'jobs', 'landlord/jobs.html.twig', [
             'rows' => $this->queue->queueAll(50),
+            'ladder' => $this->enforcer->positions(),
             'provision_user' => $this->provisioner->provisionUser(),
         ]);
     }
