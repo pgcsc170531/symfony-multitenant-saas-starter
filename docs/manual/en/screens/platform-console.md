@@ -39,12 +39,31 @@ under it, the screens, and the operator's name with **Sign out** at the bottom.
 
 - **Type in the filter** and the list narrows as you go — by the section's name.
   A word that matches nothing says *No matching records found*.
-- **Overview**, **Businesses**, **Plans**, **Invoices**, **Payment claims** and
-  **Audit trail** are live links. *Provisioning* is listed muted with a **soon**
-  tag until its screen arrives; it is not a link yet, on purpose. An entry that
-  does nothing teaches operators the console is unreliable.
+- **Overview**, **Businesses**, **Provisioning**, **Plans**, **Invoices**,
+  **Payment claims**, **Support**, **Health** and **Audit trail** are live links.
+  Every section in the rail now opens a screen.
 - On a phone the sidebar is off-canvas: the menu button in the top bar brings it
   out, and tapping the dark area behind it closes it.
+
+## Provisioning
+
+`/landlord/jobs` is what the platform does on its own, and what is stuck:
+
+- **Provisioning queue** — every job, newest first: the business, its database,
+  the status (`queued`, `processing`, `completed`, `failed`), the attempts, when
+  it is next due and the **last error** in full. A queued or failed job carries
+  **Retry**; **Run the worker now** drains up to five jobs immediately instead of
+  waiting for cron.
+- **Billing ladder** — **Check what would change** reports, **Apply the ladder**
+  acts. Each line names the rung: `grace` (warned, still trading), `suspend`
+  (grace over, read-only), `resume` (a suspended business whose period is paid
+  again) or `recovered` (a `past_due` agreement that now covers today). Nothing
+  is written until you apply, and a suspended business is never suspended twice.
+- **Let the server do it** — the two cron lines, with the provisioning account
+  named underneath.
+
+The operator who runs it is recorded: a ladder action is an audit row
+(`billing.suspend`, `billing.grace`, `billing.resume`).
 
 ## Who may do what
 

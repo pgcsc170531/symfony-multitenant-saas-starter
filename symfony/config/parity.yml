@@ -600,6 +600,10 @@ symfony:
   - /landlord/invoices/mark_paid
   - /landlord/invoices/renew
   - /landlord/invoices/void
+  - /landlord/jobs
+  - /landlord/jobs/enforce
+  - /landlord/jobs/retry
+  - /landlord/jobs/run
   - /landlord/login
   - /landlord/logout
   - /landlord/plans

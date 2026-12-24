@@ -54,6 +54,21 @@ final class LandlordProvisioningRepository
         return $row === false ? null : $row;
     }
 
+    /**
+     * The whole queue, newest first, with the business it belongs to — the
+     * `/landlord/jobs` screen (F7.3).
+     *
+     * @return array<int,array<string,mixed>>
+     */
+    public function queueAll(int $limit = 50): array
+    {
+        return $this->db()->fetchAllAssociative(
+            'SELECT q.*, t.tenant_key, t.name, t.status AS tenant_status, t.db_name'
+            . ' FROM provisioning_queue q JOIN tenants t ON t.id = q.tenant_id'
+            . ' ORDER BY q.id DESC LIMIT ' . max(1, $limit)
+        );
+    }
+
     /** @return array<int,array<string,mixed>> the provisioning story, oldest first */
     public function logFor(int $tenantId, int $limit = 30): array
     {

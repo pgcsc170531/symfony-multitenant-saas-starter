@@ -283,6 +283,44 @@
         });
 
         /**
+         * The billing ladder on `/landlord/jobs`.
+         *
+         * Two buttons, one endpoint: `run(false)` reports what would change
+         * and `run(true)` moves the businesses. A dry run is the default on
+         * the command line for the same reason — an operator reads the list
+         * before it happens.
+         */
+        Alpine.data('billingLadder', function () {
+            return {
+                busy: false,
+                verdict: '',
+                error: '',
+                actions: [],
+
+                async run(live) {
+                    this.busy = true;
+                    this.error = '';
+                    this.verdict = '';
+
+                    try {
+                        const answer = await window.App.requestEnvelope('/landlord/jobs/enforce', {
+                            method: 'POST',
+                            headers: { 'X-CSRF-Token': (window.APP || {}).csrf || '' },
+                            body: { live: Boolean(live) }
+                        });
+
+                        this.verdict = answer.message || '';
+                        this.actions = (answer.data && answer.data.actions) || [];
+                    } catch (e) {
+                        this.error = (e && e.message) ? e.message : 'The ladder could not be run.';
+                    } finally {
+                        this.busy = false;
+                    }
+                }
+            };
+        });
+
+        /**
          * One health row and its re-check.
          *
          * "Is it fixed?" is not a guess: the button sends the same request

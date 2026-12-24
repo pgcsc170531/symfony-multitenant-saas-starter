@@ -124,9 +124,42 @@ test.describe('F7.3 Platform worker commands', () => {
         await expect(page.locator('[data-status]')).toHaveAttribute('data-status', 'active');
     });
 
-    // Not built yet: the billing ladder (BillingEnforcer / Dunning) is the next
-    // slice of F7.3. It stays `test.fixme` rather than a silent pass.
-    test.fixme('dunning moves a tenant through grace to read-only', async () => {
-        // Needs: app:tenant:enforce (the ladder) and app:tenant:dunning.
+    test('the jobs screen runs the billing ladder as a dry run', async ({ page }) => {
+        await landlordLogin(page);
+        await landlordGoto(page, '/landlord/jobs');
+
+        // The rail entry is a real link now, not the muted "soon" placeholder.
+        await expect(page.locator('#console-sidebar a[data-label="Provisioning"]')).toBeVisible();
+
+        // The ladder is the same endpoint the command line uses. A dry run
+        // answers with the businesses it would move and changes nothing.
+        const token = await csrf(page);
+        const dry = await page.request.post(`${LANDLORD_URL}/landlord/jobs/enforce`, {
+            headers: { 'X-CSRF-Token': token, 'Content-Type': 'application/json' },
+            data: { live: false }
+        });
+        expect(dry.ok()).toBe(true);
+        const body = await dry.json();
+        expect(body.ok).toBe(true);
+        expect(body.data.live).toBe(false);
+        expect(typeof body.data.checked).toBe('number');
+        expect(Array.isArray(body.data.actions)).toBe(true);
+        expect(body.message).toContain('Nothing was written');
+
+        // Every action names the rung it would take.
+        for (const action of body.data.actions as Array<{ action: string; reason: string }>) {
+            expect(['grace', 'suspend', 'resume', 'recovered']).toContain(action.action);
+            expect(action.reason.length).toBeGreaterThan(0);
+        }
+
+        // …and the button on the screen prints the same verdict.
+        await page.locator('[data-ladder-check]').click();
+        await expect(page.locator('[data-ladder-verdict]')).toContainText('business(es)');
+    });
+
+    // Not built yet: the reminders (renewal / chase emails). The ladder that
+    // suspends is in, and pinned by tests/Billing/BillingEnforcerTest.
+    test.fixme('dunning sends the renewal and chase reminders once a day', async () => {
+        // Needs: app:tenant:dunning.
     });
 });
