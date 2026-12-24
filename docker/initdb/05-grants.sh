@@ -40,6 +40,8 @@ fi
   GRANT SELECT, INSERT, UPDATE ON \`sp_landlord\`.\`invoice_payments\`   TO '${MYSQL_USER}'@'%';
   GRANT SELECT, INSERT, UPDATE ON \`sp_landlord\`.\`billing_claims\`     TO '${MYSQL_USER}'@'%';
   GRANT SELECT, INSERT, UPDATE ON \`sp_landlord\`.\`billing_notices\`    TO '${MYSQL_USER}'@'%';  GRANT SELECT, INSERT, UPDATE ON `sp_landlord`.`credit_notes`      TO '${MYSQL_USER}'@'%';  GRANT SELECT, INSERT, UPDATE ON \`sp_landlord\`.\`landlord_settings\`  TO '${MYSQL_USER}'@'%';
+  -- F7.2 health: every 5xx the application raises is one row here.
+  GRANT SELECT, INSERT, UPDATE ON \`sp_landlord\`.\`app_errors\`      TO '${MYSQL_USER}'@'%';
   -- Branch/supply links: the app creates and reads them (docs/online/BRANCH_NETWORK.md).
   GRANT SELECT, INSERT, UPDATE ON \`sp_landlord\`.\`tenant_links\`       TO '${MYSQL_USER}'@'%';
   GRANT SELECT, INSERT         ON \`sp_landlord\`.\`landlord_audit\`   TO '${MYSQL_USER}'@'%';

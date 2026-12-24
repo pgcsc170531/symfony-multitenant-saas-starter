@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Http\Csrf;
+use App\Health\ErrorLog;
 use App\Http\Json;
 use App\Repository\LandlordAuditRepository;
+use App\Repository\LandlordClaimRepository;
+use App\Repository\LandlordInvoiceRepository;
 use App\Repository\LandlordDashboardRepository;
 use App\Repository\LandlordOperatorRepository;
 use App\Repository\LandlordTenantRepository;
@@ -59,6 +62,11 @@ final class LandlordAuthController extends AbstractController
         'landlord_signed_in', 'landlord_health_up', 'landlord_health_down', 'landlord_lead',
         'landlord_view_all',
         'landlord_msg_forbidden', 'landlord_forbidden_title', 'landlord_forbidden_lead',
+        // The overview's attention queue and its health tile.
+        'landlord_attention', 'landlord_attention_none', 'landlord_attention_proposals',
+        'landlord_attention_claims', 'landlord_attention_overdue', 'landlord_attention_open',
+        'landlord_health_label', 'landlord_health_problems', 'landlord_health_hits', 'landlord_health_ok',
+        'landlord_health_open',
     ];
 
     /** How many days ahead the overview looks for periods about to end. */
@@ -71,6 +79,9 @@ final class LandlordAuthController extends AbstractController
         private readonly LandlordAuditRepository $audit,
         private readonly LandlordDashboardRepository $dashboard,
         private readonly LandlordTenantRepository $tenants,
+        private readonly LandlordInvoiceRepository $invoices,
+        private readonly LandlordClaimRepository $claims,
+        private readonly ErrorLog $errors,
         private readonly LandlordConsole $console,
         private readonly ConsolePermissions $permissions,
         private readonly Translator $translator,
@@ -229,12 +240,18 @@ final class LandlordAuthController extends AbstractController
             return $response;
         }
 
+        // What needs a decision right now. Every count here is something an
+        // operator can act on in one click; the panel disappears when the queue
+        // is empty, because a "needs attention" list with nothing in it is
+        // noise on the screen an operator opens first.
         return $this->renderConsole('landlord/dashboard.html.twig', $request, $operator, 'dashboard', [
             'counts' => $this->tenants->countsByStatus(),
             'mrr_by_currency' => $this->runRate(),
             'totals' => $this->dashboard->invoiceTotals(),
             'expiring' => $this->tenants->expiringWithin(self::EXPIRING_DAYS),
             'recent' => $this->audit->recent(8),
+            'attention' => $this->attention(),
+            'health' => $this->errors->summary(24),
         ]);
     }
 
@@ -391,5 +408,49 @@ final class LandlordAuthController extends AbstractController
         $mtime = @filemtime($this->assetDir . '/' . ltrim($relative, '/'));
 
         return $mtime === false ? '0' : (string) $mtime;
+    }
+
+    /**
+     * The do-something-now queue for the overview.
+     *
+     * Four questions an operator asks when they open the console: is money
+     * waiting for my word, has a shop told us it paid, is anything overdue, and
+     * is anything broken? Each answer is a link to the screen that resolves it.
+     *
+     * @return array<int,array{key:string,count:int,href:string}>
+     */
+    private function attention(): array
+    {
+        $queue = [];
+
+        try {
+            $drafts = \count($this->invoices->drafts());
+
+            if ($drafts > 0) {
+                $queue[] = ['key' => 'proposals', 'count' => $drafts, 'href' => '/landlord/invoices'];
+            }
+
+            $claims = \count($this->claims->pending());
+
+            if ($claims > 0) {
+                $queue[] = ['key' => 'claims', 'count' => $claims, 'href' => '/landlord/claims'];
+            }
+
+            $overdue = 0;
+
+            foreach ($this->invoices->search('', 'issued') as $invoice) {
+                if (!empty($invoice['due_date']) && (string) $invoice['due_date'] < date('Y-m-d')) {
+                    $overdue++;
+                }
+            }
+
+            if ($overdue > 0) {
+                $queue[] = ['key' => 'overdue', 'count' => $overdue, 'href' => '/landlord/invoices?status=issued'];
+            }
+        } catch (\Throwable) {
+            // A registry blip must not cost the operator their overview.
+        }
+
+        return $queue;
     }
 }

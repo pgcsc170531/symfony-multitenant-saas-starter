@@ -2,6 +2,7 @@
 
 namespace App\Http;
 
+use App\Health\ErrorLog;
 use App\Tenancy\RegistryUnavailableException;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
@@ -21,6 +22,7 @@ final class ExceptionToJsonListener implements EventSubscriberInterface
 {
     public function __construct(
         private readonly LoggerInterface $logger,
+        private readonly ErrorLog $errors,
         private readonly bool $debug = false,
     ) {
     }
@@ -53,6 +55,13 @@ final class ExceptionToJsonListener implements EventSubscriberInterface
             $e->getFile(),
             $e->getLine()
         ), ['trace' => $trace, 'status' => $status, 'exception' => $e]);
+
+        // A server failure is one row in the console's health table. 4xx are
+        // the app doing its job (a refused permission, a missing route) — they
+        // would drown the real problems.
+        if ($status >= 500) {
+            $this->errors->record($e, $event->getRequest(), $status);
+        }
 
         $message = '';
         if ($e instanceof Refusal) {

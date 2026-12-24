@@ -15,7 +15,35 @@
    says what the numbers below are for. #}
 <p class="max-w-3xl text-sm leading-6 text-slate-300">{{ t.landlord_lead }}</p>
 
-<div class="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+{# ── Needs your word ─────────────────────────────────────────────────────────
+   The one band that answers "why did I open this console?". Each line is a
+   real queue with a link to the screen that empties it, so the operator never
+   has to hunt for the page. Hidden entirely when nothing is waiting. #}
+{% if attention is not empty %}
+<section class="mt-5 rounded-xl border border-teal-300/25 bg-teal-300/5 p-4 sm:p-5" data-attention>
+    <h2 class="text-[10px] font-semibold uppercase tracking-[.18em] text-teal-300">{{ t.landlord_attention }}</h2>
+    <ul class="mt-3 space-y-2">
+        {% for item in attention %}
+        <li>
+            <a href="{{ item.href }}" data-attention-item="{{ item.key }}"
+               class="flex items-center justify-between gap-3 rounded-lg border border-white/10 bg-slate-900/60 px-3 py-3 transition hover:border-teal-300/40 hover:bg-white/5">
+                <span class="min-w-0 text-sm text-slate-200">
+                    <span class="me-1.5 inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-teal-300 px-1.5 text-xs font-bold text-slate-950">{{ item.count }}</span>
+                    {{ t['landlord_attention_' ~ item.key] }}
+                </span>
+                <span class="shrink-0 text-xs font-semibold text-teal-300">{{ t.landlord_attention_open }} &rarr;</span>
+            </a>
+        </li>
+        {% endfor %}
+    </ul>
+</section>
+{% else %}
+<p class="mt-5 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-slate-400" data-attention-empty>{{ t.landlord_attention_none }}</p>
+{% endif %}
+
+{# Four numbers: what the platform is worth and what it is owed. Two across on
+   a phone, four across on a wide screen. #}
+<div class="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
     <div class="rounded-xl border border-white/10 bg-white/5 p-4">
         <p class="text-xs uppercase tracking-wide text-slate-400">{{ t.landlord_active_businesses }}</p>
         <p class="mt-2 text-2xl font-bold text-white" data-count="active">{{ counts.active }}</p>
@@ -105,7 +133,28 @@
     </section>
 </div>
 
-<section class="mt-6 rounded-xl border border-white/10 bg-slate-900/70 p-5">
+{# ── System health, one line ────────────────────────────────────────────────
+   Straight from the same table /landlord/health reads. Green means the last
+   day was clean; anything else is one click from the failures themselves. #}
+<div class="mt-5 rounded-xl border p-4 sm:p-5 {{ health.problems > 0 ? 'border-red-300/25 bg-red-300/5' : 'border-emerald-300/20 bg-emerald-300/5' }}"
+     data-health-tile="{{ health.problems > 0 ? 'problems' : 'clean' }}">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="min-w-0">
+            {% if health.problems > 0 %}
+            <p class="text-sm font-semibold text-red-200">
+                <span data-health-problem-count>{{ health.problems }}</span>
+                {{ t.landlord_health_problems }} &middot; {{ health.hits }} {{ t.landlord_health_hits }}
+            </p>
+            {% else %}
+            <p class="text-sm font-semibold text-emerald-200">{{ t.landlord_health_ok }}</p>
+            {% endif %}
+        </div>
+        <a href="/landlord/health" data-health-open
+           class="inline-flex h-10 shrink-0 items-center rounded-lg border border-white/15 px-4 text-xs font-semibold text-slate-200 transition hover:bg-white/10">{{ t.landlord_health_open }} &rarr;</a>
+    </div>
+</div>
+
+<section class="mt-5 rounded-xl border border-white/10 bg-slate-900/70 p-5">
     <h2 class="text-sm font-semibold text-white">{{ t.landlord_fleet_by_status }}</h2>
     <div class="mt-3 flex flex-wrap gap-2">
         {% for status, total in counts %}

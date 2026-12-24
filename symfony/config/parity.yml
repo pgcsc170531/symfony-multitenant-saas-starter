@@ -589,9 +589,12 @@ symfony:
   - '/landlord/claims/decline/{id}'
   - '/landlord/claims/proof/{id}'
   - /landlord/dashboard
+  - /landlord/health
   - /landlord/invoices
   - /landlord/invoices/credit
+  - /landlord/invoices/discard
   - /landlord/invoices/generate
+  - /landlord/invoices/issue
   - /landlord/invoices/mark_paid
   - /landlord/invoices/renew
   - /landlord/invoices/void
