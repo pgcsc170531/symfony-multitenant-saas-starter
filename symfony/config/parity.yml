@@ -508,6 +508,8 @@ symfony:
   - '/api/shopadmin/access/{id}/activate'
   - '/api/shopadmin/orders/{id}/status'
   - '/api/shopadmin/payments/{id}/confirm'
+  - /api/signup
+  - /api/signup/status
   - /api/stock-take/apply
   - /api/stock-take/count
   - /api/stock-transfers
@@ -772,6 +774,10 @@ symfony:
   - /shopadmin/shipping
   - /shopadmin/toggle_customer_access
   - /shopadmin/toggle_customer_price
+  - /signup
+  - /signup/received
+  - /signup/status
+  - /signup/submit
   - /stock_take
   - /stock_take/count_interface
   - /stock_take/start_new

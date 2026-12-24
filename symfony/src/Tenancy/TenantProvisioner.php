@@ -230,7 +230,7 @@ final class TenantProvisioner
         $now = date('Y-m-d H:i:s');
 
         $job = $db->fetchAssociative(
-            "SELECT q.id AS queue_id, q.tenant_id, q.attempts, t.tenant_key, t.name"
+            "SELECT q.id AS queue_id, q.tenant_id, q.attempts, q.payload, t.tenant_key, t.name"
             . ' FROM provisioning_queue q'
             . ' JOIN tenants t ON t.id = q.tenant_id'
             . " WHERE q.status = 'queued'"
@@ -272,7 +272,18 @@ final class TenantProvisioner
                 break;
             }
 
-            $result = $this->run((int) $job['tenant_id'], $actor);
+            // A signup queued by /signup carries the owner's chosen password
+            // and shop type (migration 009). Applying it here is what stops the
+            // worker from inventing a temporary password for a shop its owner
+            // is already waiting for.
+            $override = [];
+
+            if (!empty($job['payload'])) {
+                $decoded = json_decode((string) $job['payload'], true);
+                $override = \is_array($decoded) ? $decoded : [];
+            }
+
+            $result = $this->run((int) $job['tenant_id'], $actor, $override);
             $result['tenant_key'] = (string) $job['tenant_key'];
             $result['name'] = (string) $job['name'];
             $result['queue_id'] = (int) $job['queue_id'];
@@ -602,9 +613,12 @@ final class TenantProvisioner
             return;
         }
 
+        // The password hash travelled only as far as the shop's own users
+        // table; the queue row must not keep it once the job is done.
         $this->db()->update('provisioning_queue', [
             'status' => 'completed',
             'last_error' => null,
+            'payload' => null,
             'updated_datetime' => date('Y-m-d H:i:s'),
         ], ['id' => (int) $job['id']]);
     }

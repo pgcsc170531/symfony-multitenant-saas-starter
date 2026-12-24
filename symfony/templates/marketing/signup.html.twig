@@ -1,3 +1,182 @@
-{# F7.4 — Self-service signup · /signup · legacy view: marketing/signup.php #}
-{# STATUS: scaffold only. Extend layout.html.twig, render the first page in Twig,
-   then wire the Alpine component in assets/js/pages/signup.js. #}
+{# F7.4 — self-service signup · /signup · legacy view: marketing/signup.php
+ *
+ * One screen, six fields, one button. Everything asked for is used by the
+ * provisioning step: the name becomes the business, the address its host, the
+ * email its administrator, the password its first credential, and the shop type
+ * decides which screens open first.
+ *
+ * Public page: no rail, no shell, no session. Same mark and footer as every
+ * other Salepoint surface (AGENTS.md §7.6) — the brand teal, never a tenant's
+ * accent, because there is no tenant on this host.
+ #}
+{% set t = strings %}
+<!DOCTYPE html>
+<html lang="{{ locale|slice(0,2) }}" dir="{{ dir }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ t.signup_title }} &middot; {{ brand }}</title>
+    <meta name="description" content="{{ brand }}: point of sale, stock and customer credit for one shop or many. 14 days free, no card required.">
+    <meta name="robots" content="index, follow">
+    <link rel="canonical" href="{{ home_url }}signup">
+    <meta name="theme-color" content="#0A0F1B">
+
+    <link rel="icon" href="/assets/img/logo/favicon.ico" sizes="32x32">
+    <link rel="icon" href="/assets/img/logo/favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="/assets/img/logo/favicon.png" type="image/png" sizes="64x64">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+
+    <link rel="stylesheet" href="/assets/css/app.css?v={{ css_ver }}">
+    <meta name="csrf-token" content="{{ csrf }}">
+    <style>[x-cloak]{display:none!important}</style>
+
+    <script>window.APP = {{ app_json|raw }};</script>
+    <script defer src="/assets/js/api.js?v={{ js_ver }}"></script>
+    <script defer src="/assets/js/pages/signup.js?v={{ app_js_ver }}"></script>
+    <script defer src="/assets/js/alpine.min.js?v={{ alpine_ver }}"></script>
+</head>
+<body class="min-h-screen bg-gray-50 text-gray-900 antialiased">
+
+<header class="border-b border-white/10 bg-gray-900 text-white">
+    <div class="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-5 lg:px-8">
+        <a href="{{ home_url }}" class="flex items-center gap-2.5">
+            <img src="/assets/img/logo/favicon.svg" alt="" class="h-9 w-9" width="36" height="36">
+            <span class="text-[17px] font-bold tracking-tight">{{ brand }}</span>
+        </a>
+        <a href="{{ home_url }}" class="text-sm text-white/70 transition hover:text-white">&larr; {{ t.signup_back }}</a>
+    </div>
+</header>
+
+<main class="mx-auto grid max-w-6xl gap-10 px-5 py-10 lg:grid-cols-[.9fr_1.1fr] lg:gap-16 lg:px-8 lg:py-16">
+
+    {# ── What you get ──────────────────────────────────────────────────── #}
+    <div class="lg:pt-4">
+        <p class="text-[11px] font-bold uppercase tracking-[.18em] text-teal-700">{{ t.signup_title }}</p>
+        <h1 class="mt-4 text-[2rem] font-bold leading-tight tracking-tight sm:text-4xl">{{ t.signup_lead }}</h1>
+        <p class="mt-4 text-[17px] leading-8 text-gray-600">{{ t.signup_intro }}</p>
+
+        <ul class="mt-8 space-y-3 text-sm text-gray-700">
+            <li class="flex gap-3">
+                <span class="mt-0.5 text-teal-600" aria-hidden="true">&check;</span>
+                <span><b class="text-gray-900">{{ t.signup_benefit_free_title }}</b> {{ t.signup_benefit_free }}</span>
+            </li>
+            <li class="flex gap-3">
+                <span class="mt-0.5 text-teal-600" aria-hidden="true">&check;</span>
+                <span><b class="text-gray-900">{{ t.signup_benefit_address_title }}</b> <span class="text-gray-500">{{ t.signup_benefit_address }}</span></span>
+            </li>
+            <li class="flex gap-3">
+                <span class="mt-0.5 text-teal-600" aria-hidden="true">&check;</span>
+                <span><b class="text-gray-900">{{ t.signup_benefit_counter_title }}</b> {{ t.signup_benefit_counter }}</span>
+            </li>
+            <li class="flex gap-3">
+                <span class="mt-0.5 text-teal-600" aria-hidden="true">&check;</span>
+                <span><b class="text-gray-900">{{ t.signup_benefit_keep_title }}</b> {{ t.signup_benefit_keep }}</span>
+            </li>
+        </ul>
+
+        <div class="mt-8 rounded-xl border border-gray-200 bg-white p-4">
+            <p class="text-xs font-semibold uppercase tracking-wide text-gray-400">{{ t.signup_help_title }}</p>
+            <p class="mt-1 text-sm leading-6 text-gray-600">{{ t.signup_help }}</p>
+        </div>
+    </div>
+
+    {# ── The form ──────────────────────────────────────────────────────── #}
+    <div class="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-7">
+        <h2 class="text-lg font-bold text-gray-900">{{ t.signup_form_title }}</h2>
+        <p class="mt-1 text-sm text-gray-500">{{ t.signup_form_hint }}</p>
+
+        <div x-data="signupForm()" class="mt-4">
+            <p x-show="error" x-cloak x-text="error" role="alert" data-signup-error
+               class="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"></p>
+
+            <form class="space-y-4" method="post" action="/signup/submit" @submit.prevent="submit()" data-signup-form>
+                <div>
+                    <label for="business_name" class="mb-1 block text-sm font-medium text-gray-700">{{ t.signup_business_name }}</label>
+                    <input id="business_name" name="business_name" type="text" x-model="form.business_name" @input="suggestKey()"
+                           required autocomplete="organization"
+                           class="h-11 w-full rounded-lg border border-gray-300 px-3 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20">
+                </div>
+
+                <div>
+                    <label for="tenant_key" class="mb-1 block text-sm font-medium text-gray-700">{{ t.signup_shop_address }}</label>
+                    <div class="flex items-stretch">
+                        <input id="tenant_key" name="tenant_key" type="text" x-model="form.tenant_key" @input="keyTouched = true"
+                               autocomplete="off" spellcheck="false" data-signup-key
+                               class="h-11 min-w-0 flex-1 rounded-l-lg border border-gray-300 px-3 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20">
+                        <span class="inline-flex items-center rounded-r-lg border border-l-0 border-gray-300 bg-gray-50 px-3 text-[12px] text-gray-500">.{{ base }}</span>
+                    </div>
+                    <p class="mt-1 text-[11px] text-gray-400">{{ t.signup_address_hint }}</p>
+                </div>
+
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <div>
+                        <label for="owner_name" class="mb-1 block text-sm font-medium text-gray-700">{{ t.signup_owner_name }}</label>
+                        <input id="owner_name" name="owner_name" type="text" x-model="form.owner_name" autocomplete="name"
+                               class="h-11 w-full rounded-lg border border-gray-300 px-3 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20">
+                    </div>
+                    <div>
+                        <label for="phone" class="mb-1 block text-sm font-medium text-gray-700">{{ t.signup_phone }}</label>
+                        <input id="phone" name="phone" type="tel" x-model="form.phone" required autocomplete="tel"
+                               class="h-11 w-full rounded-lg border border-gray-300 px-3 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20">
+                    </div>
+                </div>
+
+                <div>
+                    <label for="email" class="mb-1 block text-sm font-medium text-gray-700">{{ t.signup_email }}</label>
+                    <input id="email" name="email" type="email" x-model="form.email" required autocomplete="email"
+                           class="h-11 w-full rounded-lg border border-gray-300 px-3 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20">
+                </div>
+
+                <div>
+                    <label for="business_type" class="mb-1 block text-sm font-medium text-gray-700">{{ t.signup_type }}</label>
+                    <select id="business_type" name="business_type" x-model="form.business_type"
+                            class="h-11 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20">
+                        {% for value, label in types %}
+                        <option value="{{ value }}">{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                    <p class="mt-1 text-[11px] text-gray-400">{{ t.signup_type_hint }}</p>
+                </div>
+
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <div>
+                        <label for="password" class="mb-1 block text-sm font-medium text-gray-700">{{ t.signup_password }}</label>
+                        <input id="password" name="password" type="password" x-model="form.password" required minlength="6"
+                               autocomplete="new-password" placeholder="{{ t.signup_password_hint }}"
+                               class="h-11 w-full rounded-lg border border-gray-300 px-3 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20">
+                    </div>
+                    <div>
+                        <label for="password_confirm" class="mb-1 block text-sm font-medium text-gray-700">{{ t.signup_password_confirm }}</label>
+                        <input id="password_confirm" name="password_confirm" type="password" x-model="form.password_confirm" required minlength="6"
+                               autocomplete="new-password"
+                               class="h-11 w-full rounded-lg border border-gray-300 px-3 text-sm focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20">
+                    </div>
+                </div>
+
+                {# Honeypot: hidden from people, filled by bots. #}
+                <div class="hidden" aria-hidden="true">
+                    <label for="website">Website</label>
+                    <input id="website" name="website" type="text" x-model="form.website" tabindex="-1" autocomplete="off">
+                </div>
+
+                <button type="submit" :disabled="busy" data-signup-submit
+                        class="inline-flex h-12 w-full items-center justify-center rounded-lg bg-teal-700 text-[15px] font-bold text-white transition hover:bg-teal-800 disabled:opacity-60">
+                    <span x-show="!busy">{{ t.signup_submit }}</span>
+                    <span x-show="busy" x-cloak>{{ t.signup_submitting }}</span>
+                </button>
+
+                <p class="text-center text-[11px] leading-5 text-gray-400">{{ t.signup_terms }}</p>
+            </form>
+        </div>
+    </div>
+</main>
+
+<footer class="border-t border-gray-200 bg-white">
+    <div class="mx-auto flex max-w-6xl flex-col gap-2 px-5 py-6 text-[12px] text-gray-500 sm:flex-row sm:items-center sm:justify-between lg:px-8">
+        <p>&copy; {{ year }} {{ brand }}.ng | 08066620283</p>
+        <p><a href="{{ home_url }}" class="hover:text-gray-800">{{ t.signup_home }}</a></p>
+    </div>
+</footer>
+
+</body>
+</html>

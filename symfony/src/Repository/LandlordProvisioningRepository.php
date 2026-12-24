@@ -26,19 +26,34 @@ final class LandlordProvisioningRepository
         return $this->registry->landlordConnection();
     }
 
-    /** Queue one business for provisioning; returns the queue row id. */
-    public function enqueue(int $tenantId): int
+    /**
+     * Queue one business for provisioning; returns the queue row id.
+     *
+     * `$payload` is the identity the worker must finish with (a signup's
+     * password hash, shop type and language). It is only written when there is
+     * something to carry, so a console 'register' row stays exactly as it was
+     * before the column existed (migration 009).
+     *
+     * @param array<string,mixed>|null $payload
+     */
+    public function enqueue(int $tenantId, ?array $payload = null): int
     {
         $now = date('Y-m-d H:i:s');
 
-        $this->db()->insert('provisioning_queue', [
+        $row = [
             'tenant_id' => $tenantId,
             'status' => 'queued',
             'attempts' => 0,
             'available_at' => $now,
             'created_datetime' => $now,
             'updated_datetime' => $now,
-        ]);
+        ];
+
+        if ($payload !== null && $payload !== []) {
+            $row['payload'] = json_encode($payload, JSON_UNESCAPED_UNICODE);
+        }
+
+        $this->db()->insert('provisioning_queue', $row);
 
         return (int) $this->db()->lastInsertId();
     }

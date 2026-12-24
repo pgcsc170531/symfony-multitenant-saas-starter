@@ -199,7 +199,7 @@ Update the **State** column as each feature moves. States: `scaffold` → `build
 | 7 | F7.1 landlord auth | built 2026-12-22 (console host gate, operator cookie, sign-in/out, overview, health probe) |
 | 7 | F7.2 landlord modules | built 2026-12-24: businesses, plans, audit trail, permissions, invoices (settle-once) and payment claims (approve / decline / proof); billing settings, reminders, `pending_activation`, jobs pending |
 | 7 | F7.3 worker | built 2026-12-24 (provisioning, migrations, the billing ladder and `/landlord/jobs`); reminders (`app:tenant:dunning`) still to come |
-| 7 | F7.4 signup | scaffold |
+| 7 | F7.4 signup | built 2026-12-24 (form on the apex host, inline provisioning, waiting page polling, queue payload migration 009) |
 | 7 | F7.5 subscription/billing | scaffold |
 | 8 | F8.1 parity suites | not started |
 | 8 | F8.2 retire CI3 | not started |
