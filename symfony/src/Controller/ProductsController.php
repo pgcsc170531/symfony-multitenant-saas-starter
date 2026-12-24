@@ -5,6 +5,7 @@ namespace App\Controller;
 use App\Http\AppPayload;
 use App\Http\Csrf;
 use App\Http\Json;
+use App\Media\ProductMedia;
 use App\Repository\ProductsRepository;
 use App\Repository\SettingRepository;
 use App\Security\Ci3SessionBridge;
@@ -75,6 +76,7 @@ final class ProductsController extends AbstractController
         private readonly TenantContext $tenant,
         private readonly LocaleOverride $locale,
         private readonly Translator $translator,
+        private readonly \App\Media\ProductMedia $media,
     ) {
     }
 
@@ -169,6 +171,10 @@ final class ProductsController extends AbstractController
             'round_to_ten' => $this->products->roundRetailToTen(),
             'auto_code' => $this->products->autoProductCode(),
             'can_delete' => false,
+            // M0 — product photos are per tenant now: the base URL carries the
+            // business's key (`/assets/upload/products/<key>/xsmall/`).
+            'thumb_base' => $this->media->baseUrl('xsmall'),
+            'thumb_url' => '',
         ]);
 
         return $this->csrf->attach($response, $token);
@@ -216,6 +222,8 @@ final class ProductsController extends AbstractController
             'round_to_ten' => $this->products->roundRetailToTen(),
             'auto_code' => false,
             'can_delete' => $this->permissions->can($user, 'products.delete'),
+            'thumb_base' => $this->media->baseUrl('xsmall'),
+            'thumb_url' => $this->media->url((string) ($product['thumbnail'] ?? ''), $code, 'xsmall'),
         ]);
 
         return $this->csrf->attach($response, $token);

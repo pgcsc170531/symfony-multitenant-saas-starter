@@ -12,6 +12,7 @@ use App\Repository\ShopDepositRepository;
 use App\Repository\ShopRepository;
 use App\Security\Ci3SessionBridge;
 use App\Security\SessionUser;
+use App\Tenancy\TenantContext;
 use App\Ui\LocaleOverride;
 use App\Ui\Translator;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -98,6 +99,7 @@ final class ShopadminController extends AbstractController
         private readonly Csrf $csrf,
         private readonly LocaleOverride $locale,
         private readonly Translator $translator,
+        private readonly TenantContext $tenant,
     ) {
     }
 
@@ -317,6 +319,8 @@ final class ShopadminController extends AbstractController
         return $this->screen($request, $user, 'shopadmin/payments.html.twig', 'shopadmin_payments', [
             'orders' => $this->admin->pendingPayments(),
             'whatsapp' => $this->shop->whatsapp(),
+            // M0 — a proof is stored under the shop's own folder.
+            'proof_base' => '/assets/upload/shop_payments/' . $this->tenant->key() . '/',
         ]);
     }
 

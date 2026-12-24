@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Media;
 
+use App\Tenancy\TenantContext;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 
 /**
@@ -49,20 +50,62 @@ final class ProductMedia
         89 => '110010011101100110', 90 => '100011011101100110',
     ];
 
-    public function __construct(private readonly string $projectDir)
-    {
+    public function __construct(
+        private readonly string $projectDir,
+        // M0 — one disk, many businesses: each tenant's photos live under
+        // `upload/products/<key>/`, and the old shared folder is still read so
+        // a photo uploaded before the change keeps showing.
+        private readonly ?TenantContext $tenant = null,
+    ) {
     }
 
-    /** The folder under the app's public assets tree. */
+    /** The tenant key, cleaned for a path: empty when none is resolved. */
+    public function key(): string
+    {
+        if ($this->tenant === null || !$this->tenant->isResolved()) {
+            return '';
+        }
+
+        return (string) preg_replace('/[^a-z0-9_-]/', '', strtolower($this->tenant->key()));
+    }
+
+    /** The folder under the app's public assets tree (per tenant). */
     public function directory(): string
     {
-        $dir = rtrim($this->projectDir, '/') . '/public/assets/upload/products';
+        $dir = $this->legacyDirectory();
+        $key = $this->key();
+
+        if ($key !== '') {
+            $dir .= '/' . $key;
+        }
 
         if (!is_dir($dir)) {
             @mkdir($dir, 0o775, true);
         }
 
         return $dir;
+    }
+
+    /** The folder an older upload may sit in (before M0: one shared folder). */
+    public function legacyDirectory(): string
+    {
+        return rtrim($this->projectDir, '/') . '/public/assets/upload/products';
+    }
+
+    /**
+     * The URL prefix a template adds the file name to, e.g.
+     * `/assets/upload/products/acme/` or `/assets/upload/products/acme/xsmall/`.
+     */
+    public function baseUrl(?string $size = null): string
+    {
+        $key = $this->key();
+        $prefix = '/assets/upload/products/';
+
+        if ($key !== '') {
+            $prefix .= $key . '/';
+        }
+
+        return $size === null || $size === '' ? $prefix : $prefix . $size . '/';
     }
 
     public function isWritable(): bool
@@ -132,8 +175,39 @@ final class ProductMedia
         }
 
         $safeCode = preg_replace('/[^A-Za-z0-9._-]/', '_', $code) ?: 'product';
+        $key = $this->key();
+
+        if ($key !== '') {
+            $scoped = '/assets/upload/products/' . $key . '/' . $size . '/' . rawurlencode($safeCode) . '/' . rawurlencode($thumbnail);
+
+            if (is_file($this->directory() . '/' . $size . '/' . $safeCode . '/' . $thumbnail)) {
+                return $scoped;
+            }
+        }
 
         return '/assets/upload/products/' . $size . '/' . rawurlencode($safeCode) . '/' . rawurlencode($thumbnail);
+    }
+
+    /**
+     * The relative path of a product's full-size photo for the online store's
+     * catalogue cards: `<key>/<file>` when the tenant's own copy exists, else
+     * the shared legacy `<file>`.
+     */
+    public function shopPath(string $thumbnail): string
+    {
+        $thumbnail = trim($thumbnail);
+
+        if ($thumbnail === '') {
+            return '';
+        }
+
+        $key = $this->key();
+
+        if ($key !== '' && is_file($this->directory() . '/' . $thumbnail)) {
+            return $key . '/' . rawurlencode($thumbnail);
+        }
+
+        return is_file($this->legacyDirectory() . '/' . $thumbnail) ? rawurlencode($thumbnail) : '';
     }
 
     /**

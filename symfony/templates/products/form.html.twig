@@ -22,7 +22,7 @@
         purchase: '{{ p.purchase_price ?? '' }}',
         percentage: '{{ p.percentage ?? '' }}',
         retail: '{{ p.retail_price ?? '' }}',
-        thumbnailUrl: '{% if mode == 'edit' and (p.thumbnail ?? '') != '' and p.thumbnail != 'no_image.jpg' %}/assets/upload/products/xsmall/{{ p.code }}/{{ p.thumbnail }}{% endif %}'
+        thumbnailUrl: '{{ thumb_url|default('') }}'
      })">
 
     <div class="mb-6 flex flex-wrap items-center justify-between gap-3">

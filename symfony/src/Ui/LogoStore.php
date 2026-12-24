@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Ui;
 
+use App\Tenancy\TenantContext;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 
 /**
@@ -44,11 +45,40 @@ final class LogoStore
         // the normal case in production — hence `?string`, not `string`.
         private readonly ?string $legacyRoot = null,
         private readonly ?string $overrideDir = null,
+        // M0 — the hosted edition runs many businesses off one disk. The file
+        // name carries the tenant key (`logo_acme.jpg`), so two shops can never
+        // overwrite each other's logo while every view keeps reading
+        // `site_setting.site_logo` exactly as before.
+        private readonly ?TenantContext $tenant = null,
     ) {
     }
 
+    /**
+     * The tenant key this upload belongs to, cleaned for a file name: empty
+     * when no business is resolved (CLI, or the bare demo install).
+     */
+    public function key(): string
+    {
+        if ($this->tenant === null || !$this->tenant->isResolved()) {
+            return '';
+        }
+
+        return (string) preg_replace('/[^a-z0-9_-]/', '', strtolower($this->tenant->key()));
+    }
+
+    /**
+     * The file the next upload writes, and the value stored in
+     * `site_setting.site_logo`.
+     */
+    public function fileName(): string
+    {
+        $key = $this->key();
+
+        return $key === '' ? self::DEFAULT_FILE : 'logo_' . $key . '.jpg';
+    }
+
     /** @return array<int,string> candidate directories, best first */
-    private function candidates(): array
+    public function candidates(): array
     {
         $candidates = [];
 
@@ -99,6 +129,14 @@ final class LogoStore
         $stored = trim((string) $stored);
 
         if ($stored === '') {
+            // A tenant whose logo was back-filled (M0) but whose
+            // `site_setting.site_logo` is still empty keeps its own picture.
+            $own = $this->fileName();
+
+            if ($own !== self::DEFAULT_FILE && is_file($this->directory() . '/' . $own)) {
+                return '/assets/img/logo/' . $own;
+            }
+
             return '/assets/img/logo/' . self::DEFAULT_FILE;
         }
 
@@ -161,21 +199,23 @@ final class LogoStore
             throw new \RuntimeException('Logo could not be saved. Check that assets/img/logo is writable.');
         }
 
-        $target = $dir . '/' . self::DEFAULT_FILE;
+        $name = $this->fileName();
+        $target = $dir . '/' . $name;
 
-        // Always write as JPEG: every print view names `logo.jpg`, and a PNG
-        // saved under that name is a mime-type lie some browsers refuse.
+        // Always write as JPEG: the print views name the file the site_setting
+        // holds, and a PNG saved under a `.jpg` name is a mime-type lie some
+        // browsers refuse.
         if ($this->resizeToJpeg($file->getPathname(), $target)) {
-            return self::DEFAULT_FILE;
+            return $name;
         }
 
         try {
-            $file->move($dir, self::DEFAULT_FILE);
+            $file->move($dir, $name);
         } catch (\Throwable) {
             throw new \RuntimeException('Logo could not be saved. Check that assets/img/logo is writable.');
         }
 
-        return self::DEFAULT_FILE;
+        return $name;
     }
 
     /**

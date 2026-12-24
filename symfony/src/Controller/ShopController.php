@@ -7,6 +7,7 @@ namespace App\Controller;
 use App\Domain\ShopAccess;
 use App\Http\Csrf;
 use App\Http\Json;
+use App\Media\ProductMedia;
 use App\Repository\CustomerStatementRepository;
 use App\Repository\SettingRepository;
 use App\Repository\ShopDepositRepository;
@@ -142,6 +143,7 @@ final class ShopController extends AbstractController
         private readonly Translator $translator,
         private readonly Theme $theme,
         private readonly Csrf $csrf,
+        private readonly \App\Media\ProductMedia $media,
         #[Autowire('%kernel.project_dir%')] private readonly string $projectDir,
         private readonly string $assetDir,
         #[Autowire('%env(SP_BRAND)%')] private readonly string $brand,
@@ -1135,7 +1137,7 @@ final class ShopController extends AbstractController
             return Json::fail($this->translator->t('shop_msg_order_missing', $locale), [], Json::NOT_FOUND);
         }
 
-        $dir = rtrim($this->projectDir, '/') . '/public/assets/upload/shop_payments';
+        $dir = rtrim($this->projectDir, '/') . '/public/assets/upload/shop_payments/' . $this->tenant->key();
 
         if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) {
             return Json::fail($this->translator->t('shop_msg_proof_save', $locale), [], Json::SERVER_ERROR);
@@ -1544,10 +1546,10 @@ final class ShopController extends AbstractController
         $thumbnail = (string) ($row['thumbnail'] ?? '');
 
         // A product whose picture file is missing reads as a broken tile; the
-        // card has a tidy placeholder for exactly that case.
-        if ($thumbnail !== '' && !is_file($this->assetDir . '/upload/products/' . $thumbnail)) {
-            $thumbnail = '';
-        }
+        // card has a tidy placeholder for exactly that case. The path is the
+        // tenant's own copy (`<key>/<file>`) when it exists, else the shared
+        // legacy file (M0).
+        $thumbnail = $this->media->shopPath($thumbnail);
 
         return [
             'id' => (int) $row['id'],

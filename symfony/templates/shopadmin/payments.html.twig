@@ -22,7 +22,7 @@
                 <p class="mt-1 text-xs text-gray-500">
                     {{ t.shopadmin_method }}: {{ o.latest_payment.payment_method_name }}
                     {% if o.latest_payment.proof_file %}
-                    · {{ t.shopadmin_proof }}: <a href="/assets/upload/shop_payments/{{ o.latest_payment.proof_file }}" target="_blank" class="font-medium text-accent underline">{{ o.latest_payment.proof_file }}</a>
+                    · {{ t.shopadmin_proof }}: <a href="{{ proof_base }}{{ o.latest_payment.proof_file }}" target="_blank" class="font-medium text-accent underline">{{ o.latest_payment.proof_file }}</a>
                     {% endif %}
                 </p>
                 {% endif %}

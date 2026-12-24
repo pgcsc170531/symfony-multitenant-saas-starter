@@ -91,7 +91,8 @@ test.describe('F4.4 Product printing and photos', () => {
         expect(upload.ok()).toBeTruthy();
         const body = await upload.json();
         expect(body.ok).toBe(true);
-        expect(body.data.url).toMatch(/^\/assets\/upload\/products\/xsmall\//);
+        // M0 — photos live under the business's own folder, never a shared one.
+        expect(body.data.url).toMatch(/^\/assets\/upload\/products\/[a-z0-9_-]+\/xsmall\//);
         expect(body.data.url).not.toContain('/img/logo/');
 
         const image = await page.request.get(body.data.url);
