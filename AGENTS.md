@@ -49,6 +49,22 @@ with 200+ real customers. It was written without AI.
 
 ---
 
+## 2.1 ONE PORT, ALWAYS SUBDOMAINS (owner rule — applies to every test)
+
+The application serves **everything on one port (8091)** and separates its three
+surfaces by hostname:
+
+| Host | What it is |
+|---|---|
+| the apex (`localhost:8091`) | the **Salepoint website** — the homepage and the **signup form** |
+| `<shop>.localhost:8091` | a business's app |
+| `app.localhost:8091` | the platform console |
+
+Never add a second port, never link to one, and in Playwright always take the
+host from `symfony/tests/e2e/helpers.ts` (`APEX_URL`, `TENANT_URL`,
+`LANDLORD_URL`) rather than typing a URL or a port. `:8090` is the frozen CI3
+product and is never part of the running app.
+
 ## 3. Modernization Standards
 
 ### 3.1 CSS — Tailwind (replaces Bootstrap)

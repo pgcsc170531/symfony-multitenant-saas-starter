@@ -18,6 +18,16 @@ import { defineConfig, devices } from '@playwright/test';
  * Point E2E_BASE_URL at another tenant host if needed; never use a bare
  * `localhost` URL for a tenant spec.
  */
+/**
+ * `E2E_TOUR=1` turns a spec into something a person WATCHES: a real browser
+ * window, slow enough to follow, one caption per step. Used for the signup
+ * walkthrough (`tests/e2e/signup-tour.spec.ts`) — never for CI.
+ *
+ *   E2E_TOUR=1 E2E_SLOWMO=700 npx playwright test tests/e2e/signup-tour.spec.ts --project=chromium --workers=1
+ */
+const TOUR = process.env.E2E_TOUR === '1' || process.env.E2E_TOUR === 'true';
+const SLOWMO = Number(process.env.E2E_SLOWMO || 600);
+
 export default defineConfig({
     testDir: './tests/e2e',
     fullyParallel: true,
@@ -36,6 +46,12 @@ export default defineConfig({
         trace: 'retain-on-failure',
         screenshot: 'only-on-failure',
         video: 'retain-on-failure',
+        // A watched run: a real window, viewport big enough to see the layout.
+        ...(TOUR ? {
+            headless: false,
+            viewport: { width: Number(process.env.E2E_WIDTH || 1440), height: Number(process.env.E2E_HEIGHT || 900) },
+            launchOptions: { slowMo: SLOWMO },
+        } : {}),
     },
     projects: [
         { name: 'chromium', use: { ...devices['Desktop Chrome'] } },

@@ -17,6 +17,31 @@ They are **inside this repo** at `config/docs/` so the rules travel with the cod
 | `config/docs/04-BACKLOG.md` | **the ordered remaining work**: 38 features in dependency waves, with one scaffold page each under `config/docs/backlog/` |
 | `config/docs/AGENTS-ci3-legacy.md` | the legacy app's own rules — read only to understand old behaviour (naming, multi-branch DB writes, i18n, printing) |
 
+## ONE PORT, ALWAYS SUBDOMAINS (owner rule — read before any Playwright work)
+
+The whole application answers on **one port: 8091**, and the three surfaces are
+separated by **hostname only**:
+
+| Host | What it is |
+|---|---|
+| `localhost:8091` (the apex, `SP_BASE_DOMAIN`) | the **Salepoint website** — the marketing homepage and **the signup form**. A visitor signs up here. |
+| `<shop>.localhost:8091` | one business's app (POS, stock, ledger, its Subscription desk) |
+| `app.localhost:8091` (`SP_LANDLORD_HOSTS`) | the platform console (the vendor tier) |
+
+Rules that follow, and that every new screen and every spec must obey:
+
+- **Never introduce a second port.** Not for a "quick" test, not for a spec, not
+  for a redirect, not for a static file. `8090` is the frozen CI3 product being
+  replaced — the running Symfony app never links to it (`SP_LEGACY_URL` is empty).
+- **In Playwright, take the host from `tests/e2e/helpers.ts`** — `APEX_URL`,
+  `TENANT_URL`, `LANDLORD_URL` and the `apexGoto` / `landlordGoto` / `goto`
+  helpers. Never hard-code `http://localhost:…` or a port in a spec; if a spec
+  builds a shop's URL it appends `new URL(APEX_URL).port`.
+- A business host must never serve the signup form, and the apex must never
+  serve a shop (both answer 404 — see `SignupController::apexOnly`).
+- The in-app manual and every doc say the same thing: the apex is the Salepoint
+  website, subdomains are the apps, one port.
+
 ## Non-negotiable rules (from the plan; do not re-litigate)
 
 1. **The shops must not notice.** Same URLs, same screens, same printed figures, same numbers.
