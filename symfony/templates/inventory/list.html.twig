@@ -59,7 +59,7 @@
             <p class="mt-1 text-2xl font-semibold text-gray-900">{{ summary.wholesale|number_format(2, '.', ',') }}</p>
         </div>
         {% endif %}
-        <div class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+        <div class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm{% if show_wholesale %} sm:col-span-2 xl:col-span-1{% endif %}">
             <p class="text-sm text-gray-500">{{ t.total_margin }} ({{ currency }})</p>
             <p class="mt-1 text-2xl font-semibold {% if summary.margin >= 0 %}text-emerald-700{% else %}text-red-600{% endif %}">{{ summary.margin|number_format(2, '.', ',') }}</p>
         </div>

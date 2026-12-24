@@ -89,31 +89,31 @@
 
     {# Contact details and notes. The key and the database name never change:
        both are the business's address. #}
-    <section class="rounded-xl border border-white/10 bg-slate-900/70 p-5"
+    <section class="min-w-0 rounded-xl border border-white/10 bg-slate-900/70 p-5"
              x-data="landlordAction({ url: '/landlord/tenants/update/{{ tenant.id }}', fields: { name: {{ tenant.name|json_encode|e('html_attr') }}, contact_name: {{ tenant.contact_name|json_encode|e('html_attr') }}, contact_email: {{ tenant.contact_email|json_encode|e('html_attr') }}, contact_phone: {{ tenant.contact_phone|json_encode|e('html_attr') }}, notes: {{ tenant.notes|json_encode|e('html_attr') }} } })">
         <h3 class="text-[10px] font-semibold uppercase tracking-[.18em] text-teal-300">{{ t.landlord_contact }}</h3>
         <div class="mt-4 grid gap-3 sm:grid-cols-2">
-            <label class="block sm:col-span-2">
+            <label class="block min-w-0 sm:col-span-2">
                 <span class="mb-1 block text-xs text-slate-400">{{ t.landlord_name }}</span>
                 <input type="text" x-model="fields.name" required
                        class="h-11 w-full rounded-lg border border-white/15 bg-white/5 px-3 text-sm text-white focus:border-teal-300/40 focus:outline-none focus:ring-2 focus:ring-teal-300/20">
             </label>
-            <label class="block">
+            <label class="block min-w-0">
                 <span class="mb-1 block text-xs text-slate-400">{{ t.landlord_contact_name }}</span>
                 <input type="text" x-model="fields.contact_name"
                        class="h-11 w-full rounded-lg border border-white/15 bg-white/5 px-3 text-sm text-white focus:border-teal-300/40 focus:outline-none focus:ring-2 focus:ring-teal-300/20">
             </label>
-            <label class="block">
+            <label class="block min-w-0">
                 <span class="mb-1 block text-xs text-slate-400">{{ t.landlord_contact_phone }}</span>
                 <input type="text" x-model="fields.contact_phone"
                        class="h-11 w-full rounded-lg border border-white/15 bg-white/5 px-3 text-sm text-white focus:border-teal-300/40 focus:outline-none focus:ring-2 focus:ring-teal-300/20">
             </label>
-            <label class="block sm:col-span-2">
+            <label class="block min-w-0 sm:col-span-2">
                 <span class="mb-1 block text-xs text-slate-400">{{ t.landlord_contact_email }}</span>
                 <input type="email" x-model="fields.contact_email"
                        class="h-11 w-full rounded-lg border border-white/15 bg-white/5 px-3 text-sm text-white focus:border-teal-300/40 focus:outline-none focus:ring-2 focus:ring-teal-300/20">
             </label>
-            <label class="block sm:col-span-2">
+            <label class="block min-w-0 sm:col-span-2">
                 <span class="mb-1 block text-xs text-slate-400">{{ t.landlord_notes }}</span>
                 <textarea x-model="fields.notes" rows="2"
                           class="w-full rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-sm text-white focus:border-teal-300/40 focus:outline-none focus:ring-2 focus:ring-teal-300/20"></textarea>
@@ -126,7 +126,7 @@
     </section>
 
     {# Domains: what hostnames the business answers on. #}
-    <section class="rounded-xl border border-white/10 bg-slate-900/70 p-5">
+    <section class="min-w-0 rounded-xl border border-white/10 bg-slate-900/70 p-5">
         <h3 class="text-[10px] font-semibold uppercase tracking-[.18em] text-teal-300">{{ t.landlord_domains }}</h3>
         {% if domains is empty %}
             <p class="mt-3 text-sm text-slate-400">{{ t.landlord_no_domains }}</p>
@@ -143,7 +143,7 @@
 
         <div class="mt-4"
              x-data="landlordAction({ url: '/landlord/tenants/add_domain/{{ tenant.id }}', fields: { host: '' } })">
-            <label class="block">
+            <label class="block min-w-0">
                 <span class="mb-1 block text-xs text-slate-400">{{ t.landlord_domain_add }}</span>
                 <input type="text" x-model="fields.host" autocomplete="off" spellcheck="false" placeholder="shop.example.com"
                        class="h-11 w-full rounded-lg border border-white/15 bg-white/5 px-3 text-sm text-white placeholder:text-slate-500 focus:border-teal-300/40 focus:outline-none focus:ring-2 focus:ring-teal-300/20">
@@ -157,7 +157,7 @@
     </section>
 
     {# Agreements: the price a business signed up at, never today's catalogue. #}
-    <section class="rounded-xl border border-white/10 bg-slate-900/70 p-5">
+    <section class="min-w-0 rounded-xl border border-white/10 bg-slate-900/70 p-5">
         <h3 class="text-[10px] font-semibold uppercase tracking-[.18em] text-teal-300">{{ t.landlord_agreements }}</h3>
         {% if subscriptions is empty %}
             <p class="mt-3 text-sm text-slate-400">{{ t.landlord_no_agreements }}</p>
@@ -188,7 +188,7 @@
     </section>
 
     {# What the worker did — the queue row and its step log. #}
-    <section class="rounded-xl border border-white/10 bg-slate-900/70 p-5">
+    <section class="min-w-0 rounded-xl border border-white/10 bg-slate-900/70 p-5">
         <h3 class="text-[10px] font-semibold uppercase tracking-[.18em] text-teal-300">{{ t.landlord_provisioning }}</h3>
         {% if queue %}
             <p class="mt-3 text-sm text-slate-300">

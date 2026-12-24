@@ -81,4 +81,51 @@ final class LandlordClaimRepository
             'review_note' => $note === '' ? null : substr($note, 0, 255),
         ], ['id' => $id]);
     }
+
+    /**
+     * The claim a shop just submitted (the desk's side of the same table).
+     *
+     * @param array<string,mixed> $data
+     */
+    public function create(array $data): int
+    {
+        $this->db()->insert('billing_claims', [
+            'tenant_id' => (int) $data['tenant_id'],
+            'invoice_id' => (int) $data['invoice_id'],
+            'amount' => number_format((float) $data['amount'], 2, '.', ''),
+            'method' => (string) $data['method'],
+            'reference' => substr((string) $data['reference'], 0, 120),
+            'proof_path' => ($data['proof_path'] ?? '') === '' ? null : (string) $data['proof_path'],
+            'note' => ($data['note'] ?? '') === '' ? null : substr((string) $data['note'], 0, 255),
+            'status' => 'pending',
+            'reviewed_by' => '',
+            'created_datetime' => date('Y-m-d H:i:s'),
+        ]);
+
+        return (int) $this->db()->lastInsertId();
+    }
+
+    /** Is a claim already waiting for this invoice? */
+    public function pendingForInvoice(int $invoiceId): bool
+    {
+        return (int) $this->db()->fetchOne(
+            "SELECT COUNT(*) FROM billing_claims WHERE invoice_id = ? AND status = 'pending'",
+            [$invoiceId]
+        ) > 0;
+    }
+
+    /**
+     * This business's claims, newest first (what the desk shows it).
+     *
+     * @return array<int,array<string,mixed>>
+     */
+    public function forTenant(int $tenantId, int $limit = 20): array
+    {
+        return $this->db()->fetchAllAssociative(
+            'SELECT c.*, i.invoice_no FROM billing_claims c'
+            . ' LEFT JOIN invoices i ON i.id = c.invoice_id'
+            . ' WHERE c.tenant_id = ? ORDER BY c.id DESC LIMIT ' . max(1, $limit),
+            [$tenantId]
+        );
+    }
 }

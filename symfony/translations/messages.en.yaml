@@ -1805,3 +1805,6 @@ landlord_msg_claim_invoice_void: "That invoice was voided. Issue a new invoice i
 landlord_msg_decline_needs_reason: "Say why it was declined — the shop sees this sentence."
 landlord_msg_claim_approved: "Payment recorded and the shop has been told."
 landlord_msg_claim_declined: "Claim declined and the shop has been told."
+subscription_expired_title: "Subscription expired"
+subscription_expired_body: "This shop is read-only: you can look at everything, but nothing can be saved until the subscription is renewed."
+subscription_expired_cta: "Renew subscription"

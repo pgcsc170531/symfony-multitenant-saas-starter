@@ -85,10 +85,28 @@ final class LandlordTenantRepository
     {
         return (int) $this->db()->fetchOne('SELECT COUNT(*) FROM tenants WHERE tenant_key = ?', [$key]) > 0;
     }
-
     public function dbExists(string $dbName): bool
     {
         return (int) $this->db()->fetchOne('SELECT COUNT(*) FROM tenants WHERE db_name = ?', [$dbName]) > 0;
+    }
+
+    /**
+     * The business by its address (`tenant_key`) — how a shop's own screens
+     * find their registry row, since the tenant context carries the key rather
+     * than the id.
+     *
+     * @return array<string,mixed>|null
+     */
+    public function byKey(string $tenantKey): ?array
+    {
+        $row = $this->db()->fetchAssociative(
+            'SELECT t.*, p.name AS plan_name, p.code AS plan_code
+               FROM tenants t LEFT JOIN plans p ON p.id = t.plan_id
+              WHERE t.tenant_key = ? LIMIT 1',
+            [$tenantKey]
+        );
+
+        return $row === false ? null : $row;
     }
 
     /**

@@ -1801,3 +1801,6 @@ landlord_msg_claim_invoice_void: "Cette facture a été annulée. Émettez-en un
 landlord_msg_decline_needs_reason: "Indiquez le motif du refus — l'entreprise lit cette phrase."
 landlord_msg_claim_approved: "Paiement enregistré et l'entreprise a été prévenue."
 landlord_msg_claim_declined: "Réclamation refusée et l'entreprise a été prévenue."
+subscription_expired_title: "Abonnement expiré"
+subscription_expired_body: "Cette boutique est en lecture seule : vous pouvez tout consulter, mais rien ne peut être enregistré avant le renouvellement de l'abonnement."
+subscription_expired_cta: "Renouveler l'abonnement"

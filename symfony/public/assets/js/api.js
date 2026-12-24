@@ -106,6 +106,24 @@
         }
 
         if (!response.ok || !payload || payload.ok !== true) {
+            /*
+             * A read-only shop tried to write. The answer is the same sentence
+             * everywhere ("This shop is read-only right now…") but the surface
+             * is ONE centred dialog with a way to renew — not an inline box on
+             * the form plus a toast behind the modal. The shell listens for the
+             * event; the error it raises is silent (empty message) so the page
+             * that made the call adds nothing of its own.
+             */
+            if (payload && payload.ok === false && payload.meta && payload.meta.reason === 'subscription_expired') {
+                const gate = new ApiError('', response.status, {});
+                gate.silent = true;
+                gate.reason = 'subscription_expired';
+                gate.subscribeUrl = payload.meta.subscribe_url || '/subscription';
+                window.dispatchEvent(new CustomEvent('sp:subscription-required', { detail: payload.meta }));
+
+                throw gate;
+            }
+
             throw new ApiError(explain(response.status, payload), response.status, (payload && payload.errors) || {});
         }
 

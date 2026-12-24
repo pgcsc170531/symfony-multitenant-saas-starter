@@ -18,6 +18,7 @@
 
     <script>window.APP = {{ app_json|raw }};</script>
     <script defer src="/assets/js/api.js?v={{ js_ver }}"></script>
+    <script defer src="/assets/js/gate.js?v={{ js_ver }}"></script>
     <script defer src="/assets/js/shell.js?v={{ js_ver }}"></script>
     {% if pageJs is defined and pageJs %}
     {# One component per screen, loaded only by that screen. #}
@@ -40,6 +41,10 @@
             {% block content %}{% endblock %}
         </main>
     </div>
+
+    <!-- A read-only shop that tries to write gets one centred dialog, not an
+         inline error: see shell/_subscription_gate.html.twig -->
+    {% include 'shell/_subscription_gate.html.twig' %}
 
     <!-- The one alert/toast surface of the whole application -->
     <div class="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex flex-col items-center gap-2 px-4">

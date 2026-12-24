@@ -1801,3 +1801,6 @@ landlord_msg_claim_invoice_void: "تم إلغاء تلك الفاتورة. أص�
 landlord_msg_decline_needs_reason: "اذكر سبب الرفض — النشاط يقرأ هذه العبارة."
 landlord_msg_claim_approved: "تم تسجيل الدفع وإبلاغ النشاط."
 landlord_msg_claim_declined: "تم رفض المطالبة وإبلاغ النشاط."
+subscription_expired_title: "انتهى الاشتراك"
+subscription_expired_body: "هذا المتجر للقراءة فقط: يمكنك الاطّلاع على كل شيء، لكن لا يمكن حفظ أي شيء حتى تجديد الاشتراك."
+subscription_expired_cta: "تجديد الاشتراك"
