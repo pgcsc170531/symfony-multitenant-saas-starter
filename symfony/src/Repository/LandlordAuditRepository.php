@@ -72,4 +72,94 @@ final class LandlordAuditRepository
             return [];
         }
     }
+
+    /**
+     * The audit screen's page: a free-text search over action / operator /
+     * detail, an exact action filter, newest first.
+     *
+     * @return array<int,array<string,mixed>>
+     */
+    public function search(string $q = '', string $action = '', int $limit = 50, int $offset = 0): array
+    {
+        [$where, $params] = $this->filter($q, $action);
+
+        try {
+            return $this->db()->fetchAllAssociative(
+                'SELECT id, actor_id, actor_email, action, target_type, target_id, detail, ip, user_agent, created_datetime'
+                . ' FROM landlord_audit' . $where
+                . ' ORDER BY id DESC LIMIT ' . max(1, $limit) . ' OFFSET ' . max(0, $offset),
+                $params
+            );
+        } catch (\Throwable) {
+            return [];
+        }
+    }
+
+    public function count(string $q = '', string $action = ''): int
+    {
+        [$where, $params] = $this->filter($q, $action);
+
+        try {
+            return (int) $this->db()->fetchOne('SELECT COUNT(*) FROM landlord_audit' . $where, $params);
+        } catch (\Throwable) {
+            return 0;
+        }
+    }
+
+    /**
+     * One business's trail (the tenant detail page's "what changed lately").
+     *
+     * @return array<int,array<string,mixed>>
+     */
+    public function forTenant(int $tenantId, int $limit = 15): array
+    {
+        try {
+            return $this->db()->fetchAllAssociative(
+                "SELECT * FROM landlord_audit
+                  WHERE target_type = 'tenant' AND target_id = ?
+                  ORDER BY id DESC LIMIT " . max(1, $limit),
+                [$tenantId]
+            );
+        } catch (\Throwable) {
+            return [];
+        }
+    }
+
+    /**
+     * The distinct actions, for the filter dropdown.
+     *
+     * @return array<int,string>
+     */
+    public function actions(): array
+    {
+        try {
+            $rows = $this->db()->fetchAllAssociative('SELECT DISTINCT action FROM landlord_audit ORDER BY action ASC');
+        } catch (\Throwable) {
+            return [];
+        }
+
+        return array_map(static fn (array $row): string => (string) $row['action'], $rows);
+    }
+
+    /**
+     * @return array{0:string,1:array<int,string>}
+     */
+    private function filter(string $q, string $action): array
+    {
+        $where = ' WHERE 1 = 1';
+        $params = [];
+
+        if ($action !== '') {
+            $where .= ' AND action = ?';
+            $params[] = $action;
+        }
+
+        if ($q !== '') {
+            $where .= ' AND (action LIKE ? OR actor_email LIKE ? OR detail LIKE ?)';
+            $like = '%' . $q . '%';
+            array_push($params, $like, $like, $like);
+        }
+
+        return [$where, $params];
+    }
 }

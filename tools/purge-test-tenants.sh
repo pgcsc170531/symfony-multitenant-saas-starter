@@ -43,6 +43,11 @@ sql "DELETE q FROM sp_landlord.provisioning_queue q JOIN sp_landlord.tenants t O
 sql "DELETE g FROM sp_landlord.provisioning_log g JOIN sp_landlord.tenants t ON t.id = g.tenant_id WHERE t.tenant_key LIKE 'zz-test-%';"
 sql "DELETE FROM sp_landlord.tenants WHERE tenant_key LIKE 'zz-test-%';"
 
+# The console spec (F7.2) also creates throwaway plans, keyed zz_test_*; they
+# only ever carry test businesses, so removing the rows above leaves them
+# empty and safe to drop.
+sql "DELETE FROM sp_landlord.plans WHERE code LIKE 'zz\\_test\\_%';"
+
 left=$(docker compose exec -T db mysql -uroot -p"$DB_ROOT_PASS" -N -B \
   -e "SELECT COUNT(*) FROM sp_landlord.tenants WHERE tenant_key LIKE 'zz-test-%';" 2>/dev/null | tr -d '\r')
 

@@ -1,3 +1,147 @@
-{# F7.2 — Landlord console: tenants, plans, invoices, claims, audit, jobs · /landlord/tenants · legacy view: landlord/tenants #}
-{# STATUS: scaffold only. Extend layout.html.twig, render the first page in Twig,
-   then wire the Alpine component in assets/js/pages/landlord.js. #}
+{% extends 'landlord/layout.html.twig' %}
+
+{# F7.2 — console: the businesses on the platform · /landlord/tenants
+ *
+ * Same rows, same filters and same words as the CI3 `landlord/tenants` screen.
+ * What it adds is what the register is for: search, a status filter, and one
+ * "register a business" form that queues the provisioning job.
+ #}
+
+{% block content %}
+{% set t = strings %}
+
+<p class="max-w-3xl text-sm leading-6 text-slate-300">{{ t.landlord_tenants_lead }}</p>
+
+{# Filters. A plain GET form: the URL carries the state, so a filtered list can
+   be shared or bookmarked and the page works without JavaScript. #}
+<form method="get" action="/landlord/tenants" class="mt-6 flex flex-col gap-2 sm:flex-row">
+    <label class="min-w-0 flex-1">
+        <span class="sr-only">{{ t.landlord_search_businesses }}</span>
+        <input type="search" name="q" value="{{ q }}" autocomplete="off"
+               placeholder="{{ t.landlord_search_businesses }}"
+               class="h-11 w-full rounded-lg border border-white/15 bg-white/5 px-3 text-sm text-white placeholder:text-slate-400 focus:border-teal-300/40 focus:bg-white/10 focus:outline-none focus:ring-2 focus:ring-teal-300/20">
+    </label>
+    <label class="sm:w-44">
+        <span class="sr-only">{{ t.landlord_status }}</span>
+        <select name="status"
+                class="h-11 w-full rounded-lg border border-white/15 bg-slate-900 px-3 text-sm text-white focus:border-teal-300/40 focus:outline-none focus:ring-2 focus:ring-teal-300/20">
+            <option value="">{{ t.landlord_all_statuses }}</option>
+            {% for name in statuses %}
+            <option value="{{ name }}"{% if name == status %} selected{% endif %}>{{ name }}</option>
+            {% endfor %}
+        </select>
+    </label>
+    <button type="submit"
+            class="h-11 shrink-0 rounded-lg bg-teal-300 px-5 text-sm font-semibold text-slate-950 transition hover:bg-teal-200">{{ t.landlord_filter }}</button>
+</form>
+
+{# The register. Wide content scrolls inside its own card, never the page. #}
+<div class="mt-4 overflow-x-auto rounded-xl border border-white/10 bg-white/5">
+    <table class="w-full min-w-[720px] text-sm">
+        <thead>
+            <tr class="border-b border-white/10 text-[10px] uppercase tracking-[.18em] text-teal-300">
+                <th class="px-4 py-3 text-start font-semibold">{{ t.landlord_business }}</th>
+                <th class="px-4 py-3 text-start font-semibold">{{ t.landlord_plan }}</th>
+                <th class="px-4 py-3 text-start font-semibold">{{ t.landlord_period_end }}</th>
+                <th class="px-4 py-3 text-start font-semibold">{{ t.landlord_unpaid }}</th>
+                <th class="px-4 py-3 text-start font-semibold">{{ t.landlord_status }}</th>
+                <th class="px-4 py-3 text-end font-semibold">{{ t.landlord_manage }}</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in rowset %}
+            <tr class="border-b border-white/5 last:border-0" data-tenant="{{ row.tenant_key }}">
+                <td class="px-4 py-3">
+                    <a href="/landlord/tenant/{{ row.id }}" class="font-semibold text-white hover:text-teal-300">{{ row.name }}</a>
+                    <p class="mt-0.5 text-xs text-slate-400">{{ row.tenant_key }}{% if row.primary_host %} &middot; {{ row.primary_host }}{% endif %}</p>
+                </td>
+                <td class="px-4 py-3 text-slate-300">{{ row.plan_name|default('—') }}</td>
+                <td class="px-4 py-3 text-slate-300">{{ row.period_end|default('—') }}</td>
+                <td class="px-4 py-3 text-slate-300">{{ row.unpaid_invoices }}</td>
+                <td class="px-4 py-3">
+                    {% set st = row.status %}
+                    {% if st == 'active' %}
+                        {% set pill = 'bg-emerald-400/15 text-emerald-200 ring-emerald-400/30' %}
+                    {% elseif st == 'suspended' or st == 'failed' %}
+                        {% set pill = 'bg-red-400/15 text-red-200 ring-red-400/30' %}
+                    {% elseif st == 'closed' %}
+                        {% set pill = 'bg-white/10 text-slate-300 ring-white/15' %}
+                    {% else %}
+                        {% set pill = 'bg-amber-400/15 text-amber-200 ring-amber-400/30' %}
+                    {% endif %}
+                    <span data-status="{{ st }}"
+                          class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 {{ pill }}">{{ st }}</span>
+                </td>
+                <td class="px-4 py-3 text-end">
+                    <a href="/landlord/tenant/{{ row.id }}"
+                       class="text-sm font-semibold text-teal-300 hover:text-teal-200">{{ t.landlord_manage }}</a>
+                </td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="6" class="px-4 py-8 text-center text-sm text-slate-400">{{ t.landlord_no_businesses }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{# Registering queues the job; it never creates a database here. #}
+<section class="mt-8 rounded-xl border border-white/10 bg-slate-900/70 p-5"
+         data-register-form
+         x-data="landlordAction({ url: '/landlord/tenants/create', redirect: '/landlord/tenant/{id}', fields: { tenant_key: '', name: '', plan_id: '', contact_name: '', contact_email: '', contact_phone: '', notes: '' } })">
+    <h2 class="text-sm font-semibold text-white">{{ t.landlord_register }}</h2>
+    <p class="mt-1 max-w-2xl text-xs leading-5 text-slate-400">{{ t.landlord_register_lead }}</p>
+
+    <div class="mt-4 grid gap-3 sm:grid-cols-2">
+        <label class="block">
+            <span class="mb-1 block text-[10px] font-semibold uppercase tracking-[.18em] text-teal-300">{{ t.landlord_name }}</span>
+            <input type="text" x-model="fields.name" required
+                   class="h-11 w-full rounded-lg border border-white/15 bg-white/5 px-3 text-sm text-white focus:border-teal-300/40 focus:outline-none focus:ring-2 focus:ring-teal-300/20">
+        </label>
+        <label class="block">
+            <span class="mb-1 block text-[10px] font-semibold uppercase tracking-[.18em] text-teal-300">{{ t.landlord_address_key }}</span>
+            <input type="text" x-model="fields.tenant_key" required autocomplete="off" spellcheck="false"
+                   placeholder="green-valley"
+                   class="h-11 w-full rounded-lg border border-white/15 bg-white/5 px-3 text-sm text-white placeholder:text-slate-500 focus:border-teal-300/40 focus:outline-none focus:ring-2 focus:ring-teal-300/20">
+            <span class="mt-1 block text-xs leading-5 text-slate-500">{{ t.landlord_address_key_hint }}</span>
+        </label>
+        <label class="block">
+            <span class="mb-1 block text-[10px] font-semibold uppercase tracking-[.18em] text-teal-300">{{ t.landlord_plan }}</span>
+            <select x-model="fields.plan_id"
+                    class="h-11 w-full rounded-lg border border-white/15 bg-slate-900 px-3 text-sm text-white focus:border-teal-300/40 focus:outline-none focus:ring-2 focus:ring-teal-300/20">
+                <option value="">—</option>
+                {% for plan in plans %}
+                <option value="{{ plan.id }}">{{ plan.name }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label class="block">
+            <span class="mb-1 block text-[10px] font-semibold uppercase tracking-[.18em] text-teal-300">{{ t.landlord_contact_name }}</span>
+            <input type="text" x-model="fields.contact_name"
+                   class="h-11 w-full rounded-lg border border-white/15 bg-white/5 px-3 text-sm text-white focus:border-teal-300/40 focus:outline-none focus:ring-2 focus:ring-teal-300/20">
+        </label>
+        <label class="block">
+            <span class="mb-1 block text-[10px] font-semibold uppercase tracking-[.18em] text-teal-300">{{ t.landlord_contact_email }}</span>
+            <input type="email" x-model="fields.contact_email" autocomplete="off"
+                   class="h-11 w-full rounded-lg border border-white/15 bg-white/5 px-3 text-sm text-white focus:border-teal-300/40 focus:outline-none focus:ring-2 focus:ring-teal-300/20">
+        </label>
+        <label class="block">
+            <span class="mb-1 block text-[10px] font-semibold uppercase tracking-[.18em] text-teal-300">{{ t.landlord_contact_phone }}</span>
+            <input type="text" x-model="fields.contact_phone" autocomplete="off"
+                   class="h-11 w-full rounded-lg border border-white/15 bg-white/5 px-3 text-sm text-white focus:border-teal-300/40 focus:outline-none focus:ring-2 focus:ring-teal-300/20">
+        </label>
+        <label class="block sm:col-span-2">
+            <span class="mb-1 block text-[10px] font-semibold uppercase tracking-[.18em] text-teal-300">{{ t.landlord_notes }}</span>
+            <textarea x-model="fields.notes" rows="2"
+                      class="w-full rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-sm text-white focus:border-teal-300/40 focus:outline-none focus:ring-2 focus:ring-teal-300/20"></textarea>
+        </label>
+    </div>
+
+    <p x-show="error" x-cloak x-text="error" role="alert"
+       class="mt-3 rounded-lg bg-red-400/10 px-3 py-2 text-sm text-red-200 ring-1 ring-red-400/30"></p>
+
+    <button type="button" @click="run()" :disabled="busy"
+            class="mt-4 inline-flex h-11 items-center justify-center rounded-lg bg-teal-300 px-5 text-sm font-semibold text-slate-950 transition hover:bg-teal-200 disabled:cursor-wait disabled:opacity-60">{{ t.landlord_register }}</button>
+</section>
+{% endblock %}

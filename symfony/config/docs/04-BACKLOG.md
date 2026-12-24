@@ -4,7 +4,7 @@
 before `application/` and `system/` can be deleted. It supersedes the "not started" rows in
 `00-PLAN.md` §10; the phase names there still describe the gates.
 
-**State:** 38 features. **Waves 0–3, wave 4 and wave 5 are complete, wave 6 (the online store) is built, and wave 7 has started** — F0.1–F0.4, F1.1–F1.6, F2.1–F2.3 and F3.1–F3.4 (2026-12-13); F4.1 receipts/A4/payment fields, F4.4, F5.1, F5.3–F5.5 (2026-12-17); F5.2, F5.6, F5.7 and F3.5 (2026-12-20); F4.1 deposit, F4.2, F4.3, F6.1 and F6.2 (2026-12-22); F7.1 console door, operator sign-in and overview (2026-12-22). Remaining: F7.2–F7.5 and wave 8. A scaffold is
+**State:** 38 features. **Waves 0–3, wave 4 and wave 5 are complete, wave 6 (the online store) is built, and wave 7 has started** — F0.1–F0.4, F1.1–F1.6, F2.1–F2.3 and F3.1–F3.4 (2026-12-13); F4.1 receipts/A4/payment fields, F4.4, F5.1, F5.3–F5.5 (2026-12-17); F5.2, F5.6, F5.7 and F3.5 (2026-12-20); F4.1 deposit, F4.2, F4.3, F6.1 and F6.2 (2026-12-22); F7.1 console door, operator sign-in and overview (2026-12-22); F7.2 slice 1 — the businesses register, one business's page (lifecycle, domains, health probe, provisioning story), the plan catalogue and the audit trail (2026-12-24). Remaining: F7.2 slices 2–3 (invoices, claims, reminders, jobs), F7.3–F7.5, console permissions and wave 8 — see `05-LANDLORD-BILLING.md`. A scaffold is
 **not** a port: the controller and repository stubs register **no routes**, so the legacy app still
 owns every remaining URL and `config/parity.yml` stays truthful.
 
@@ -144,7 +144,7 @@ flowchart LR
 | ID | Feature | Depends on | Legacy source | Spec |
 |---|---|---|---|---|
 | F7.1 | Landlord console: auth and dashboard | — | `Console.php`, `landlord/Auth.php`, `landlord/Dashboard.php` | [spec](backlog/F7.1-landlord-auth.md) |
-| F7.2 | Landlord console: tenants, plans, invoices, claims, audit, jobs | F7.1 | `landlord/**` | [spec](backlog/F7.2-landlord-modules.md) |
+| F7.2 | Landlord console: tenants, plans, audit, invoices, claims, jobs | F7.1 | `landlord/**` | [spec](backlog/F7.2-landlord-modules.md) · [billing plan](05-LANDLORD-BILLING.md) |
 | F7.3 | Platform worker commands | F7.2 | `Worker.php` | [spec](backlog/F7.3-platform-worker.md) |
 | F7.4 | Self-service signup | F7.3 | `Signup.php` | [spec](backlog/F7.4-signup.md) |
 | F7.5 | Subscription desk and billing webhook | F7.2 | `Subscription.php`, `Billing.php` | [spec](backlog/F7.5-subscription-billing.md) |
@@ -197,7 +197,7 @@ Update the **State** column as each feature moves. States: `scaffold` → `build
 | 6 | F6.1 storefront | built 2026-12-22 (catalog, sign-in, checkout, order page; store toggle in Business Profile) |
 | 6 | F6.2 store admin | built 2026-12-22 (orders, payments, shipping, access requests, store customers + rail group) |
 | 7 | F7.1 landlord auth | built 2026-12-22 (console host gate, operator cookie, sign-in/out, overview, health probe) |
-| 7 | F7.2 landlord modules | scaffold |
+| 7 | F7.2 landlord modules | built 2026-12-24, slice 1 (businesses + register/lifecycle/domains, plans, audit trail, health probe); slices 2–3 pending |
 | 7 | F7.3 worker | scaffold |
 | 7 | F7.4 signup | scaffold |
 | 7 | F7.5 subscription/billing | scaffold |

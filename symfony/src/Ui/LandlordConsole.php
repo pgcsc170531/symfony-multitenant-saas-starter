@@ -1,0 +1,91 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Ui;
+
+/**
+ * F7.1/F7.2 — the platform console's shared chrome: which strings every console
+ * screen prints, and the rail (built sections as links, the rest muted).
+ *
+ * One place, so a screen added to the console only has to say its own key and
+ * flip `ready`.
+ */
+final class LandlordConsole
+{
+    /** Strings the chrome prints (the rail, the top bar, the footer). */
+    public const CHROME = [
+        'landlord_console', 'landlord_overview', 'landlord_sign_out', 'landlord_menu',
+        'landlord_close_menu', 'landlord_footer_tail', 'landlord_not_built',
+        'landlord_tenants', 'landlord_jobs', 'landlord_plans', 'landlord_invoices',
+        'landlord_audit', 'claims', 'search', 'no_match_found',
+    ];
+
+    /** section key => [label key, href] — rail order. */
+    private const SECTIONS = [
+        'dashboard' => ['landlord_overview', '/landlord/dashboard'],
+        'tenants' => ['landlord_tenants', '/landlord/tenants'],
+        'jobs' => ['landlord_jobs', '/landlord/jobs'],
+        'plans' => ['landlord_plans', '/landlord/plans'],
+        'invoices' => ['landlord_invoices', '/landlord/invoices'],
+        'claims' => ['claims', '/landlord/claims'],
+        'audit' => ['landlord_audit', '/landlord/audit'],
+    ];
+
+    /**
+     * Which sections are built. A section that is not ready is drawn muted with
+     * a "soon" tag instead of as a link that 404s: an entry that does nothing
+     * teaches operators the console is unreliable.
+     */
+    private const READY = ['dashboard', 'tenants', 'plans', 'audit'];
+
+    public function __construct(private readonly Translator $translator)
+    {
+    }
+
+    /**
+     * The console's dictionary slice: the chrome plus whatever this screen
+     * prints.
+     *
+     * @param  array<int,string>     $extraKeys
+     * @return array<string,string>
+     */
+    public function strings(array $extraKeys = []): array
+    {
+        return $this->translator->slice(
+            array_values(array_unique(array_merge(self::CHROME, $extraKeys))),
+            'english'
+        );
+    }
+
+    /**
+     * @param  array<string,string>          $strings
+     * @return array<int,array<string,mixed>>
+     */
+    public function nav(array $strings): array
+    {
+        $nav = [];
+
+        foreach (self::SECTIONS as $key => [$labelKey, $href]) {
+            $ready = \in_array($key, self::READY, true);
+
+            $nav[] = [
+                'key' => $key,
+                'label' => $strings[$labelKey] ?? $labelKey,
+                'href' => $href,
+                'ready' => $ready,
+                'note' => $ready ? '' : ($strings['landlord_not_built'] ?? ''),
+            ];
+        }
+
+        return $nav;
+    }
+
+    /** The title the top bar shows for a screen. */
+    public function title(string $page, array $strings): string
+    {
+        $labelKey = self::SECTIONS[$page][0] ?? 'landlord_overview';
+
+        return $strings[$labelKey] ?? $labelKey;
+    }
+}

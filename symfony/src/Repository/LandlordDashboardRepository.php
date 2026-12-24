@@ -10,23 +10,20 @@ use Doctrine\DBAL\Connection;
 /**
  * F7.1 — Landlord console: the overview figures.
  *
- * The SQL is ported verbatim from three legacy models, because the dashboard is
+ * The SQL is ported verbatim from the legacy models, because the dashboard is
  * where "is the platform healthy" is answered and a different query would give
  * a different answer:
  *
- *   countsByStatus()    ← Tenant_model::counts_by_status()
- *   expiringWithin()    ← Tenant_model::expiring_within()
  *   runRateByCurrency() ← Subscription_model::run_rate_by_currency()
  *   invoiceTotals()     ← Invoice_model::totals()
  *
- * Everything here reads the registry only. F7.2 folds these into the module
- * repositories when the console's screens arrive.
+ * The tenant counts and the expiring periods live with the businesses
+ * (`LandlordTenantRepository`) since F7.2 — one query, one owner.
+ *
+ * Everything here reads the registry only.
  */
 final class LandlordDashboardRepository
 {
-    /** The statuses a tenant row can carry, in the legacy display order. */
-    public const STATUSES = ['requested', 'provisioning', 'active', 'suspended', 'closed', 'failed'];
-
     public function __construct(private readonly Registry $registry)
     {
     }
@@ -45,52 +42,6 @@ final class LandlordDashboardRepository
             return true;
         } catch (\Throwable) {
             return false;
-        }
-    }
-
-    /**
-     * How many businesses there are in each state.
-     *
-     * @return array<string,int> every status present, zero-filled
-     */
-    public function countsByStatus(): array
-    {
-        $out = array_fill_keys(self::STATUSES, 0);
-
-        try {
-            $rows = $this->db()->fetchAllAssociative('SELECT status, COUNT(*) AS total FROM tenants GROUP BY status');
-        } catch (\Throwable) {
-            return $out;
-        }
-
-        foreach ($rows as $row) {
-            $out[(string) $row['status']] = (int) $row['total'];
-        }
-
-        return $out;
-    }
-
-    /**
-     * Active businesses whose paid period ends within `$days` days.
-     *
-     * @return array<int,array<string,mixed>>
-     */
-    public function expiringWithin(int $days = 14): array
-    {
-        $sql = 'SELECT t.id, t.tenant_key, t.name, t.status,'
-            . ' (SELECT MAX(s.period_end) FROM subscriptions s'
-            . '   WHERE s.tenant_id = t.id'
-            . '     AND s.status IN (\'trialing\',\'active\',\'past_due\')) AS period_end'
-            . ' FROM tenants t'
-            . ' WHERE t.status = \'active\''
-            . ' HAVING period_end IS NOT NULL'
-            . ' AND period_end <= DATE_ADD(CURDATE(), INTERVAL ? DAY)'
-            . ' ORDER BY period_end ASC';
-
-        try {
-            return $this->db()->fetchAllAssociative($sql, [$days]);
-        } catch (\Throwable) {
-            return [];
         }
     }
 

@@ -1,8 +1,8 @@
 ---
 title: Platform console
-route: landlord/login, landlord/dashboard
+route: landlord/login, landlord/dashboard, landlord/tenants, landlord/plans, landlord/audit
 roles: 99
-summary: Salepoint's own console — the operator sign-in and the figures the overview shows. Not part of any business's back office.
+summary: Salepoint's own console — operator sign-in, the overview, the businesses, the plan catalogue and the audit trail. Not part of any business's back office.
 ---
 
 # Platform console
@@ -39,11 +39,63 @@ under it, the screens, and the operator's name with **Sign out** at the bottom.
 
 - **Type in the filter** and the list narrows as you go — by the section's name.
   A word that matches nothing says *No matching records found*.
-- **Overview** is the screen that exists today. *Businesses*, *Provisioning*,
-  *Plans*, *Invoices*, *Payment claims* and *Audit trail* are listed muted with a
+- **Overview**, **Businesses**, **Plans** and **Audit trail** are live links.
+  *Provisioning*, *Invoices* and *Payment claims* are listed muted with a
   **soon** tag until their screens arrive; they are not links yet, on purpose.
+  An entry that does nothing teaches operators the console is unreliable.
 - On a phone the sidebar is off-canvas: the menu button in the top bar brings it
   out, and tapping the dark area behind it closes it.
+
+## Businesses
+
+`/landlord/tenants` is the register of every business on the platform: its
+address (`tenant_key`), plan, period end, how many invoices are still `issued`,
+and its status. The search box matches the **name**, the **address**, the
+**database** and any **domain** of the business; the status list narrows it to
+one state. Both live in the URL, so a filtered register can be bookmarked.
+
+**Register a business.** The form at the bottom of the page takes the name, the
+address (2–30 characters: lower-case letters, digits or dashes — it becomes the
+database name `sp_…`), a plan and the contact details. Saving creates the row as
+`requested` and **queues the provisioning job**: the business has no database
+until the worker runs, and the console says so instead of pretending otherwise.
+
+**One business** — `/landlord/tenant/{id}` — is the whole lifecycle on one page:
+
+| Panel | What it shows |
+|-------|---------------|
+| **Health** | A read-only probe of that business's own database: products, customers, orders and the last sale, with one sentence saying whether it answered. A database that has not been created yet is reported as a fact, never as an error page |
+| **Contact details** | Name, contact name, phone, email and notes. The address and the database name never change: both are the business's identity |
+| **Domains** | The hostnames the business answers on, and the form that attaches another one |
+| **Agreements** | Every subscription the business has been sold, with the price written on it at the time — editing a plan never re-prices an existing agreement |
+| **Provisioning** | The queue row (status, attempts, last error) and every step the worker logged |
+| **What changed lately** | The last 15 audit rows for this business |
+| **Close business** | Closing stops the business signing in. Its data and its invoices are kept |
+
+The three buttons in the header are the lifecycle:
+
+- **Suspend** — the business can still sign in and read, but writes are refused.
+  A closed business cannot be suspended.
+- **Resume** — only a suspended or failed business can be resumed.
+- **Close business** — asks you to type the business **address** to confirm, and
+  the button stays disabled until it matches. Closing is not a delete.
+
+## Plans
+
+`/landlord/plans` is the catalogue a **new** subscription sells at: code, name,
+monthly and yearly price, the user / outlet / product limits, the features, and
+how many businesses sit on each plan. **New plan** and **Edit** open the same
+panel. A plan is retired (`Active` off), never deleted — the businesses on it
+keep the price they were sold.
+
+## Audit trail
+
+`/landlord/audit` is every operator action, newest first, 50 to a page: when it
+happened, the action (`tenant.suspended`, `plan.updated`, `auth.signed_in`…),
+which operator did it, the detail line, and the browser's user agent. You can
+search across those columns and filter by one action. Rows are never edited or
+deleted — an audit trail that can be rewritten proves nothing. The **View all**
+link on the overview's *Recent activity* card opens this screen.
 
 ## The overview
 
@@ -61,7 +113,8 @@ Then the two lists that need action:
 
 - **Periods ending within 14 days** — active businesses whose paid period runs
   out inside a fortnight, soonest first.
-- **Recent activity** — the last eight audit rows, newest first.
+- **Recent activity** — the last eight audit rows, newest first, with a **View
+  all** link that opens the audit trail.
 - **Fleet by status** — how many tenants sit in each state (`requested`,
   `provisioning`, `active`, `suspended`, `closed`, `failed`).
 

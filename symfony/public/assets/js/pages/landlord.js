@@ -1,4 +1,168 @@
-// F7.2 — Landlord console: tenants, plans, invoices, claims, audit, jobs  (wave 7)
-// STATUS: scaffold only. Declare Alpine.data('landlord-modulesPage', ...) inside
-// document.addEventListener('alpine:init', ...) and call the API through
-// /assets/js/api.js so CSRF and the JSON envelope are handled in one place.
+/**
+ * F7.2 — the console's module screens: businesses, plans, the audit trail.
+ *
+ * One Alpine component, `landlordAction()`, drives every write: it posts to the
+ * URL the button names, through `api.js` (so the envelope, the CSRF header and
+ * the readable failure are the same as everywhere else), and either follows the
+ * envelope's `redirect` (registering a business opens its page) or reloads the
+ * screen so the row the operator just changed is the row the server holds.
+ *
+ * Two rules the console keeps:
+ *   • a button that would do something irreversible asks twice — closing a
+ *     business needs the address typed out, exactly as the server requires;
+ *   • a failure is said in place, next to the control that caused it, and the
+ *     screen never pretends the write happened.
+ */
+(function () {
+    'use strict';
+
+    document.addEventListener('alpine:init', function () {
+        /**
+         * @param {object} cfg { url, fields: {name: value}, confirm: {field, expect}, redirect }
+         *   `redirect` is a template such as `/landlord/tenant/{id}`: the server
+         *   answers with the id it just created, so the screen can open the new
+         *   record instead of reloading the list.
+         */
+        Alpine.data('landlordAction', function (cfg) {
+            const config = cfg || {};
+
+            return {
+                busy: false,
+                error: '',
+                confirmValue: '',
+                fields: config.fields || {},
+
+                get needsConfirm() {
+                    return Boolean(config.confirm && config.confirm.field);
+                },
+
+                get confirmExpect() {
+                    return (config.confirm && config.confirm.expect) || '';
+                },
+
+                /** True while the confirmation box is still unsatisfied. */
+                get blocked() {
+                    return this.busy || (this.needsConfirm && this.confirmValue.trim() !== this.confirmExpect);
+                },
+
+                payload() {
+                    const body = Object.assign({}, this.fields);
+
+                    if (this.needsConfirm) {
+                        body[config.confirm.field] = this.confirmValue.trim();
+                    }
+
+                    return body;
+                },
+
+                async run() {
+                    if (this.blocked) {
+                        return;
+                    }
+
+                    this.busy = true;
+                    this.error = '';
+
+                    try {
+                        const data = await window.App.request(config.url, {
+                            method: 'POST',
+                            headers: { 'X-CSRF-Token': (window.APP || {}).csrf || '' },
+                            body: this.payload()
+                        });
+
+                        // Open the record the server named when the action
+                        // created one; otherwise re-read the screen so the row
+                        // the operator changed is the row the server holds.
+                        if (config.redirect && data) {
+                            window.location.href = String(config.redirect).replace(
+                                /\{(\w+)\}/g,
+                                (_, field) => encodeURIComponent(data[field] === undefined ? '' : data[field])
+                            );
+
+                            return;
+                        }
+
+                        window.location.reload();
+                    } catch (e) {
+                        this.error = (e && e.message) ? e.message : 'The action could not be completed.';
+                    } finally {
+                        this.busy = false;
+                    }
+                }
+            };
+        });
+
+        /**
+         * The plan form: one panel for "new plan" and "edit", filled from the
+         * row the operator clicked. Prices are edited as text so "10,000.00"
+         * survives the round trip; the server parses them.
+         */
+        Alpine.data('landlordPlanForm', function (plans, labels) {
+            const empty = {
+                id: 0,
+                code: '',
+                name: '',
+                price_monthly: '',
+                price_yearly: '',
+                max_users: 5,
+                max_outlets: 1,
+                max_products: 500,
+                features: '',
+                status: 1
+            };
+
+            return {
+                open: false,
+                busy: false,
+                error: '',
+                labels: labels || {},
+                rows: Array.isArray(plans) ? plans : [],
+                form: Object.assign({}, empty),
+
+                startNew() {
+                    this.form = Object.assign({}, empty);
+                    this.error = '';
+                    this.open = true;
+                },
+
+                edit(index) {
+                    const plan = this.rows[index] || {};
+
+                    this.form = Object.assign({}, empty, {
+                        id: Number(plan.id) || 0,
+                        code: plan.code || '',
+                        name: plan.name || '',
+                        price_monthly: plan.price_monthly || '',
+                        price_yearly: plan.price_yearly || '',
+                        max_users: Number(plan.max_users) || 0,
+                        max_outlets: Number(plan.max_outlets) || 0,
+                        max_products: Number(plan.max_products) || 0,
+                        features: plan.features || '',
+                        status: Number(plan.status) === 1 ? 1 : 0
+                    });
+                    this.error = '';
+                    this.open = true;
+                },
+
+                async save() {
+                    this.busy = true;
+                    this.error = '';
+
+                    try {
+                        await window.App.request('/landlord/plans/save', {
+                            method: 'POST',
+                            headers: { 'X-CSRF-Token': (window.APP || {}).csrf || '' },
+                            body: this.form
+                        });
+
+                        window.location.reload();
+                    } catch (e) {
+                        this.error = (e && e.message) ? e.message : 'The plan could not be saved.';
+                    } finally {
+                        this.busy = false;
+                    }
+                }
+            };
+        });
+    });
+})();

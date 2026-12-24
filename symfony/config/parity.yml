@@ -411,6 +411,7 @@ symfony:
   - /api/inventory/expiry
   - /api/inventory/export
   - /api/landlord/health
+  - /api/landlord/tenants
   - /api/ledger/payments
   - '/api/ledger/payments/{id}'
   - '/api/ledger/payments/{id}'
@@ -581,9 +582,20 @@ symfony:
   - /inventory/view
   - /inventory/view_detail
   - /landlord
+  - /landlord/audit
   - /landlord/dashboard
   - /landlord/login
   - /landlord/logout
+  - /landlord/plans
+  - /landlord/plans/save
+  - '/landlord/tenant/{id}'
+  - /landlord/tenants
+  - '/landlord/tenants/add_domain/{id}'
+  - '/landlord/tenants/close/{id}'
+  - /landlord/tenants/create
+  - '/landlord/tenants/resume/{id}'
+  - '/landlord/tenants/suspend/{id}'
+  - '/landlord/tenants/update/{id}'
   - '/langSwitch/switchLanguage/{language}'
   - /notification
   - /notification/index

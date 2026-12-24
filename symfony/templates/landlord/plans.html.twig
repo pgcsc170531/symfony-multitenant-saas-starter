@@ -1,3 +1,130 @@
-{# F7.2 — Landlord console: tenants, plans, invoices, claims, audit, jobs · /landlord/plans · legacy view: landlord/plans #}
-{# STATUS: scaffold only. Extend layout.html.twig, render the first page in Twig,
-   then wire the Alpine component in assets/js/pages/landlord.js. #}
+{% extends 'landlord/layout.html.twig' %}
+
+{# F7.2 — console: the plan catalogue · /landlord/plans
+ *
+ * What a NEW subscription sells at. A business keeps the price written on its
+ * own agreement, so editing a plan never re-prices an existing customer — and a
+ * plan with businesses on it is retired, never deleted.
+ #}
+
+{% block content %}
+{% set t = strings %}
+{% set money = platform_currency %}
+
+<p class="max-w-3xl text-sm leading-6 text-slate-300">{{ t.landlord_plans_lead }}</p>
+
+<div class="mt-6 overflow-x-auto rounded-xl border border-white/10 bg-white/5"
+     x-data="landlordPlanForm({{ rowset|json_encode|e('html_attr') }}, {{ { edit: t.landlord_edit, new: t.landlord_new_plan }|json_encode|e('html_attr') }})">
+    <table class="w-full min-w-[760px] text-sm">
+        <thead>
+            <tr class="border-b border-white/10 text-[10px] uppercase tracking-[.18em] text-teal-300">
+                <th class="px-4 py-3 text-start font-semibold">{{ t.landlord_plan }}</th>
+                <th class="px-4 py-3 text-start font-semibold">{{ t.landlord_code }}</th>
+                <th class="px-4 py-3 text-end font-semibold">{{ t.landlord_price_monthly }}</th>
+                <th class="px-4 py-3 text-end font-semibold">{{ t.landlord_price_yearly }}</th>
+                <th class="px-4 py-3 text-end font-semibold">{{ t.landlord_max_users }}</th>
+                <th class="px-4 py-3 text-end font-semibold">{{ t.landlord_max_outlets }}</th>
+                <th class="px-4 py-3 text-end font-semibold">{{ t.landlord_businesses_on_plan }}</th>
+                <th class="px-4 py-3 text-start font-semibold">{{ t.landlord_status }}</th>
+                <th class="px-4 py-3 text-end font-semibold"></th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for plan in rowset %}
+            <tr class="border-b border-white/5 last:border-0" data-plan="{{ plan.code }}">
+                <td class="px-4 py-3 font-semibold text-white">{{ plan.name }}</td>
+                <td class="px-4 py-3 font-mono text-xs text-slate-300">{{ plan.code }}</td>
+                <td class="px-4 py-3 text-end text-slate-200">{{ money }}{{ plan.price_monthly|number_format(2) }}</td>
+                <td class="px-4 py-3 text-end text-slate-200">{{ money }}{{ plan.price_yearly|number_format(2) }}</td>
+                <td class="px-4 py-3 text-end text-slate-300">{{ plan.max_users }}</td>
+                <td class="px-4 py-3 text-end text-slate-300">{{ plan.max_outlets }}</td>
+                <td class="px-4 py-3 text-end text-slate-300">{{ plan.tenants_on_plan|default(0) }}</td>
+                <td class="px-4 py-3">
+                    {% if plan.status == 1 %}
+                        <span class="inline-flex items-center rounded-full bg-emerald-400/15 px-2 py-0.5 text-xs font-medium text-emerald-200 ring-1 ring-emerald-400/30">{{ t.landlord_active }}</span>
+                    {% else %}
+                        <span class="inline-flex items-center rounded-full bg-white/10 px-2 py-0.5 text-xs font-medium text-slate-300 ring-1 ring-white/15">{{ t.landlord_inactive }}</span>
+                    {% endif %}
+                </td>
+                <td class="px-4 py-3 text-end">
+                    <button type="button" @click="edit({{ loop.index0 }})"
+                            class="text-sm font-semibold text-teal-300 hover:text-teal-200">{{ t.landlord_edit }}</button>
+                </td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="9" class="px-4 py-8 text-center text-sm text-slate-400">{{ t.landlord_no_plans }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    {# One panel for both "new" and "edit": the same rules, the same words. #}
+    <div x-show="open" x-cloak class="border-t border-white/10 p-5" data-plan-form>
+        <h3 class="text-sm font-semibold text-white" x-text="form.id ? labels.edit : labels.new"></h3>
+
+        <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <label class="block">
+                <span class="mb-1 block text-[10px] font-semibold uppercase tracking-[.18em] text-teal-300">{{ t.landlord_code }}</span>
+                <input type="text" x-model="form.code" autocomplete="off" spellcheck="false" placeholder="starter"
+                       class="h-11 w-full rounded-lg border border-white/15 bg-white/5 px-3 font-mono text-sm text-white focus:border-teal-300/40 focus:outline-none focus:ring-2 focus:ring-teal-300/20">
+            </label>
+            <label class="block lg:col-span-3">
+                <span class="mb-1 block text-[10px] font-semibold uppercase tracking-[.18em] text-teal-300">{{ t.landlord_plan_name }}</span>
+                <input type="text" x-model="form.name"
+                       class="h-11 w-full rounded-lg border border-white/15 bg-white/5 px-3 text-sm text-white focus:border-teal-300/40 focus:outline-none focus:ring-2 focus:ring-teal-300/20">
+            </label>
+            <label class="block">
+                <span class="mb-1 block text-[10px] font-semibold uppercase tracking-[.18em] text-teal-300">{{ t.landlord_price_monthly }}</span>
+                <input type="text" x-model="form.price_monthly" inputmode="decimal"
+                       class="h-11 w-full rounded-lg border border-white/15 bg-white/5 px-3 text-sm text-white focus:border-teal-300/40 focus:outline-none focus:ring-2 focus:ring-teal-300/20">
+            </label>
+            <label class="block">
+                <span class="mb-1 block text-[10px] font-semibold uppercase tracking-[.18em] text-teal-300">{{ t.landlord_price_yearly }}</span>
+                <input type="text" x-model="form.price_yearly" inputmode="decimal"
+                       class="h-11 w-full rounded-lg border border-white/15 bg-white/5 px-3 text-sm text-white focus:border-teal-300/40 focus:outline-none focus:ring-2 focus:ring-teal-300/20">
+            </label>
+            <label class="block">
+                <span class="mb-1 block text-[10px] font-semibold uppercase tracking-[.18em] text-teal-300">{{ t.landlord_max_users }}</span>
+                <input type="number" min="0" x-model="form.max_users"
+                       class="h-11 w-full rounded-lg border border-white/15 bg-white/5 px-3 text-sm text-white focus:border-teal-300/40 focus:outline-none focus:ring-2 focus:ring-teal-300/20">
+            </label>
+            <label class="block">
+                <span class="mb-1 block text-[10px] font-semibold uppercase tracking-[.18em] text-teal-300">{{ t.landlord_max_outlets }}</span>
+                <input type="number" min="0" x-model="form.max_outlets"
+                       class="h-11 w-full rounded-lg border border-white/15 bg-white/5 px-3 text-sm text-white focus:border-teal-300/40 focus:outline-none focus:ring-2 focus:ring-teal-300/20">
+            </label>
+            <label class="block">
+                <span class="mb-1 block text-[10px] font-semibold uppercase tracking-[.18em] text-teal-300">{{ t.landlord_max_products }}</span>
+                <input type="number" min="0" x-model="form.max_products"
+                       class="h-11 w-full rounded-lg border border-white/15 bg-white/5 px-3 text-sm text-white focus:border-teal-300/40 focus:outline-none focus:ring-2 focus:ring-teal-300/20">
+            </label>
+            <label class="block lg:col-span-3">
+                <span class="mb-1 block text-[10px] font-semibold uppercase tracking-[.18em] text-teal-300">{{ t.landlord_features }}</span>
+                <input type="text" x-model="form.features"
+                       class="h-11 w-full rounded-lg border border-white/15 bg-white/5 px-3 text-sm text-white focus:border-teal-300/40 focus:outline-none focus:ring-2 focus:ring-teal-300/20">
+            </label>
+            <label class="flex items-center gap-2 sm:col-span-2 lg:col-span-4">
+                <input type="checkbox" x-model.number="form.status" :true-value="1" :false-value="0"
+                       class="h-4 w-4 rounded border-white/20 bg-white/5 text-teal-300 focus:ring-teal-300/30">
+                <span class="text-sm text-slate-300">{{ t.landlord_active }}</span>
+            </label>
+        </div>
+
+        <p x-show="error" x-cloak x-text="error" role="alert"
+           class="mt-3 rounded-lg bg-red-400/10 px-3 py-2 text-sm text-red-200 ring-1 ring-red-400/30"></p>
+
+        <div class="mt-4 flex flex-wrap gap-2">
+            <button type="button" @click="save()" :disabled="busy"
+                    class="inline-flex h-11 items-center justify-center rounded-lg bg-teal-300 px-5 text-sm font-semibold text-slate-950 transition hover:bg-teal-200 disabled:opacity-60">{{ t.landlord_save }}</button>
+            <button type="button" @click="open = false"
+                    class="inline-flex h-11 items-center justify-center rounded-lg border border-white/15 px-5 text-sm font-semibold text-slate-200 transition hover:bg-white/10">{{ t.landlord_cancel }}</button>
+        </div>
+    </div>
+
+    <div class="border-t border-white/10 p-4" x-show="!open">
+        <button type="button" @click="startNew()"
+                class="inline-flex h-11 items-center justify-center rounded-lg bg-teal-300 px-5 text-sm font-semibold text-slate-950 transition hover:bg-teal-200">{{ t.landlord_new_plan }}</button>
+    </div>
+</div>
+{% endblock %}

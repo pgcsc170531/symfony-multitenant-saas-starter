@@ -1,3 +1,76 @@
-{# F7.2 — Landlord console: tenants, plans, invoices, claims, audit, jobs · /landlord/audit · legacy view: landlord/audit #}
-{# STATUS: scaffold only. Extend layout.html.twig, render the first page in Twig,
-   then wire the Alpine component in assets/js/pages/landlord.js. #}
+{% extends 'landlord/layout.html.twig' %}
+
+{# F7.2 — console: the audit trail · /landlord/audit
+ *
+ * Every operator action with who did it, from which browser and when. Rows are
+ * never edited or deleted — an audit trail that can be rewritten proves nothing.
+ #}
+
+{% block content %}
+{% set t = strings %}
+
+<p class="max-w-3xl text-sm leading-6 text-slate-300">{{ t.landlord_audit_lead }}</p>
+
+<form method="get" action="/landlord/audit" class="mt-6 flex flex-col gap-2 sm:flex-row">
+    <label class="min-w-0 flex-1">
+        <span class="sr-only">{{ t.search }}</span>
+        <input type="search" name="q" value="{{ q }}" autocomplete="off" placeholder="{{ t.search }}"
+               class="h-11 w-full rounded-lg border border-white/15 bg-white/5 px-3 text-sm text-white placeholder:text-slate-400 focus:border-teal-300/40 focus:bg-white/10 focus:outline-none focus:ring-2 focus:ring-teal-300/20">
+    </label>
+    <label class="sm:w-56">
+        <span class="sr-only">{{ t.landlord_action }}</span>
+        <select name="action"
+                class="h-11 w-full rounded-lg border border-white/15 bg-slate-900 px-3 text-sm text-white focus:border-teal-300/40 focus:outline-none focus:ring-2 focus:ring-teal-300/20">
+            <option value="">{{ t.landlord_all_actions }}</option>
+            {% for name in actions %}
+            <option value="{{ name }}"{% if name == action %} selected{% endif %}>{{ name }}</option>
+            {% endfor %}
+        </select>
+    </label>
+    <button type="submit"
+            class="h-11 shrink-0 rounded-lg bg-teal-300 px-5 text-sm font-semibold text-slate-950 transition hover:bg-teal-200">{{ t.landlord_filter }}</button>
+</form>
+
+<div class="mt-4 overflow-x-auto rounded-xl border border-white/10 bg-white/5">
+    <table class="w-full min-w-[860px] text-sm">
+        <thead>
+            <tr class="border-b border-white/10 text-[10px] uppercase tracking-[.18em] text-teal-300">
+                <th class="px-4 py-3 text-start font-semibold">{{ t.landlord_when }}</th>
+                <th class="px-4 py-3 text-start font-semibold">{{ t.landlord_action }}</th>
+                <th class="px-4 py-3 text-start font-semibold">{{ t.landlord_operator }}</th>
+                <th class="px-4 py-3 text-start font-semibold">{{ t.landlord_detail }}</th>
+                <th class="px-4 py-3 text-start font-semibold">{{ t.landlord_device }}</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in rows %}
+            <tr class="border-b border-white/5 last:border-0" data-audit-row="{{ row.action }}">
+                <td class="px-4 py-3 whitespace-nowrap font-mono text-xs text-slate-400">{{ row.created_datetime }}</td>
+                <td class="px-4 py-3 font-mono text-xs text-teal-300">{{ row.action }}</td>
+                <td class="px-4 py-3 text-slate-200">{{ row.actor_email }}</td>
+                <td class="px-4 py-3 text-slate-300">{{ row.detail }}</td>
+                <td class="px-4 py-3 max-w-[22rem] truncate text-xs text-slate-500" title="{{ row.user_agent }}">{{ row.user_agent }}</td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="5" class="px-4 py-8 text-center text-sm text-slate-400">{{ t.landlord_no_audit }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<div class="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-400">
+    <p data-audit-total="{{ total }}">{{ total }} &middot; {{ t.landlord_page_x_of_y|replace({'{page}': page_no, '{pages}': pages}) }}</p>
+    <div class="flex gap-2">
+        {% if page_no > 1 %}
+        <a href="/landlord/audit?q={{ q|url_encode }}&action={{ action|url_encode }}&page={{ page_no - 1 }}"
+           class="inline-flex h-10 items-center rounded-lg border border-white/15 px-4 font-semibold text-slate-200 transition hover:bg-white/10">{{ t.landlord_previous }}</a>
+        {% endif %}
+        {% if page_no < pages %}
+        <a href="/landlord/audit?q={{ q|url_encode }}&action={{ action|url_encode }}&page={{ page_no + 1 }}"
+           class="inline-flex h-10 items-center rounded-lg border border-white/15 px-4 font-semibold text-slate-200 transition hover:bg-white/10">{{ t.landlord_next }}</a>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

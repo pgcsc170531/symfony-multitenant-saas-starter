@@ -9,8 +9,10 @@ use App\Http\Json;
 use App\Repository\LandlordAuditRepository;
 use App\Repository\LandlordDashboardRepository;
 use App\Repository\LandlordOperatorRepository;
+use App\Repository\LandlordTenantRepository;
 use App\Security\LandlordSession;
 use App\Tenancy\LandlordGate;
+use App\Ui\LandlordConsole;
 use App\Ui\Translator;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -40,22 +42,21 @@ use Symfony\Component\Routing\Attribute\Route;
  */
 final class LandlordAuthController extends AbstractController
 {
-    /** Console text (English-only, but kept in the packs so the gate stays honest). */
+    /**
+     * Strings this controller prints; the chrome (rail, top bar, footer) comes
+     * from `LandlordConsole`.
+     */
     private const STRINGS = [
-        'landlord_console', 'landlord_sign_in', 'landlord_sign_in_lead', 'landlord_email',
+        'landlord_sign_in', 'landlord_sign_in_lead', 'landlord_email',
         'landlord_password', 'landlord_signing_in', 'landlord_sign_in_footnote',
-        'landlord_overview', 'landlord_sign_out', 'landlord_active_businesses',
-        'landlord_suspended', 'landlord_waiting', 'landlord_monthly_run_rate',
-        'landlord_mrr_hint', 'landlord_outstanding', 'landlord_unpaid_invoices',
-        'landlord_collected_month', 'landlord_collected_hint', 'landlord_expiring_title',
-        'landlord_nothing_expiring', 'landlord_business', 'landlord_period_ends',
-        'landlord_recent_activity', 'landlord_no_activity', 'landlord_fleet_by_status',
-        'landlord_menu', 'landlord_close_menu', 'landlord_footer_tail',
-        'landlord_enter_credentials', 'landlord_bad_credentials', 'landlord_signed_in',
-        'landlord_health_up', 'landlord_health_down', 'landlord_lead',
-        'landlord_tenants', 'landlord_jobs', 'landlord_plans', 'landlord_invoices',
-        'landlord_audit', 'landlord_not_built', 'claims',
-        'search', 'no_match_found',
+        'landlord_active_businesses', 'landlord_suspended', 'landlord_waiting',
+        'landlord_monthly_run_rate', 'landlord_mrr_hint', 'landlord_outstanding',
+        'landlord_unpaid_invoices', 'landlord_collected_month', 'landlord_collected_hint',
+        'landlord_expiring_title', 'landlord_nothing_expiring', 'landlord_business',
+        'landlord_period_ends', 'landlord_recent_activity', 'landlord_no_activity',
+        'landlord_fleet_by_status', 'landlord_enter_credentials', 'landlord_bad_credentials',
+        'landlord_signed_in', 'landlord_health_up', 'landlord_health_down', 'landlord_lead',
+        'landlord_view_all',
     ];
 
     /** How many days ahead the overview looks for periods about to end. */
@@ -67,6 +68,8 @@ final class LandlordAuthController extends AbstractController
         private readonly LandlordOperatorRepository $operators,
         private readonly LandlordAuditRepository $audit,
         private readonly LandlordDashboardRepository $dashboard,
+        private readonly LandlordTenantRepository $tenants,
+        private readonly LandlordConsole $console,
         private readonly Translator $translator,
         private readonly Csrf $csrf,
         private readonly string $assetDir,
@@ -215,10 +218,10 @@ final class LandlordAuthController extends AbstractController
         }
 
         return $this->renderConsole('landlord/dashboard.html.twig', $request, $operator, 'dashboard', [
-            'counts' => $this->dashboard->countsByStatus(),
+            'counts' => $this->tenants->countsByStatus(),
             'mrr_by_currency' => $this->runRate(),
             'totals' => $this->dashboard->invoiceTotals(),
-            'expiring' => $this->dashboard->expiringWithin(self::EXPIRING_DAYS),
+            'expiring' => $this->tenants->expiringWithin(self::EXPIRING_DAYS),
             'recent' => $this->audit->recent(8),
         ]);
     }
@@ -265,7 +268,7 @@ final class LandlordAuthController extends AbstractController
         array $vars = []
     ): Response {
         $token = $this->csrf->token($request);
-        $strings = $this->translator->slice(self::STRINGS, 'english');
+        $strings = $this->console->strings(self::STRINGS);
         $app = [
             'brand' => $this->brand,
             'csrf' => $token,
@@ -275,14 +278,15 @@ final class LandlordAuthController extends AbstractController
         $response = $this->render($template, $vars + [
             'brand' => $this->brand,
             'page' => $page,
-            'page_title' => $strings['landlord_overview'],
+            'page_title' => $this->console->title($page, $strings),
             'operator' => $operator,
-            'nav' => $this->consoleNav($strings),
+            'nav' => $this->console->nav($strings),
             'strings' => $strings,
             'platform_currency' => $this->platformCurrency,
             'css_ver' => $this->version('css/app.css'),
             'api_ver' => $this->version('js/api.js'),
             'js_ver' => $this->version('js/pages/landlord-auth.js'),
+            'mod_js_ver' => $this->version('js/pages/landlord.js'),
             'alpine_ver' => $this->version('js/alpine.min.js'),
             'csrf' => $token,
             'app_json' => json_encode($app, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
@@ -294,7 +298,7 @@ final class LandlordAuthController extends AbstractController
     private function loginPage(Request $request): Response
     {
         $token = $this->csrf->token($request);
-        $strings = $this->translator->slice(self::STRINGS, 'english');
+        $strings = $this->console->strings(self::STRINGS);
         $app = ['brand' => $this->brand, 'csrf' => $token, 'page' => 'login'];
 
         $response = $this->render('landlord/login.html.twig', [
@@ -309,42 +313,6 @@ final class LandlordAuthController extends AbstractController
         ]);
 
         return $this->csrf->attach($response, $token);
-    }
-
-    /**
-     * The console's rail: one entry per screen. The filter field at the top of
-     * the rail reads these labels, so a new section needs nothing else.
-     *
-     * The module screens (businesses, provisioning, plans, invoices, claims,
-     * audit) are F7.2 — CI3's console has them already. They are listed now,
-     * but as `ready => false`: an entry that does nothing is drawn muted with a
-     * reason instead of as a link that 404s (the same rule the PaySync console
-     * follows for its unbuilt items). Flip `ready` when the screen lands.
-     *
-     * @param  array<string,string>          $strings
-     * @return array<int,array<string,mixed>>
-     */
-    private function consoleNav(array $strings): array
-    {
-        $planned = $strings['landlord_not_built'];
-
-        $item = static fn (string $key, string $label, string $href, bool $ready): array => [
-            'key' => $key,
-            'label' => $label,
-            'href' => $href,
-            'ready' => $ready,
-            'note' => $ready ? '' : $planned,
-        ];
-
-        return [
-            $item('dashboard', $strings['landlord_overview'], '/landlord/dashboard', true),
-            $item('tenants', $strings['landlord_tenants'], '/landlord/tenants', false),
-            $item('jobs', $strings['landlord_jobs'], '/landlord/jobs', false),
-            $item('plans', $strings['landlord_plans'], '/landlord/plans', false),
-            $item('invoices', $strings['landlord_invoices'], '/landlord/invoices', false),
-            $item('claims', $strings['claims'], '/landlord/claims', false),
-            $item('audit', $strings['landlord_audit'], '/landlord/audit', false),
-        ];
     }
 
     /**
