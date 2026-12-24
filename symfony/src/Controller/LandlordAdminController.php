@@ -59,6 +59,7 @@ final class LandlordAdminController extends AbstractController
         'landlord_agreements', 'landlord_no_agreements', 'landlord_contact', 'landlord_save',
         'landlord_sell_period', 'landlord_sell_period_cta', 'landlord_cycle',
         'landlord_tab_contact', 'landlord_tab_billing', 'landlord_tab_activity', 'landlord_contact_hint',
+        'landlord_tab_register', 'landlord_tab_businesses',
         'landlord_domains_hint', 'landlord_domain_primary', 'landlord_agreements_hint',
         'landlord_sell_period_hint',
         'landlord_suspend', 'landlord_resume', 'landlord_close', 'landlord_close_confirm',
@@ -128,6 +129,12 @@ final class LandlordAdminController extends AbstractController
             'statuses' => LandlordTenantRepository::STATUSES,
             'q' => $q,
             'status' => $status,
+            // Register first: it is the job this screen exists for. The list
+            // is a tab away, and any filter (or ?tab=businesses) opens it — so a
+            // search never dumps the operator back on the form.
+            'tab' => ($request->query->get('tab') === 'businesses' || $q !== '' || $status !== '')
+                ? 'businesses'
+                : 'register',
         ]);
     }
 

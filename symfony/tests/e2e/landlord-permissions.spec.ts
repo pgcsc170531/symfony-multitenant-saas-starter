@@ -42,8 +42,10 @@ test.describe('F7.2 platform console: per-route permissions', () => {
     test('a read-only operator sees what it may read and nothing more', async ({ page }) => {
         await loginAs(page, supportEmail!, supportPassword!);
 
-        // It can read the businesses and the audit trail …
+        // It can read the businesses and the audit trail … (the register is the
+        // second tab; the screen opens on Register)
         await landlordGoto(page, '/landlord/tenants');
+        await page.locator('[data-tenants-tab="businesses"]').click();
         await expect(page.locator('tr[data-tenant]').first()).toBeVisible();
 
         // … and the rail offers nothing it may not open: no Plans, and no

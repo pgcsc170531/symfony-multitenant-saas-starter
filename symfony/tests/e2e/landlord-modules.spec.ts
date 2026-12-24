@@ -24,6 +24,14 @@ test.describe('F7.2 platform console: businesses, plans, audit', () => {
         await landlordLogin(page);
         await landlordGoto(page, '/landlord/tenants');
 
+        // The screen opens on REGISTER — the job it exists for — and the register
+        // itself is the second tab, with the count in its label.
+        await expect(page.locator('[data-tenants-panel="register"]')).toBeVisible();
+        await expect(page.locator('[data-tenants-panel="businesses"]')).toBeHidden();
+        await expect(page.locator('[data-tenants-tab="businesses"]')).toContainText(/\d+/);
+
+        await page.locator('[data-tenants-tab="businesses"]').click();
+
         // The register is real data: the demo business is seeded and active.
         const demo = page.locator('tr[data-tenant="demo"]');
         await expect(demo).toBeVisible();
