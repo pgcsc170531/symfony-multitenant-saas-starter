@@ -1,8 +1,8 @@
 ---
 title: Platform console
-route: landlord/login, landlord/dashboard, landlord/tenants, landlord/plans, landlord/audit
+route: landlord/login, landlord/dashboard, landlord/tenants, landlord/plans, landlord/invoices, landlord/audit
 roles: 99
-summary: Salepoint's own console — operator sign-in, the overview, the businesses, the plan catalogue and the audit trail. Not part of any business's back office.
+summary: Salepoint's own console — operator sign-in, the overview, the businesses, the plan catalogue, the invoices and the audit trail. Not part of any business's back office.
 ---
 
 # Platform console
@@ -39,8 +39,8 @@ under it, the screens, and the operator's name with **Sign out** at the bottom.
 
 - **Type in the filter** and the list narrows as you go — by the section's name.
   A word that matches nothing says *No matching records found*.
-- **Overview**, **Businesses**, **Plans** and **Audit trail** are live links.
-  *Provisioning*, *Invoices* and *Payment claims* are listed muted with a
+- **Overview**, **Businesses**, **Plans**, **Invoices** and **Audit trail** are
+  live links. *Provisioning* and *Payment claims* are listed muted with a
   **soon** tag until their screens arrive; they are not links yet, on purpose.
   An entry that does nothing teaches operators the console is unreliable.
 - On a phone the sidebar is off-canvas: the menu button in the top bar brings it
@@ -104,6 +104,30 @@ monthly and yearly price, the user / outlet / product limits, the features, and
 how many businesses sit on each plan. **New plan** and **Edit** open the same
 panel. A plan is retired (`Active` off), never deleted — the businesses on it
 keep the price they were sold.
+
+## Invoices
+
+`/landlord/invoices` lists every platform invoice: number, business, issue and
+due dates, total, what has been paid and the status. Two cards on top carry the
+same figures the overview shows — what is still owed, and what was collected
+this month. Search matches the invoice number or the business; the status list
+narrows it to `issued`, `paid` or `void`.
+
+An **issued** invoice offers its three moves:
+
+- **Mark paid** — records the bank transfer. The **reference is mandatory**: a
+  payment without one cannot be reconciled against a statement. Recording it
+  starts (or extends) the paid term, and a business waiting for activation goes
+  live. The same invoice can never be settled twice — a second attempt is
+  refused, not silently doubled.
+- **Void** — cancels an unpaid invoice. The number stays used and the row stays
+  visible; a void invoice cannot be paid afterwards.
+- **Credit note** — reduces what the invoice asks for without editing the
+  document: the note is numbered (`CN-YYYY-NNNNN`), the reason is recorded, and a
+  credit that covers the balance counts as paid.
+
+A partially paid invoice shows what is still owed under its status. There is no
+"overdue" status: an issued invoice past its due date is still `issued`.
 
 ## Audit trail
 

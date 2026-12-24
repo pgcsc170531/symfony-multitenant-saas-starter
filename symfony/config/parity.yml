@@ -584,6 +584,12 @@ symfony:
   - /landlord
   - /landlord/audit
   - /landlord/dashboard
+  - /landlord/invoices
+  - /landlord/invoices/credit
+  - /landlord/invoices/generate
+  - /landlord/invoices/mark_paid
+  - /landlord/invoices/renew
+  - /landlord/invoices/void
   - /landlord/login
   - /landlord/logout
   - /landlord/plans

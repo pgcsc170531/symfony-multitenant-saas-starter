@@ -53,7 +53,7 @@ final class LandlordConsole
      * a "soon" tag instead of as a link that 404s: an entry that does nothing
      * teaches operators the console is unreliable.
      */
-    private const READY = ['dashboard', 'tenants', 'plans', 'audit'];
+    private const READY = ['dashboard', 'tenants', 'plans', 'invoices', 'audit'];
 
     public function __construct(private readonly Translator $translator)
     {

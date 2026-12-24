@@ -107,8 +107,9 @@ test.describe('F7.2 platform console: businesses, plans, audit', () => {
         await landlordGoto(page, '/landlord/audit');
 
         // The sign-in this test just made is a row, and it names both the
-        // operator and the browser.
-        const row = page.locator('tr[data-audit-row="auth.signed_in"]').first();
+        // operator and the browser. Filtered by operator: the console specs run
+        // in parallel and a scoped operator signs in at the same time.
+        const row = page.locator('tr[data-audit-row="auth.signed_in"]', { hasText: 'admin@salepoint.local' }).first();
         await expect(row).toBeVisible();
         await expect(row).toContainText('admin@salepoint.local');
         await expect(row.locator('td').last()).not.toBeEmpty();

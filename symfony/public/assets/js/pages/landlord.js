@@ -93,6 +93,68 @@
         });
 
         /**
+         * One invoice row and its action panel: mark paid (reference mandatory),
+         * void, and the inline failure next to the control that caused it.
+         *
+         * @param {number} invoiceId
+         */
+        Alpine.data('landlordInvoiceRow', function (invoiceId) {
+            const post = (url, body) => window.App.request(url, {
+                method: 'POST',
+                headers: { 'X-CSRF-Token': (window.APP || {}).csrf || '' },
+                body
+            });
+
+            return {
+                id: Number(invoiceId) || 0,
+                panel: '',
+                busy: false,
+                error: '',
+                reference: '',
+                paidDate: '',
+
+                open(which) {
+                    this.error = '';
+                    this.panel = this.panel === which ? '' : which;
+                },
+
+                async markPaid() {
+                    this.busy = true;
+                    this.error = '';
+
+                    try {
+                        await post('/landlord/invoices/mark_paid', {
+                            id: this.id,
+                            reference: this.reference,
+                            paid_date: this.paidDate
+                        });
+
+                        window.location.reload();
+                    } catch (e) {
+                        this.error = (e && e.message) ? e.message : 'The payment could not be recorded.';
+                    } finally {
+                        this.busy = false;
+                    }
+                },
+
+                async voidInvoice() {
+                    this.busy = true;
+                    this.error = '';
+
+                    try {
+                        await post('/landlord/invoices/void', { id: this.id });
+
+                        window.location.reload();
+                    } catch (e) {
+                        this.error = (e && e.message) ? e.message : 'The invoice could not be voided.';
+                    } finally {
+                        this.busy = false;
+                    }
+                }
+            };
+        });
+
+        /**
          * The plan form: one panel for "new plan" and "edit", filled from the
          * row the operator clicked. Prices are edited as text so "10,000.00"
          * survives the round trip; the server parses them.

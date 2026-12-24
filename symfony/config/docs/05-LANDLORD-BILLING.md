@@ -94,10 +94,22 @@ exactly as `suspended` already works.
 `/landlord/audit`, JSON writes, the read-only health probe, the shared console
 chrome (`Ui\LandlordConsole`), 4 Playwright cases, manual page.
 
-### Slice 2 — invoices, claims, billing settings, reminders  *(next)*
+### Slice 2 — invoices, claims, billing settings, reminders  *(invoices built 2026-12-24; rest pending)*
 
 Port of CI3 `landlord/Invoices.php`, `landlord/Claims.php`,
 `landlord/Billing.php` + `Tenancy/{BillingInvoice,BillingSettings,BillingNotifier,Dunning,PlanLimits}`.
+
+**Built so far (2026-12-24):** `LandlordInvoiceRepository`, `App\Billing\BillingInvoice`,
+`App\Billing\PlatformBilling::settle()`, `App\Billing\BillingSettings`, and the six
+invoice routes below for generate / renew / mark_paid / void / credit. The
+settlement runs in a transaction with the invoice row locked, so the second
+press cannot pass the status check — the "an invoice cannot be settled twice"
+Playwright case is green.
+
+**Still to build:** the claims screen (`/landlord/claims` + approve / decline /
+proof), the billing settings screen (`/landlord/billing` + dunning run), the
+**Send reminder** button, the printable invoice (`/landlord/invoices/print/{id}`,
+waiting on the shared document renderer from F7.5) and `pending_activation`.
 
 | New route | Method | What it does |
 |-----------|--------|--------------|
