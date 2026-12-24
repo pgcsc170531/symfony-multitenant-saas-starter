@@ -1,5 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
-import { APEX_URL, apexGoto, landlordGoto, landlordLogin } from './helpers';
+import { APEX_URL, TENANT_URL, LANDLORD_URL, apexGoto, landlordGoto, landlordLogin } from './helpers';
 
 /**
  * F7.4 — Self-service signup.
@@ -33,6 +33,31 @@ async function fillSignup(page: Page, shop: { key: string; email: string; name?:
 }
 
 test.describe('F7.4 Self-service signup', () => {
+    /**
+     * ONE PORT, ALWAYS SUBDOMAINS (AGENTS.md §2.1): the apex is the Salepoint
+     * website, a shop's host is the shop, the console host is the console.
+     * `/` answers a different thing on each — and a business host must never
+     * show the signup form or the marketing page.
+     */
+    test('the apex serves the Salepoint website, not a shop login', async ({ page }) => {
+        const website = await page.request.get(`${APEX_URL}/`, { maxRedirects: 0 });
+        expect(website.status()).toBe(200);
+        const html = await website.text();
+        expect(html).toContain('application/ld+json');
+        expect(html).toContain('"@type":"SoftwareApplication"');
+        expect(html).toContain('Start free trial');
+        expect(html).toContain('href="/signup"');
+
+        // A shop's `/` is its own door: the sign-in redirect it has always been.
+        const shop = await page.request.get(`${TENANT_URL}/`, { maxRedirects: 0 });
+        expect(shop.status()).toBe(302);
+        expect(shop.headers()['location']).toMatch(/\/auth$/);
+
+        // The console host serves the console and nothing else.
+        const console = await page.request.get(`${LANDLORD_URL}/`, { maxRedirects: 0 });
+        expect(console.status()).toBe(404);
+    });
+
     test('a signup creates a queue row and a tenant', async ({ page }) => {
         const key = unique();
         await fillSignup(page, { key, email: `${key}@example.invalid` });

@@ -27,14 +27,14 @@ final class LegacyFallbackController extends AbstractController
 {
     public function __construct(
         private readonly LegacyRoutes $legacyRoutes,
-        private readonly string $legacyUrl,
+        private readonly ?string $legacyUrl,
     ) {
     }
 
     #[Route('/{path}', name: 'legacy_fallback', requirements: ['path' => '.+'], priority: -100, methods: ['GET'])]
     public function fallback(Request $request, string $path): Response
     {
-        $base = rtrim($this->legacyUrl, '/');
+        $base = rtrim((string) $this->legacyUrl, '/');
 
         if ($base === '' || !$this->legacyRoutes->owns($path)) {
             throw $this->createNotFoundException('That screen does not exist yet.');

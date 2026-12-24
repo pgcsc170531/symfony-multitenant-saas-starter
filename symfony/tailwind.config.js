@@ -29,6 +29,19 @@ module.exports = {
                     dark: 'rgb(var(--accent-dark) / <alpha-value>)',
                     soft: 'var(--accent-soft)',
                 },
+                /*
+                 * The SOFTWARE's own palette, for the public marketing page on
+                 * the apex host only (templates/marketing/home.html.twig) —
+                 * AGENTS.md §7.6: the brand teal, never a tenant's accent. The
+                 * scale is the legacy `tailwind.config.js` one, verbatim, so the
+                 * ported page looks exactly as it did.
+                 */
+                brand: {
+                    50: '#f0fdfa', 100: '#ccfbf1', 200: '#99f6e4', 300: '#5eead4',
+                    400: '#2dd4bf', 500: '#14b8a6', 600: '#0d9488', 700: '#0f766e',
+                    800: '#115e59', 900: '#134e4a', 950: '#042f2e',
+                },
+                ink: { 950: '#060A12', 900: '#0A0F1B', 800: '#111A2B', 700: '#1B2740' },
             },
         },
     },

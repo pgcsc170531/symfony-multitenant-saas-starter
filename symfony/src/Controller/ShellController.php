@@ -36,27 +36,11 @@ final class ShellController extends AbstractController
     ) {
     }
 
-    /**
-     * The front door.
-     *
-     * Every controller sends an unauthenticated visitor to `/`, so `/` must answer
-     * something real: the day's dashboard when that visitor is signed in, and the
-     * login screen when they are not. Without this the whole app dead-ends on a 404
-     * the moment a session expires.
-     *
-     * Since F0.1 the login screen is Symfony's, so this is one redirect, not two.
+    /*
+     * `/` moved to HomeController: on the apex it is the Salepoint website, and
+     * on a shop's host it is the same redirect this method used to be (see
+     * HomeController::index). One route, one owner (config/parity.yml).
      */
-    #[Route('/', name: 'root', methods: ['GET'])]
-    public function root(Request $request): Response
-    {
-        $user = $this->session->user($request);
-
-        if ($user === null) {
-            return $this->redirect('/auth');
-        }
-
-        return $this->redirect('/dashboard');
-    }
 
     #[Route('/shell-demo', name: 'shell_demo', methods: ['GET'])]
     public function shell(Request $request): Response
