@@ -643,6 +643,20 @@ final class TenantSchema
         }
     }
 
+    /**
+     * The provisioning connection, for the one caller that has to look or copy
+     * ACROSS databases: `app:tenant:adopt` (09 §2). Everything else goes through
+     * the methods above, which name the database in every statement.
+     */
+    public function pdoFor(string $database = ''): \PDO
+    {
+        if ($database !== '') {
+            $this->assertIdentifier($database);
+        }
+
+        return $this->pdo($database);
+    }
+
     /** One connection per database name; the provisioning account, never the app's. */
     private function pdo(string $database = ''): \PDO
     {

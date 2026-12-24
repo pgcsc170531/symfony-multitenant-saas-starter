@@ -131,7 +131,6 @@ final class TenantGroupRepository
         }
 
         $now = date('Y-m-d H:i:s');
-        $token = $this->tokens->generate();
 
         try {
             $this->db()->beginTransaction();
@@ -142,51 +141,7 @@ final class TenantGroupRepository
                 'updated_datetime' => $now,
             ], ['id' => $childId]);
 
-            $existing = $this->db()->fetchAssociative(
-                "SELECT id FROM tenant_links
-                  WHERE supplier_tenant_id = ? AND buyer_tenant_id = ? AND grade = 'group' LIMIT 1",
-                [$hqId, $childId]
-            );
-
-            if ($existing === false) {
-                $this->db()->insert('tenant_links', [
-                    'supplier_tenant_id' => $hqId,
-                    'buyer_tenant_id' => $childId,
-                    'status' => 'active',
-                    'grade' => 'group',
-                    'api_base_url' => $this->publicBase((string) $child['tenant_key']),
-                    'api_token_cipher' => $this->tokens->encrypt($token),
-                    'api_token_hash' => $this->tokens->hash($token),
-                    'api_token_rotated_at' => $now,
-                    'api_scopes' => 'report:read,documents:read,status:read',
-                    'requested_by' => $operatorId,
-                    'approved_by' => $operatorId,
-                    'approved_datetime' => $now,
-                    'created_datetime' => $now,
-                    'updated_datetime' => $now,
-                ]);
-                $linkId = (int) $this->db()->lastInsertId();
-            } else {
-                $linkId = (int) $existing['id'];
-                $this->db()->executeStatement(
-                    'UPDATE tenant_links
-                        SET status = ?, grade = ?, api_base_url = ?, api_token_cipher = ?, api_token_hash = ?,
-                            api_token_rotated_at = ?, approved_by = ?, approved_datetime = ?, updated_datetime = ?
-                      WHERE id = ?',
-                    [
-                        'active',
-                        'group',
-                        $this->publicBase((string) $child['tenant_key']),
-                        $this->tokens->encrypt($token),
-                        $this->tokens->hash($token),
-                        $now,
-                        $operatorId,
-                        $now,
-                        $now,
-                        $linkId,
-                    ]
-                );
-            }
+            $linkId = $this->upsertLink($child, $hqId, $operatorId, $now);
 
             $this->db()->commit();
         } catch (\Throwable $e) {
@@ -196,6 +151,96 @@ final class TenantGroupRepository
         }
 
         return ['link_id' => $linkId, 'child_id' => $childId, 'hq_id' => $hqId];
+    }
+
+    /**
+     * Create (or refresh) the `grade='group'` link and its token for a branch
+     * whose parent pointer is already written — how `app:tenant:adopt --parent=`
+     * links a database it has just registered (09 §3).
+     */
+    public function ensureLink(int $childId, int $hqId, int $operatorId): int
+    {
+        $child = $this->tenant($childId);
+
+        if ($child === null) {
+            throw new GroupRefusedException(CompanyGroup::SELF);
+        }
+
+        $now = date('Y-m-d H:i:s');
+
+        try {
+            $this->db()->beginTransaction();
+            $linkId = $this->upsertLink($child, $hqId, $operatorId, $now);
+            $this->db()->commit();
+        } catch (\Throwable $e) {
+            $this->rollBackQuietly();
+
+            throw new \RuntimeException('Could not link the branch.', 0, $e);
+        }
+
+        return $linkId;
+    }
+
+    /**
+     * The one place a group link is written: `status='active'`, a fresh token,
+     * the branch's public base URL.
+     *
+     * @param array<string,mixed> $child
+     */
+    private function upsertLink(array $child, int $hqId, int $operatorId, string $now): int
+    {
+        $childId = (int) $child['id'];
+        $token = $this->tokens->generate();
+
+        $existing = $this->db()->fetchAssociative(
+            "SELECT id FROM tenant_links
+              WHERE supplier_tenant_id = ? AND buyer_tenant_id = ? AND grade = 'group' LIMIT 1",
+            [$hqId, $childId]
+        );
+
+        if ($existing === false) {
+            $this->db()->insert('tenant_links', [
+                'supplier_tenant_id' => $hqId,
+                'buyer_tenant_id' => $childId,
+                'status' => 'active',
+                'grade' => 'group',
+                'api_base_url' => $this->publicBase((string) $child['tenant_key']),
+                'api_token_cipher' => $this->tokens->encrypt($token),
+                'api_token_hash' => $this->tokens->hash($token),
+                'api_token_rotated_at' => $now,
+                'api_scopes' => 'report:read,documents:read,status:read',
+                'requested_by' => $operatorId,
+                'approved_by' => $operatorId,
+                'approved_datetime' => $now,
+                'created_datetime' => $now,
+                'updated_datetime' => $now,
+            ]);
+
+            return (int) $this->db()->lastInsertId();
+        }
+
+        $linkId = (int) $existing['id'];
+
+        $this->db()->executeStatement(
+            'UPDATE tenant_links
+                SET status = ?, grade = ?, api_base_url = ?, api_token_cipher = ?, api_token_hash = ?,
+                    api_token_rotated_at = ?, approved_by = ?, approved_datetime = ?, updated_datetime = ?
+              WHERE id = ?',
+            [
+                'active',
+                'group',
+                $this->publicBase((string) $child['tenant_key']),
+                $this->tokens->encrypt($token),
+                $this->tokens->hash($token),
+                $now,
+                $operatorId,
+                $now,
+                $now,
+                $linkId,
+            ]
+        );
+
+        return $linkId;
     }
 
     /**
