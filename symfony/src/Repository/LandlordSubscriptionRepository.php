@@ -36,10 +36,15 @@ final class LandlordSubscriptionRepository
      */
     public function current(int $tenantId): ?array
     {
+        // A RUNNING agreement wins over an unsold draft. Selling the next period
+        // while the current one is still paid opens a `past_due` row with no
+        // dates; without this ordering that draft became "the current plan" and
+        // a shop that had paid up to 2027-03-05 read "past_due, period ends —".
         $row = $this->db()->fetchAssociative(
             "SELECT * FROM subscriptions
               WHERE tenant_id = ? AND status IN ('trialing','active','past_due')
-              ORDER BY COALESCE(period_end, '9999-12-31') DESC, id DESC
+              ORDER BY CASE WHEN status = 'past_due' THEN 1 ELSE 0 END ASC,
+                       COALESCE(period_end, '9999-12-31') DESC, id DESC
               LIMIT 1",
             [$tenantId]
         );
@@ -57,10 +62,17 @@ final class LandlordSubscriptionRepository
     }
 
     /**
-     * Open an agreement for a period being sold: close the open ones, insert a
-     * `past_due` row with NO dates (an unpaid period has no dates — the invoice
-     * states the term the payment buys), and make the plan the tenant's current
-     * one for fast listing. The subscription row stays the price-of-record.
+     * Open an agreement for a period being sold: replace any unsold draft with a
+     * `past_due` row that has NO dates (an unpaid period has no dates — the
+     * invoice states the term the payment buys), and make the plan the tenant's
+     * current one for fast listing. The subscription row stays the
+     * price-of-record.
+     *
+     * WHAT IT MUST NOT CLOSE: a running `active`/`trialing` agreement. Selling
+     * the next period a week early used to close the term the business had
+     * already paid for, so its own billing desk went from "active until 5 March"
+     * to "past_due" the moment we invoiced the next month. The running term is
+     * closed by `settlePeriod()` — when the payment that replaces it arrives.
      *
      * Port of `Subscription_model::open_agreement()`.
      *
@@ -72,12 +84,11 @@ final class LandlordSubscriptionRepository
         $price = ($cycle === 'yearly') ? (float) $plan['price_yearly'] : (float) $plan['price_monthly'];
         $now = date('Y-m-d H:i:s');
 
-        $placeholders = implode(',', array_fill(0, \count(self::OPEN_STATUSES), '?'));
-
+        // Drafts only: an unsold agreement is replaced, a paid one is left alone.
         $this->db()->executeStatement(
             'UPDATE subscriptions SET status = ?, cancelled_at = ?, updated_datetime = ?'
-            . ' WHERE tenant_id = ? AND status IN (' . $placeholders . ')',
-            array_merge(['closed', $now, $now, $tenantId], self::OPEN_STATUSES)
+            . " WHERE tenant_id = ? AND status = 'past_due'",
+            ['closed', $now, $now, $tenantId]
         );
 
         $this->db()->insert('subscriptions', [
@@ -159,6 +170,21 @@ final class LandlordSubscriptionRepository
             'cancelled_at' => null,
             'updated_datetime' => date('Y-m-d H:i:s'),
         ], ['id' => $subscriptionId]);
+
+        // The term this one replaces is over: close every other open agreement of
+        // this business, now that the money for the new period has arrived. This
+        // is the counterpart of `openAgreement()` leaving the running term alone.
+        $now = date('Y-m-d H:i:s');
+
+        $this->db()->executeStatement(
+            'UPDATE subscriptions SET status = ?, cancelled_at = ?, updated_datetime = ?'
+            . ' WHERE tenant_id = ? AND id <> ? AND status IN (?, ?, ?)',
+            [
+                'closed', $now, $now,
+                (int) $sub['tenant_id'], $subscriptionId,
+                'trialing', 'active', 'past_due',
+            ]
+        );
 
         return $end;
     }

@@ -193,7 +193,7 @@ CREATE TABLE IF NOT EXISTS `invoices` (
   `due_date`          DATE NOT NULL,
   `period_start`      DATE NULL,
   `period_end`        DATE NULL,
-  `status`            ENUM('issued','paid','void') NOT NULL DEFAULT 'issued',
+  `status`            ENUM('draft','issued','paid','void') NOT NULL DEFAULT 'issued',
   `paid_date`         DATE NULL,
   `payment_method`    VARCHAR(40) NOT NULL DEFAULT 'bank_transfer',
   `payment_reference` VARCHAR(120) NULL,
@@ -329,7 +329,7 @@ ALTER TABLE `invoices` DROP COLUMN IF EXISTS `amount`;
 
 UPDATE `invoices` SET `status` = 'issued' WHERE `status` = 'unpaid';
 ALTER TABLE `invoices`
-  MODIFY COLUMN `status` ENUM('issued','paid','void') NOT NULL DEFAULT 'issued';
+  MODIFY COLUMN `status` ENUM('draft','issued','paid','void') NOT NULL DEFAULT 'issued';
 
 ALTER TABLE `landlord_audit`
   ADD COLUMN IF NOT EXISTS `user_agent` VARCHAR(255) NOT NULL DEFAULT '' AFTER `ip`;

@@ -34,6 +34,8 @@ final class BillingSettings
         'due_days' => '7',
         'grace_days' => '7',
         'trial_days' => '14',
+        // How far ahead a renewal PROPOSAL is raised for review (never sent).
+        'renewal_lead_days' => '30',
         'reminders_enabled' => '1',
         'online_payments' => '0',
         'currency' => 'NGN',

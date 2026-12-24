@@ -93,6 +93,9 @@ final class BillingInvoice
                 : $data['due_date'],
             'period_start' => empty($data['period_start']) ? null : $data['period_start'],
             'period_end' => empty($data['period_end']) ? null : $data['period_end'],
+            // A proposal is a `draft`: computed, not yet sent. Everything else
+            // is an issued document from the moment it exists.
+            'status' => (string) ($data['status'] ?? 'issued'),
             'note' => (string) ($data['note'] ?? ''),
             'created_user_id' => (int) ($data['created_user_id'] ?? 0),
         ]);

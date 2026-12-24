@@ -29,7 +29,7 @@ use Doctrine\DBAL\Connection;
 final class LandlordInvoiceRepository
 {
     /** The statuses an invoice can carry (in menu order). */
-    public const STATUSES = ['issued', 'paid', 'void'];
+    public const STATUSES = ['draft', 'issued', 'paid', 'void'];
 
     public function __construct(private readonly Registry $registry)
     {
@@ -123,7 +123,12 @@ final class LandlordInvoiceRepository
             'due_date' => (string) $data['due_date'],
             'period_start' => empty($data['period_start']) ? null : (string) $data['period_start'],
             'period_end' => empty($data['period_end']) ? null : (string) $data['period_end'],
-            'status' => 'issued',
+            // A proposal is written as `draft` and only becomes a document when
+            // an operator issues it: until then the business cannot see it and
+            // cannot pay it.
+            'status' => \in_array((string) ($data['status'] ?? 'issued'), self::STATUSES, true)
+                ? (string) ($data['status'] ?? 'issued')
+                : 'issued',
             'payment_method' => 'bank_transfer',
             'note' => (string) ($data['note'] ?? ''),
             'created_user_id' => (int) ($data['created_user_id'] ?? 0),
@@ -301,6 +306,48 @@ final class LandlordInvoiceRepository
         );
 
         return $row === false ? null : $row;
+    }
+
+    /**
+     * The proposals waiting for an operator's go-ahead, newest period first.
+     *
+     * @return array<int,array<string,mixed>>
+     */
+    public function drafts(): array
+    {
+        return $this->db()->fetchAllAssociative(
+            "SELECT i.*, t.name AS tenant_name, t.tenant_key, t.status AS tenant_status"
+            . ' FROM invoices i INNER JOIN tenants t ON t.id = i.tenant_id'
+            . " WHERE i.status = 'draft' ORDER BY i.due_date ASC, i.id ASC"
+        );
+    }
+
+    /**
+     * Does this business already have something on its desk — an issued invoice
+     * or a proposal? A second one is never raised on top of an unanswered one.
+     */
+    public function hasOpenOrDraft(int $tenantId): bool
+    {
+        return (int) $this->db()->fetchOne(
+            "SELECT COUNT(*) FROM invoices WHERE tenant_id = ? AND status IN ('issued','draft')",
+            [$tenantId]
+        ) > 0;
+    }
+
+    /** A proposal becomes a document: the business can see it and pay it. */
+    public function issueDraft(int $id, string $issuedDate, string $note = ''): void
+    {
+        $fields = [
+            'status' => 'issued',
+            'issued_date' => $issuedDate,
+            'updated_datetime' => date('Y-m-d H:i:s'),
+        ];
+
+        if ($note !== '') {
+            $fields['note'] = $note;
+        }
+
+        $this->db()->update('invoices', $fields, ['id' => $id]);
     }
 
     /**

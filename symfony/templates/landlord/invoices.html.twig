@@ -18,6 +18,52 @@
 
 <p class="max-w-3xl text-sm leading-6 text-slate-300">{{ t.landlord_invoices_lead }}</p>
 
+{# ── Proposals: renewals the platform raised for review, not yet sent ──────
+   A proposal is a computed draft — price, term and due date are real, but the
+   business cannot see it, cannot pay it and it does not count as owed until an
+   operator reads it and presses Issue. Nothing is billed by machine. #}
+{% if drafts is not empty %}
+<section class="mt-5 rounded-xl border border-amber-300/30 bg-amber-300/5 p-4 sm:p-5" data-proposals>
+    <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-[10px] font-semibold uppercase tracking-[.18em] text-amber-200">
+            {{ t.landlord_proposals }}
+            <span class="ms-1 rounded-full bg-amber-300/20 px-2 py-0.5 text-[11px] font-bold text-amber-100" data-proposal-count>{{ drafts|length }}</span>
+        </h2>
+        <p class="text-xs text-slate-400">{{ t.landlord_proposals_hint }}</p>
+    </div>
+
+    <div class="mt-3 space-y-2">
+        {% for d in drafts %}
+        <article class="rounded-lg border border-white/10 bg-slate-900/70 p-3 sm:p-4" data-proposal="{{ d.invoice_no }}">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="min-w-0">
+                    <a href="/landlord/tenant/{{ d.tenant_id }}" class="text-sm font-semibold text-white hover:text-teal-300">{{ d.tenant_name }}</a>
+                    <p class="mt-0.5 text-xs text-slate-400">
+                        <span class="font-mono">{{ d.invoice_no }}</span>
+                        &middot; {{ t.landlord_period }} {{ d.period_start }} &rarr; {{ d.period_end }}
+                        &middot; {{ t.landlord_due }} {{ d.due_date }}
+                    </p>
+                </div>
+                <p class="shrink-0 text-lg font-bold tabular-nums text-white">{{ money }}{{ d.total|number_format(2) }}</p>
+            </div>
+            <div class="mt-3 flex flex-wrap items-center gap-2"
+                 x-data="landlordAction({ url: '/landlord/invoices/issue', fields: { id: {{ d.id }} } })">
+                <button type="button" @click="run()" :disabled="busy" data-issue-proposal
+                        class="inline-flex h-11 items-center justify-center rounded-lg bg-teal-300 px-5 text-sm font-semibold text-slate-950 transition hover:bg-teal-200 disabled:opacity-60">{{ t.landlord_issue }}</button>
+                <p x-show="error" x-cloak x-text="error" role="alert"
+                   class="rounded-lg bg-red-400/10 px-3 py-2 text-xs text-red-200 ring-1 ring-red-400/30"></p>
+            </div>
+            <div class="mt-2"
+                 x-data="landlordAction({ url: '/landlord/invoices/discard', fields: { id: {{ d.id }} } })">
+                <button type="button" @click="run()" :disabled="busy" data-discard-proposal
+                        class="inline-flex h-10 items-center justify-center rounded-lg border border-white/15 px-4 text-xs font-semibold text-slate-200 transition hover:bg-white/10 disabled:opacity-60">{{ t.landlord_discard }}</button>
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
+
 <div class="mt-6 grid gap-3 sm:grid-cols-2">
     <div class="rounded-xl border border-white/10 bg-white/5 p-4">
         <p class="text-xs uppercase tracking-wide text-slate-400">{{ t.landlord_outstanding_amt }}</p>

@@ -47,6 +47,94 @@ final class PlatformBilling
     }
 
     /**
+     * Propose the next period for the businesses whose term is about to end.
+     *
+     * WHY A PROPOSAL AND NOT AN INVOICE. An invoice is a document a customer
+     * receives; sending one by machine and letting a human press a button are
+     * different things. So this raises a `draft` — the price, the term and the
+     * due date are computed exactly as `sellPeriod()` would, but the business
+     * cannot see it, cannot pay it, and it does not count as money owed until
+     * an operator reads it and presses "Issue".
+     *
+     * Rules, unchanged from `sellPeriod()`:
+     *   • one open thing at a time — a business with an issued invoice or a
+     *     proposal already waiting is skipped, so a daily scan is safe;
+     *   • the term begins the day after the running one ends (never back-dated);
+     *   • the price is the plan's price TODAY, snapshotted into the invoice —
+     *     the agreement itself is opened when the money arrives, by
+     *     `openAgreementFor()`, exactly as for an invoice raised by hand.
+     *
+     * @return int number of proposals raised
+     */
+    public function proposeRenewals(int $leadDays, int $userId): int
+    {
+        $leadDays = max(0, $leadDays);
+        $today = date('Y-m-d');
+        $cutoff = date('Y-m-d', (int) strtotime('+' . $leadDays . ' days'));
+
+        $made = 0;
+
+        foreach ($this->tenants->search('', 'active') as $tenant) {
+            $tenantId = (int) $tenant['id'];
+
+            if ($this->invoices->hasOpenOrDraft($tenantId)) {
+                continue;
+            }
+
+            $current = $this->subscriptions->current($tenantId);
+
+            if ($current === null || empty($current['period_end'])) {
+                continue;
+            }
+
+            // Only a term that is inside the lead window, or already over.
+            if ((string) $current['period_end'] > $cutoff) {
+                continue;
+            }
+
+            $planId = (int) ($current['plan_id'] ?? $tenant['plan_id'] ?? 0);
+            $plan = $planId > 0 ? $this->plans->get($planId) : null;
+
+            if ($plan === null) {
+                continue;
+            }
+
+            $cycle = ((string) ($current['billing_cycle'] ?? 'monthly') === 'yearly') ? 'yearly' : 'monthly';
+            $days = ($cycle === 'yearly') ? 365 : 30;
+            $price = ($cycle === 'yearly') ? (float) $plan['price_yearly'] : (float) $plan['price_monthly'];
+
+            $anchor = strtotime((string) $current['period_end'] . ' +1 day') ?: time();
+            $anchor = max($anchor, strtotime($today) ?: time());
+
+            $periodStart = date('Y-m-d', $anchor);
+            $periodEnd = date('Y-m-d', (int) strtotime('+' . ($days - 1) . ' days', $anchor));
+
+            $created = $this->billing->create([
+                'tenant_id' => $tenantId,
+                'currency' => empty($plan['currency']) ? 'NGN' : $plan['currency'],
+                // Dated the day it is ISSUED — `issueDraft()` rewrites both.
+                'issued_date' => $today,
+                'period_start' => $periodStart,
+                'period_end' => $periodEnd,
+                'status' => 'draft',
+                'note' => 'Proposed renewal — pays ' . $periodStart . ' to ' . $periodEnd,
+                'created_user_id' => $userId,
+            ], [[
+                'description' => 'Plan ' . $plan['name'] . ' — ' . $cycle
+                    . ' (' . $periodStart . ' to ' . $periodEnd . ')',
+                'quantity' => 1,
+                'unit_price' => $price,
+            ]]);
+
+            if (!empty($created['ok'])) {
+                $made++;
+            }
+        }
+
+        return $made;
+    }
+
+    /**
      * Sell a period: close the open agreement, open a new `past_due` one with no
      * dates, and raise the invoice that states the term the payment will buy.
      *
@@ -56,6 +144,20 @@ final class PlatformBilling
      */
     public function sellPeriod(array $tenant, array $plan, string $cycle, int $userId, string $note = '', float $credit = 0.0): array
     {
+        // One unpaid invoice at a time. A second sale before the first is paid
+        // would replace the draft agreement the open invoice points at.
+        if ($this->invoices->openForTenant((int) $tenant['id']) !== null) {
+            return [
+                'subscription_id' => 0,
+                'invoice_id' => 0,
+                'invoice' => null,
+                'period_start' => '',
+                'period_end' => '',
+                'amount' => '0.00',
+                'message' => 'This business already has an unpaid invoice. Settle or void it first.',
+            ];
+        }
+
         $cycle = ($cycle === 'yearly') ? 'yearly' : 'monthly';
         $days = ($cycle === 'yearly') ? 365 : 30;
         $price = ($cycle === 'yearly') ? (float) $plan['price_yearly'] : (float) $plan['price_monthly'];

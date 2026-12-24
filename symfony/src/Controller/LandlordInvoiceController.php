@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Billing\BillingInvoice;
+use App\Billing\BillingSettings;
 use App\Billing\PlatformBilling;
 use App\Http\Csrf;
 use App\Http\Json;
@@ -56,6 +57,9 @@ final class LandlordInvoiceController extends AbstractController
         'landlord_msg_agreement_invoiced', 'landlord_msg_nothing_to_bill',
         'landlord_msg_closed_no_renew', 'landlord_msg_plan_first', 'landlord_msg_invoice_issued',
         'landlord_msg_paid_recorded', 'landlord_msg_voided', 'landlord_msg_renewed',
+        'landlord_msg_not_a_proposal', 'landlord_msg_proposal_issued', 'landlord_msg_proposal_discarded',
+        'landlord_proposals', 'landlord_proposals_hint', 'landlord_issue', 'landlord_discard',
+        'landlord_period', 'landlord_no_proposals',
         'landlord_unpaid_invoices', 'landlord_collected_month', 'landlord_collected_hint',
         'landlord_cancel',
     ];
@@ -64,6 +68,7 @@ final class LandlordInvoiceController extends AbstractController
         private readonly LandlordGate $gate,
         private readonly LandlordSession $consoleSession,
         private readonly ConsolePermissions $permissions,
+        private readonly BillingSettings $settings,
         private readonly LandlordInvoiceRepository $invoices,
         private readonly LandlordTenantRepository $tenants,
         private readonly LandlordPlanRepository $plans,
@@ -98,13 +103,124 @@ final class LandlordInvoiceController extends AbstractController
             $status = '';
         }
 
+        // A renewal nobody raised is a renewal nobody pays: whenever an operator
+        // opens this screen the business whose term is nearly over gets a
+        // PROPOSAL (draft), never a document. Safe to run every time — a
+        // business with something already open is skipped.
+        $this->billing->proposeRenewals($this->settings->int('renewal_lead_days'), (int) $guard['id']);
+
         return $this->renderConsole($request, $guard, 'invoices', 'landlord/invoices.html.twig', [
             'rows' => $this->invoices->search($q, $status),
+            'drafts' => $this->invoices->drafts(),
             'totals' => $this->invoices->totals(),
             'statuses' => LandlordInvoiceRepository::STATUSES,
             'q' => $q,
             'status' => $status,
         ]);
+    }
+
+    /* ------------------------------------------------------------- proposals */
+
+    /**
+     * Send a proposal to the business: it becomes a real document, it shows on
+     * the shop's own billing desk and on its dashboard, and it can be paid.
+     */
+    #[Route('/landlord/invoices/issue', name: 'landlord_invoices_issue', methods: ['POST'])]
+    public function issue(Request $request): JsonResponse
+    {
+        $guard = $this->guard($request, 'console.billing.manage', true);
+
+        if ($guard instanceof JsonResponse) {
+            return $guard;
+        }
+
+        $this->csrf->assert($request);
+        $input = $this->body($request);
+        $invoice = $this->invoices->get((int) ($input['id'] ?? 0));
+
+        if ($invoice === null) {
+            return Json::fail($this->line('landlord_msg_invoice_missing'), [], Json::NOT_FOUND);
+        }
+
+        if ((string) $invoice['status'] !== 'draft') {
+            return Json::fail($this->line('landlord_msg_not_a_proposal'), [], Json::CONFLICT);
+        }
+
+        // An issued invoice that already exists for this business must be paid
+        // or voided first — two open invoices would double-bill the same shop.
+        if ($this->invoices->openForTenant((int) $invoice['tenant_id']) !== null) {
+            return Json::fail($this->line('landlord_msg_tenant_has_open_invoice'), [], Json::CONFLICT);
+        }
+
+        $today = date('Y-m-d');
+        $dueDays = max(0, $this->settings->int('due_days'));
+
+        $this->invoices->issueDraft(
+            (int) $invoice['id'],
+            $today
+        );
+
+        $this->audit(
+            $request,
+            $guard,
+            'invoice.issued',
+            'invoice',
+            (int) $invoice['id'],
+            'Proposal ' . $invoice['invoice_no'] . ' issued to ' . $invoice['tenant_name']
+                . ' for ' . $invoice['period_start'] . ' to ' . $invoice['period_end']
+                . '; due ' . date('Y-m-d', (int) strtotime('+' . $dueDays . ' days'))
+        );
+
+        return Json::ok(
+            ['id' => (int) $invoice['id'], 'invoice_no' => (string) $invoice['invoice_no']],
+            $this->say('landlord_msg_proposal_issued', ['{invoice}' => (string) $invoice['invoice_no']]),
+            [],
+            '/landlord/invoices'
+        );
+    }
+
+    /** Throw a proposal away: the number is kept, the business never sees it. */
+    #[Route('/landlord/invoices/discard', name: 'landlord_invoices_discard', methods: ['POST'])]
+    public function discard(Request $request): JsonResponse
+    {
+        $guard = $this->guard($request, 'console.billing.manage', true);
+
+        if ($guard instanceof JsonResponse) {
+            return $guard;
+        }
+
+        $this->csrf->assert($request);
+        $input = $this->body($request);
+        $invoice = $this->invoices->get((int) ($input['id'] ?? 0));
+
+        if ($invoice === null) {
+            return Json::fail($this->line('landlord_msg_invoice_missing'), [], Json::NOT_FOUND);
+        }
+
+        if ((string) $invoice['status'] !== 'draft') {
+            return Json::fail($this->line('landlord_msg_not_a_proposal'), [], Json::CONFLICT);
+        }
+
+        $this->invoices->applyLedgerState((int) $invoice['id'], 0.0, 'void', null);
+        $this->invoices->stampDocument((int) $invoice['id'], [
+            'note' => trim((string) $invoice['note'] . ' — proposal discarded before issue'),
+        ]);
+
+        $this->audit(
+            $request,
+            $guard,
+            'invoice.proposal_discarded',
+            'invoice',
+            (int) $invoice['id'],
+            'Discarded proposal ' . $invoice['invoice_no'] . ' for ' . $invoice['tenant_name']
+        );
+
+        return Json::ok(
+            ['id' => (int) $invoice['id']],
+            $this->say('landlord_msg_proposal_discarded', ['{invoice}' => (string) $invoice['invoice_no']]),
+            [],
+            '/landlord/invoices'
+        );
     }
 
     /* --------------------------------------------------------------- generate */

@@ -35,6 +35,49 @@
         </div>
     </div>
 
+    {# ── The subscription notice (F7.5) ─────────────────────────────────────
+       When the console issues an invoice, the person who has to pay is in the
+       shop, not on a billing screen. This is the one card they see every day,
+       so it says what is owed, when, and offers the single button that answers
+       it. It disappears by itself once the invoice is settled. #}
+    {% if billing_notice is defined and billing_notice %}
+    <div class="mb-4 rounded-xl border p-4 sm:p-5 {{ billing_notice.overdue ? 'border-red-200 bg-red-50' : 'border-amber-200 bg-amber-50' }}"
+         data-billing-notice="{{ billing_notice.kind }}">
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div class="min-w-0">
+                {% if billing_notice.kind == 'invoice' %}
+                <p class="text-sm font-semibold {{ billing_notice.overdue ? 'text-red-900' : 'text-amber-900' }}">
+                    {{ t.billing_notice_title }}
+                </p>
+                <p class="mt-1 text-sm {{ billing_notice.overdue ? 'text-red-800' : 'text-amber-800' }}">
+                    <span class="font-mono">{{ billing_notice.invoice_no }}</span>
+                    &middot;
+                    <span class="font-bold tabular-nums">{{ billing_notice.currency }} {{ billing_notice.amount }}</span>
+                    &middot;
+                    {% if billing_notice.overdue %}
+                        {{ t.billing_notice_overdue }} ({{ t.due_on }} {{ billing_notice.due_date }})
+                    {% else %}
+                        {{ t.billing_notice_due }} {{ billing_notice.due_date }}
+                    {% endif %}
+                </p>
+                <p class="mt-1 text-xs {{ billing_notice.overdue ? 'text-red-700' : 'text-amber-700' }}">{{ t.billing_notice_body }}</p>
+                {% else %}
+                <p class="text-sm font-semibold text-amber-900">{{ t.billing_notice_ending }}</p>
+                <p class="mt-1 text-sm text-amber-800">
+                    {{ billing_notice.period_end }}
+                    {% if billing_notice.days >= 0 %}&middot; {{ billing_notice.days }} {{ t.days_left|default('days left') }}{% endif %}
+                </p>
+                <p class="mt-1 text-xs text-amber-700">{{ t.billing_notice_ending_body }}</p>
+                {% endif %}
+            </div>
+            <a href="/subscription" data-billing-notice-cta
+               class="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-lg px-5 text-sm font-semibold shadow-sm {{ billing_notice.overdue ? 'bg-red-700 text-white hover:bg-red-800' : 'bg-amber-900 text-white hover:bg-amber-800' }}">
+                {{ t.billing_notice_cta }}
+            </a>
+        </div>
+    </div>
+    {% endif %}
+
     {% if supply_requests is not empty %}
     <div class="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"
          data-testid="supply-request-alert">
