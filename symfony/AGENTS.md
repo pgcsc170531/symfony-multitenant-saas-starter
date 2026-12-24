@@ -15,6 +15,11 @@ They are **inside this repo** at `config/docs/` so the rules travel with the cod
 | `config/docs/02-DOMAIN-MAP.md` | the inventory: 32 controllers, 369 routes, 112 views, 65 tables — where each one goes, and what must be ported **identically** |
 | `config/docs/03-TENANCY-DATA-CUTOVER.md` | tenant resolution, DBAL-first schema policy, the session bridge, cut-over and rollback |
 | `config/docs/04-BACKLOG.md` | **the ordered remaining work**: 38 features in dependency waves, with one scaffold page each under `config/docs/backlog/` |
+| `config/docs/06-ECOSYSTEM.md` | **the ecosystem design (read before tenancy, billing, domains, adoption or agencies)**: 4 surfaces, actors, `tenants.kind`, groups, custom domains, legacy adoption, delivery agencies, the money model, build order, decisions E1–E12 |
+| `config/docs/07-GROUP-COMPANIES.md` | groups of companies: `parent_tenant_id`, `billing_mode='group'`, attach/detach, one group invoice, suspend/resume propagation (G-Q1…Q6) |
+| `config/docs/08-CUSTOM-DOMAINS.md` | bringing a customer's own domain: `tenant_domains` status/verify/TLS columns, Settings → Domains, `app:domains:verify`, on-demand TLS (D-Q1…Q6) |
+| `config/docs/09-LEGACY-CUSTOMERS.md` | the CI3 audit verdict (nothing left unported), `app:tenant:adopt`, multi-DB groups, cutover timeline, the CI3 retirement gate, **M0 uploads are not tenant-scoped** (M-Q1…Q5) |
+| `config/docs/10-DELIVERY-AGENCIES.md` | delivery agencies as a fourth tier: agency signup, documents + shop endorsements, the order board, the partner API, riders, billing (A-Q1…A-Q8) |
 | `config/docs/AGENTS-ci3-legacy.md` | the legacy app's own rules — read only to understand old behaviour (naming, multi-branch DB writes, i18n, printing) |
 
 ## ONE PORT, ALWAYS SUBDOMAINS (owner rule — read before any Playwright work)
