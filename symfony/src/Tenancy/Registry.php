@@ -120,6 +120,33 @@ final class Registry
         return $this->tenantConnections[$dbName];
     }
 
+    /**
+     * 08 §4 — the host a business's platform subdomain should 301 to, if it has
+     * made one of its own domains the main address AND that domain is served
+     * with a certificate.
+     *
+     * One lookup, and only ever for a platform subdomain: a shop that has not
+     * attached a domain of its own costs nothing on every request.
+     *
+     * @return array<string,mixed>|null the `tenant_domains` row
+     */
+    public function primaryCustomDomain(string $tenantKey): ?array
+    {
+        return $this->fetchOne(
+            'SELECT d.host, d.status, d.ssl_status
+               FROM tenant_domains d
+               JOIN tenants t ON t.id = d.tenant_id
+              WHERE t.tenant_key = ?
+                AND d.is_primary = 1
+                AND d.status = \'active\'
+                AND d.ssl_status = \'issued\'
+                AND d.host <> CONCAT(t.tenant_key, \'.\', ?)
+              ORDER BY d.id DESC
+              LIMIT 1',
+            [$tenantKey, strtolower(trim($this->baseDomain, '.'))]
+        );
+    }
+
     public function landlordConnection(): Connection
     {
         if ($this->landlord === null) {

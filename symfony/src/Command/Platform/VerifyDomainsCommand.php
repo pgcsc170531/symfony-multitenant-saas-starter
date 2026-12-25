@@ -48,12 +48,13 @@ final class VerifyDomainsCommand extends Command
         $result = $this->verifier->run($dryRun, (string) $input->getOption('domain'));
 
         $io->writeln(sprintf(
-            'Salepoint domains — %s: %d checked, %d active, %d still waiting, %d failed',
+            'Salepoint domains — %s: %d checked, %d active, %d still waiting, %d failed, %d certificates issued',
             $dryRun ? 'dry run' : 'live',
             $result['checked'],
             $result['active'],
             $result['pending'],
-            $result['failed']
+            $result['failed'],
+            $result['issued']
         ));
 
         foreach ($result['lines'] as $line) {

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { goto, login } from './helpers';
+import { APEX_URL, goto, landlordGoto, landlordLogin, login } from './helpers';
 
 /**
  * 08 — Settings → Domains (D1, no certificates yet).
@@ -36,6 +36,11 @@ test.describe('08 Custom domains', () => {
         await page.locator('[data-domain-host-input]').fill(host);
         await page.locator('[data-domain-add]').click();
 
+        // The screen reloads itself half a second after a successful add, which
+        // would wipe the message the next step reads. Go there ourselves, once.
+        await page.waitForTimeout(900);
+        await goto(page, '/setting/domains');
+
         const row = page.locator(`[data-domain-row][data-domain="${host}"]`);
         await expect(row).toBeVisible();
         await expect(row).toHaveAttribute('data-domain-status', 'pending');
@@ -67,6 +72,63 @@ test.describe('08 Custom domains', () => {
         await page.locator('[data-domain-add]').click();
 
         await expect(page.locator('[data-domain-form-error]')).toContainText(/Salepoint|already/i);
+    });
+
+    /**
+     * 08 §6 (D2) — the certificate, from the console's side.
+     *
+     * A hostname attached by an operator is served at once (`active`), so it is
+     * the one case in which the on-demand TLS ask can be answered "yes" on this
+     * stack. The ask is what Caddy calls before it talks to Let's Encrypt; a
+     * hostname nobody verified must never get a "yes".
+     *
+     * Left behind on purpose (like the pending host above): `zz-e2e-tls.example.test`
+     * stays attached to the demo business, and on a fresh database it becomes
+     * that business's main address — an operator-visible fact, not a silent one.
+     * Re-running finds the row and changes nothing.
+     */
+    test('the console attaches a domain, and on-demand TLS asks before any certificate', async ({ page }) => {
+        const host = 'zz-e2e-tls.example.test';
+        const attached = page.locator(`[data-console-domain="${host}"]`);
+
+        await landlordLogin(page);
+        await landlordGoto(page, '/landlord/tenants');
+        await page.getByRole('link', { name: 'Demo Store' }).first().click();
+
+        // The attach form refuses a duplicate, so a second run of this spec is
+        // still a passing run.
+        await page.locator('[data-console-domain-input]').fill(host);
+        await page.locator('[data-console-domain-attach]').click();
+
+        await expect(attached).toBeVisible({ timeout: 15_000 });
+        await expect(attached).toHaveAttribute('data-console-domain-status', 'active');
+
+        // A domain of its own has a certificate to report; the service says
+        // nothing of its own (the wildcard covers it), so no chip is forced.
+        await expect(attached.locator('[data-console-domain-ssl-chip]')).toBeVisible();
+
+        // The ask endpoint: yes for this host, no for a pending one…
+        const yes = await page.request.get(`${APEX_URL}/api/domains/allowed?domain=${host}`, { failOnStatusCode: false });
+        expect(yes.status()).toBe(200);
+
+        const pending = await page.request.get(`${APEX_URL}/api/domains/allowed?domain=zz-e2e-domains.example.test`, { failOnStatusCode: false });
+        expect(pending.status()).toBe(404);
+
+        // …no for a platform host (the wildcard's business), and no for noise.
+        const platform = await page.request.get(`${APEX_URL}/api/domains/allowed?domain=demo.localhost`, { failOnStatusCode: false });
+        expect(platform.status()).toBe(404);
+
+        const noise = await page.request.get(`${APEX_URL}/api/domains/allowed?domain=not%20a%20host`, { failOnStatusCode: false });
+        expect(noise.status()).toBe(404);
+
+        // Asking for the certificate puts the domain back in the queue for the
+        // next `app:domains:verify` run — never straight to `issued`: the app
+        // cannot issue one, it can only look.
+        await attached.locator('[data-console-domain-ssl-retry]').click();
+        await page.reload({ waitUntil: 'domcontentloaded' });
+
+        await expect(page.locator(`[data-console-domain="${host}"]`))
+            .toHaveAttribute('data-console-domain-ssl', 'pending');
     });
 
     test('a platform host cannot be claimed', async ({ page }) => {

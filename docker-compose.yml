@@ -110,6 +110,8 @@ services:
       SP_BASE_DOMAIN: ${SP_BASE_DOMAIN:-localhost}
       SP_LANDLORD_HOSTS: ${SP_LANDLORD_HOSTS:-app.localhost}
       SP_DEMO_TENANT: demo
+      # 08 §6 (D2): look at each custom domain's certificate during verify.
+      SP_TLS_PROBE: ${SP_TLS_PROBE:-0}
       SP_DEMO_DB: ${SP_DEMO_DB:-sp_demo}
       SP_DB_HOST: db
       SP_DB_PORT: 3306

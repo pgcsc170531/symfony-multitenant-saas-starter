@@ -406,6 +406,7 @@ symfony:
   - /api/debit/customers
   - /api/delivery/request
   - /api/domains
+  - /api/domains/allowed
   - '/api/domains/{id}/check'
   - '/api/domains/{id}/primary'
   - /api/expense-categories
@@ -617,6 +618,7 @@ symfony:
   - '/landlord/claims/decline/{id}'
   - '/landlord/claims/proof/{id}'
   - /landlord/dashboard
+  - '/landlord/domains/ssl/{id}'
   - /landlord/health
   - /landlord/health/check
   - /landlord/health/clear

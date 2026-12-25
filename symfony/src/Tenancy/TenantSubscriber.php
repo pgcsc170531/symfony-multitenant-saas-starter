@@ -2,8 +2,10 @@
 
 namespace App\Tenancy;
 
+use App\Domains\DomainRedirect;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
@@ -42,7 +44,11 @@ final class TenantSubscriber implements EventSubscriberInterface
      */
     private function assertSurface(\App\Tenancy\Tenant $tenant, string $path): void
     {
-        static $shared = ['/', '/auth', '/subscription', '/help', '/locale', '/health', '/api/agency', '/favicon.ico'];
+        static $shared = ['/', '/auth', '/subscription', '/help', '/locale', '/health', '/api/agency', '/favicon.ico',
+            // 08 §6 — Caddy's on-demand TLS ask. It is answered on whatever host
+            // the certificate authority reaches, because the answer is about a
+            // hostname, not about the host that asked.
+            '/api/domains/allowed'];
 
         if ($path === '/') {
             return;
@@ -112,6 +118,27 @@ final class TenantSubscriber implements EventSubscriberInterface
             // answers 404 for the other's paths rather than a login screen that
             // leads nowhere.
             $this->assertSurface($tenant, (string) $request->getPathInfo());
+
+            // 08 §4 (E7) — the platform subdomain steps aside for the business's
+            // own domain, once that domain is the main address and has a
+            // certificate. Reads only: a 301 on a POST would drop the body.
+            if (!$tenant->isAgency() && $host === strtolower($tenant->key . '.' . trim($this->baseDomain, '.'))) {
+                $target = DomainRedirect::target(
+                    $this->registry->primaryCustomDomain($tenant->key),
+                    $host,
+                    $request->getMethod(),
+                    (string) $request->getPathInfo(),
+                    (string) $request->getQueryString(),
+                    $this->baseDomain,
+                    $tenant->key
+                );
+
+                if ($target !== null) {
+                    $event->setResponse(new RedirectResponse($target, 301));
+
+                    return;
+                }
+            }
 
             $this->context->set($tenant);
         } catch (RegistryUnavailableException $e) {

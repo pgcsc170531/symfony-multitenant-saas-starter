@@ -4,6 +4,7 @@ namespace App\Tests\Domain;
 
 use App\Domains\DnsResolver;
 use App\Domains\DomainVerifier;
+use App\Domains\TlsProbe;
 use App\Repository\TenantDomainRepository;
 use App\Tenancy\Registry;
 use PHPUnit\Framework\TestCase;
@@ -39,7 +40,16 @@ final class DomainVerifierTest extends TestCase
         $registry = new Registry('localhost', 'db', '3306', 'user', 'pass', 'sp_landlord');
         $domains = new TenantDomainRepository($registry, 'localhost', 'app.localhost');
 
-        return new DomainVerifier($dns, $domains, 'localhost');
+        // No TLS here: these tests are about the NAME answering (08 §5). The
+        // certificate step has its own probe (08 §6) and its own test.
+        $tls = new class implements TlsProbe {
+            public function certificate(string $host): array
+            {
+                return ['ok' => false, 'error' => 'not probed in this test', 'expires_at' => null, 'issuer' => null];
+            }
+        };
+
+        return new DomainVerifier($dns, $domains, $tls, 'localhost', '0');
     }
 
     /** @return array<string,mixed> */

@@ -9,6 +9,7 @@ use App\Health\RouteProbe;
 use App\Http\Csrf;
 use App\Http\Json;
 use App\Repository\LandlordAuditRepository;
+use App\Repository\TenantDomainRepository;
 use App\Security\ConsolePermissions;
 use App\Security\LandlordSession;
 use App\Tenancy\LandlordGate;
@@ -56,6 +57,8 @@ final class LandlordHealthController extends AbstractController
         'landlord_health_check_skipped', 'landlord_health_check_nohost',
         'landlord_health_msg_cleared', 'landlord_health_msg_not_found',
         'landlord_msg_forbidden', 'landlord_msg_signed_out',
+        // 08 §6 (D2) — a custom domain served without a certificate.
+        'landlord_health_ssl', 'landlord_health_ssl_lead', 'landlord_health_ssl_clean',
     ];
 
     public function __construct(
@@ -69,6 +72,7 @@ final class LandlordHealthController extends AbstractController
         private readonly Translator $translator,
         private readonly Csrf $csrf,
         private readonly LandlordAuditRepository $audit,
+        private readonly TenantDomainRepository $domains,
         #[Autowire('%env(SP_BRAND)%')] private readonly string $brand,
         private readonly string $platformCurrency,
         private readonly string $assetDir,
@@ -114,6 +118,9 @@ final class LandlordHealthController extends AbstractController
             'rows' => $rows,
             'summary' => $this->errors->summary(24),
             'registry_up' => $registryUp,
+            // 08 §6 (D2) — a domain customers are being sent to with no
+            // certificate for more than a day.
+            'ssl_trouble' => $this->domains->sslTrouble(),
         ]);
     }
 

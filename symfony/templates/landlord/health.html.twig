@@ -26,6 +26,36 @@
     </div>
 </div>
 
+{# 08 §6 (D2) — a business's own domain, served for more than a day without a
+   certificate. Nothing here is a 5xx; it is the quiet failure the error log
+   cannot see, because the shop still works on its platform address. #}
+<section class="mt-5 rounded-xl border {{ ssl_trouble is not empty ? 'border-amber-300/25 bg-amber-300/5' : 'border-white/10 bg-white/5' }} p-4 sm:p-5"
+         data-console-ssl-health>
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <h3 class="text-[10px] font-semibold uppercase tracking-[.18em] text-teal-300">{{ t.landlord_health_ssl }}</h3>
+        <span class="rounded-full {{ ssl_trouble is not empty ? 'bg-amber-400/15 text-amber-200' : 'bg-white/5 text-slate-400' }} px-3 py-1 text-xs font-semibold"
+              data-console-ssl-trouble>{{ ssl_trouble|length }}</span>
+    </div>
+
+    {% if ssl_trouble is empty %}
+        <p class="mt-3 text-xs text-slate-500" data-console-ssl-clean>{{ t.landlord_health_ssl_clean }}</p>
+    {% else %}
+        <p class="mt-2 text-xs leading-5 text-slate-400">{{ t.landlord_health_ssl_lead }}</p>
+        <ul class="mt-3 space-y-1.5">
+            {% for d in ssl_trouble %}
+            <li class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-900/60 px-3 py-2 text-xs"
+                data-console-ssl-domain="{{ d.host }}">
+                <span class="min-w-0">
+                    <span class="font-mono font-semibold text-slate-200">{{ d.host }}</span>
+                    <span class="text-slate-500"> · {{ d.tenant_key }}</span>
+                </span>
+                <span class="shrink-0 text-slate-400">{{ d.ssl_checked_at ?? '—' }}</span>
+            </li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+</section>
+
 {% if rows is empty %}
 <div class="mt-5 rounded-xl border border-emerald-300/20 bg-emerald-300/5 px-4 py-6 text-center text-sm text-emerald-200" data-health-clean>
     {{ t.landlord_health_clean }}

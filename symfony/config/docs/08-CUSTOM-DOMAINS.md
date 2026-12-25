@@ -1,6 +1,6 @@
 # 08 — Custom domains (a shop on its own hostname)
 
-**Status:** D1 **built** (2026-12-25): migration, Settings → Domains, `app:domains:verify`, active-only resolution. D2 (TLS) and D3 open.
+**Status:** D1 **built** (2026-12-25): migration, Settings → Domains, `app:domains:verify`, active-only resolution. D2 **built** (2026-12-25): the ask-endpoint, `ssl_status` on both screens, the console retry and health line, the 301 from `<key>.<base>` to the main custom domain, `SP_TLS_PROBE` + `app:domains:verify` looking at the certificate. D3 (bulk attach) open — the ACME certificate itself is deployment work, see §6.
 **Not for agencies.** A delivery agency lives only on `<key>.<base>`; it never gets
 its own domain (owner decision 2026-12-25, `10-DELIVERY-AGENCIES.md` §1). The
 refusal is in `TenantDomainRepository::add()`, in the console's `addDomain`, and in
@@ -143,6 +143,29 @@ The app adds: `POST /landlord/domains/ssl/{id}` to bump `ssl_status` back to
 `pending` after a failure, and a line on the console **Health** screen when a
 verified domain has `ssl_status='failed'` for more than a day.
 
+### What D2 actually built (2026-12-25)
+
+| Piece | Where |
+|---|---|
+| The ask-endpoint | `GET /api/domains/allowed?domain=` → `DomainController::allowed()`, answered on any platform host (`TenantSubscriber`'s shared list) because Caddy asks on whichever host it terminates. 200 only for a `verified`/`active` row that is not a platform subdomain and not an agency; 404 for everything else, including an unparseable name |
+| The Caddy example | `docker/caddy/Caddyfile.example` — the wildcard site for the platform, `on_demand` for customers' domains, `on_demand_tls { ask … }` pointing at the endpoint above |
+| Knowing when it is issued | `SP_TLS_PROBE=1` → `app:domains:verify` opens one TLS handshake per served domain (`SystemTlsProbe`, `verify_peer` on, 5 s) and moves `ssl_status` `pending → issued`. Off by default: a box with no TLS terminator should not open sockets |
+| `ssl_status` on the owner's screen | Settings → Domains shows the state per domain (`Secure (HTTPS)` / `Certificate pending` / `No certificate`) with the sentence that nothing has to be uploaded or bought |
+| `ssl_status` in the console | the business page shows it per domain (`data-console-domain-ssl`), and `POST /landlord/domains/ssl/{id}` asks for the certificate again (audited, `console.domain.manage`). The platform subdomain shows no chip — the wildcard covers it, so "no certificate of its own" is not a defect there |
+| One main address per business | `LandlordTenantRepository::addDomain(..., primary: true)` now clears the other stars, and `primaryCustomDomain()` orders by id — attaching a host by hand *is* the operator saying "this is the main address now", and two stars would have made the 301 a coin toss |
+| The console health line | `/landlord/health` lists every served domain with `ssl_status='failed'` for more than a day (`landlord_017`'s `ssl_checked_at` is what makes "more than a day" checkable) |
+| `<key>.<base>` → primary | `DomainRedirect` + `TenantSubscriber`: 301 to `https://<main host><path>?<query>`. Reads only (GET/HEAD) — a 301 on a POST becomes a GET and drops the body — and never `/api/*`, `/health`, `/assets/*`; only once `status='active'` **and** `ssl_status='issued'`, so nobody is ever sent to a host whose HTTPS is not up |
+
+**Why the host serves before the certificate exists.** With on-demand TLS the
+certificate is issued *because* the first handshake arrives, so requiring
+`ssl_status='issued'` before serving would be a deadlock. A domain therefore goes
+`active` when its name answers (D1) and `issued` when the probe sees a valid
+certificate; the 301 waits for the second one.
+
+**Decision for deployments: `verify_peer` stays on.** The probe refusing a
+self-signed or wrong-host certificate is the right answer — a shop must never be
+announced HTTPS-ready on the strength of a certificate a browser would refuse.
+
 `Host` header safety: resolution only maps a host to a tenant; authentication
 still has to pass, and the session cookie is host-only — a forged `Host:` shows
 a login page, never data (MULTITENANT §302).
@@ -173,7 +196,7 @@ never unreachable while DNS propagates.
 | Phase | Delivers | Acceptance |
 |---|---|---|
 | **D1** | `landlord_012`; Settings → Domains (add, list, status, copyable DNS, Check now, make primary); `app:domains:verify`; `byHost` filters on `active` | e2e: add a domain on the demo tenant, add a record in a stub resolver → verified; pending host answers 404; another tenant cannot take it (409) |
-| **D2** | TLS: `GET /api/domains/allowed` + Caddy on-demand (or the certbot job); `ssl_status` surfaced; console health line; 301 subdomain → primary | deployment doc + one real custom domain working over HTTPS |
+| **D2** — **built** | TLS: `GET /api/domains/allowed` + Caddy on-demand (or the certbot job); `ssl_status` surfaced; console health line; 301 subdomain → primary | unit: `DomainRedirectTest`; e2e: the ask-endpoint answers 200 for an attached domain and 404 for a pending/platform one, the console shows and resets the certificate. One *real* custom domain over HTTPS needs a deployment with ports 80/443 — it cannot be done on the localhost stack |
 | **D3** | bulk attach for the migrated customers (console: paste N domains → link to tenants), `last_error` copy in three languages, manual page | run against the real customer list |
 
 ---

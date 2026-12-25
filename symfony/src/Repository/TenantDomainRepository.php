@@ -317,4 +317,119 @@ final class TenantDomainRepository
 
         return \is_array($ips) ? array_values($ips) : [];
     }
+
+    /* ------------------------------------------------------------ D2: the TLS */
+
+    /**
+     * May a certificate be issued for this host?
+     *
+     * This is the whole of the app's side of on-demand TLS (08 §6): Caddy asks
+     * before it asks Let's Encrypt, and the answer is yes only for a hostname
+     * that is somebody's domain and has already proved it points at us. Platform
+     * subdomains are the wildcard's business, and an agency never has a domain.
+     */
+    public function isAllowedForCertificate(string $host): bool
+    {
+        $host = self::normalise($host);
+
+        if (self::isValid($host) === false || $this->isPlatformHost($host)) {
+            return false;
+        }
+
+        try {
+            $row = $this->db()->fetchAssociative(
+                'SELECT d.status, t.kind
+                   FROM tenant_domains d
+                   JOIN tenants t ON t.id = d.tenant_id
+                  WHERE d.host = ?
+                  LIMIT 1',
+                [$host]
+            );
+        } catch (\Throwable) {
+            return false;
+        }
+
+        return \is_array($row)
+            && \in_array((string) $row['status'], ['verified', 'active'], true)
+            && (string) ($row['kind'] ?? 'business') !== 'agency';
+    }
+
+    /**
+     * Record what the TLS probe saw.
+     *
+     * A "no" does not become `failed` at once: Caddy issues the certificate
+     * *because* the first handshake arrives, so the first look almost always
+     * fails. It is a failure only when a day has passed without an answer.
+     *
+     * @return string the ssl status after this look
+     */
+    public function markSsl(int $id, bool $ok): string
+    {
+        $row = $this->byId($id);
+        $now = date('Y-m-d H:i:s');
+
+        if ($row === null) {
+            return '';
+        }
+
+        $status = (string) ($row['ssl_status'] ?? 'none');
+        $checkedAt = (string) ($row['ssl_checked_at'] ?? '');
+
+        if ($ok) {
+            $status = 'issued';
+        } elseif ($status === 'issued') {
+            // Had one and lost it: that is a real failure, said plainly.
+            $status = 'failed';
+        } elseif ($status === 'pending') {
+            $stale = $checkedAt === '' || strtotime($checkedAt) < time() - 86400;
+            $status = $stale ? 'failed' : 'pending';
+        }
+
+        $this->db()->update('tenant_domains', [
+            'ssl_status' => $status,
+            'ssl_checked_at' => $now,
+        ], ['id' => $id]);
+
+        return $status;
+    }
+
+    /** The console's "ask for the certificate again" (08 §6). */
+    public function retrySsl(int $id): bool
+    {
+        $row = $this->byId($id);
+
+        if ($row === null) {
+            return false;
+        }
+
+        $this->db()->update('tenant_domains', [
+            'ssl_status' => 'pending',
+            'ssl_checked_at' => null,
+        ], ['id' => $id]);
+
+        return true;
+    }
+
+    /**
+     * Domains the console has to say something about: served, but with no
+     * certificate for more than a day (08 §6).
+     *
+     * @return list<array<string,mixed>>
+     */
+    public function sslTrouble(): array
+    {
+        try {
+            return $this->db()->fetchAllAssociative(
+                'SELECT d.id, d.host, d.status, d.ssl_status, d.ssl_checked_at, t.tenant_key, t.name
+                   FROM tenant_domains d
+                   JOIN tenants t ON t.id = d.tenant_id
+                  WHERE d.status IN (\'active\',\'verified\')
+                    AND d.ssl_status = \'failed\'
+                    AND (d.ssl_checked_at IS NULL OR d.ssl_checked_at < DATE_SUB(NOW(), INTERVAL 1 DAY))
+               ORDER BY d.id ASC'
+            );
+        } catch (\Throwable) {
+            return [];
+        }
+    }
 }

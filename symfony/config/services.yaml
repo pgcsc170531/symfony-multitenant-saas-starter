@@ -6,6 +6,10 @@ parameters:
     # Paystack's API root. A parameter (not a bare env) so the gateway keeps a
     # working default when the variable is absent; dev overrides it in .env.
     sp_paystack_api: 'https://api.paystack.co'
+    # 08 §6 (D2) — does this deployment terminate TLS for custom domains?
+    # Off unless SP_TLS_PROBE says otherwise, so a box with no TLS terminator
+    # never opens a socket on every verify run.
+    sp_tls_probe: '0'
 
 services:
     _defaults:
@@ -80,6 +84,11 @@ services:
     # a test can answer "the CNAME points at us" without a real zone.
     App\Domains\DnsResolver:
         alias: App\Domains\SystemDnsResolver
+
+    # 08 §6 (D2): the same idea for the certificate — a test can answer "issued"
+    # without a socket, and a box with no TLS terminator never opens one.
+    App\Domains\TlsProbe:
+        alias: App\Domains\SystemTlsProbe
 
     # Migration tooling: reads the CI3 source through a read-only mount.
     # Never used at request time.

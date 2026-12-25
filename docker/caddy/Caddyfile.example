@@ -1,0 +1,55 @@
+# =============================================================================
+# Salepoint — Caddy with on-demand TLS for customers' own domains (08 §6, D2)
+# =============================================================================
+#
+# One TLS terminator for two very different kinds of hostname:
+#
+#   1. The platform's own hosts (`*.example.com`, `example.com`) — one wildcard
+#      certificate, issued once by the deployment. Every business subdomain is
+#      already covered by it; there is nothing per-customer to issue.
+#
+#   2. A business's own domain (`shop.theircompany.com`) — a certificate issued
+#      **on demand**, and only after the application says yes:
+#
+#        GET https://<base>/api/domains/allowed?domain=shop.theircompany.com
+#          200 -> issue a certificate for that hostname
+#          404 -> never issue (pending, unknown, or a platform host)
+#
+#      That endpoint is the entire security story: nobody can make the platform
+#      mint a certificate for a hostname that is not a verified customer domain.
+#
+# Copy to `docker/caddy/Caddyfile`, set the variables, and point DNS (and ports
+# 80 + 443) at this box. `docker/nginx` is the dev stack; this file is what a
+# deployment that serves custom domains needs.
+# -----------------------------------------------------------------------------
+
+{
+	email {$SP_ACME_EMAIL}
+
+	on_demand_tls {
+		ask https://{$SP_BASE_DOMAIN}/api/domains/allowed
+	}
+}
+
+# 1. The platform: one wildcard certificate covers every business subdomain.
+#    Point SP_CERT_FILE / SP_KEY_FILE at the wildcard the deployment already
+#    has (ACME DNS-01, or an ingress that hands the pair over).
+{$SP_BASE_DOMAIN}, *.{$SP_BASE_DOMAIN} {
+	tls {$SP_CERT_FILE} {$SP_KEY_FILE}
+
+	reverse_proxy app:8091 {
+		header_up X-Forwarded-Proto {scheme}
+	}
+}
+
+# 2. Customers' own domains: on demand, and only with the application's
+#    permission. A hostname nobody verified gets no certificate at all.
+https:// {
+	tls {
+		on_demand
+	}
+
+	reverse_proxy app:8091 {
+		header_up X-Forwarded-Proto {scheme}
+	}
+}

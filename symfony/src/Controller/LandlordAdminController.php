@@ -65,6 +65,10 @@ final class LandlordAdminController extends AbstractController
         'landlord_tab_register', 'landlord_trial', 'landlord_trial_hint', 'landlord_tab_businesses',
         'landlord_domains_hint', 'landlord_domain_primary', 'landlord_agreements_hint',
         'landlord_msg_agency_no_domain',
+        // 08 §6 (D2) — the certificate of a custom domain.
+        'landlord_domain_ssl_none', 'landlord_domain_ssl_pending',
+        'landlord_domain_ssl_issued', 'landlord_domain_ssl_failed',
+        'landlord_domain_ssl_retry', 'landlord_msg_ssl_retry',
         'landlord_sell_period_hint',
         'landlord_suspend', 'landlord_resume', 'landlord_close', 'landlord_close_confirm',
         'landlord_close_hint', 'landlord_audit_tab', 'landlord_plans_lead', 'landlord_code',
@@ -117,6 +121,7 @@ final class LandlordAdminController extends AbstractController
         private readonly string $assetDir,
         #[Autowire('%env(SP_BRAND)%')] private readonly string $brand,
         private readonly string $platformCurrency,
+        #[Autowire('%env(SP_BASE_DOMAIN)%')] private readonly string $baseDomain,
     ) {
     }
 
@@ -167,12 +172,22 @@ final class LandlordAdminController extends AbstractController
         }
 
         $children = $this->groups->children($id);
+        $base = strtolower(trim($this->baseDomain, '.'));
+        $domains = $this->tenants->domains($id);
+
+        // 08 §6 (D2) — the platform subdomain is covered by the wildcard
+        // certificate, so "no certificate of its own" is not a defect there and
+        // must not read like one.
+        foreach ($domains as &$domain) {
+            $domain['is_platform'] = $base !== '' && str_ends_with(strtolower((string) $domain['host']), '.' . $base);
+        }
+        unset($domain);
 
         return $this->renderConsole($request, $guard, 'tenants', 'landlord/tenant.html.twig', [
             // The top bar names the page the operator is actually looking at.
             'page_title' => (string) $tenant['name'],
             'tenant' => $tenant,
-            'domains' => $this->tenants->domains($id),
+            'domains' => $domains,
             'plans' => $this->plans->all(true),
             'subscriptions' => $this->subscriptions->history($id),
             'current' => $this->subscriptions->current($id),
@@ -498,6 +513,33 @@ final class LandlordAdminController extends AbstractController
         $this->audit($request, $guard, 'tenant.domain_added', 'tenant', $id, 'Domain ' . $host . ' attached to ' . $tenant['name']);
 
         return Json::ok(['host' => $host], $this->line('landlord_msg_host_added'));
+    }
+
+    /**
+     * 08 §6 (D2) — ask for the certificate again.
+     *
+     * The console cannot issue one; it can put the domain back in the queue so
+     * the next `app:domains:verify` looks at it with fresh eyes. That is the
+     * repair for "the first attempt failed while DNS was still propagating".
+     */
+    #[Route('/landlord/domains/ssl/{id}', name: 'landlord_domains_ssl', methods: ['POST'], requirements: ['id' => '\d+'])]
+    public function retrySsl(Request $request, int $id): JsonResponse
+    {
+        $guard = $this->guard($request, 'console.domain.manage', true);
+
+        if ($guard instanceof JsonResponse) {
+            return $guard;
+        }
+
+        $this->csrf->assert($request);
+
+        if (!$this->tenants->retrySsl($id)) {
+            return Json::fail($this->line('landlord_msg_not_found'), [], Json::NOT_FOUND);
+        }
+
+        $this->audit($request, $guard, 'tenant.domain_ssl_retry', 'domain', $id, 'Certificate requested again for domain #' . $id);
+
+        return Json::ok(['id' => $id, 'ssl_status' => 'pending'], $this->line('landlord_msg_ssl_retry'));
     }
 
     /**

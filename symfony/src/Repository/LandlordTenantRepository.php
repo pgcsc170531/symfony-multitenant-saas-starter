@@ -202,12 +202,38 @@ final class LandlordTenantRepository
             return false;
         }
 
+        // "Main address" is one host per business: an operator attaching the
+        // host a migrated shop's links point at takes the star from the old one
+        // (08 §4, E7 — the 301 reads `is_primary`, so two stars would be a coin
+        // toss).
+        if ($primary) {
+            $this->db()->executeStatement('UPDATE tenant_domains SET is_primary = 0 WHERE tenant_id = ?', [$tenantId]);
+        }
+
         $this->db()->insert('tenant_domains', [
             'tenant_id' => $tenantId,
             'host' => $host,
             'is_primary' => $primary ? 1 : 0,
             'created_datetime' => date('Y-m-d H:i:s'),
         ]);
+
+        return true;
+    }
+
+    /**
+     * 08 §6 — ask for the certificate again: back to `pending`, and the next
+     * `app:domains:verify` looks at it with fresh eyes.
+     */
+    public function retrySsl(int $domainId): bool
+    {
+        if ((int) $this->db()->fetchOne('SELECT COUNT(*) FROM tenant_domains WHERE id = ?', [$domainId]) === 0) {
+            return false;
+        }
+
+        $this->db()->update('tenant_domains', [
+            'ssl_status' => 'pending',
+            'ssl_checked_at' => null,
+        ], ['id' => $domainId]);
 
         return true;
     }

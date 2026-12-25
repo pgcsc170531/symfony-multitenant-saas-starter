@@ -58,11 +58,24 @@ A domain that was live and then stops answering for three checks in a row reads
 **Not answering**, and the shop falls back to its Salepoint address until it
 answers again.
 
+## The padlock (HTTPS)
+
+You do not buy, upload or paste anything: the certificate is issued for you the
+first time your domain answers over HTTPS, usually within a few minutes of the
+name starting to work. Next to the domain you will see one of:
+
+| Chip | What it means |
+|------|---------------|
+| **Secure (HTTPS)** | The padlock is on — customers can buy without a browser warning |
+| **Certificate pending** | The name works; the certificate is on its way. Nothing to do but wait |
+| **No certificate** | It did not arrive. Nothing is lost — your Salepoint address still serves the shop. Tell support the domain name and they will ask for it again |
+
 ## The main address
 
 Once a domain is active, **Make this the main address** makes it the one used in
-links, emails and printed footers. Your Salepoint address keeps working as a
-second way in.
+links, emails and printed footers. Your Salepoint address keeps working, but a
+visitor who types it is sent on to the main address — and only once the padlock
+is on, so nobody is ever bounced to an address their browser would warn about.
 
 ## Related
 

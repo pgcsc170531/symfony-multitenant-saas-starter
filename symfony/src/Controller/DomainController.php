@@ -46,6 +46,9 @@ final class DomainController extends AbstractController
         'domain_msg_taken', 'domain_msg_primary', 'domain_msg_not_found',
         'domain_msg_ok', 'domain_msg_not_yet', 'domain_msg_points_to', 'domain_msg_other_ip',
         'domain_msg_agency',
+        // 08 §6 (D2) — the certificate that is issued for them.
+        'domain_ssl_issued', 'domain_ssl_pending', 'domain_ssl_failed', 'domain_ssl_none',
+        'domain_ssl_hint',
         'domain_msg_not_found_dns', 'err_forbidden', 'err_session', 'save',
     ];
 
@@ -190,6 +193,31 @@ final class DomainController extends AbstractController
             ],
             $message
         );
+    }
+
+    /**
+     * 08 §6 — the on-demand TLS ask.
+     *
+     * Caddy calls this *before* it asks Let's Encrypt for a certificate:
+     *   200 → issue for this hostname
+     *   404 → never issue
+     *
+     * It is the only public door on the domains surface, so it is answered
+     * without a session and with no more information than a yes/no: a hostname
+     * is already public the moment it resolves, and a "no" says nothing about
+     * who owns what. The rule lives in `isAllowedForCertificate()` — verified or
+     * active, never a platform subdomain, never an agency.
+     */
+    #[Route('/api/domains/allowed', name: 'api_domains_allowed', methods: ['GET'])]
+    public function allowed(Request $request): JsonResponse
+    {
+        $host = (string) $request->query->get('domain', '');
+
+        if (!$this->domains->isAllowedForCertificate($host)) {
+            return Json::fail('No certificate is issued for that hostname.', [], Json::NOT_FOUND);
+        }
+
+        return Json::ok(['domain' => TenantDomainRepository::normalise($host)]);
     }
 
     #[Route('/api/domains/{id}/primary', name: 'api_domains_primary', methods: ['POST'], requirements: ['id' => '\d+'])]
