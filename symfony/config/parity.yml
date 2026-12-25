@@ -377,6 +377,7 @@ symfony:
   - /api/agency/documents
   - '/api/agency/jobs/{id}/accept'
   - '/api/agency/jobs/{id}/rider'
+  - '/api/agency/jobs/{id}/rider-link'
   - '/api/agency/jobs/{id}/status'
   - /api/agency/riders
   - /api/agency/signup
@@ -494,6 +495,8 @@ symfony:
   - /api/restaurant/sheet
   - /api/restaurant/sheet
   - /api/return-orders
+  - '/api/rider/{token}/status'
+  - '/api/rider/{token}/verify'
   - /api/roles
   - '/api/roles/{id}'
   - '/api/roles/{id}'
@@ -697,6 +700,7 @@ symfony:
   - /purchase_order/return_purchase_order
   - /purchase_order/return_viewpo
   - /purchase_order/viewpo
+  - '/r/{token}'
   - /reports/daily_stock
   - /reports/multi_branch_sales
   - /reports/product_movement

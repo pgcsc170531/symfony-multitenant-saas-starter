@@ -9,12 +9,7 @@
 
 {% block content %}
 {% set t = strings %}
-{% include 'shopadmin/_shop_link.html.twig' %}
-
-<div class="mb-5">
-    <h1 class="text-2xl font-semibold text-gray-900">{{ t.shopadmin_agencies }}</h1>
-    <p class="mt-1 max-w-3xl text-sm text-gray-500">{{ t.shopadmin_agencies_hint }}</p>
-</div>
+{% include 'shopadmin/_header.html.twig' with { title: t.shopadmin_agencies, hint: t.shopadmin_agencies_hint } %}
 
 {# ── The warning: what an endorsement actually commits your shop to ────────── #}
 <section class="mb-5 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 sm:p-5"

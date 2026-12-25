@@ -2341,3 +2341,12 @@ landlord_board_expired: "expirées aujourd'hui"
 landlord_board_stale: "sans mouvement depuis 2 jours"
 landlord_board_stale_none: "Rien n'est bloqué."
 landlord_board_clean: "Aucune course acceptée ne stagne depuis deux jours, et rien n'est resté sans preneur."
+
+# F6.2 — la ligne de contexte que chaque écran d'administration affiche sous son titre.
+shopadmin_orders_hint: "Toute commande de votre boutique en ligne arrive ici d'abord. Confirmez-la pour passer la vente et sortir le stock."
+shopadmin_payments_hint: "Clients qui disent avoir payé par virement. Vérifiez la preuve, puis confirmez ou refusez."
+shopadmin_deposits_hint: "L'argent que les clients ont versé sur votre compte depuis leur espace boutique."
+shopadmin_shipping_hint: "Commandes prêtes à partir : choisissez qui porte le colis, puis marquez expédié ou livré."
+shopadmin_access_hint: "Demandes de clients qui veulent se connecter à la boutique et voir leurs propres prix."
+shopadmin_customers_hint: "Les comptes boutique liés à votre fichier clients : leur accès et la liste de prix qu'ils voient."
+shopadmin_order_hint: "Une commande : ce qui a été acheté, ce que le client a payé, et les étapes jusqu'à sa porte."

@@ -3,9 +3,8 @@
 
 {% block content %}
 {% set t = strings %}
-{% include 'shopadmin/_shop_link.html.twig' %}
+{% include 'shopadmin/_header.html.twig' with { title: t.shopadmin_deposits, hint: t.shopadmin_deposits_hint } %}
 
-<h1 class="mb-4 text-xl font-semibold text-gray-900">{{ t.shopadmin_deposits }}</h1>
 
 {% if deposits is empty %}
 <p class="rounded-xl border border-gray-200 bg-white p-6 text-sm text-gray-500 shadow-sm">{{ t.shopadmin_no_deposits }}</p>

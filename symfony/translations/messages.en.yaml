@@ -2345,3 +2345,12 @@ landlord_board_expired: "expired today"
 landlord_board_stale: "not moved for 2 days"
 landlord_board_stale_none: "Nothing is stuck."
 landlord_board_clean: "No accepted job has been sitting for two days, and nothing was left unclaimed."
+
+# F6.2 — the one line of context each store-admin screen prints under its title.
+shopadmin_orders_hint: "Every order from your online shop lands here first. Confirm it to write the sale and take the stock."
+shopadmin_payments_hint: "Bank-transfer customers who say they have paid. Check the proof, then confirm or decline."
+shopadmin_deposits_hint: "Money customers paid into your account from their storefront dashboard."
+shopadmin_shipping_hint: "Orders waiting to go out: choose who is carrying the parcel, then mark it shipped or delivered."
+shopadmin_access_hint: "Requests from customers who want to sign in to the shop and see their own prices."
+shopadmin_customers_hint: "The storefront accounts linked to your customer records: their access and the price list they see."
+shopadmin_order_hint: "One order: what was bought, what the customer paid, and the steps that move it to their door."

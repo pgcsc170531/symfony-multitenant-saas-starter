@@ -49,6 +49,10 @@ final class ShopadminController extends AbstractController
         'shopadmin_msg_deposit_confirmed', 'shopadmin_msg_deposit_rejected',
         // 10 — the delivery-agency endorsement screen.
         'shopadmin_agencies', 'shopadmin_agencies_hint', 'shopadmin_agencies_empty',
+        // the one-line context each screen's page head prints
+        'shopadmin_orders_hint', 'shopadmin_payments_hint', 'shopadmin_deposits_hint',
+        'shopadmin_shipping_hint', 'shopadmin_access_hint', 'shopadmin_customers_hint',
+        'shopadmin_order_hint',
         'shopadmin_agency_endorsements', 'shopadmin_agency_verified', 'shopadmin_agency_endorsed',
         'shopadmin_agency_endorse', 'shopadmin_msg_agency_endorsed', 'shopadmin_msg_agency_already',
         'shopadmin_msg_agency_missing', 'err_forbidden', 'err_session',
