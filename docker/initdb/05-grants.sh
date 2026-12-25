@@ -53,6 +53,9 @@ fi
   GRANT SELECT, INSERT, UPDATE ON \`sp_landlord\`.\`delivery_requests\`   TO '${MYSQL_USER}'@'%';
   GRANT SELECT, INSERT, UPDATE ON \`sp_landlord\`.\`agency_documents\`    TO '${MYSQL_USER}'@'%';
   GRANT SELECT, INSERT, UPDATE ON \`sp_landlord\`.\`agency_endorsements\` TO '${MYSQL_USER}'@'%';
+  -- 10 §7 A4 — the throttle's counter (signup, rider code, partner API). It is
+  -- the one registry table the app prunes, hence DELETE.
+  GRANT SELECT, INSERT, UPDATE, DELETE ON \`sp_landlord\`.\`rate_hits\`   TO '${MYSQL_USER}'@'%';
   GRANT SELECT, INSERT         ON \`sp_landlord\`.\`landlord_audit\`   TO '${MYSQL_USER}'@'%';
   -- Underscores are wildcards in MySQL grant names: escape them, or
   -- sp_acme would also grant spXacme. sp_demo is granted (escaped) by the

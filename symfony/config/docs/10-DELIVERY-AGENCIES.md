@@ -1,6 +1,6 @@
 # 10 — Delivery agencies (a fourth tier on the same registry)
 
-**Status:** A0–A2 **built**; A3 **built** without the custom-domain item (owner decision 2026-12-25: an agency lives **only** on `<key>.<base>` under salepoint.ng — see §1). A4 open.
+**Status:** A0–A4 **built**. A3 built without the custom-domain item (owner decision 2026-12-25: an agency lives **only** on `<key>.<base>` under salepoint.ng — see §1); A4 (rate limits, isolation sweep, i18n sweep) built 2026-12-25 — the handout PDFs are still produced on the Windows host.
 **Read with:** `06-ECOSYSTEM.md` (map, E1–E4, E10), `07-GROUP-COMPANIES.md` (links, billing),
 `docs/online/BRANCH_NETWORK.md` (the token'd partner-API pattern this reuses).
 
@@ -210,6 +210,40 @@ for `/agency*`. Same one-owner rule as the console gate.
 | **A2 — the board** | `delivery_requests` lifecycle, shop "Request a rider", partner API (token link), rider dispatch, status back to the shop order | e2e: paid delivery order → request → agency accepts → details via partner API → picked → delivered → shop order `delivered` |
 | **A3 — polish** | rider phone page (magic link + OTP), monthly statement, console health for stale boards. **No agency custom domain** — dropped by owner decision: agencies stay on `<key>.<base>` (see §1) | 390 px checks, manual page |
 | **A4 — hardening** | rate limits, isolation sweep (an agency must never read a shop DB), i18n sweep, handouts | the F8.1-style suite covers the new tier |
+
+**A4 — built (2026-12-25).** The three doors with no session in front of them are
+counted in the registry (`landlord_016` → `rate_hits`, the one registry table the
+app may DELETE from, because it prunes its own old slots):
+
+| Door | Bucket | Allowance |
+|---|---|---|
+| `POST /api/agency-signup` | one address | 10 an hour |
+| `POST /api/rider/{token}/verify` | one link | 10 wrong codes per 15 min (300 per address) |
+| `POST /api/rider/{token}/status` | one link | 40 moves per 10 min |
+| `POST /api/partner/delivery/{id}/*` | one agency link | 240 a minute |
+
+`App\Http\RateLimiter` is a fixed-window counter on the epoch (no cron, no
+cleanup job) and **fails open** — a registry that cannot answer already takes the
+platform down, and refusing a rider's "delivered" for a lost counter would lose a
+delivery for no security gain. A refusal answers `429` with the standard JSON
+envelope and `meta.retry_after`. The per-link cap is the real guard on the
+six-digit code: a token is 48 hex characters, so a script can only ever guess
+against one it already holds, and then only ten times per quarter hour.
+
+The isolation sweep is `tests/Agency/AgencyIsolationTest.php`, a drift guard that
+reads the whole tier (`AgencyController`, `AgencySignupController`,
+`RiderController`, `PartnerDeliveryController`, `AgencyRepository`) and fails if
+any query ever names a shop table, if a portal endpoint skips `portalUser()` (so
+a shop host can reach `/api/agency`, which is on the shared path list), or if the
+agency-only path list loses `/agency`, `/r/` or `/api/rider/`.
+`tests/Security/RateLimiterTest.php` pins the window maths, and the 429 itself is
+walked over HTTP in `tests/e2e/agency.spec.ts`.
+
+i18n: every new string (`err_too_many`, the four bucketed messages) is in
+`en`/`fr`/`ar` and `app:i18n:check --strict` is green. **Handouts** are not
+generated here: `tools/make-handout.ps1` / `print-pdf.ps1` need PowerShell + Edge,
+and this box has neither — run them on the Windows host to refresh
+`docs/handout/`.
 
 ---
 

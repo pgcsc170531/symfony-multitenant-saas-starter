@@ -6,6 +6,7 @@ namespace App\Controller;
 
 use App\Agency\ShopDeliveryClient;
 use App\Http\Json;
+use App\Http\RateLimiter;
 use App\Repository\AgencyRepository;
 use App\Tenancy\TenantContext;
 use App\Ui\Translator;
@@ -41,11 +42,12 @@ final class RiderController extends AbstractController
         'rider_status_accepted', 'rider_status_picked', 'rider_status_delivered',
         'rider_status_failed', 'rider_done_delivered', 'rider_done_failed',
         'rider_msg_bad_code', 'rider_msg_status_bad', 'rider_msg_expired',
-        'rider_msg_done', 'rider_brand', 'rider_sign_out_hint',
+        'rider_msg_done', 'rider_brand', 'rider_sign_out_hint', 'err_too_many',
     ];
 
     public function __construct(
         private readonly AgencyRepository $agency,
+        private readonly RateLimiter $limiter,
         private readonly ShopDeliveryClient $shopApi,
         private readonly TenantContext $tenant,
         private readonly Translator $translator,
@@ -86,6 +88,16 @@ final class RiderController extends AbstractController
     {
         $this->agencyHost();
         $locale = $this->locale($request);
+
+        // A4 — a six-digit code is a million guesses, which is a script, not a
+        // person. Ten tries per link per quarter hour, and a looser cap on the
+        // address the tries come from.
+        $throttle = $this->throttled($request, 'rider-otp:' . $token, 10, 900, 'rider-otp-ip:');
+
+        if ($throttle !== null) {
+            return $throttle;
+        }
+
         $delivery = $this->agency->byRiderToken($token);
 
         if ($delivery === null) {
@@ -107,6 +119,15 @@ final class RiderController extends AbstractController
     {
         $this->agencyHost();
         $locale = $this->locale($request);
+
+        // A4 — the status endpoint is idempotent, but not free: forty moves per
+        // link per ten minutes is a courier's day, the forty-first is a loop.
+        $throttle = $this->throttled($request, 'rider-status:' . $token, 40, 600);
+
+        if ($throttle !== null) {
+            return $throttle;
+        }
+
         $delivery = $this->agency->byRiderToken($token);
 
         if ($delivery === null) {
@@ -140,6 +161,39 @@ final class RiderController extends AbstractController
     }
 
     /* -------------------------------------------------------------------- helpers */
+
+    /**
+     * Count one hit for this door; null means "go on", a 429 means stop.
+     *
+     * @param string $bucket    what is counted (one link, one address)
+     * @param string $ipPrefix  when given, the caller's address is counted too
+     */
+    private function throttled(Request $request, string $bucket, int $max, int $seconds, string $ipPrefix = ''): ?JsonResponse
+    {
+        $limit = $this->limiter->hit($bucket, $max, $seconds);
+
+        if ($ipPrefix !== '') {
+            // The per-link cap is the guard; this one only stops one address
+            // from being a nuisance. A whole crew shares one mobile network, so it
+            // gets thirty times the per-link allowance.
+            $byIp = $this->limiter->hit($ipPrefix . (string) ($request->getClientIp() ?? ''), $max * 30, $seconds);
+
+            if ($byIp['retry_after'] > $limit['retry_after']) {
+                $limit = $byIp;
+            }
+        }
+
+        if ($limit['allowed']) {
+            return null;
+        }
+
+        return Json::fail(
+            $this->translator->t('err_too_many', $this->locale($request)),
+            [],
+            Json::TOO_MANY,
+            ['retry_after' => $limit['retry_after']]
+        );
+    }
 
     /** A rider link lives on the agency's own host and nowhere else. */
     private function agencyHost(): void

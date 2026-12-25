@@ -6,6 +6,7 @@ namespace App\Controller;
 
 use App\Http\Csrf;
 use App\Http\Json;
+use App\Http\RateLimiter;
 use App\Repository\LandlordAuditRepository;
 use App\Repository\LandlordPlanRepository;
 use App\Repository\LandlordProvisioningRepository;
@@ -38,6 +39,7 @@ final class AgencySignupController extends AbstractController
     ];
 
     private const STRINGS = [
+        'err_too_many',
         'agency_signup_title', 'agency_signup_lead', 'agency_signup_hint', 'agency_signup_back',
         'agency_signup_tab_form', 'agency_signup_tab_need', 'agency_signup_tabs_label',
         'agency_rider_art',
@@ -62,6 +64,7 @@ final class AgencySignupController extends AbstractController
 
     public function __construct(
         private readonly Csrf $csrf,
+        private readonly RateLimiter $limiter,
         private readonly SignupRepository $signup,
         private readonly LandlordPlanRepository $plans,
         private readonly LandlordProvisioningRepository $queue,
@@ -118,6 +121,19 @@ final class AgencySignupController extends AbstractController
         $this->csrf->assert($request);
 
         $locale = $this->locale($request);
+
+        // A4 — this door has no session in front of it: ten agencies an hour
+        // from one address is an office; the eleventh is a script.
+        $throttle = $this->limiter->hit('agency-signup:' . (string) ($request->getClientIp() ?? ''), 10, 3600);
+
+        if (!$throttle['allowed']) {
+            return Json::fail(
+                $this->translator->t('err_too_many', $locale),
+                [],
+                Json::TOO_MANY,
+                ['retry_after' => $throttle['retry_after']]
+            );
+        }
         $input = json_decode((string) $request->getContent(), true);
 
         if (!\is_array($input)) {

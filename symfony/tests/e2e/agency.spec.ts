@@ -42,8 +42,10 @@ test.describe('10 Delivery agencies', () => {
         const portal = (await ready.locator('a').innerText()).trim();
         expect(portal).toContain(`${key}.localhost:8091/agency`);
 
+        const host = `http://${key}.localhost:8091`;
+
         // Sign in: an agency has no shop back office, so the door leads to /agency.
-        await page.goto(`http://${key}.localhost:8091/auth`);
+        await page.goto(`${host}/auth`);
         await page.locator('input[name="email"]').fill(email);
         await page.locator('input[name="password"]').fill('secret123');
         await page.locator('button[type="submit"]').click();
@@ -55,6 +57,26 @@ test.describe('10 Delivery agencies', () => {
         await expect(page.locator('[data-agency-verifying]')).toBeVisible();
         await expect(page.locator('[data-agency-endorsements]')).toContainText('0/2');
         await expect(page.locator('[data-agency-board]')).toHaveCount(0);
+
+        // A4 — the rider's code is the door a script would attack: six digits
+        // is a million guesses. Ten tries per link, then the door answers 429
+        // and stops counting. The token here is a made-up one on purpose — the
+        // throttle sits in front of the lookup, so it is the throttle that
+        // answers, not the "this link has expired" 404.
+        const bogus = Array.from({ length: 48 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
+        const rider = `${host}/api/rider/${bogus}/verify`;
+        const codes: number[] = [];
+
+        for (let i = 0; i < 11; i += 1) {
+            const attempt = await page.request.post(rider, {
+                data: { otp: '000000' },
+                failOnStatusCode: false,
+            });
+            codes.push(attempt.status());
+        }
+
+        expect(codes.slice(0, 10)).not.toContain(429);
+        expect(codes[10]).toBe(429);
     });
 
     test('the agency portal is not served on a shop host, and the shop is not served on an agency host', async ({ page }) => {

@@ -6,6 +6,7 @@ namespace App\Controller;
 
 use App\Http\Csrf;
 use App\Http\Json;
+use App\Http\RateLimiter;
 use App\Repository\LandlordAuditRepository;
 use App\Repository\LandlordProvisioningRepository;
 use App\Repository\SignupRepository;
@@ -57,6 +58,7 @@ final class SignupController extends AbstractController
 
     /** Strings these screens print. Anything not listed here is an i18n bug. */
     private const STRINGS = [
+        'err_too_many',
         'signup_title', 'signup_lead', 'signup_intro',
         'signup_benefit_free_title', 'signup_benefit_free',
         'signup_benefit_address_title', 'signup_benefit_address',
@@ -93,6 +95,7 @@ final class SignupController extends AbstractController
         private readonly LandlordAuditRepository $audit,
         private readonly Translator $translator,
         private readonly Csrf $csrf,
+        private readonly RateLimiter $limiter,
         private readonly string $assetDir,
         #[Autowire('%env(SP_BASE_DOMAIN)%')] private readonly string $baseDomain,
         #[Autowire('%env(SP_BRAND)%')] private readonly string $brand,
@@ -145,6 +148,20 @@ final class SignupController extends AbstractController
         $this->csrf->assert($request);
 
         $locale = $this->pageLocale($request);
+
+        // A4 — the shop door has a honeypot, but a script ignores a honeypot.
+        // Twenty businesses an hour from one address is a reseller; the
+        // twenty-first is a loop.
+        $throttle = $this->limiter->hit('shop-signup:' . (string) ($request->getClientIp() ?? ''), 20, 3600);
+
+        if (!$throttle['allowed']) {
+            return Json::fail(
+                $this->translator->t('err_too_many', $locale),
+                [],
+                Json::TOO_MANY,
+                ['retry_after' => $throttle['retry_after']]
+            );
+        }
 
         $input = json_decode((string) $request->getContent(), true);
         if (!\is_array($input)) {

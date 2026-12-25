@@ -63,6 +63,11 @@ and where to drop, and presses *I picked it up*, *Delivered* or *Could not
 deliver* — exactly the same result as pressing them here. The link lasts 24
 hours; asking for a new one cancels the old.
 
+The code can be typed **ten times** on one link. After that the link stops
+answering for a quarter of an hour, on purpose — a six-digit code is only safe
+because guessing it is slow. If a rider is refused, press **Rider link** again
+for a fresh link and code.
+
 ## Riders
 
 Add each rider once — name and phone. A job is dispatched to one of them, and

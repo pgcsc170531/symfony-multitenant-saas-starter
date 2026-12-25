@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Http\Json;
+use App\Http\RateLimiter;
 use App\Repository\AgencyRepository;
 use App\Repository\ShopadminRepository;
 use App\Branch\BranchTokenAuth;
@@ -32,6 +33,7 @@ final class PartnerDeliveryController extends AbstractController
         private readonly AgencyRepository $agency,
         private readonly ShopadminRepository $orders,
         private readonly TenantContext $tenant,
+        private readonly RateLimiter $limiter,
     ) {
     }
 
@@ -140,6 +142,19 @@ final class PartnerDeliveryController extends AbstractController
 
         if ($peerId <= 0) {
             return Json::fail('Unknown agency.', [], Json::FORBIDDEN);
+        }
+
+        // A4 — a bearer link has no session either. Four a second sustained is
+        // generous for a courier's phone and cheap to refuse.
+        $throttle = $this->limiter->hit('partner-delivery:a' . $peerId, 240, 60);
+
+        if (!$throttle['allowed']) {
+            return Json::fail(
+                'Too many requests from this link. Try again shortly.',
+                [],
+                Json::TOO_MANY,
+                ['retry_after' => $throttle['retry_after']]
+            );
         }
 
         return ['agency_id' => $peerId];

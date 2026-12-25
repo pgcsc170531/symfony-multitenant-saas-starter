@@ -285,6 +285,7 @@ err_offline: 'Vous êtes hors ligne, donc rien n’a été enregistré. Reconnec
 err_server: 'Le serveur n’a pas pu terminer l’action ; rien n’a été enregistré. Réessayez, et si cela se répète indiquez l’heure à l’assistance.'
 err_session: 'Votre session a expiré. Reconnectez-vous puis répétez la dernière action — rien n’a été enregistré.'
 err_timeout: 'Le serveur a mis trop de temps à répondre ; l’action a été interrompue. Réessayez — si cela se répète, la connexion est lente en ce moment.'
+err_too_many: 'Trop de tentatives en peu de temps. Patientez quelques minutes, puis réessayez.'
 err_unknown: 'L’action n’a pas abouti. Réessayez, et si cela se répète indiquez l’heure à l’assistance.'
 err_unreachable: 'Le serveur est injoignable, donc rien n’a été enregistré. Vérifiez votre connexion Internet puis réessayez.'
 exp_date: "Date d'expiration"

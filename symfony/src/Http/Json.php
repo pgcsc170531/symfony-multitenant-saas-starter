@@ -25,6 +25,7 @@ final class Json
     public const FORBIDDEN = 403;
     public const NOT_FOUND = 404;
     public const CONFLICT = 409;
+    public const TOO_MANY = 429;
     public const INVALID = 422;
     public const SERVER_ERROR = 500;
     public const UNAVAILABLE = 503;
@@ -93,6 +94,7 @@ final class Json
             self::FORBIDDEN => 'Your account is not allowed to do this.',
             self::NOT_FOUND => 'That record no longer exists. Reload the page to see the current list.',
             self::CONFLICT => 'Someone else changed this record while you were editing it.',
+            self::TOO_MANY => 'Too many attempts in a short time. Wait a moment and try again.',
             self::UNAVAILABLE => 'The platform is not reachable right now. Nothing was saved.',
             default => 'The action did not complete. Try again, and if it repeats, tell support the time it happened.',
         };
