@@ -356,4 +356,6 @@ return array(
     'Every Salepoint feature on one page: the till, stock, customer credit, expenses, the online store and the delivery agency portal — with the 14-day free trial rule.' => 'كل مزايا Salepoint في صفحة واحدة: الطاولة والمخزون وأجل العملاء والمصروفات والمتجر الإلكتروني وبوابة وكالة التوصيل — مع قاعدة التجربة 14 يومًا.',
     'Salepoint — every feature' => 'Salepoint — كل المزايا',
     'The till, stock, the credit ledger, the online store and the delivery agency portal: every feature, and how the 14 days free work.' => 'الطاولة والمخزون ودفتر الأجل والمتجر الإلكتروني وبوابة وكالة التوصيل: كل المزايا، وكيف تعمل الأربعة عشر يومًا المجانية.',
+    'Rider assigned' => 'تم تعيين مندوب',
+    'Each agency sets its own delivery price — the board shows the job, not a fee we picked.' => 'كل وكالة تحدد سعر التوصيل الخاص بها — اللوحة تعرض المهمة، لا أجرة اخترناها نحن.',
 );

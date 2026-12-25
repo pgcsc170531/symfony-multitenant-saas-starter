@@ -38,7 +38,17 @@ final class AgencySignupController extends AbstractController
     ];
 
     private const STRINGS = [
-        'agency_signup_title', 'agency_signup_lead', 'agency_signup_hint',
+        'agency_signup_title', 'agency_signup_lead', 'agency_signup_hint', 'agency_signup_back',
+        'agency_signup_tab_form', 'agency_signup_tab_need', 'agency_signup_tabs_label',
+        'agency_signup_form_title', 'agency_signup_form_hint', 'agency_signup_footer',
+        // what it takes to finish onboarding, said on the page itself
+        'agency_signup_need_title', 'agency_signup_need_lead',
+        'agency_signup_need_1_title', 'agency_signup_need_1_body',
+        'agency_signup_need_2_title', 'agency_signup_need_2_body',
+        'agency_signup_need_3_title', 'agency_signup_need_3_body',
+        'agency_signup_need_4_title', 'agency_signup_need_4_body',
+        'agency_signup_note_title', 'agency_signup_note',
+        'agency_doc_cac', 'agency_doc_id', 'agency_doc_address_proof', 'agency_doc_vehicle_list',
         'agency_signup_company', 'agency_signup_key', 'agency_signup_key_hint',
         'agency_signup_city', 'agency_signup_contact', 'agency_signup_email',
         'agency_signup_phone', 'agency_signup_password', 'agency_signup_confirm',
@@ -59,6 +69,7 @@ final class AgencySignupController extends AbstractController
         private readonly LandlordGate $gate,
         private readonly Translator $translator,
         #[Autowire('%env(SP_BASE_DOMAIN)%')] private readonly string $baseDomain,
+        #[Autowire('%env(SP_BRAND)%')] private readonly string $brand,
         #[Autowire('%kernel.project_dir%/public/assets')] private readonly string $assetDir,
     ) {
     }
@@ -81,6 +92,12 @@ final class AgencySignupController extends AbstractController
         $response = $this->render('marketing/agency_signup.html.twig', [
             't' => $strings,
             'locale' => $locale,
+            'dir' => $locale === 'arabic' ? 'rtl' : 'ltr',
+            'brand' => $this->brand,
+            // Back to the website: the apex on the port this request arrived on
+            // (the whole platform answers on ONE port, AGENTS §2.1).
+            'home_url' => $this->origin($request) . '/',
+            'base' => $this->baseDomain,
             'csrf' => $token,
             'app_json' => json_encode($app, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
             'css_ver' => $this->version('css/app.css'),
@@ -249,6 +266,15 @@ final class AgencySignupController extends AbstractController
         $suffix = \in_array($port, [80, 443], true) ? '' : ':' . $port;
 
         return $this->scheme($request) . '://' . $host . $suffix . '/agency';
+    }
+
+    /** The apex origin on the port this request arrived on. */
+    private function origin(Request $request): string
+    {
+        $port = $request->getPort();
+        $suffix = \in_array($port, [80, 443], true) ? '' : ':' . $port;
+
+        return $this->scheme($request) . '://' . $this->baseDomain . $suffix;
     }
 
     private function scheme(Request $request): string

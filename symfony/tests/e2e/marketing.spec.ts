@@ -26,6 +26,11 @@ test.describe('Public website', () => {
 
         await expect(section.locator('a[href="/agency/signup"]').first()).toBeVisible();
         await expect(section.locator('a[href="/features#agencies"]').first()).toBeVisible();
+
+        // An agency quotes its own delivery price: the board shows the job, never
+        // a fee the website picked for it.
+        await expect(section).not.toContainText('₦');
+        await expect(section).toContainText('Each agency sets its own delivery price');
     });
 
     test('the features page lists every tier and the trial rule', async ({ page }) => {
@@ -61,6 +66,32 @@ test.describe('Public website', () => {
         await page.goto(`${APEX_URL}/features?lang=arabic`, { waitUntil: 'domcontentloaded' });
         await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
         await expect(page.locator('#agencies')).toContainText('لوكالات التوصيل');
+    });
+
+    test('the agency signup tabs its instructions on a phone, and not on a desk', async ({ page }) => {
+        const form = '[data-agency-signup]';
+        const need = '[data-agency-onboarding]';
+
+        // Phone: two tabs — the form first, the onboarding checklist on the second.
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.goto(`${APEX_URL}/agency/signup`, { waitUntil: 'domcontentloaded' });
+        await expect(page.locator('[data-agency-tab="form"]')).toBeVisible();
+        await expect(page.locator(form)).toBeVisible();
+        await expect(page.locator(need)).toBeHidden();
+
+        await page.locator('[data-agency-tab="need"]').click();
+        await expect(page.locator(need)).toBeVisible();
+        await expect(page.locator(form)).toBeHidden();
+
+        const wide = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+        expect(wide, '/agency/signup scrolls sideways at 390 px').toBe(false);
+
+        // Desk: both columns, no tab bar.
+        await page.setViewportSize({ width: 1280, height: 900 });
+        await page.goto(`${APEX_URL}/agency/signup`, { waitUntil: 'domcontentloaded' });
+        await expect(page.locator('[data-agency-tab="form"]')).toBeHidden();
+        await expect(page.locator(form)).toBeVisible();
+        await expect(page.locator(need)).toBeVisible();
     });
 
     test('both pages fit a 390 px phone', async ({ page }) => {

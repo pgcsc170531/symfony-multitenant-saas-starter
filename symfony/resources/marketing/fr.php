@@ -362,4 +362,6 @@ return array(
     'Every Salepoint feature on one page: the till, stock, customer credit, expenses, the online store and the delivery agency portal — with the 14-day free trial rule.' => 'Toutes les fonctions de Salepoint sur une page : la caisse, le stock, le crédit clients, les dépenses, la boutique en ligne et le portail de l’agence de livraison — avec la règle de l’essai de 14 jours.',
     'Salepoint — every feature' => 'Salepoint — toutes les fonctions',
     'The till, stock, the credit ledger, the online store and the delivery agency portal: every feature, and how the 14 days free work.' => 'La caisse, le stock, le cahier de crédit, la boutique en ligne et le portail de l’agence de livraison : toutes les fonctions, et le fonctionnement des 14 jours gratuits.',
+    'Rider assigned' => 'Livreur assigné',
+    'Each agency sets its own delivery price — the board shows the job, not a fee we picked.' => 'Chaque agence fixe son propre prix de livraison — le tableau montre la course, pas un tarif choisi par nous.',
 );
