@@ -8,9 +8,9 @@ as "what the platform does", not "what we might do".
 |---|---|---|
 | Groups of companies | **G0–G3 built**; G4 (the real multi-DB customers) open | `07` |
 | Custom domains | **D1–D3 built**; the ACME certificate itself is deployment work | `08` |
-| Legacy adoption | **M0–M1 built**; M2 (multi-DB groups) and M3 (cutover runbook) open | `09` |
+| Legacy adoption | **M0–M2 built**; M3 (cutover runbook) open | `09` |
 | Delivery agencies | **A0–A4 built** | `10` |
-| Retiring CodeIgniter | F8.1 **built** (golden figures, print snapshots, isolation sweep — 2026-12-25); F8.2 (the deletion) waits on the last customers being adopted (M2/M3) and the 14-day soak | §7 below |
+| Retiring CodeIgniter | F8.1 **built** (golden figures, print snapshots, isolation sweep — 2026-12-25); F8.2 (the deletion) waits on the last customers being adopted (M3) and the 14-day soak | §7 below |
 | Billing (one engine, three payers) | built | `05`, `docs/online/BILLING.md` |
 | Branch / supply network | built (B0–B4) | `docs/online/BRANCH_NETWORK.md` |
 
@@ -166,6 +166,7 @@ table above.*
 | **G2** | **Group invoices**: one per group, a line per child, HQ pays | the January requirement | `07` §6 |
 | **D1** | Self-serve custom domain (enter → DNS instructions → verify) | existing customers keep their domain | `08` §4 |
 | **M1** | `app:tenant:adopt` — copy + verify an existing CI3 database | moves real customers | `09` §2 |
+| **M2** | `app:tenant:adopt-group` — one CI3 `database.php` becomes 1 HQ + N branches in one run (**built**) | the multi-DB customers are the ones already paying | `09` §3.1 |
 | **A0–A2** | Agency tier: signup, plan, board, dispatch | after the groups are live | `10` |
 
 Order of work: **G0 → M1 → D1 → G2 → G1** (adopt first so the first group has

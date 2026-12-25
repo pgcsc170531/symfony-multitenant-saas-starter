@@ -1,6 +1,6 @@
 # 07 — Groups of companies (HQ + branches) and group billing
 
-**Status:** G0 (registry + attach/detach), G1 (group invoice + settle fan-out), G2 (ladder propagation) and **G3 (the head office's band on its dashboard)** are **built** (2026-12-25). G4 (the real multi-DB customers) open. Builds on what is already built.
+**Status:** G0 (registry + attach/detach), G1 (group invoice + settle fan-out), G2 (ladder propagation), **G3 (the head office's band on its dashboard)** and **G4's tooling** (`app:tenant:adopt-group`, `09` §3.1, 2026-12-25) are **built**. G4 itself is now a run per real customer. Builds on what is already built.
 **Read with:** `docs/online/BRANCH_NETWORK.md` (B0–B4 **built**: branch API,
 Settings → Branches, transfers, supply), `06-ECOSYSTEM.md` §4–§5,
 `05-LANDLORD-BILLING.md`, `09-LEGACY-CUSTOMERS.md` §3.
@@ -225,7 +225,7 @@ shop is never told about a group it does not have. e2e: `tests/e2e/groups.spec.t
 attaches a real branch through the console, reads the band as the HQ's owner, and
 detaches it again (chromium + mobile-390). Manual: `dashboard.md` § "The group
 band (head office)", cross-referenced from `branches.md`.
-| **G4** | migration of the live multi-DB customers (with `09`) | adopt + one group invoice on the real data |
+| **G4** | migration of the live multi-DB customers (with `09`) — the tooling is **built** (`app:tenant:adopt-group`), what is left is running it per customer | adopt + one group invoice on the real data |
 
 **Definition of done** for each phase: the standing gates (`lint:twig`,
 `lint:container`, `app:i18n:check --strict`, `app:parity:scan --check`,

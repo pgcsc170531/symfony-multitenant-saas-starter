@@ -1,6 +1,7 @@
 # 09 — Adopting the existing CI3 customers (and retiring CodeIgniter)
 
-**Status:** M0 (per-tenant uploads + back-fill) and M1 (`app:tenant:adopt`) are **built** (2026-12-25). M2/M3 open.
+**Status:** M0 (per-tenant uploads + back-fill), M1 (`app:tenant:adopt`) and M2
+(`app:tenant:adopt-group`) are **built** (2026-12-25). M3 (cutover runbook) open.
 **Read with:** `06-ECOSYSTEM.md` §7, `07-GROUP-COMPANIES.md` §7, `08-CUSTOM-DOMAINS.md` §7,
 `03-TENANCY-DATA-CUTOVER.md`, `docs/online/PROVISIONING.md`.
 
@@ -76,7 +77,7 @@ customer's CI3 install keeps working until the DNS switch (§4).
 
 ---
 
-## 3. The customers who have several databases (groups)
+## 3. The customers who have several databases (groups) — **M2, built**
 
 The CI3 multi-branch installs keep their branches in `config/database.php`
 groups (`db_kofarguga`, `db_duara`, `db_jibia`, `db_dutsinma`, …). The
@@ -94,6 +95,42 @@ its own app writing its own database.
 
 `--parent` sets `tenants.parent_tenant_id` and creates the `grade='group'`
 `tenant_links` row (same code path as `attach` in `07` §5.2).
+
+### 3.1 One run adopts the whole group (`app:tenant:adopt-group`)
+
+```
+php bin/console app:tenant:adopt-group \
+    --source-db=kyahi --key=hilltop \
+    [--config=/path/to/application/config/database.php] \
+    [--branches=db_duara,db_jibia] [--dry-run]
+```
+
+| Piece | What it does |
+|---|---|
+| `LegacyGroupDatabases` (pure) | reads the CI3 file **as text** — never includes it, because a `database.php` builds its values from `getenv()` and from whoever is asking. `groups()` finds `$db['db_x']['database'] = …` lines *and* the `foreach (array('db_uba', …) as …)` loops; `default` is never a branch and neither is a group without the `db_` prefix (that is the main database under another name) |
+| branch database | `<HQ database>_<suffix>`, exactly what CI3 pointed the group at (`kyahi_duara`) |
+| branch key | `<HQ key>-<suffix>` (`hilltop-duara`) — `duara` alone would collide with the next customer who also has that branch — trimmed to the 30 characters a key may have (`10` §1) |
+| `branches()` | keeps only the groups whose database **exists on the server**; a group named in the config but never created (`db_uba` in a shop that never opened it) is skipped, and so is any database the operator did not name in `--branches` |
+| order | HQ first, then branches with `parent = <HQ key>`; the HQ failing stops the run before any branch is written |
+
+The command only *drives* — every row is adopted by `app:tenant:adopt`'s own code
+(`TenantAdopter`), so the report, the audit entry, the migration history and the
+per-tenant uploads are the same for a branch as for a head office.
+
+`--dry-run` changes nothing. In a dry run the head office does not exist yet, so
+the branch is read as a plain adoption and the plan line says what it would be
+attached to — a dry run must not fail because the thing it is proposing is not
+there yet.
+
+**Proof (2026-12-25):** a fabricated customer with `zzg_hq` + `zzg_hq_duara`
+(a copy of `sp_demo` and `sp_hilltop`) and a CI3-shaped config naming `db_duara`,
+`db_uba` (no database) and a `foreach` `db_tumaki` (no database) was adopted in
+one run: `zz-test-group` (HQ, `parent NULL`, `billing_mode self`) +
+`zz-test-group-duara` (branch, `parent 201`, `billing_mode group`), one active
+`grade='group'` link, both `sp_zz_test_group*` databases created, and each host
+served its own business (`Demo Store` / `Hilltop Stores`). Fixture and tenant
+rows were purged afterwards; parser rules are covered by
+`tests/Tenancy/LegacyGroupDatabasesTest.php`.
 
 ---
 
@@ -154,7 +191,7 @@ one application: `symfony/` (plus `docs/`, `sql/`, `tools/`).
 |---|---|---|
 | **M0** | per-tenant upload directories (`/assets/upload/<key>/…`, logo), path helper, back-fill for existing tenants | a logo uploaded by tenant A is not reachable from tenant B's host |
 | **M1** | `app:tenant:adopt` (+`--dry-run`, `--parent`, `--domain`), adoption report, `--resume` | dry-run on a copy of the demo database prints a matching report; adopt then serve on the new host |
-| **M2** | multi-DB groups: read the CI3 `database.php` groups and adopt HQ + N branches in one run | the 4-branch development customer becomes 1 HQ + 4 branches, one invoice |
+| **M2** | multi-DB groups: read the CI3 `database.php` groups and adopt HQ + N branches in one run — **built 2026-12-25** (`app:tenant:adopt-group`, `LegacyGroupDatabases`, §3.1) | a 4-branch customer becomes 1 HQ + 4 branches, one invoice (proven on a 2-database fixture, §3.1) |
 | **M3** | cutover runbook + the retirement gate of §5 | the last customer switched, CI3 deleted |
 
 ---
