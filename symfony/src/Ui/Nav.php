@@ -14,16 +14,33 @@ final class Nav
 {
     /**
      * @param array<string,bool> $perms flags from Permissions::flags()
-     * @param bool               $shopEnabled the Online Store switch (Business Profile)
      * @return array<int,array<string,mixed>>
      */
-    public function build(array $perms, bool $shopEnabled = false): array
+    public function build(array $perms): array
     {
         $can = static fn (string $key): bool => (bool) ($perms[$key] ?? false);
 
         $rail = [];
 
         $rail[] = $this->link('dashboard', '/dashboard', 'dashboard', $can('dashboard.view') || $can('dashboard'));
+
+        // Online Store admin — the whole back office of the storefront lives in
+        // the rail, directly under Dashboard: an order that arrives is the first
+        // thing the shop looks at. The gate is the « shop_orders » permission
+        // alone: the screens are opened by role (1/2/3, the legacy `guard()`),
+        // not by the storefront switch, so a shop with the switch off still
+        // needs its store nav instead of an empty rail.
+        if ($can('shop_orders')) {
+            $rail[] = $this->group('online_store', [
+                $this->link('shopadmin', '/shopadmin', 'online_orders', true),
+                $this->link('shopadmin_payments', '/shopadmin/payments', 'online_payments', true),
+                $this->link('shopadmin_access', '/shopadmin/access_requests', 'online_access_requests', true),
+                $this->link('shopadmin_customers', '/shopadmin/customers', 'shopadmin_store_customers', true),
+                $this->link('shopadmin_deposits', '/shopadmin/deposits', 'shopadmin_deposits', true),
+                $this->link('shopadmin_shipping', '/shopadmin/shipping', 'online_shipping', true),
+                $this->link('shopadmin_agencies', '/shopadmin/agencies', 'shopadmin_agencies', true),
+            ], true);
+        }
 
         if ($can('customers.view') || $can('customers')) {
             $rail[] = $this->link('customers', '/customers/view', 'customers', true);
@@ -99,17 +116,6 @@ final class Nav
             ], true);
         }
 
-        // Online Store admin — only when the shop is switched on in Business
-        // Profile AND the operator carries the « shop_orders » permission (the
-        // same two conditions the legacy `$show_online_store` used).
-        if ($shopEnabled && $can('shop_orders')) {
-            $rail[] = $this->group('online_store', [
-                $this->link('online_orders', '/shopadmin', 'online_orders', true),
-                $this->link('online_access_requests', '/shopadmin/access_requests', 'online_access_requests', true),
-                $this->link('online_payments', '/shopadmin/payments', 'online_payments', true),
-                $this->link('online_shipping', '/shopadmin/shipping', 'online_shipping', true),
-            ], true);
-        }
 
         if ($can('inventory.stock_take') || $can('stock_take')) {
             $rail[] = $this->link('stock_take', '/stock_take', 'stock_take', true);

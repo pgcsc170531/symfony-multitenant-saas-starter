@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Repository;
 
+use App\Security\LinkToken;
 use App\Tenancy\Registry;
 use Doctrine\DBAL\Connection;
 
@@ -23,8 +24,10 @@ final class AgencyRepository
     /** How many shops must vouch for an agency before it may take a job (10 §8, A-Q3). */
     public const ENDORSEMENTS_REQUIRED = 2;
 
-    public function __construct(private readonly Registry $registry)
-    {
+    public function __construct(
+        private readonly Registry $registry,
+        private readonly LinkToken $tokens,
+    ) {
     }
 
     private function db(): Connection
@@ -111,5 +114,400 @@ final class AgencyRepository
         } catch (\Throwable) {
             return [];
         }
+    }
+
+    /* ------------------------------------------------------------ A1 documents */
+
+    /** @return list<array<string,mixed>> */
+    public function documents(int $tenantId): array
+    {
+        try {
+            return $this->db()->fetchAllAssociative(
+                'SELECT * FROM agency_documents WHERE tenant_id = ? ORDER BY id DESC',
+                [$tenantId]
+            );
+        } catch (\Throwable) {
+            return [];
+        }
+    }
+
+    /** @return array<string,mixed>|null */
+    public function document(int $id): ?array
+    {
+        $row = $this->db()->fetchAssociative('SELECT * FROM agency_documents WHERE id = ? LIMIT 1', [$id]);
+
+        return $row === false ? null : $row;
+    }
+
+    public function addDocument(int $tenantId, string $kind, string $path): int
+    {
+        $now = date('Y-m-d H:i:s');
+
+        $this->db()->insert('agency_documents', [
+            'tenant_id' => $tenantId,
+            'kind' => $kind,
+            'path' => $path,
+            'status' => 'uploaded',
+            'created_datetime' => $now,
+        ]);
+
+        return (int) $this->db()->lastInsertId();
+    }
+
+    public function setDocumentStatus(int $id, string $status, string $note = ''): void
+    {
+        $this->db()->update('agency_documents', [
+            'status' => $status,
+            'note' => $note !== '' ? mb_substr($note, 0, 255) : null,
+            'updated_datetime' => date('Y-m-d H:i:s'),
+        ], ['id' => $id]);
+    }
+
+    /* --------------------------------------------------------- A1 endorsements */
+
+    /**
+     * A shop vouches for an agency. One row per pair (UNIQUE `uq_pair`), so a
+     * shop cannot endorse twice and two shops really are two votes.
+     *
+     * @return bool false when this shop had already endorsed it
+     */
+    public function endorse(int $agencyTenantId, int $shopTenantId, string $note = ''): bool
+    {
+        if ((int) $this->db()->fetchOne(
+            'SELECT COUNT(*) FROM agency_endorsements WHERE agency_tenant_id = ? AND shop_tenant_id = ?',
+            [$agencyTenantId, $shopTenantId]
+        ) > 0) {
+            return false;
+        }
+
+        $this->db()->insert('agency_endorsements', [
+            'agency_tenant_id' => $agencyTenantId,
+            'shop_tenant_id' => $shopTenantId,
+            'note' => $note !== '' ? mb_substr($note, 0, 255) : null,
+            'created_datetime' => date('Y-m-d H:i:s'),
+        ]);
+
+        return true;
+    }
+
+    /** @return list<int> the agencies this shop has endorsed */
+    public function endorsedBy(int $shopTenantId): array
+    {
+        try {
+            return array_map('intval', $this->db()->fetchFirstColumn(
+                'SELECT agency_tenant_id FROM agency_endorsements WHERE shop_tenant_id = ?',
+                [$shopTenantId]
+            ));
+        } catch (\Throwable) {
+            return [];
+        }
+    }
+
+    /**
+     * Every agency account, for the console's register and the shop's endorse
+     * screen: the trust facts are counted here so neither has to ask twice.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public function agencies(): array
+    {
+        try {
+            return $this->db()->fetchAllAssociative(
+                "SELECT t.id, t.tenant_key, t.name, t.status, t.contact_email, t.notes, t.created_datetime,
+                        (SELECT COUNT(*) FROM agency_documents d WHERE d.tenant_id = t.id) AS documents,
+                        (SELECT COUNT(*) FROM agency_documents d WHERE d.tenant_id = t.id AND d.status = 'accepted') AS documents_accepted,
+                        (SELECT COUNT(*) FROM agency_endorsements e WHERE e.agency_tenant_id = t.id) AS endorsements
+                   FROM tenants t
+                  WHERE t.kind = 'agency'
+               ORDER BY t.name ASC"
+            );
+        } catch (\Throwable) {
+            return [];
+        }
+    }
+
+    /** @return array<string,mixed>|null an agency tenant row, by id */
+    public function agencyById(int $id): ?array
+    {
+        $row = $this->db()->fetchAssociative(
+            "SELECT id, tenant_key, name, status FROM tenants WHERE id = ? AND kind = 'agency' LIMIT 1",
+            [$id]
+        );
+
+        return $row === false ? null : $row;
+    }
+
+    /* --------------------------------------------------------------- A2 the board */
+
+    /** @return array<string,mixed>|null one delivery request */
+    public function request(int $id): ?array
+    {
+        $row = $this->db()->fetchAssociative('SELECT * FROM delivery_requests WHERE id = ? LIMIT 1', [$id]);
+
+        return $row === false ? null : $row;
+    }
+
+    /**
+     * The live request for one shop order, if any: a shop asks once per order,
+     * not once per click.
+     *
+     * @return array<string,mixed>|null
+     */
+    public function liveRequestFor(int $shopTenantId, int $orderId): ?array
+    {
+        try {
+            $row = $this->db()->fetchAssociative(
+                "SELECT * FROM delivery_requests
+                  WHERE shop_tenant_id = ? AND order_id = ?
+                    AND status IN ('open','accepted','picked')
+               ORDER BY id DESC LIMIT 1",
+                [$shopTenantId, $orderId]
+            );
+        } catch (\Throwable) {
+            return null;
+        }
+
+        return $row === false ? null : $row;
+    }
+
+    /**
+     * Put a paid delivery order on the board (10 §4.1). The row carries the city
+     * and a quarter only — the customer's address never enters the registry.
+     *
+     * @param array<string,mixed> $data
+     */
+    public function createRequest(array $data): int
+    {
+        $now = date('Y-m-d H:i:s');
+
+        $this->db()->insert('delivery_requests', [
+            'shop_tenant_id' => (int) $data['shop_tenant_id'],
+            'order_id' => (int) $data['order_id'],
+            'order_number' => (string) $data['order_number'],
+            'city' => (string) $data['city'],
+            'drop_area' => (string) $data['drop_area'],
+            'fee' => number_format((float) ($data['fee'] ?? 0), 2, '.', ''),
+            'cash_on_delivery' => !empty($data['cash_on_delivery']) ? 1 : 0,
+            'status' => 'open',
+            'note' => isset($data['note']) ? mb_substr((string) $data['note'], 0, 255) : null,
+            'expires_at' => date('Y-m-d H:i:s', time() + 86400),
+            'created_datetime' => $now,
+            'updated_datetime' => $now,
+        ]);
+
+        return (int) $this->db()->lastInsertId();
+    }
+
+    /**
+     * Take an open request. The UPDATE is the lock: `WHERE status = 'open'` means
+     * two agencies pressing Accept at the same moment cannot both win.
+     */
+    public function claim(int $id, int $agencyTenantId): bool
+    {
+        $now = date('Y-m-d H:i:s');
+        $claimed = $this->db()->executeStatement(
+            "UPDATE delivery_requests
+                SET status = 'accepted', agency_tenant_id = ?, accepted_at = ?, updated_datetime = ?
+              WHERE id = ? AND status = 'open' AND expires_at > ?",
+            [$agencyTenantId, $now, $now, $id, $now]
+        );
+
+        return $claimed > 0;
+    }
+
+    /**
+     * The agency's own copy of the job (its database): the portal reads this,
+     * never the shop's orders table.
+     *
+     * @param array<string,mixed> $request the `delivery_requests` row
+     */
+    public function openJob(string $dbName, array $request, string $agencyKey): void
+    {
+        $now = date('Y-m-d H:i:s');
+
+        try {
+            $this->registry->connectionFor($dbName)->insert('jobs', [
+                'request_id' => (int) $request['id'],
+                'order_number' => (string) $request['order_number'],
+                'shop_tenant_id' => (int) $request['shop_tenant_id'],
+                'shop_key' => (string) $agencyKey,
+                'city' => (string) $request['city'],
+                'area' => (string) $request['drop_area'],
+                'fee' => (string) $request['fee'],
+                'status' => 'accepted',
+                'accepted_at' => $now,
+                'created_datetime' => $now,
+                'updated_datetime' => $now,
+            ]);
+        } catch (\Throwable) {
+            // A job row already there (a re-accept after a retry) is not an error.
+        }
+    }
+
+    /** True when this agency holds the job for that request. */
+    public function ownedJob(int $agencyTenantId, int $requestId): bool
+    {
+        $row = $this->db()->fetchAssociative(
+            'SELECT id FROM delivery_requests WHERE id = ? AND agency_tenant_id = ? LIMIT 1',
+            [$requestId, $agencyTenantId]
+        );
+
+        return $row !== false;
+    }
+
+    /** @return list<array<string,mixed>> */
+    public function ridersFor(string $dbName): array
+    {
+        try {
+            return $this->registry->connectionFor($dbName)->fetchAllAssociative(
+                'SELECT id, fullname, phone, active FROM riders WHERE active = 1 ORDER BY fullname ASC'
+            );
+        } catch (\Throwable) {
+            return [];
+        }
+    }
+
+    /** Add one rider to the agency's own list. */
+    public function addRider(string $dbName, string $name, string $phone): int
+    {
+        $db = $this->registry->connectionFor($dbName);
+
+        $db->insert('riders', [
+            'fullname' => mb_substr($name, 0, 120),
+            'phone' => $phone !== '' ? mb_substr($phone, 0, 40) : null,
+            'active' => 1,
+            'created_datetime' => date('Y-m-d H:i:s'),
+        ]);
+
+        return (int) $db->lastInsertId();
+    }
+
+    /** @return array<string,mixed>|null */
+    public function rider(string $dbName, int $riderId): ?array
+    {
+        try {
+            $row = $this->registry->connectionFor($dbName)->fetchAssociative(
+                'SELECT id, fullname, phone FROM riders WHERE id = ? AND active = 1 LIMIT 1',
+                [$riderId]
+            );
+        } catch (\Throwable) {
+            return null;
+        }
+
+        return $row === false ? null : $row;
+    }
+
+    public function setRider(string $dbName, int $requestId, int $riderId, string $name, string $phone): void
+    {
+        $now = date('Y-m-d H:i:s');
+
+        $this->registry->connectionFor($dbName)->executeStatement(
+            'UPDATE jobs SET rider_id = ?, updated_datetime = ? WHERE request_id = ?',
+            [$riderId, $now, $requestId]
+        );
+
+        $this->db()->executeStatement(
+            'UPDATE delivery_requests SET rider_name = ?, rider_phone = ?, updated_datetime = ? WHERE id = ?',
+            [mb_substr($name, 0, 120), mb_substr($phone, 0, 40), $now, $requestId]
+        );
+    }
+
+    /** Move the job in the agency's database and the request in the registry. */
+    public function moveJob(string $dbName, int $requestId, string $status, string $note): void
+    {
+        $now = date('Y-m-d H:i:s');
+        $column = match ($status) {
+            'picked' => 'picked_at',
+            'delivered' => 'delivered_at',
+            default => null,
+        };
+
+        $fields = ['status' => $status, 'note' => $note !== '' ? mb_substr($note, 0, 255) : null, 'updated_datetime' => $now];
+
+        if ($column !== null) {
+            $fields[$column] = $now;
+        }
+
+        try {
+            $this->registry->connectionFor($dbName)->update('jobs', $fields, ['request_id' => $requestId]);
+        } catch (\Throwable) {
+            // the registry row below is the one the shop reads
+        }
+
+        $registryFields = [
+            'status' => $status,
+            'note' => $note !== '' ? mb_substr($note, 0, 255) : null,
+            'updated_datetime' => $now,
+        ];
+
+        if ($column !== null) {
+            $registryFields[$column] = $now;
+        }
+
+        $this->db()->update('delivery_requests', $registryFields, ['id' => $requestId]);
+    }
+
+    /**
+     * Create (or refresh) the `grade='delivery'` link a shop ⇄ agency pair needs
+     * for the partner API: the shop accepts that token, the agency presents it.
+     */
+    public function linkDelivery(int $agencyTenantId, int $shopTenantId): void
+    {
+        $row = $this->db()->fetchAssociative(
+            "SELECT id FROM tenant_links WHERE supplier_tenant_id = ? AND buyer_tenant_id = ? AND grade = 'delivery' LIMIT 1",
+            [$shopTenantId, $agencyTenantId]
+        );
+
+        if ($row !== false) {
+            return;
+        }
+
+        $token = bin2hex(random_bytes(24));
+        $now = date('Y-m-d H:i:s');
+
+        $this->db()->insert('tenant_links', [
+            'supplier_tenant_id' => $shopTenantId,
+            'buyer_tenant_id' => $agencyTenantId,
+            'status' => 'active',
+            'grade' => 'delivery',
+            'api_token_hash' => $this->tokens->hash($token),
+            'api_token_cipher' => $this->tokens->encrypt($token),
+            'api_token_rotated_at' => $now,
+            'api_scopes' => 'delivery:read,delivery:status',
+            'approved_by' => 0,
+            'approved_datetime' => $now,
+            'created_datetime' => $now,
+            'updated_datetime' => $now,
+        ]);
+    }
+
+    /**
+     * The token (and the shop's host) for the delivery link to one shop, so the
+     * agency portal can call that shop's partner API.
+     *
+     * @return array{token:string,host:string}|null
+     */
+    public function deliveryCredentials(int $agencyTenantId, int $shopTenantId): ?array
+    {
+        $row = $this->db()->fetchAssociative(
+            "SELECT l.api_token_cipher, d.host
+               FROM tenant_links l
+               LEFT JOIN tenant_domains d ON d.tenant_id = l.supplier_tenant_id AND d.is_primary = 1
+              WHERE l.supplier_tenant_id = ? AND l.buyer_tenant_id = ? AND l.grade = 'delivery' AND l.status = 'active'
+              LIMIT 1",
+            [$shopTenantId, $agencyTenantId]
+        );
+
+        if ($row === false || empty($row['api_token_cipher']) || empty($row['host'])) {
+            return null;
+        }
+
+        $token = $this->tokens->decrypt((string) $row['api_token_cipher']);
+
+        if ($token === null) {
+            return null;
+        }
+
+        return ['token' => $token, 'host' => (string) $row['host']];
     }
 }

@@ -225,6 +225,55 @@
             };
         });
 
+        /* --------------------------------------------------------- agencyRow */
+
+        /**
+         * 10 — endorse a delivery agency: one POST, then the row says so.
+         */
+        Alpine.data('agencyRow', function (agencyId, agencyName) {
+            return {
+                agencyId: agencyId,
+                agencyName: agencyName || '',
+                open: false,
+                busy: false,
+                error: '',
+
+                /**
+                 * Endorsing is a reference on the shop's name, so the button
+                 * opens the dialog instead of sending the POST: the operator
+                 * reads what it means, then confirms.
+                 */
+                ask() {
+                    this.error = '';
+                    this.open = true;
+                },
+
+                confirmBody() {
+                    var tpl = ((window.APP || {}).strings || {}).shopadmin_agency_confirm_body || '';
+
+                    return tpl.replace('{name}', this.agencyName);
+                },
+
+                async endorse() {
+                    this.busy = true;
+                    this.error = '';
+
+                    try {
+                        await window.App.request('/api/shopadmin/agencies/' + this.agencyId + '/endorse', {
+                            method: 'POST',
+                            headers: csrf(),
+                            body: {}
+                        });
+                        window.location.reload();
+                    } catch (e) {
+                        this.error = errorOf(e);
+                        this.open = false;
+                        this.busy = false;
+                    }
+                }
+            };
+        });
+
         /* --------------------------------------------------------- accessRow */
 
         Alpine.data('accessRow', function (requestId) {

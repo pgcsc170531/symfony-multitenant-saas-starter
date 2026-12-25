@@ -47,6 +47,15 @@ final class ShopadminController extends AbstractController
         'shop_deposit_method_bank_transfer', 'shop_deposit_method_cash',
         'shopadmin_msg_deposit_missing', 'shopadmin_msg_deposit_failed',
         'shopadmin_msg_deposit_confirmed', 'shopadmin_msg_deposit_rejected',
+        // 10 — the delivery-agency endorsement screen.
+        'shopadmin_agencies', 'shopadmin_agencies_hint', 'shopadmin_agencies_empty',
+        'shopadmin_agency_endorsements', 'shopadmin_agency_verified', 'shopadmin_agency_endorsed',
+        'shopadmin_agency_endorse', 'shopadmin_msg_agency_endorsed', 'shopadmin_msg_agency_already',
+        'shopadmin_msg_agency_missing', 'err_forbidden', 'err_session',
+        'shopadmin_agency_warning_title', 'shopadmin_agency_warning', 'shopadmin_agency_rule',
+        'shopadmin_agency_confirm_title', 'shopadmin_agency_confirm_body',
+        'shopadmin_agency_confirm_yes', 'shopadmin_agency_confirm_cancel',
+        'shopadmin_agency_docs_pending',
         'shopadmin_deposit_confirmed_notice', 'shopadmin_deposit_rejected_notice',
         'shopadmin_store_customers', 'shopadmin_incoming_orders', 'shopadmin_order',
         'shopadmin_customer', 'shopadmin_items', 'shopadmin_placed', 'shopadmin_view',
@@ -100,6 +109,7 @@ final class ShopadminController extends AbstractController
         private readonly LocaleOverride $locale,
         private readonly Translator $translator,
         private readonly TenantContext $tenant,
+        private readonly \App\Repository\AgencyRepository $agencies,
     ) {
     }
 
@@ -142,7 +152,7 @@ final class ShopadminController extends AbstractController
             throw new NotFoundHttpException('Order not found.');
         }
 
-        return $this->screen($request, $user, 'shopadmin/order_detail.html.twig', 'shopadmin_orders', [
+        return $this->screen($request, $user, 'shopadmin/order_detail.html.twig', 'shopadmin', [
             'order' => $order,
             'shippers' => $this->admin->shippers(),
             'statusLabel' => $this->label('shop_status_', (string) $order['status']),
@@ -299,6 +309,107 @@ final class ShopadminController extends AbstractController
         return $this->screen($request, $user, 'shopadmin/customers.html.twig', 'shopadmin_customers', [
             'customers' => $this->admin->shopCustomers('all'),
         ]);
+    }
+
+    /* ------------------------------------------------------- 10 delivery agencies */
+
+    /** A shop endorses the agencies that deliver for it (10 §4.2). */
+    #[Route('/shopadmin/agencies', name: 'shopadmin_agencies', methods: ['GET'])]
+    public function agencies(Request $request): Response
+    {
+        $user = $this->requireUser($request);
+
+        if ($user instanceof Response) {
+            return $user;
+        }
+
+        $gate = $this->gate($user);
+
+        if ($gate !== null) {
+            return $gate;
+        }
+
+        $shopTenantId = $this->agencies->tenantId($this->tenant->key());
+
+        return $this->screen($request, $user, 'shopadmin/agencies.html.twig', 'shopadmin_agencies', [
+            'agencies' => $this->agencies->agencies(),
+            'endorsed' => $this->agencies->endorsedBy($shopTenantId),
+        ]);
+    }
+
+    #[Route('/api/shopadmin/agencies/{id}/endorse', name: 'api_shopadmin_agency_endorse', methods: ['POST'], requirements: ['id' => '\d+'])]
+    public function endorseAgency(Request $request, int $id): JsonResponse
+    {
+        $user = $this->session->user($request);
+
+        if ($user === null) {
+            return Json::fail($this->translator->t('err_session', 'english'), [], Json::UNAUTHENTICATED);
+        }
+
+        if (!\in_array($user->role, [1, 2, 3], true)) {
+            return Json::fail($this->translator->t('err_forbidden', $user->locale), [], Json::FORBIDDEN);
+        }
+
+        $this->csrf->assert($request);
+
+        if ($this->agencies->agencyById($id) === null) {
+            return Json::fail($this->translator->t('shopadmin_msg_agency_missing', $user->locale), [], Json::NOT_FOUND);
+        }
+
+        $shopTenantId = $this->agencies->tenantId($this->tenant->key());
+        $created = $this->agencies->endorse($id, $shopTenantId, trim(strip_tags((string) ($request->request->get('note') ?? ''))));
+
+        return Json::ok(
+            ['id' => $id, 'already' => !$created],
+            $this->translator->t($created ? 'shopadmin_msg_agency_endorsed' : 'shopadmin_msg_agency_already', $user->locale)
+        );
+    }
+
+    /**
+     * 10 §4.1 — the shop asks for a rider: the paid delivery order goes on the
+     * board with its city and a quarter, never the customer's address.
+     */
+    #[Route('/api/delivery/request', name: 'api_delivery_request', methods: ['POST'])]
+    public function requestRider(Request $request): JsonResponse
+    {
+        $user = $this->session->user($request);
+
+        if ($user === null) {
+            return Json::fail($this->translator->t('err_session', 'english'), [], Json::UNAUTHENTICATED);
+        }
+
+        if (!\in_array($user->role, [1, 2, 3], true)) {
+            return Json::fail($this->translator->t('err_forbidden', $user->locale), [], Json::FORBIDDEN);
+        }
+
+        $this->csrf->assert($request);
+        $locale = $user->locale;
+        $input = json_decode((string) $request->getContent(), true);
+        $input = \is_array($input) ? $input : $request->request->all();
+        $orderId = (int) ($input['order_id'] ?? 0);
+        $order = $orderId > 0 ? $this->admin->getOrder($orderId) : null;
+
+        if ($order === null) {
+            return Json::fail($this->translator->t('shopadmin_msg_order_missing', $locale), [], Json::NOT_FOUND);
+        }
+
+        $shopTenantId = $this->agencies->tenantId($this->tenant->key());
+
+        if ($this->agencies->liveRequestFor($shopTenantId, $orderId) !== null) {
+            return Json::fail($this->translator->t('shopadmin_msg_delivery_exists', $locale), [], Json::CONFLICT);
+        }
+
+        $id = $this->agencies->createRequest([
+            'shop_tenant_id' => $shopTenantId,
+            'order_id' => $orderId,
+            'order_number' => (string) ($order['order_number'] ?? ('#' . $orderId)),
+            'city' => trim(strip_tags((string) ($input['city'] ?? $order['delivery_city'] ?? ''))),
+            'drop_area' => trim(strip_tags((string) ($input['area'] ?? ''))),
+            'fee' => (float) ($order['delivery_fee'] ?? 0),
+            'cash_on_delivery' => (string) ($order['payment_mode'] ?? '') === 'cod',
+        ]);
+
+        return Json::ok(['id' => $id, 'status' => 'open'], $this->translator->t('shopadmin_msg_delivery_requested', $locale));
     }
 
     #[Route('/shopadmin/payments', name: 'shopadmin_payments', methods: ['GET'])]
@@ -826,10 +937,10 @@ final class ShopadminController extends AbstractController
         );
         $data['csrf'] = $token;
         $data['pageJs'] = '/assets/js/pages/shopadmin.js';
-        $data['app_json'] = json_encode(
-            ['csrf' => $token, 'strings' => $data['strings']],
-            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
-        );
+        // The whole shell payload, not a reduced copy: the rail, the active
+        // route and the permissions all travel in APP (as on every other
+        // screen) — a smaller object left the store admin with an empty rail.
+        $data['app_json'] = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
         $response = $this->render($template, $vars + $data + ['currency' => $this->shop->currency()]);
 

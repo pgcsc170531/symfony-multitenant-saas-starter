@@ -374,6 +374,11 @@ symfony:
   - /agency
   - /agency/signup
   - /agency/signup/submit
+  - /api/agency/documents
+  - '/api/agency/jobs/{id}/accept'
+  - '/api/agency/jobs/{id}/rider'
+  - '/api/agency/jobs/{id}/status'
+  - /api/agency/riders
   - /api/agency/signup
   - /api/branch/v1/documents
   - '/api/branch/v1/documents/{ref}/status'
@@ -398,6 +403,7 @@ symfony:
   - /api/dashboard
   - /api/dashboard/notifications
   - /api/debit/customers
+  - /api/delivery/request
   - /api/domains
   - '/api/domains/{id}/check'
   - '/api/domains/{id}/primary'
@@ -431,6 +437,8 @@ symfony:
   - /api/outlets
   - '/api/outlets/{id}'
   - '/api/outlets/{id}'
+  - '/api/partner/delivery/{id}'
+  - '/api/partner/delivery/{id}/status'
   - /api/password
   - /api/payment-methods
   - '/api/payment-methods/{id}'
@@ -513,6 +521,7 @@ symfony:
   - '/api/shop/orders/{id}/proof'
   - '/api/shop/orders/{id}/proof_sent'
   - '/api/shopadmin/access/{id}/activate'
+  - '/api/shopadmin/agencies/{id}/endorse'
   - '/api/shopadmin/orders/{id}/status'
   - '/api/shopadmin/payments/{id}/confirm'
   - /api/signup
@@ -592,6 +601,8 @@ symfony:
   - /inventory/view
   - /inventory/view_detail
   - /landlord
+  - /landlord/agencies
+  - '/landlord/agencies/document/{id}/{verdict}'
   - /landlord/audit
   - /landlord/billing
   - /landlord/billing/dunning
@@ -761,6 +772,7 @@ symfony:
   - /shopadmin
   - /shopadmin/access_requests
   - /shopadmin/activate
+  - /shopadmin/agencies
   - /shopadmin/assign_shipper
   - /shopadmin/cancel_order
   - /shopadmin/confirm_available_only

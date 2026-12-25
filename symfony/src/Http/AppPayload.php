@@ -47,6 +47,10 @@ final class AppPayload
         'expense_order', 'add_expense_order', 'restaurant', 'running_cost',
         'online_store', 'online_orders', 'online_access_requests',
         'online_payments', 'online_shipping',
+        // the rest of the Online Store rail group (store admin screens)
+        'shopadmin_store_customers', 'shopadmin_deposits', 'shopadmin_agencies',
+        // Settings → Domains (D1): the rail label, on every screen
+        'domains',
     ];
 
     /** Permission keys the rail and the top bar ask about. */
@@ -107,7 +111,7 @@ final class AppPayload
             'css_ver' => $this->version('css/app.css'),
             'js_ver' => $this->version('js/shell.js'),
             'alpine_ver' => $this->version('js/alpine.min.js'),
-            'nav' => $this->nav->build($perms, $this->shopEnabled()),
+            'nav' => $this->nav->build($perms),
             'perms' => $perms,
             'strings' => $this->translator->slice(
                 array_values(array_unique(array_merge(self::CHROME_KEYS, $extraKeys))),
@@ -143,17 +147,4 @@ final class AppPayload
         return $row === false ? [] : $row;
     }
 
-    /**
-     * Is the Online Store switched on? Asked separately from `setting()` so an
-     * install that never ran the ecommerce migration keeps its whole shell
-     * instead of losing it to one missing column.
-     */
-    private function shopEnabled(): bool
-    {
-        try {
-            return (int) $this->tenant->db()->fetchOne('SELECT ecommerce_enabled FROM site_setting LIMIT 1') === 1;
-        } catch (\Throwable) {
-            return false;
-        }
-    }
 }

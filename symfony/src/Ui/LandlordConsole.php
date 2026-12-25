@@ -25,6 +25,7 @@ final class LandlordConsole
     private const SECTIONS = [
         'dashboard' => ['landlord_overview', '/landlord/dashboard'],
         'tenants' => ['landlord_tenants', '/landlord/tenants'],
+        'agencies' => ['landlord_agencies', '/landlord/agencies'],
         'jobs' => ['landlord_jobs', '/landlord/jobs'],
         'plans' => ['landlord_plans', '/landlord/plans'],
         'invoices' => ['landlord_invoices', '/landlord/invoices'],
@@ -44,6 +45,7 @@ final class LandlordConsole
     private const SECTION_PERMISSION = [
         'dashboard' => 'console.view',
         'tenants' => 'console.tenant.view',
+        'agencies' => 'console.tenant.view',
         'jobs' => 'console.jobs.manage',
         'plans' => 'console.plan.manage',
         'invoices' => 'console.billing.view',
@@ -60,7 +62,7 @@ final class LandlordConsole
      * teaches operators the console is unreliable.
      */
     private const READY = [
-        'dashboard', 'tenants', 'jobs', 'plans', 'invoices', 'claims', 'billing',
+        'dashboard', 'tenants', 'agencies', 'jobs', 'plans', 'invoices', 'claims', 'billing',
         'tickets', 'health', 'audit',
     ];
 
