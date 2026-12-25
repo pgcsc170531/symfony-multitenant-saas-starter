@@ -122,10 +122,10 @@ Every phase must produce evidence, not assurance:
 | Test | What it proves | Where |
 |---|---|---|
 | **Route parity** | Every CI3 GET route has a Symfony owner (or is explicitly retired) | `config/parity.yml` + `bin/console app:parity:check` in CI |
-| **Golden figures** | For the same tenant + the same rows, totals match: dashboard cards, sale totals, ledger balances, stock levels, P&L | `tests/Golden/` — fixture tenant, snapshot JSON per endpoint, compared to values hand-computed from SQL |
-| **Print snapshots** | Receipt / A4 / hold / deposit / return slips render identically (HTML normalised + PDF hash) | `tests/Printing/` |
-| **Isolation** | A request on tenant A cannot read tenant B (port `tools/tenant_isolation_test.sh`) | CI |
-| **Failure injection** (P8) | The five queue failures of `INTER_TENANT_TRADE.md` §13.6 | `tests/Engine/` |
+| **Golden figures** | For the same tenant + the same rows, totals match: dashboard cards, sale totals, ledger balances, stock levels, P&L | `tests/Golden/FiguresTest.php` — the same figure from the app and from SQL written in the test (ledger balance, stock on hand, P&L month) |
+| **Print snapshots** | Receipt / A4 / hold / deposit / return slips render identically (HTML normalised + PDF hash) | `tests/Printing/PrintedDocumentsTest.php` — every print view, normalised HTML hash; the two app-written PDFs also by byte hash |
+| **Isolation** | A request on tenant A cannot read tenant B | `tests/Isolation/TenantIsolationTest.php` + the HTTP half in `tests/e2e/parity-suites.spec.ts` |
+| **Failure injection** (P8) | The queue and the branch link fail without losing a sale | `tests/Branch/*`, `tests/e2e/platform-worker.spec.ts`, `tests/e2e/multi-branch.spec.ts` (no `tests/Engine/` — the P8 engine was built as the branch network) |
 | **Mobile** | No horizontal scroll at 390 px and 360 px on every migrated screen | nightly Playwright sweep |
 | **i18n** | Every key in `messages.en.yaml` exists in `.fr`/`.ar`; no untranslated string in a template | `bin/console app:i18n:check` |
 

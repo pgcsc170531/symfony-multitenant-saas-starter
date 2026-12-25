@@ -123,7 +123,7 @@ Run only after the last customer is adopted and soaked:
 
 | # | Gate | Where |
 |---|---|---|
-| 1 | **F8.1** golden figures (money, stock, ledger), printed-document hashes, tenant isolation sweep | `config/docs/backlog/F8.1-parity-suites.md` |
+| 1 | **F8.1** golden figures (money, stock, ledger), printed-document hashes, tenant isolation sweep — **built 2026-12-25** (green; re-run them in the last week before the deletion) | `tests/Golden/`, `tests/Printing/`, `tests/Isolation/`, `tests/e2e/parity-suites.spec.ts` |
 | 2 | Every live customer adopted and **14 days** in production on the Symfony app | this doc §4 |
 | 3 | `app:parity:scan --check` clean with **no `retired` rows left to describe** (CI3 gone) | tooling |
 | 4 | The CI3 databases archived (dump on disk, 90 days) and **not** imported by anything | ops |

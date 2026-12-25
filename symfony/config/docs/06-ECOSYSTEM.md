@@ -10,7 +10,7 @@ as "what the platform does", not "what we might do".
 | Custom domains | **D1–D3 built**; the ACME certificate itself is deployment work | `08` |
 | Legacy adoption | **M0–M1 built**; M2 (multi-DB groups) and M3 (cutover runbook) open | `09` |
 | Delivery agencies | **A0–A4 built** | `10` |
-| Retiring CodeIgniter | gate **not yet met**: the three F8.1 suites are still `fixme` (`tests/e2e/parity-suites.spec.ts`); F8.2 is the deletion itself | §7 below |
+| Retiring CodeIgniter | F8.1 **built** (golden figures, print snapshots, isolation sweep — 2026-12-25); F8.2 (the deletion) waits on the last customers being adopted (M2/M3) and the 14-day soak | §7 below |
 | Billing (one engine, three payers) | built | `05`, `docs/online/BILLING.md` |
 | Branch / supply network | built (B0–B4) | `docs/online/BRANCH_NETWORK.md` |
 
@@ -185,10 +185,11 @@ parity-checked, and the ported homepage is byte-for-byte equal to the CI3 page
 on :8090. What is left before deleting `application/` and `system/` is not
 "porting" — it is the gate:
 
-1. **F8.1** golden figures / printed-document hashes / isolation sweep —
-   **still open**: the three cases in `tests/e2e/parity-suites.spec.ts` are
-   `test.fixme`, `tests/Printing` holds the two printing PDF tests, and
-   `tests/Golden` + `tests/Isolation` are empty directories.
+1. ~~**F8.1** golden figures / printed-document hashes / isolation sweep~~ —
+   **built 2026-12-25**: `tests/Golden/FiguresTest.php`,
+   `tests/Printing/PrintedDocumentsTest.php` (15 print views + 2 PDF hashes),
+   `tests/Isolation/TenantIsolationTest.php`, and the three live cases in
+   `tests/e2e/parity-suites.spec.ts` (no `fixme` left).
 2. **Adoption of every live customer** (`09` §2–§4) and a **two-week soak**.
 3. Delete: `application/`, `system/`, the `:8090` web service, the legacy
    root `print_invoice.php`, `Debit_to_delete.php`, `.DS_Store` files.

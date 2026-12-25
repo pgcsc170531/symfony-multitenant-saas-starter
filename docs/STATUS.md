@@ -44,8 +44,8 @@ and is deleted at the end of the migration (F8.2).
 | Registry migrations | 17 (`sql/landlord_migrations/`) |
 | Tenant migrations | 54 (`sql/migrations/`) |
 | Translation keys | 2352 × 3 packs (`en` / `fr` / `ar`); `app:i18n:check --strict` = 0 missing |
-| PHPUnit | 20 files — **134 tests / 427 assertions** |
-| Playwright | 52 specs, two projects (`chromium`, `mobile-390`); only 2 specs still hold `fixme` stubs — the two retirement-gate specs (F8.1, F8.2) |
+| PHPUnit | 23 files — **145 tests / 638 assertions** |
+| Playwright | 52 specs, two projects (`chromium`, `mobile-390`); one spec still holds `fixme` stubs — `retire-ci3.spec.ts` (F8.2, the deletion) |
 | In-app manual | 66 pages (`docs/manual/en`: 57 screens + 9 playbooks) |
 | Design docs | 11 (`symfony/config/docs/00`–`10`) + 38 backlog scaffolds |
 
@@ -82,6 +82,7 @@ exists, what they pay, what they own and what they asked for.
 | i18n: EN / FR / AR with RTL, one dictionary, one checker | **built** | `01-CONVENTIONS.md` |
 | In-app manual: Markdown per screen, `?` icon, drift guard, PDF handouts | **built**, **English only** (other packs fall back to English with a note) | `docs/manual/` |
 | Rate limits on the session-less doors (signup, rider code, partner API) | **built** (`rate_hits` + `App\Http\RateLimiter`) | `10-DELIVERY-AGENCIES.md` §7 |
+| F8.1 retirement gate: golden figures, print snapshots, isolation sweep | **built** (`tests/Golden`, `tests/Printing`, `tests/Isolation`, `tests/e2e/parity-suites.spec.ts`) | `04-BACKLOG.md` F8.1 |
 
 ---
 
@@ -119,10 +120,16 @@ php bin/console lint:twig templates               # 163 files, OK
 php bin/console lint:container                    # every service injectable
 php bin/console app:i18n:check --strict           # fr/ar: 0 missing, 0 not in en
 php bin/console app:parity:scan --check           # parity map not stale
-php vendor/bin/phpunit tests                      # 134 tests / 427 assertions
+php vendor/bin/phpunit tests                      # 145 tests / 638 assertions
 ./bin/check-marketing-i18n http://127.0.0.1:8091  # public pages vs fr/ar packs
 ./bin/build-css                                   # after any Tailwind class change
 ```
+
+`tests/Golden` and `tests/Isolation` read the **demo** and **acme** databases, so
+the suite belongs in the container where the stack is up — a machine without it
+fails those two, on purpose: a golden suite that skips compares nothing.
+`PRINT_SNAPSHOTS=1 php vendor/bin/phpunit tests/Printing` refreshes a print
+snapshot after an intended change; read the diff before committing it.
 
 On the host: `php tools/check_help.php` (66 manual pages, 0 broken).
 
@@ -151,13 +158,12 @@ scroll inside their own card, modals usable, the rail reachable as a drawer.
 | # | Item | Size |
 |---|---|---|
 | 1 | **G3** — HQ dashboard band ("N branches · next group invoice · paid") + manual page | small |
-| 2 | **F8.1** — the retirement gate's three suites are still `fixme` in `tests/e2e/parity-suites.spec.ts`: golden figures, printed-document hashes, the isolation sweep. `tests/Printing` has two PHPUnit tests; `tests/Golden` and `tests/Isolation` are empty directories | medium — **this is the gate for F8.2** |
-| 3 | **G4 + M2** — adopt the real multi-DB customers (read a CI3 `database.php` group; one run = HQ + N branches) | large |
-| 4 | **M3** — cutover runbook + the CI3 retirement gate (`09` §5) | medium |
-| 5 | **F8.2** — delete CI3 (`application/`, `system/`, `:8090`) after the two-week soak | medium, gated |
-| 6 | **Deployment** — Caddy with the on-demand TLS ask (`docker/caddy/Caddyfile.example`), `SP_TLS_PROBE=1`, real SMTP / Paystack keys, backup automation | ops, not code |
-| 7 | **Manual in FR/AR** — 57 screens exist in English; `fr`/`ar` have one page each. The manual falls back to English per page with a visible note, so nothing is broken — but it is a gap in a trilingual product | large, batchable |
-| 8 | **Handout PDFs** — `tools/make-handout.ps1` / `print-pdf.ps1` need PowerShell + Edge, which this Linux box does not have | Windows host |
+| 2 | **G4 + M2** — adopt the real multi-DB customers (read a CI3 `database.php` group; one run = HQ + N branches) | large |
+| 3 | **M3** — cutover runbook + the CI3 retirement gate (`09` §5) | medium |
+| 4 | **F8.2** — delete CI3 (`application/`, `system/`, `:8090`) after the last customers are adopted and soaked two weeks (F8.1, the gate, is built) | medium, gated |
+| 5 | **Deployment** — Caddy with the on-demand TLS ask (`docker/caddy/Caddyfile.example`), `SP_TLS_PROBE=1`, real SMTP / Paystack keys, backup automation | ops, not code |
+| 6 | **Manual in FR/AR** — 57 screens exist in English; `fr`/`ar` have one page each. The manual falls back to English per page with a visible note, so nothing is broken — but it is a gap in a trilingual product | large, batchable |
+| 7 | **Handout PDFs** — `tools/make-handout.ps1` / `print-pdf.ps1` need PowerShell + Edge, which this Linux box does not have | Windows host |
 
 ---
 
