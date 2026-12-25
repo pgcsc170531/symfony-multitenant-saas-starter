@@ -2354,3 +2354,5 @@ shopadmin_shipping_hint: "Orders waiting to go out: choose who is carrying the p
 shopadmin_access_hint: "Requests from customers who want to sign in to the shop and see their own prices."
 shopadmin_customers_hint: "The storefront accounts linked to your customer records: their access and the price list they see."
 shopadmin_order_hint: "One order: what was bought, what the customer paid, and the steps that move it to their door."
+agency_portal_lead: "Paid orders a shop has asked a rider for. Accept a job, send a rider, and the shop sees every move straight away."
+agency_verifying_ok: "Cleared to deliver"

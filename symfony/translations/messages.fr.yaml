@@ -2350,3 +2350,5 @@ shopadmin_shipping_hint: "Commandes prêtes à partir : choisissez qui porte le 
 shopadmin_access_hint: "Demandes de clients qui veulent se connecter à la boutique et voir leurs propres prix."
 shopadmin_customers_hint: "Les comptes boutique liés à votre fichier clients : leur accès et la liste de prix qu'ils voient."
 shopadmin_order_hint: "Une commande : ce qui a été acheté, ce que le client a payé, et les étapes jusqu'à sa porte."
+agency_portal_lead: "Les commandes payées pour lesquelles une boutique demande un livreur. Acceptez une course, envoyez un livreur, et la boutique voit chaque étape tout de suite."
+agency_verifying_ok: "Autorisée à livrer"

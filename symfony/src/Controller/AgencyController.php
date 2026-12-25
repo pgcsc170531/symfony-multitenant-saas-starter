@@ -55,6 +55,9 @@ final class AgencyController extends AbstractController
         'agency_job_link', 'agency_job_link_hint', 'agency_job_link_code', 'agency_msg_link_ok',
         'agency_statement', 'agency_statement_hint', 'agency_statement_month', 'agency_statement_jobs',
         'agency_statement_delivered', 'agency_statement_failed', 'agency_statement_fees',
+        // the portal head and the status labels a job card prints
+        'agency_portal_lead', 'agency_verifying_ok',
+        'rider_status_accepted', 'rider_status_picked', 'rider_status_delivered', 'rider_status_failed',
     ];
 
     public function __construct(
