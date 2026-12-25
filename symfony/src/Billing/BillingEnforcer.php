@@ -37,6 +37,32 @@ final class BillingEnforcer
     /** Grace when an agreement does not carry one. */
     public const DEFAULT_GRACE_DAYS = 7;
 
+    /**
+     * 07 §6.3 — what a branch's `status_reason` starts with when its head office
+     * was suspended for money. The prefix is the marker that lets a resume tell
+     * a GROUP suspension (ours, reversible) from a MANUAL one (the operator's,
+     * never relabelled).
+     */
+    public const GROUP_SUSPEND_PREFIX = 'Group not paid';
+
+    /**
+     * 07 §6.3 — the reason a branch carries when its head office was suspended
+     * for money: the prefix is what tells a GROUP suspension (ours, reversible)
+     * from a MANUAL one (the operator's, never relabelled).
+     */
+    public static function childSuspensionReason(string $hqKey, string $reason): string
+    {
+        $text = self::GROUP_SUSPEND_PREFIX . ' (' . $hqKey . '): ' . $reason;
+
+        return \strlen($text) > 190 ? substr($text, 0, 190) : $text;
+    }
+
+    /** Was this branch suspended WITH its head office (and not by hand)? */
+    public static function isGroupSuspension(array $child): bool
+    {
+        return str_starts_with((string) ($child['status_reason'] ?? ''), self::GROUP_SUSPEND_PREFIX);
+    }
+
     public function __construct(
         private readonly Registry $registry,
         private readonly LandlordAuditRepository $audit,
@@ -315,6 +341,10 @@ final class BillingEnforcer
                     ], ['id' => $subscriptionId]);
                 }
 
+                // 07 §6.3 — one decision, one bill, one consequence (E6): the
+                // branches the head office pays for go read-only with it.
+                $this->suspendGroupChildren($tenant, (string) $decision['reason'], $now, $actor);
+
                 break;
 
             case 'grace':
@@ -350,6 +380,10 @@ final class BillingEnforcer
                     ], ['id' => $subscriptionId]);
                 }
 
+                // The branches this head office took offline come back with it —
+                // never one an operator suspended by hand.
+                $this->resumeGroupChildren($tenant, $now, $actor);
+
                 break;
         }
 
@@ -374,6 +408,94 @@ final class BillingEnforcer
         );
 
         return $row === false ? null : $row;
+    }
+
+    /**
+     * 07 §6.3 — take the branches offline with their head office. A branch
+     * already suspended by hand keeps its own reason: only `active` (or waiting)
+     * children are touched.
+     *
+     * @param array<string,mixed> $hq
+     */
+    private function suspendGroupChildren(array $hq, string $reason, string $now, string $actor): void
+    {
+        $children = $this->groupChildren((int) $hq['id']);
+
+        if ($children === []) {
+            return;
+        }
+
+        $keep = self::childSuspensionReason((string) $hq['tenant_key'], $reason);
+
+        foreach ($children as $child) {
+            if ((string) $child['status'] === 'suspended' || (string) $child['status'] === 'closed') {
+                continue;
+            }
+
+            $this->db()->update('tenants', [
+                'status' => 'suspended',
+                'status_reason' => $keep,
+                'updated_datetime' => $now,
+            ], ['id' => (int) $child['id']]);
+
+            $this->audit->log(
+                'billing.group_suspended',
+                'tenant',
+                (int) $child['id'],
+                'Suspended with head office ' . $hq['tenant_key'] . ': ' . $reason,
+                0,
+                $this->trim($actor, 190),
+                ''
+            );
+        }
+    }
+
+    /**
+     * The other half: a head office back in good standing brings its branches
+     * back, and ONLY the ones this ladder suspended (their reason carries the
+     * marker). A manual suspension is never relabelled, never lifted here.
+     *
+     * @param array<string,mixed> $hq
+     */
+    private function resumeGroupChildren(array $hq, string $now, string $actor): void
+    {
+        foreach ($this->db()->fetchAllAssociative(
+            "SELECT id, tenant_key FROM tenants\n              WHERE parent_tenant_id = ? AND billing_mode = 'group' AND status = 'suspended'\n                AND status_reason LIKE ?",
+            [(int) $hq['id'], self::GROUP_SUSPEND_PREFIX . '%']
+        ) as $child) {
+            $this->db()->update('tenants', [
+                'status' => 'active',
+                'status_reason' => null,
+                'updated_datetime' => $now,
+            ], ['id' => (int) $child['id']]);
+
+            $this->audit->log(
+                'billing.group_resumed',
+                'tenant',
+                (int) $child['id'],
+                'Resumed with head office ' . $hq['tenant_key'] . '.',
+                0,
+                $this->trim($actor, 190),
+                ''
+            );
+        }
+    }
+
+    /**
+     * The branches a head office pays for (07 §1): `billing_mode = 'group'`.
+     *
+     * @return list<array<string,mixed>>
+     */
+    private function groupChildren(int $hqId): array
+    {
+        try {
+            return $this->db()->fetchAllAssociative(
+                "SELECT * FROM tenants WHERE parent_tenant_id = ? AND billing_mode = 'group' AND status <> 'closed' ORDER BY id ASC",
+                [$hqId]
+            );
+        } catch (\Throwable) {
+            return [];
+        }
     }
 
     private function db(): Connection

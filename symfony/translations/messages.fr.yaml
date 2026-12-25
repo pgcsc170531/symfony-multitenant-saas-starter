@@ -2154,3 +2154,5 @@ domain_msg_not_yet: "L'enregistrement n'est pas encore là. Le DNS peut mettre q
 domain_msg_points_to: "Le domaine pointe vers {target}, pas encore vers nous."
 domain_msg_other_ip: "Le domaine pointe vers {ip}, qui n'est pas ce serveur."
 domain_msg_not_found_dns: "Aucun enregistrement DNS trouvé pour ce domaine pour l'instant."
+landlord_group_invoice: "Prochaine facture du groupe"
+landlord_group_invoice_none: "Aucune facture de groupe en cours. Une est proposée à l'approche de la période suivante."

@@ -45,7 +45,8 @@ final class LandlordInvoiceRepository
      */
     public function search(string $q = '', string $status = '', int $tenantId = 0): array
     {
-        $sql = 'SELECT i.*, t.name AS tenant_name, t.tenant_key'
+        $sql = 'SELECT i.*, t.name AS tenant_name, t.tenant_key,'
+            . ' (SELECT COUNT(*) FROM invoice_lines l WHERE l.invoice_id = i.id AND l.tenant_id IS NOT NULL) AS group_lines'
             . ' FROM invoices i INNER JOIN tenants t ON t.id = i.tenant_id'
             . ' WHERE 1 = 1';
 
@@ -68,6 +69,22 @@ final class LandlordInvoiceRepository
         }
 
         return $this->db()->fetchAllAssociative($sql . ' ORDER BY i.issued_date DESC, i.id DESC', $params);
+    }
+
+    /**
+     * The open thing on a business — the newest draft or issued invoice. Used
+     * by the console's group band ("next group invoice") and by nothing else.
+     *
+     * @return array<string,mixed>|null
+     */
+    public function openOrDraftFor(int $tenantId): ?array
+    {
+        $row = $this->db()->fetchAssociative(
+            "SELECT * FROM invoices WHERE tenant_id = ? AND status IN ('draft','issued') ORDER BY id DESC LIMIT 1",
+            [$tenantId]
+        );
+
+        return $row === false ? null : $row;
     }
 
     /** @return array<string,mixed>|null */
@@ -113,6 +130,9 @@ final class LandlordInvoiceRepository
 
         $this->db()->insert('invoices', [
             'tenant_id' => (int) $data['tenant_id'],
+            // 07 — who pays. NULL = the business itself (today's rule); a group
+            // invoice names the head office and carries each branch per line.
+            'payer_tenant_id' => empty($data['payer_tenant_id']) ? null : (int) $data['payer_tenant_id'],
             'subscription_id' => empty($data['subscription_id']) ? null : (int) $data['subscription_id'],
             'invoice_no' => 'TMP-' . str_replace('.', '', uniqid('', true)),
             'subtotal' => $subtotal,
@@ -157,6 +177,9 @@ final class LandlordInvoiceRepository
         foreach ($lines as $line) {
             $this->db()->insert('invoice_lines', [
                 'invoice_id' => $invoiceId,
+                // 07 — which branch a line buys a period for. NULL on every
+                // invoice that is not a group invoice.
+                'tenant_id' => empty($line['tenant_id']) ? null : (int) $line['tenant_id'],
                 'description' => (string) $line['description'],
                 'quantity' => number_format((float) $line['quantity'], 2, '.', ''),
                 'unit_price' => number_format((float) $line['unit_price'], 2, '.', ''),
@@ -164,6 +187,22 @@ final class LandlordInvoiceRepository
                 'position' => $position++,
             ]);
         }
+    }
+
+    /**
+     * Who an invoice pays for: the business it was raised on, plus every branch
+     * named on one of its lines (07 §6).
+     *
+     * @return list<int> tenant ids, the owner first
+     */
+    public function subscriberTenants(int $invoiceId): array
+    {
+        $rows = $this->db()->fetchFirstColumn(
+            'SELECT DISTINCT tenant_id FROM invoice_lines WHERE invoice_id = ? AND tenant_id IS NOT NULL ORDER BY tenant_id ASC',
+            [$invoiceId]
+        );
+
+        return array_map('intval', $rows);
     }
 
     /**

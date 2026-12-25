@@ -1,6 +1,6 @@
 # 09 — Adopting the existing CI3 customers (and retiring CodeIgniter)
 
-**Status:** PROPOSAL — for review.
+**Status:** M0 (per-tenant uploads + back-fill) and M1 (`app:tenant:adopt`) are **built** (2026-12-25). M2/M3 open.
 **Read with:** `06-ECOSYSTEM.md` §7, `07-GROUP-COMPANIES.md` §7, `08-CUSTOM-DOMAINS.md` §7,
 `03-TENANCY-DATA-CUTOVER.md`, `docs/online/PROVISIONING.md`.
 

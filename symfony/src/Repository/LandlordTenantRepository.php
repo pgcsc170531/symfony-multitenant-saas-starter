@@ -87,6 +87,26 @@ final class LandlordTenantRepository
     {
         return (int) $this->db()->fetchOne('SELECT COUNT(*) FROM tenants WHERE tenant_key = ?', [$key]) > 0;
     }
+
+    /**
+     * 07 — the branches a head office is billed for: `parent_tenant_id` = HQ,
+     * `billing_mode = 'group'`, and still trading.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public function groupChildren(int $hqId): array
+    {
+        try {
+            return $this->db()->fetchAllAssociative(
+                "SELECT * FROM tenants
+                  WHERE parent_tenant_id = ? AND billing_mode = 'group' AND status = 'active'
+               ORDER BY name ASC",
+                [$hqId]
+            );
+        } catch (\Throwable) {
+            return [];
+        }
+    }
     public function dbExists(string $dbName): bool
     {
         return (int) $this->db()->fetchOne('SELECT COUNT(*) FROM tenants WHERE db_name = ?', [$dbName]) > 0;

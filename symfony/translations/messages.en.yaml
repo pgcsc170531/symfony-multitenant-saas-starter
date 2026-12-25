@@ -2158,3 +2158,5 @@ domain_msg_not_yet: "The record is not there yet. DNS can take up to a few hours
 domain_msg_points_to: "The domain points to {target}, not to us yet."
 domain_msg_other_ip: "The domain points to {ip}, which is not this server."
 domain_msg_not_found_dns: "No DNS record found for this domain yet."
+landlord_group_invoice: "Next group invoice"
+landlord_group_invoice_none: "No open group invoice. One is proposed when the next period is near."

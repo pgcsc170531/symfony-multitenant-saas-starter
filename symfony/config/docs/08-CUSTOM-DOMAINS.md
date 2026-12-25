@@ -1,6 +1,6 @@
 # 08 — Custom domains (a shop or an agency on its own hostname)
 
-**Status:** PROPOSAL — for review.
+**Status:** D1 **built** (2026-12-25): migration, Settings → Domains, `app:domains:verify`, active-only resolution. D2 (TLS) and D3 open.
 **Read with:** `06-ECOSYSTEM.md` §2–§4, `07-GROUP-COMPANIES.md`, `09-LEGACY-CUSTOMERS.md` §4,
 `docs/online/MULTITENANT.md` (D1: "subdomain **+** custom domain").
 

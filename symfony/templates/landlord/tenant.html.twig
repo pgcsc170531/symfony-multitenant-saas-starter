@@ -147,6 +147,16 @@
                 {% endfor %}
             </ul>
             <p class="mt-2 text-xs text-slate-500">{{ t.landlord_group_open }}</p>
+            <p class="mt-2 text-xs {{ group_invoice ? 'text-slate-300' : 'text-slate-500' }}" data-group-invoice>
+                {% if group_invoice %}
+                    {{ t.landlord_group_invoice }}:
+                    <span class="font-mono">{{ group_invoice.invoice_no }}</span>
+                    · {{ group_invoice.status }} · {{ money }}{{ group_invoice.total|number_format(2) }}
+                    {% if group_invoice.due_date %}· {{ t.landlord_period_end }} {{ group_invoice.due_date }}{% endif %}
+                {% else %}
+                    {{ t.landlord_group_invoice_none }}
+                {% endif %}
+            </p>
         </div>
     {% endif %}
 

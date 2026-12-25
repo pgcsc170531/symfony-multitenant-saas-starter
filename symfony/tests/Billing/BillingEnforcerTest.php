@@ -174,4 +174,29 @@ final class BillingEnforcerTest extends TestCase
             '2026-12-24'
         ));
     }
+
+    /* ------------------------------------------------------------------ 07 groups */
+
+    public function testABranchSuspendedWithItsHeadOfficeCarriesTheGroupMarker(): void
+    {
+        $reason = BillingEnforcer::childSuspensionReason('demo', 'Ended 2026-11-30; grace expired 2026-12-07.');
+
+        self::assertStringStartsWith(BillingEnforcer::GROUP_SUSPEND_PREFIX, $reason);
+        self::assertTrue(BillingEnforcer::isGroupSuspension(['status_reason' => $reason]));
+    }
+
+    public function testAManualSuspensionIsNeverMistakenForAGroupOne(): void
+    {
+        // The resume of a group must not lift a decision a person made.
+        self::assertFalse(BillingEnforcer::isGroupSuspension(['status_reason' => 'Suspended pending investigation']));
+        self::assertFalse(BillingEnforcer::isGroupSuspension(['status_reason' => null]));
+    }
+
+    public function testTheGroupReasonStaysInsideTheStatusReasonColumn(): void
+    {
+        $reason = BillingEnforcer::childSuspensionReason('a-very-long-tenant-key', str_repeat('x', 400));
+
+        self::assertLessThanOrEqual(190, \strlen($reason));
+        self::assertTrue(BillingEnforcer::isGroupSuspension(['status_reason' => $reason]));
+    }
 }

@@ -94,6 +94,7 @@ final class LandlordAdminController extends AbstractController
         'landlord_group_msg_self', 'landlord_group_msg_not_a_parent', 'landlord_group_msg_already_in_group',
         'landlord_group_msg_has_children', 'landlord_group_msg_closed', 'landlord_group_msg_choose',
         'landlord_group_msg_not_branch', 'landlord_group_msg_failed',
+        'landlord_group_invoice', 'landlord_group_invoice_none',
     ];
 
     public function __construct(
@@ -103,6 +104,7 @@ final class LandlordAdminController extends AbstractController
         private readonly LandlordTenantRepository $tenants,
         private readonly LandlordPlanRepository $plans,
         private readonly LandlordSubscriptionRepository $subscriptions,
+        private readonly \App\Repository\LandlordInvoiceRepository $invoices,
         private readonly LandlordProvisioningRepository $provisioning,
         private readonly LandlordAuditRepository $audit,
         private readonly TenantHealth $health,
@@ -182,6 +184,8 @@ final class LandlordAdminController extends AbstractController
             'group_parent' => $this->groups->parent($id),
             'group_children' => $children,
             'group_candidates' => $this->canAttach($tenant, $children) ? $this->groups->candidateParents($id) : [],
+            // 07 — what the group will be asked to pay next (one invoice, N lines).
+            'group_invoice' => $children !== [] ? $this->invoices->openOrDraftFor($id) : null,
         ]);
     }
 

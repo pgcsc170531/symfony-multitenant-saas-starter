@@ -1,6 +1,6 @@
 # 07 — Groups of companies (HQ + branches) and group billing
 
-**Status:** PROPOSAL — for review. Builds on what is already built.
+**Status:** G0 (registry + attach/detach), G1 (group invoice + settle fan-out) and G2 (ladder propagation) are **built** (2026-12-25). G3/G4 open. Builds on what is already built.
 **Read with:** `docs/online/BRANCH_NETWORK.md` (B0–B4 **built**: branch API,
 Settings → Branches, transfers, supply), `06-ECOSYSTEM.md` §4–§5,
 `05-LANDLORD-BILLING.md`, `09-LEGACY-CUSTOMERS.md` §3.

@@ -51,6 +51,8 @@ final class BillingInvoice
             $unitPrice = round((float) ($line['unit_price'] ?? 0), 2);
 
             $clean[] = [
+                // 07 — the branch this line buys a period for (group invoice).
+                'tenant_id' => empty($line['tenant_id']) ? null : (int) $line['tenant_id'],
                 'description' => substr($description, 0, 190),
                 'quantity' => $quantity,
                 'unit_price' => $unitPrice,
@@ -82,6 +84,7 @@ final class BillingInvoice
 
         $id = $this->invoices->create([
             'tenant_id' => (int) $data['tenant_id'],
+            'payer_tenant_id' => empty($data['payer_tenant_id']) ? null : (int) $data['payer_tenant_id'],
             'subscription_id' => empty($data['subscription_id']) ? null : (int) $data['subscription_id'],
             'subtotal' => $subtotal,
             'vat' => $vat,

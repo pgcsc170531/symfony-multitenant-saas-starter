@@ -77,7 +77,23 @@ final class PlatformBilling
         foreach ($this->tenants->search('', 'active') as $tenant) {
             $tenantId = (int) $tenant['id'];
 
+            // 07 — a branch in `group` billing is never invoiced on its own: its
+            // line belongs on the head office's invoice (proposed below, when
+            // the head office is reached).
+            if (($tenant['billing_mode'] ?? 'self') === 'group') {
+                continue;
+            }
+
             if ($this->invoices->hasOpenOrDraft($tenantId)) {
+                continue;
+            }
+
+            // A head office with branches gets ONE invoice for the group.
+            if ($this->groupChildren($tenantId) !== []) {
+                if ($this->proposeGroupRenewal($tenant, $cutoff, $userId) !== null) {
+                    $made++;
+                }
+
                 continue;
             }
 
@@ -132,6 +148,100 @@ final class PlatformBilling
         }
 
         return $made;
+    }
+
+    /**
+     * 07 §6.1 — ONE proposal for a whole group: a line per branch due for a new
+     * period (priced from its own agreement's snapshot, never from today's
+     * catalogue) and one more for the head office itself.
+     *
+     * @param array<string,mixed> $hq the head office tenants row
+     *
+     * @return int|null the draft invoice id, or null when nothing is due
+     */
+    public function proposeGroupRenewal(array $hq, string $cutoff, int $userId): ?int
+    {
+        $hqId = (int) $hq['id'];
+        $today = date('Y-m-d');
+        $lines = [];
+        $earliest = '';
+        $latest = '';
+
+        // The head office's own period is one more line (G-Q2).
+        $subjects = array_merge([$hq], $this->groupChildren($hqId));
+
+        foreach ($subjects as $tenant) {
+            $tenantId = (int) $tenant['id'];
+            $current = $this->subscriptions->current($tenantId);
+
+            if ($current === null || empty($current['period_end'])) {
+                continue;
+            }
+
+            if ((string) $current['period_end'] > $cutoff) {
+                continue;
+            }
+
+            $cycle = ((string) ($current['billing_cycle'] ?? 'monthly') === 'yearly') ? 'yearly' : 'monthly';
+            $days = ($cycle === 'yearly') ? 365 : 30;
+            $price = (float) ($current['price_snapshot'] ?? 0);
+
+            if ($price <= 0) {
+                $plan = $this->plans->get((int) ($current['plan_id'] ?? 0));
+
+                if ($plan === null) {
+                    continue;
+                }
+
+                $price = ($cycle === 'yearly') ? (float) $plan['price_yearly'] : (float) $plan['price_monthly'];
+            }
+
+            $anchor = strtotime((string) $current['period_end'] . ' +1 day') ?: time();
+            $anchor = max($anchor, strtotime($today) ?: time());
+
+            $start = date('Y-m-d', $anchor);
+            $end = date('Y-m-d', (int) strtotime('+' . ($days - 1) . ' days', $anchor));
+
+            $lines[] = [
+                'tenant_id' => $tenantId,
+                'description' => (string) ($current['plan_name'] ?? 'Plan') . ' — ' . $tenant['name']
+                    . ' (' . $start . ' to ' . $end . ')',
+                'quantity' => 1,
+                'unit_price' => $price,
+            ];
+
+            $earliest = $earliest === '' || $start < $earliest ? $start : $earliest;
+            $latest = $latest === '' || $end > $latest ? $end : $latest;
+        }
+
+        if ($lines === []) {
+            return null;
+        }
+
+        $created = $this->billing->create([
+            'tenant_id' => $hqId,
+            'payer_tenant_id' => $hqId,
+            'currency' => empty($hq['currency']) ? 'NGN' : $hq['currency'],
+            'issued_date' => $today,
+            'period_start' => $earliest,
+            'period_end' => $latest,
+            'status' => 'draft',
+            'note' => 'Proposed group renewal — ' . \count($lines) . ' line(s), ' . $earliest . ' to ' . $latest,
+            'created_user_id' => $userId,
+        ], $lines);
+
+        return empty($created['ok']) ? null : (int) $created['id'];
+    }
+
+    /**
+     * The branches a head office is billed for: `parent_tenant_id` = HQ and
+     * `billing_mode = 'group'`.
+     *
+     * @return list<array<string,mixed>>
+     */
+    private function groupChildren(int $hqId): array
+    {
+        return $this->tenants->groupChildren($hqId);
     }
 
     /**
@@ -331,37 +441,89 @@ final class PlatformBilling
     public function activatePaidInvoice(array $invoice, string $paidDate): ?string
     {
         $periodEnd = null;
+        $owner = (int) $invoice['tenant_id'];
 
-        if (empty($invoice['subscription_id'])) {
-            $subscriptionId = $this->openAgreementFor($invoice);
-            $invoice['subscription_id'] = $subscriptionId > 0 ? $subscriptionId : null;
-        }
+        // 07 §6.2 — a group invoice PAYS FOR ITS BRANCHES: every tenant named on
+        // one of its lines gets its own period. The branches' agreements stay
+        // per tenant (there is no such thing as a group subscription).
+        $subscribers = [$owner];
 
-        if (!empty($invoice['subscription_id'])) {
-            $periodEnd = $this->subscriptions->settlePeriod(
-                (int) $invoice['subscription_id'],
-                $paidDate,
-                empty($invoice['period_start']) ? null : (string) $invoice['period_start']
-            );
-        }
-
-        // A business waiting for activation goes live when its first invoice is
-        // settled; a billing suspension is lifted by the same proof of payment.
-        // A MANUAL suspension carries a `status_reason`, so it is left to the
-        // operator — the console never quietly undoes a decision a human made.
-        $tenant = $this->tenants->get((int) $invoice['tenant_id']);
-
-        if ($tenant !== null) {
-            $status = (string) $tenant['status'];
-            $resumable = \in_array($status, ['requested', 'provisioning', 'active'], true);
-            $billingSuspension = $status === 'suspended' && empty($tenant['status_reason']);
-
-            if ($resumable || $billingSuspension) {
-                $this->tenants->setStatus((int) $tenant['id'], 'active');
+        foreach ($this->invoices->subscriberTenants((int) $invoice['id']) as $tenantId) {
+            if ($tenantId !== $owner) {
+                $subscribers[] = $tenantId;
             }
         }
 
+        foreach ($subscribers as $tenantId) {
+            $subscriptionId = $this->subscriptionForInvoice($invoice, $tenantId);
+
+            if ($subscriptionId <= 0) {
+                continue;
+            }
+
+            $end = $this->subscriptions->settlePeriod(
+                $subscriptionId,
+                $paidDate,
+                empty($invoice['period_start']) ? null : (string) $invoice['period_start']
+            );
+
+            if ($tenantId === $owner) {
+                $periodEnd = $end;
+            }
+        }
+
+        foreach ($subscribers as $tenantId) {
+            $this->resumeTenant($tenantId);
+        }
+
         return $periodEnd;
+    }
+
+    /**
+     * The agreement an invoice settles for one tenant of it: the invoice's own
+     * link when there is one, else the running agreement the invoice covers,
+     * else a fresh one opened from the tenant's plan.
+     *
+     * @param array<string,mixed> $invoice
+     */
+    private function subscriptionForInvoice(array $invoice, int $tenantId): int
+    {
+        $owner = (int) $invoice['tenant_id'] === $tenantId;
+
+        if ($owner && !empty($invoice['subscription_id'])) {
+            return (int) $invoice['subscription_id'];
+        }
+
+        $opened = $this->openAgreementFor($invoice, $tenantId);
+
+        if ($owner && $opened > 0) {
+            $invoice['subscription_id'] = $opened;
+        }
+
+        return $opened;
+    }
+
+    /**
+     * A business waiting for activation goes live when its first invoice is
+     * settled; a billing suspension is lifted by the same proof of payment.
+     * A MANUAL suspension carries a `status_reason`, so it is left to the
+     * operator — the console never quietly undoes a decision a human made.
+     */
+    private function resumeTenant(int $tenantId): void
+    {
+        $tenant = $this->tenants->get($tenantId);
+
+        if ($tenant === null) {
+            return;
+        }
+
+        $status = (string) $tenant['status'];
+        $resumable = \in_array($status, ['requested', 'provisioning', 'active'], true);
+        $billingSuspension = $status === 'suspended' && empty($tenant['status_reason']);
+
+        if ($resumable || $billingSuspension) {
+            $this->tenants->setStatus($tenantId, 'active');
+        }
     }
 
     /**
@@ -371,24 +533,29 @@ final class PlatformBilling
      * If the shop already has a running term this invoice covers, the invoice is
      * only linked to it: paying for a term you are in must not buy a second one.
      *
+     * `$tenantId` is the tenant the line pays for: the invoice's own business,
+     * or a branch on a group invoice (07 §6.2).
+     *
      * @param array<string,mixed> $invoice
      */
-    private function openAgreementFor(array $invoice): int
+    private function openAgreementFor(array $invoice, int $tenantId): int
     {
-        $tenant = $this->tenants->get((int) $invoice['tenant_id']);
+        $tenant = $this->tenants->get($tenantId);
 
         if ($tenant === null || empty($tenant['plan_id'])) {
             return 0;
         }
 
-        $current = $this->subscriptions->current((int) $tenant['id']);
+        $current = $this->subscriptions->current($tenantId);
 
         if ($current !== null && !empty($current['period_end'])) {
             $coversRunningTerm = !empty($invoice['period_start'])
                 && (string) $invoice['period_start'] <= (string) $current['period_end'];
 
             if ($coversRunningTerm) {
-                $this->invoices->linkSubscription((int) $invoice['id'], (int) $current['id']);
+                if ($tenantId === (int) $invoice['tenant_id']) {
+                    $this->invoices->linkSubscription((int) $invoice['id'], (int) $current['id']);
+                }
 
                 return (int) $current['id'];
             }
@@ -407,13 +574,13 @@ final class PlatformBilling
         }
 
         $id = $this->subscriptions->openAgreement(
-            (int) $tenant['id'],
+            $tenantId,
             $plan,
             $days > 200 ? 'yearly' : 'monthly',
             'Opened when ' . $invoice['invoice_no'] . ' was paid'
         );
 
-        if ($id > 0) {
+        if ($id > 0 && $tenantId === (int) $invoice['tenant_id']) {
             $this->invoices->linkSubscription((int) $invoice['id'], $id);
         }
 

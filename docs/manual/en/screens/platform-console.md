@@ -205,6 +205,19 @@ period and the branch's own invoice stops; detaching reverses that from the
 next period, and the period already paid runs to its end. Every attach and
 detach is an audit row (`tenant.attached`, `tenant.detached`).
 
+**One invoice for the group.** When the next period is near, the console
+proposes **one** invoice on the head office — a line per branch, priced from that
+branch's own agreement, plus one for the head office itself. Issuing it is the
+same **Issue** button. Paying it settles every branch on it: each branch's period
+is extended by its own line, and the head office's own period by its own. The
+invoice list marks such an invoice **N head office** so a group bill is never
+mistaken for a single shop's.
+
+**When the group does not pay**, the head office goes read-only when the grace
+window is over and **its branches go with it** — one decision, one bill, one
+consequence. A branch suspended by hand stays suspended for its own reason, and
+paying the group invoice never lifts that one.
+
 ## Plans
 
 `/landlord/plans` is the catalogue a **new** subscription sells at: code, name,

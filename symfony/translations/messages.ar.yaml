@@ -2154,3 +2154,5 @@ domain_msg_not_yet: "السجل لم يظهر بعد. قد يستغرق DNS بع
 domain_msg_points_to: "النطاق يشير إلى {target}، وليس إلينا بعد."
 domain_msg_other_ip: "النطاق يشير إلى {ip}، وهو ليس هذا الخادم."
 domain_msg_not_found_dns: "لم يتم العثور على سجل DNS لهذا النطاق بعد."
+landlord_group_invoice: "فاتورة المجموعة التالية"
+landlord_group_invoice_none: "لا توجد فاتورة مجموعة مفتوحة. تُقترح واحدة عند اقتراب الفترة التالية."

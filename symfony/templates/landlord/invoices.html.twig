@@ -155,6 +155,10 @@
                 <p class="font-mono text-xs text-white">{{ row.invoice_no }}</p>
                 <a href="/landlord/tenant/{{ row.tenant_id }}"
                    class="mt-1 block text-sm font-semibold text-slate-200 hover:text-teal-300">{{ row.tenant_name }}</a>
+                {% if (row.group_lines ?? 0) > 1 %}
+                    <span class="mt-1 inline-flex items-center rounded-full bg-teal-300/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-teal-200"
+                          data-invoice-group>{{ row.group_lines }} {{ t.landlord_group_hq }}</span>
+                {% endif %}
             </div>
             {% if st == 'paid' %}
                 {% set pill = 'bg-emerald-400/15 text-emerald-200 ring-emerald-400/30' %}
@@ -237,6 +241,10 @@
                 <td class="px-4 py-3">
                     <a href="/landlord/tenant/{{ row.tenant_id }}" class="font-semibold text-slate-200 hover:text-teal-300">{{ row.tenant_name }}</a>
                     <p class="mt-0.5 text-xs text-slate-500">{{ row.tenant_key }}</p>
+                    {% if (row.group_lines ?? 0) > 1 %}
+                        <span class="mt-1 inline-flex items-center rounded-full bg-teal-300/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-teal-200"
+                              data-invoice-group>{{ row.group_lines }} {{ t.landlord_group_hq }}</span>
+                    {% endif %}
                 </td>
                 <td class="px-4 py-3 text-slate-300">{{ row.issued_date }}</td>
                 <td class="px-4 py-3 text-slate-300">{{ row.due_date }}</td>
