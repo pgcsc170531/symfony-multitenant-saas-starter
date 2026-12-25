@@ -198,4 +198,8 @@ Screens may format money; they may not decide what it is.
 - [ ] Strings via the translator; `app:i18n:check` clean.
 - [ ] 390 px and 360 px: no horizontal scroll.
 - [ ] The CI3 route for that controller is switched off in `config/parity.yml`.
-- [ ] A manual page exists (`docs/manual/{en,fr,ar}/screens/<slug>.md`).
+- [ ] A manual page exists in **English** (`docs/manual/en/screens/<slug>.md`) — English is
+      the source and the only pack that is checked. A page that has no `fr`/`ar` copy is
+      shown to those readers in English with a visible note (`App\Help\Manual` falls back
+      per page), so a pack can be filled one page at a time; today `fr`/`ar` hold only
+      `login.md`, and `tools/check_help.php` §5 prints how many pages still fall back.

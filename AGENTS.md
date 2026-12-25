@@ -1,5 +1,11 @@
 # KYA-HI POS — Agent Instructions
 
+> **⚠ This file describes the LEGACY CodeIgniter app** in `application/` + `system/`, which is
+> **frozen** until it is deleted (F8.2). The product that runs and ships is the Symfony app in
+> `symfony/` — **start at `symfony/AGENTS.md`**, then `docs/STATUS.md` for where everything stands
+> and `symfony/config/docs/` for the design record. Work in CI3 only for a hotfix on a customer who
+> has not been migrated yet, and port that hotfix to Symfony the same day.
+
 > **Purpose:** This document is the single source of truth for every AI agent working on this project.
 > Read it fully before touching any file. Each controller in `application/controllers/` maps to one
 > "task" (see §9). Agents must follow the rules below so the whole modernization stays consistent.

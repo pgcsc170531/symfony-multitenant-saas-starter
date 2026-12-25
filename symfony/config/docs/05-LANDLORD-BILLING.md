@@ -1,6 +1,6 @@
 # 05 — Landlord billing: invoices, claims, payments, Paystack, permissions
 
-**Status:** plan, written 2026-12-24 while F7.2 slice 1 is being committed.
+**Status:** **built** (2026-12-25) — the plan was written 2026-12-24 while F7.2 slice 1 was being committed; §7 records what was built after it. What is still open is listed at the end of §7 (server push, dedicated virtual accounts).
 **Read this first** if you want to know how a Salepoint business pays for its
 subscription, how the console sees that money, and what each slice adds.
 

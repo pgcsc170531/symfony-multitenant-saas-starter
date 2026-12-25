@@ -277,4 +277,41 @@ foreach ($stale as $slug => $file) {
     echo '   REVIEW  ' . $slug . ' (controller changed ' . $file . ')' . PHP_EOL;
 }
 
+// ---- language packs ---------------------------------------------------------
+// English is the source. A page that exists only in English is shown to a French
+// or Arabic reader in English, with a note (App\Help\Manual falls back per
+// page), so this is a gap and not a fault: it is reported, never failed.
+echo PHP_EOL . '5. Language packs (English is the source):' . PHP_EOL;
+
+foreach (array('fr', 'ar') as $lang) {
+    $have = 0;
+
+    foreach ($pages as $slug => $page) {
+        // $page['file'] is the English file's full path; the pack holds the same
+        // relative path (screens/login.md) under its own folder.
+        $relative = substr($page['file'], strlen($manualRoot));
+
+        if (is_file(__DIR__ . '/../docs/manual/' . $lang . '/' . $relative)) {
+            $have++;
+        }
+    }
+
+    // A page of the pack that English does not have is worth seeing too: it
+    // is a translation of a page that was renamed or removed.
+    $extra = array();
+    foreach ((array) glob(__DIR__ . '/../docs/manual/' . $lang . '/*/*.md') as $file) {
+        $slug = basename($file, '.md');
+        if ($slug !== '_template' && !isset($pages[$slug])) {
+            $extra[] = $slug;
+        }
+    }
+
+    echo '   ' . $lang . ': ' . $have . ' of ' . count($pages) . ' pages ('
+        . (count($pages) - $have) . ' fall back to English)'
+        . ($extra === array() ? '' : '; not in English: ' . implode(', ', $extra))
+        . PHP_EOL;
+}
+
+echo PHP_EOL;
+
 exit(count($brokenRoutes) ? 1 : 0);
