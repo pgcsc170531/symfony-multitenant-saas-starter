@@ -40,6 +40,8 @@ final class LandlordAgencyController extends AbstractController
         'landlord_agency_doc_pending', 'landlord_agency_doc_accepted', 'landlord_agency_doc_rejected',
         'landlord_msg_doc_missing', 'landlord_msg_doc_accepted', 'landlord_msg_doc_rejected',
         'landlord_msg_forbidden', 'landlord_msg_signed_out',
+        'landlord_board_health', 'landlord_board_open', 'landlord_board_expired',
+        'landlord_board_stale', 'landlord_board_stale_none', 'landlord_board_clean',
     ];
 
     public function __construct(
@@ -83,6 +85,7 @@ final class LandlordAgencyController extends AbstractController
         return $this->renderConsole($request, $operator, 'agencies', 'landlord/agencies.html.twig', [
             'agencies' => $agencies,
             'required' => AgencyRepository::ENDORSEMENTS_REQUIRED,
+            'health' => $this->agencies->boardHealth(),
         ]);
     }
 

@@ -36,6 +36,8 @@ final class HelpController extends AbstractController
         'help_print', 'help_search_placeholder', 'help_empty_index',
         'help_results_for', 'help_no_results', 'help_footer_hint',
         'help_fallback_note', 'help_not_allowed',
+        // the one-entry rail an agency host keeps on the manual
+        'agency_title',
     ];
 
     public function __construct(
@@ -46,6 +48,7 @@ final class HelpController extends AbstractController
         private readonly Permissions $permissions,
         private readonly LocaleOverride $locale,
         private readonly Translator $translator,
+        private readonly \App\Tenancy\TenantContext $tenant,
     ) {
     }
 
@@ -146,6 +149,19 @@ final class HelpController extends AbstractController
 
         $data = $this->payload->shell($user, 'help', 'help', self::STRINGS);
         $data['title'] = $title;
+
+        // 10 §6 — an agency has ONE screen: the shop's rail would be a list of
+        // doors that answer 404 on its host, so the manual keeps the same
+        // one-entry rail the portal has.
+        if ($this->tenant->isResolved() && $this->tenant->tenant()->isAgency()) {
+            $data['nav'] = [[
+                'type' => 'link',
+                'key' => 'agency_home',
+                'href' => '/agency',
+                'labelKey' => 'agency_title',
+                'visible' => true,
+            ]];
+        }
 
         // What the Alpine shell needs: the rail nav, strings and direction.
         // Encoded BEFORE the manual variables, so no server path or article body

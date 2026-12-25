@@ -54,7 +54,10 @@ final class TenantSubscriber implements EventSubscriberInterface
             }
         }
 
-        $isAgencyPath = $path === '/agency' || str_starts_with($path, '/agency/');
+        // The agency's own surface: the portal and the rider's phone page (10 §7).
+        $isAgencyPath = $path === '/agency' || str_starts_with($path, '/agency/')
+            || $path === '/r' || str_starts_with($path, '/r/')
+            || str_starts_with($path, '/api/rider/');
 
         if ($tenant->isAgency() ? !$isAgencyPath : $isAgencyPath) {
             throw new NotFoundHttpException('This host does not serve that part of the application.');

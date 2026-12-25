@@ -284,6 +284,14 @@ final class AgencyRepository
         }
     }
 
+    /** The agency's own database name, by registry id. */
+    public function tenantDbName(int $tenantId): ?string
+    {
+        $name = $this->db()->fetchOne('SELECT db_name FROM tenants WHERE id = ? LIMIT 1', [$tenantId]);
+
+        return \is_string($name) && $name !== '' ? $name : null;
+    }
+
     /** @return array<string,mixed>|null an agency tenant row, by id */
     public function agencyById(int $id): ?array
     {
@@ -470,8 +478,13 @@ final class AgencyRepository
         );
     }
 
-    /** Move the job in the agency's database and the request in the registry. */
-    public function moveJob(string $dbName, int $requestId, string $status, string $note): void
+    /**
+     * Move the job in the agency's database and the request in the registry.
+     *
+     * `$dbName` may be null: the registry row is the one the shop reads, so a
+     * rider's report still lands when the agency's own database is unreachable.
+     */
+    public function moveJob(?string $dbName, int $requestId, string $status, string $note): void
     {
         $now = date('Y-m-d H:i:s');
         $column = match ($status) {
@@ -486,10 +499,12 @@ final class AgencyRepository
             $fields[$column] = $now;
         }
 
-        try {
-            $this->registry->connectionFor($dbName)->update('jobs', $fields, ['request_id' => $requestId]);
-        } catch (\Throwable) {
-            // the registry row below is the one the shop reads
+        if ($dbName !== null && $dbName !== '') {
+            try {
+                $this->registry->connectionFor($dbName)->update('jobs', $fields, ['request_id' => $requestId]);
+            } catch (\Throwable) {
+                // the registry row below is the one the shop reads
+            }
         }
 
         $registryFields = [
@@ -503,6 +518,188 @@ final class AgencyRepository
         }
 
         $this->db()->update('delivery_requests', $registryFields, ['id' => $requestId]);
+    }
+
+    /* ------------------------------------------------------ A3 the statement */
+
+    /**
+     * 10 §7 A3 — what the agency's riders actually carried, month by month.
+     *
+     * Read from the agency's own `jobs` table: jobs taken, delivered and failed,
+     * and the delivery fees collected on the delivered ones. One row per month,
+     * newest first — the statement a dispatcher checks at the end of the month.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public function statement(string $dbName, int $months = 12): array
+    {
+        $limit = max(1, min(36, $months));
+
+        try {
+            return $this->registry->connectionFor($dbName)->fetchAllAssociative(
+                "SELECT DATE_FORMAT(COALESCE(delivered_at, picked_at, accepted_at, created_datetime), '%Y-%m') AS month,
+                        COUNT(*) AS jobs,
+                        SUM(status = 'delivered') AS delivered,
+                        SUM(status = 'failed') AS failed,
+                        SUM(CASE WHEN status = 'delivered' THEN fee ELSE 0 END) AS fees
+                   FROM jobs
+               GROUP BY month
+               ORDER BY month DESC
+                  LIMIT " . $limit
+            );
+        } catch (\Throwable) {
+            return [];
+        }
+    }
+
+    /* ------------------------------------------------- A3 the board's health */
+
+    /**
+     * What the console should look at today: the requests nobody claimed, the
+     * ones that ran out of their 24 hours (closed here, once), and the accepted
+     * jobs that have not moved for two days — a rider out with a parcel nobody
+     * has heard about.
+     *
+     * @return array{expired:int,open:int,stale:list<array<string,mixed>>}
+     */
+    public function boardHealth(): array
+    {
+        $out = ['expired' => 0, 'open' => 0, 'stale' => []];
+
+        try {
+            // A-Q2: the board closes an unclaimed job after 24 h.
+            $out['expired'] = (int) $this->db()->executeStatement(
+                "UPDATE delivery_requests
+                    SET status = 'expired', updated_datetime = ?
+                  WHERE status = 'open' AND expires_at <= NOW()",
+                [date('Y-m-d H:i:s')]
+            );
+
+            $out['open'] = (int) $this->db()->fetchOne(
+                "SELECT COUNT(*) FROM delivery_requests WHERE status = 'open' AND expires_at > NOW()"
+            );
+
+            $out['stale'] = $this->db()->fetchAllAssociative(
+                "SELECT r.id, r.order_number, r.city, r.status, r.agency_tenant_id,
+                        t.name AS agency_name,
+                        COALESCE(r.updated_datetime, r.accepted_at) AS last_move
+                   FROM delivery_requests r
+                   LEFT JOIN tenants t ON t.id = r.agency_tenant_id
+                  WHERE r.status IN ('accepted','picked')
+                    AND COALESCE(r.updated_datetime, r.accepted_at) < DATE_SUB(NOW(), INTERVAL 48 HOUR)
+               ORDER BY last_move ASC
+                  LIMIT 20"
+            );
+        } catch (\Throwable) {
+            // The tables arrive with landlord_013: a registry without them has
+            // no board, which is the safe answer.
+        }
+
+        return $out;
+    }
+
+    /* ------------------------------------------------- A3 the rider's phone page */
+
+    /** How long a rider's link stays open, and how long its code is good for. */
+    public const RIDER_LINK_HOURS = 24;
+
+    /**
+     * 10 §7 A3 — give ONE job a magic link and a six-digit code.
+     *
+     * The link is the bearer secret; the code is the second factor, read out by
+     * the dispatcher, so a forwarded link alone opens nothing. Both are stored
+     * hashed, and issuing a new link replaces the old one (a job has one rider).
+     *
+     * @return array{token:string,otp:string,expires:string}|null null when the agency does not hold the job
+     */
+    public function issueRiderLink(int $requestId, int $agencyTenantId): ?array
+    {
+        if (!$this->ownedJob($agencyTenantId, $requestId)) {
+            return null;
+        }
+
+        $token = bin2hex(random_bytes(24));
+        $otp = (string) random_int(100000, 999999);
+        $now = date('Y-m-d H:i:s');
+        $expires = date('Y-m-d H:i:s', time() + self::RIDER_LINK_HOURS * 3600);
+
+        $this->db()->update('delivery_requests', [
+            'rider_token_hash' => hash('sha256', $token),
+            'rider_token_at' => $now,
+            'rider_otp_hash' => hash('sha256', $token . ':' . $otp),
+            'rider_otp_expires' => $expires,
+            'rider_verified_at' => null,
+            'updated_datetime' => $now,
+        ], ['id' => $requestId]);
+
+        return ['token' => $token, 'otp' => $otp, 'expires' => $expires];
+    }
+
+    /**
+     * The job behind a rider's link: still held, still live, still inside the
+     * link's own window. Anything else is "that link has expired".
+     *
+     * @return array<string,mixed>|null
+     */
+    public function byRiderToken(string $token): ?array
+    {
+        if (preg_match('/^[a-f0-9]{32,64}$/', $token) !== 1) {
+            return null;
+        }
+
+        try {
+            $row = $this->db()->fetchAssociative(
+                "SELECT * FROM delivery_requests
+                  WHERE rider_token_hash = ? AND agency_tenant_id IS NOT NULL
+                    AND status IN ('accepted','picked')
+               LIMIT 1",
+                [hash('sha256', $token)]
+            );
+        } catch (\Throwable) {
+            return null;
+        }
+
+        if ($row === false) {
+            return null;
+        }
+
+        // The code's own window is the link's window: when it runs out the
+        // dispatcher issues a new one (and a new code with it).
+        if (empty($row['rider_otp_expires']) || strtotime((string) $row['rider_otp_expires']) < time()) {
+            return null;
+        }
+
+        return $row;
+    }
+
+    /**
+     * Check the six-digit code and remember that it was typed — after this the
+     * page shows the job on that phone.
+     *
+     * @param array<string,mixed> $request the `delivery_requests` row
+     */
+    public function verifyRiderOtp(array $request, string $token, string $otp): bool
+    {
+        $otp = (string) preg_replace('/\D+/', '', $otp);
+
+        if (strlen($otp) !== 6 || empty($request['rider_otp_hash'])) {
+            return false;
+        }
+
+        // The code's hash is salted with the token, so the code alone is not
+        // enough — the link has to be the one that was issued with it.
+        if (!hash_equals((string) $request['rider_otp_hash'], hash('sha256', $token . ':' . $otp))) {
+            return false;
+        }
+
+        $now = date('Y-m-d H:i:s');
+
+        $this->db()->update('delivery_requests', [
+            'rider_verified_at' => $now,
+            'updated_datetime' => $now,
+        ], ['id' => (int) $request['id']]);
+
+        return true;
     }
 
     /**

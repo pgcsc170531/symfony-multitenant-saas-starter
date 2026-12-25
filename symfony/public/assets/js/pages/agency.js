@@ -33,6 +33,8 @@
                 riderId: '',
                 busy: false,
                 error: '',
+                linkUrl: '',
+                linkOtp: '',
 
                 async accept() {
                     this.busy = true;
@@ -69,6 +71,25 @@
                         window.location.reload();
                     } catch (e) {
                         this.error = e.message || 'Could not record that.';
+                        this.busy = false;
+                    }
+                },
+
+                /* A3 — the rider's phone page: a link for this job and the
+                   six-digit code the dispatcher reads out beside it. */
+                async makeRiderLink() {
+                    this.busy = true;
+                    this.error = '';
+
+                    try {
+                        // App.request() hands back the envelope's `data`, not
+                        // the envelope itself.
+                        const data = await post('/api/agency/jobs/' + this.id + '/rider-link', {});
+                        this.linkUrl = (data && data.url) || '';
+                        this.linkOtp = (data && data.otp) || '';
+                    } catch (e) {
+                        this.error = e.message || 'Could not create the rider link.';
+                    } finally {
                         this.busy = false;
                     }
                 }

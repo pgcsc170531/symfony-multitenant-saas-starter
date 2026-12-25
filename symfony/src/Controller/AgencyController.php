@@ -52,6 +52,9 @@ final class AgencyController extends AbstractController
         'agency_riders', 'agency_riders_none', 'agency_rider_name', 'agency_rider_phone', 'agency_rider_add',
         'agency_msg_rider_added', 'agency_job_picked', 'agency_job_delivered', 'agency_job_failed',
         'agency_rider_art',
+        'agency_job_link', 'agency_job_link_hint', 'agency_job_link_code', 'agency_msg_link_ok',
+        'agency_statement', 'agency_statement_hint', 'agency_statement_month', 'agency_statement_jobs',
+        'agency_statement_delivered', 'agency_statement_failed', 'agency_statement_fees',
     ];
 
     public function __construct(
@@ -108,6 +111,7 @@ final class AgencyController extends AbstractController
             'riders' => $this->riders(),
             'board' => $state['approved'] ? $this->agency->openBoard($tenantId) : [],
             'jobs' => $this->agency->jobsFor($this->tenant->dbName()),
+            'statement' => $this->statement(),
         ]);
 
         return $this->csrf->attach($response, $token);
@@ -278,6 +282,45 @@ final class AgencyController extends AbstractController
         );
     }
 
+    /**
+     * 10 §7 A3 — a magic link for ONE job, and the six-digit code the
+     * dispatcher reads to the rider. The link opens the rider page on this
+     * agency's own host; a new link replaces the old one.
+     */
+    #[Route('/api/agency/jobs/{id}/rider-link', name: 'api_agency_job_rider_link', methods: ['POST'], requirements: ['id' => '\d+'])]
+    public function riderLink(Request $request, int $id): JsonResponse
+    {
+        $user = $this->portalUser($request, true);
+
+        if ($user instanceof JsonResponse) {
+            return $user;
+        }
+
+        $this->csrf->assert($request);
+        $locale = $user->locale;
+        $tenantId = $this->agency->tenantId($this->tenant->key());
+        $state = $this->agency->trustState($tenantId);
+
+        if (!$state['approved']) {
+            return Json::fail($this->translator->t('agency_msg_not_approved', $locale), [], Json::FORBIDDEN);
+        }
+
+        $link = $this->agency->issueRiderLink($id, $tenantId);
+
+        if ($link === null) {
+            return Json::fail($this->translator->t('agency_msg_job_missing', $locale), [], Json::NOT_FOUND);
+        }
+
+        return Json::ok(
+            [
+                'url' => $request->getSchemeAndHttpHost() . '/r/' . $link['token'],
+                'otp' => $link['otp'],
+                'expires' => $link['expires'],
+            ],
+            $this->translator->t('agency_msg_link_ok', $locale)
+        );
+    }
+
     /* -------------------------------------------------------------------- helpers */
 
     /** Signed-in user on an agency host; 404 for a shop host (10 §6). */
@@ -296,6 +339,16 @@ final class AgencyController extends AbstractController
         }
 
         return $this->locale->apply($user, $request);
+    }
+
+    /** @return list<array<string,mixed>> the agency's monthly statement (10 §7) */
+    private function statement(): array
+    {
+        try {
+            return $this->agency->statement($this->tenant->dbName());
+        } catch (\Throwable) {
+            return [];
+        }
     }
 
     /** @return list<array<string,mixed>> the agency's riders (its own database) */
