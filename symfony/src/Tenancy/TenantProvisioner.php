@@ -469,7 +469,15 @@ final class TenantProvisioner
             ]
         );
 
-        /* 4. An empty but usable catalogue: one category, no products. */
+        /* 4. An empty but usable catalogue: one category, no products.
+
+            A delivery agency (10) has no till, no stock and no catalogue: what it
+            needs instead is the two tables its own portal reads — its riders and its
+            jobs. */
+        if ((string) ($tenant['kind'] ?? 'business') === 'agency') {
+            return $this->seedAgency($dbName, $now);
+        }
+
         $this->schema->insert(
             $dbName,
             'INSERT INTO `category`'
@@ -480,6 +488,55 @@ final class TenantProvisioner
         );
 
         return 'settings, outlet #' . $outletId . ', administrator and one category';
+    }
+
+    /**
+     * 10 — the two tables an agency's own portal reads. Everything else it uses
+     * (settings, the owner login, the subscription desk) is the same base schema
+     * a shop gets, so auth and billing need no second implementation.
+     */
+    private function seedAgency(string $dbName, string $now): string
+    {
+        $this->schema->execute(
+            $dbName,
+            'CREATE TABLE IF NOT EXISTS `riders` ('
+            . ' `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,'
+            . ' `fullname` VARCHAR(120) NOT NULL,'
+            . ' `phone` VARCHAR(40) NULL,'
+            . ' `active` TINYINT(1) NOT NULL DEFAULT 1,'
+            . ' `created_datetime` DATETIME NOT NULL,'
+            . ' PRIMARY KEY (`id`)'
+            . ') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+        );
+
+        $this->schema->execute(
+            $dbName,
+            'CREATE TABLE IF NOT EXISTS `jobs` ('
+            . ' `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,'
+            . ' `request_id` INT UNSIGNED NOT NULL,'
+            . ' `order_number` VARCHAR(30) NOT NULL,'
+            . ' `shop_tenant_id` INT UNSIGNED NOT NULL,'
+            . ' `shop_key` VARCHAR(40) NOT NULL,'
+            . ' `city` VARCHAR(120) NOT NULL,'
+            . ' `area` VARCHAR(160) NOT NULL,'
+            . ' `fee` DECIMAL(12,2) NOT NULL DEFAULT 0.00,'
+            . ' `rider_id` INT UNSIGNED NULL,'
+            . ' `status` ENUM(\'accepted\',\'picked\',\'delivered\',\'failed\') NOT NULL DEFAULT \'accepted\','
+            . ' `note` VARCHAR(255) NULL,'
+            . ' `accepted_at` DATETIME NULL,'
+            . ' `picked_at` DATETIME NULL,'
+            . ' `delivered_at` DATETIME NULL,'
+            . ' `created_datetime` DATETIME NOT NULL,'
+            . ' `updated_datetime` DATETIME NULL,'
+            . ' PRIMARY KEY (`id`),'
+            . ' UNIQUE KEY `uq_request` (`request_id`),'
+            . ' KEY `ix_status` (`status`)'
+            . ') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+        );
+
+        unset($now);
+
+        return 'agency portal tables (riders, jobs) ready';
     }
 
     private function verify(string $dbName): string

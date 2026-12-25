@@ -34,6 +34,33 @@ final class TenantSubscriber implements EventSubscriberInterface
         return [KernelEvents::REQUEST => [['onRequest', 100]]];
     }
 
+    /**
+     * 10 §6 — which surface a tenant may reach.
+     *
+     * Paths every tenant needs (sign-in, the subscription desk, help, assets)
+     * are allowed on both; everything else belongs to one tier only.
+     */
+    private function assertSurface(\App\Tenancy\Tenant $tenant, string $path): void
+    {
+        static $shared = ['/', '/auth', '/subscription', '/help', '/locale', '/health', '/api/agency', '/favicon.ico'];
+
+        if ($path === '/') {
+            return;
+        }
+
+        foreach ($shared as $prefix) {
+            if ($path === $prefix || str_starts_with($path, $prefix . '/')) {
+                return;
+            }
+        }
+
+        $isAgencyPath = $path === '/agency' || str_starts_with($path, '/agency/');
+
+        if ($tenant->isAgency() ? !$isAgencyPath : $isAgencyPath) {
+            throw new NotFoundHttpException('This host does not serve that part of the application.');
+        }
+    }
+
     public function onRequest(RequestEvent $event): void
     {
         if (!$event->isMainRequest()) {
@@ -76,6 +103,12 @@ final class TenantSubscriber implements EventSubscriberInterface
                 // default — an unregistered host must not see somebody's books.
                 throw new NotFoundHttpException('Unknown host.');
             }
+
+            // 10 §6 — the tier decides the surface. A delivery agency has no
+            // shop back office, and a shop never serves the agency portal: each
+            // answers 404 for the other's paths rather than a login screen that
+            // leads nowhere.
+            $this->assertSurface($tenant, (string) $request->getPathInfo());
 
             $this->context->set($tenant);
         } catch (RegistryUnavailableException $e) {

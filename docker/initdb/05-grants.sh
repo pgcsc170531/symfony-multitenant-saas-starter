@@ -49,6 +49,10 @@ fi
   GRANT SELECT, INSERT, UPDATE ON \`sp_landlord\`.\`support_messages\` TO '${MYSQL_USER}'@'%';
   -- Branch/supply links: the app creates and reads them (docs/online/BRANCH_NETWORK.md).
   GRANT SELECT, INSERT, UPDATE ON \`sp_landlord\`.\`tenant_links\`       TO '${MYSQL_USER}'@'%';
+  -- 10 delivery agencies: the board, the documents and the shop endorsements.
+  GRANT SELECT, INSERT, UPDATE ON \`sp_landlord\`.\`delivery_requests\`   TO '${MYSQL_USER}'@'%';
+  GRANT SELECT, INSERT, UPDATE ON \`sp_landlord\`.\`agency_documents\`    TO '${MYSQL_USER}'@'%';
+  GRANT SELECT, INSERT, UPDATE ON \`sp_landlord\`.\`agency_endorsements\` TO '${MYSQL_USER}'@'%';
   GRANT SELECT, INSERT         ON \`sp_landlord\`.\`landlord_audit\`   TO '${MYSQL_USER}'@'%';
   -- Underscores are wildcards in MySQL grant names: escape them, or
   -- sp_acme would also grant spXacme. sp_demo is granted (escaped) by the

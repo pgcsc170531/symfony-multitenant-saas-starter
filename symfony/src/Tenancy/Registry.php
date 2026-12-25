@@ -48,7 +48,7 @@ final class Registry
         $host = strtolower(trim(explode(':', $host)[0]));
 
         $row = $this->fetchOne(
-            'SELECT t.tenant_key, t.name, t.db_name, t.status
+            'SELECT t.tenant_key, t.name, t.db_name, t.status, t.kind
                FROM tenant_domains d
                JOIN tenants t ON t.id = d.tenant_id
               WHERE d.host = ? AND d.status = \'active\'',
@@ -62,7 +62,7 @@ final class Registry
             }
 
             $row = $this->fetchOne(
-                'SELECT tenant_key, name, db_name, status FROM tenants WHERE tenant_key = ?',
+                'SELECT tenant_key, name, db_name, status, kind FROM tenants WHERE tenant_key = ?',
                 [$key]
             );
         }
@@ -76,7 +76,8 @@ final class Registry
             (string) $row['name'],
             (string) $row['db_name'],
             (string) $row['status'],
-            $host
+            $host,
+            (string) ($row['kind'] ?? 'business')
         );
 
         return $tenant->isServiceable() ? $tenant : null;
@@ -86,7 +87,7 @@ final class Registry
     public function demo(string $key, string $fallbackDb): Tenant
     {
         $row = $this->fetchOne(
-            'SELECT tenant_key, name, db_name, status FROM tenants WHERE tenant_key = ?',
+            'SELECT tenant_key, name, db_name, status, kind FROM tenants WHERE tenant_key = ?',
             [$key]
         );
 
@@ -101,7 +102,8 @@ final class Registry
             (string) $row['name'],
             (string) $row['db_name'],
             (string) $row['status'],
-            $this->baseDomain
+            $this->baseDomain,
+            (string) ($row['kind'] ?? 'business')
         );
     }
 

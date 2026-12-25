@@ -68,7 +68,7 @@ final class AuthController extends AbstractController
     public function index(Request $request): Response
     {
         if ($this->session->user($request) !== null) {
-            return $this->redirect('/dashboard');
+            return $this->redirect($this->home($request));
         }
 
         if ($this->shopEnabled()) {
@@ -97,7 +97,7 @@ final class AuthController extends AbstractController
     public function admin(Request $request): Response
     {
         if ($this->session->user($request) !== null) {
-            return $this->redirect('/dashboard');
+            return $this->redirect($this->home($request));
         }
 
         return $this->loginPage($request);
@@ -169,12 +169,19 @@ final class AuthController extends AbstractController
             ],
             $this->translator->t('login_successful', $locale),
             [],
-            '/dashboard'
+            // 10 — a delivery agency has no shop back office: its portal is /agency.
+            $this->home($request)
         );
 
         $response->headers->setCookie($this->sessions->cookie($sessionId, $request));
 
         return $response;
+    }
+
+    /** Where a signed-in user belongs: the shop back office, or the agency portal. */
+    private function home(Request $request): string
+    {
+        return ($this->tenant->isResolved() && $this->tenant->tenant()->isAgency()) ? '/agency' : '/dashboard';
     }
 
     #[Route('/auth/logout', name: 'auth_logout', methods: ['GET'])]

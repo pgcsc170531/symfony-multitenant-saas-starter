@@ -371,6 +371,10 @@ ci3:
 symfony:
   - /
   - /_session
+  - /agency
+  - /agency/signup
+  - /agency/signup/submit
+  - /api/agency/signup
   - /api/branch/v1/documents
   - '/api/branch/v1/documents/{ref}/status'
   - /api/branch/v1/ping

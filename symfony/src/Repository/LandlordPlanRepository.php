@@ -54,6 +54,26 @@ final class LandlordPlanRepository
     }
 
     /**
+     * 10 — the plan an agency signs up on: the cheapest active plan whose tier
+     * is `agency`. NULL when the console has not published one yet, in which
+     * case the agency is registered without a plan (the console attaches one).
+     *
+     * @return array<string,mixed>|null
+     */
+    public function agencyPlan(): ?array
+    {
+        try {
+            $row = $this->db()->fetchAssociative(
+                "SELECT * FROM plans WHERE tier = 'agency' AND status = 1 ORDER BY price_monthly ASC, id ASC LIMIT 1"
+            );
+        } catch (\Throwable) {
+            return null;
+        }
+
+        return $row === false ? null : $row;
+    }
+
+    /**
      * Create (null id) or update a plan.
      *
      * @param array<string,mixed> $data

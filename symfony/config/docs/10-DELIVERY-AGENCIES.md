@@ -1,6 +1,6 @@
 # 10 — Delivery agencies (a fourth tier on the same registry)
 
-**Status:** PROPOSAL — for review.
+**Status:** A0 (foundation: agency tenant, signup, portal shell, trust gate) is **built** (2026-12-25). A1–A4 open.
 **Read with:** `06-ECOSYSTEM.md` (map, E1–E4, E10), `07-GROUP-COMPANIES.md` (links, billing),
 `docs/online/BRANCH_NETWORK.md` (the token'd partner-API pattern this reuses).
 

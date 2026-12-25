@@ -64,7 +64,10 @@ final class SignupRepository
             'name' => (string) $data['name'],
             'db_name' => (string) $data['db_name'],
             'status' => 'requested',
-            'plan_id' => null,
+            // 10 — an agency signs up through the same door: the kind decides
+            // which surface the tenant gets, nothing else.
+            'kind' => (string) ($data['kind'] ?? 'business'),
+            'plan_id' => empty($data['plan_id']) ? null : (int) $data['plan_id'],
             'contact_name' => (string) ($data['contact_name'] ?? ''),
             'contact_email' => (string) ($data['contact_email'] ?? ''),
             'contact_phone' => (string) ($data['contact_phone'] ?? ''),

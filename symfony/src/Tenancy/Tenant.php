@@ -17,7 +17,15 @@ final class Tenant
         public readonly string $dbName,
         public readonly string $status,
         public readonly string $host,
+        // 10 — `business` or `agency`: the same registry, a different surface.
+        public readonly string $kind = 'business',
     ) {
+    }
+
+    /** 10 — a delivery agency, not a shop. */
+    public function isAgency(): bool
+    {
+        return $this->kind === 'agency';
     }
 
     /**
@@ -52,6 +60,7 @@ final class Tenant
             'db' => $this->dbName,
             'status' => $this->status,
             'host' => $this->host,
+            'kind' => $this->kind,
         ];
     }
 }

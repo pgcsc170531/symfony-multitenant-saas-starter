@@ -1,0 +1,116 @@
+{# 10 §4 — a delivery agency signs up for itself · /agency/signup
+ *
+ * The same door as /signup, a different kind of account: an agency gets its own
+ * database, its own plan and its own portal, but it may take a single delivery
+ * only after the shops have endorsed it and the console has seen its papers.
+ *
+ * Public page: no rail, no shell, no session.
+ #}
+<!DOCTYPE html>
+<html lang="{{ locale|slice(0,2) }}" dir="{{ locale == 'arabic' ? 'rtl' : 'ltr' }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ t.agency_signup_title }}</title>
+    <meta name="robots" content="noindex, follow">
+    <meta name="theme-color" content="#0A0F1B">
+
+    <link rel="icon" href="/assets/img/logo/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/assets/css/app.css?v={{ css_ver }}">
+    <meta name="csrf-token" content="{{ csrf }}">
+    <script>window.APP = {{ app_json|raw }};</script>
+</head>
+<body class="min-h-dvh bg-[#0A0F1B] text-slate-100 antialiased">
+<main class="mx-auto flex min-h-dvh w-full max-w-xl flex-col justify-center px-4 py-10">
+    <header class="mb-6">
+        <p class="text-[10px] font-semibold uppercase tracking-[.22em] text-teal-300">{{ t.agency_signup_title }}</p>
+        <h1 class="mt-2 text-2xl font-bold leading-tight text-white sm:text-3xl">{{ t.agency_signup_title }}</h1>
+        <p class="mt-2 text-sm leading-6 text-slate-400">{{ t.agency_signup_lead }}</p>
+    </header>
+
+    <form class="rounded-2xl border border-white/10 bg-white/5 p-5 sm:p-6"
+          x-data="agencySignup()" @submit.prevent="submit()" data-agency-signup
+          novalidate>
+        <input type="text" name="website" tabindex="-1" autocomplete="off" x-model="form.website"
+               class="hidden" aria-hidden="true">
+
+        <div class="grid gap-3 sm:grid-cols-2">
+            <label class="block min-w-0 sm:col-span-2">
+                <span class="mb-1 block text-xs text-slate-400">{{ t.agency_signup_company }}</span>
+                <input type="text" x-model="form.company_name" name="company_name" required
+                       class="h-11 w-full rounded-lg border border-white/15 bg-white/5 px-3 text-sm text-white focus:border-teal-300/40 focus:outline-none focus:ring-2 focus:ring-teal-300/20">
+            </label>
+
+            <label class="block min-w-0 sm:col-span-2">
+                <span class="mb-1 block text-xs text-slate-400">{{ t.agency_signup_key }}</span>
+                <input type="text" x-model="form.tenant_key" @input="keyTouched = true" name="tenant_key"
+                       autocomplete="off" spellcheck="false" placeholder="fast-move"
+                       class="h-11 w-full rounded-lg border border-white/15 bg-white/5 px-3 font-mono text-sm text-white placeholder:text-slate-600 focus:border-teal-300/40 focus:outline-none focus:ring-2 focus:ring-teal-300/20">
+                <span class="mt-1 block text-xs text-slate-500">{{ t.agency_signup_key_hint }}</span>
+            </label>
+
+            <label class="block min-w-0">
+                <span class="mb-1 block text-xs text-slate-400">{{ t.agency_signup_contact }}</span>
+                <input type="text" x-model="form.contact_name" name="contact_name"
+                       class="h-11 w-full rounded-lg border border-white/15 bg-white/5 px-3 text-sm text-white focus:border-teal-300/40 focus:outline-none focus:ring-2 focus:ring-teal-300/20">
+            </label>
+
+            <label class="block min-w-0">
+                <span class="mb-1 block text-xs text-slate-400">{{ t.agency_signup_city }}</span>
+                <input type="text" x-model="form.city" name="city"
+                       class="h-11 w-full rounded-lg border border-white/15 bg-white/5 px-3 text-sm text-white focus:border-teal-300/40 focus:outline-none focus:ring-2 focus:ring-teal-300/20">
+            </label>
+
+            <label class="block min-w-0">
+                <span class="mb-1 block text-xs text-slate-400">{{ t.agency_signup_email }}</span>
+                <input type="email" x-model="form.email" name="email" inputmode="email" required
+                       class="h-11 w-full rounded-lg border border-white/15 bg-white/5 px-3 text-sm text-white focus:border-teal-300/40 focus:outline-none focus:ring-2 focus:ring-teal-300/20">
+            </label>
+
+            <label class="block min-w-0">
+                <span class="mb-1 block text-xs text-slate-400">{{ t.agency_signup_phone }}</span>
+                <input type="tel" x-model="form.phone" name="phone" inputmode="tel" required
+                       class="h-11 w-full rounded-lg border border-white/15 bg-white/5 px-3 text-sm text-white focus:border-teal-300/40 focus:outline-none focus:ring-2 focus:ring-teal-300/20">
+            </label>
+
+            <label class="block min-w-0">
+                <span class="mb-1 block text-xs text-slate-400">{{ t.agency_signup_password }}</span>
+                <input type="password" x-model="form.password" name="password" required
+                       class="h-11 w-full rounded-lg border border-white/15 bg-white/5 px-3 text-sm text-white focus:border-teal-300/40 focus:outline-none focus:ring-2 focus:ring-teal-300/20">
+            </label>
+
+            <label class="block min-w-0">
+                <span class="mb-1 block text-xs text-slate-400">{{ t.agency_signup_confirm }}</span>
+                <input type="password" x-model="form.password_confirm" name="password_confirm" required
+                       class="h-11 w-full rounded-lg border border-white/15 bg-white/5 px-3 text-sm text-white focus:border-teal-300/40 focus:outline-none focus:ring-2 focus:ring-teal-300/20">
+            </label>
+        </div>
+
+        <p x-show="error" x-cloak x-text="error" role="alert" data-agency-signup-error
+           class="mt-3 rounded-lg bg-red-400/10 px-3 py-2 text-sm text-red-200 ring-1 ring-red-400/30"></p>
+
+        <div x-show="ready" x-cloak class="mt-3 rounded-lg bg-teal-300/10 px-3 py-3 ring-1 ring-teal-300/30" data-agency-signup-ready>
+            <p class="text-sm font-semibold text-teal-200" x-text="verdict"></p>
+            <a :href="portal" x-text="portal" class="mt-1 block break-all text-sm font-mono text-white underline"></a>
+            <p class="mt-1 text-xs text-slate-400">{{ t.agency_signup_login }}</p>
+        </div>
+
+        <button type="submit" :disabled="busy" data-agency-signup-submit
+                class="mt-4 inline-flex h-11 w-full items-center justify-center rounded-lg bg-teal-300 px-5 text-sm font-semibold text-slate-950 transition hover:bg-teal-200 disabled:opacity-60">
+            <span x-show="!busy">{{ t.agency_signup_submit }}</span>
+            <span x-show="busy">{{ t.agency_signup_wait }}</span>
+        </button>
+    </form>
+
+    <p class="mt-4 text-center text-xs text-slate-500">{{ t.agency_signup_hint }}</p>
+
+    <footer class="mt-8 text-center text-[11px] text-slate-600">
+        Powered by Salepoint
+    </footer>
+</main>
+
+<script defer src="/assets/js/api.js?v={{ js_ver }}"></script>
+<script defer src="/assets/js/pages/agency-signup.js?v={{ js_ver }}"></script>
+<script defer src="/assets/js/alpine.min.js?v={{ alpine_ver }}"></script>
+</body>
+</html>
