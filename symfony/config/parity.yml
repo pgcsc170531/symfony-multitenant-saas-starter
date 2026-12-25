@@ -618,6 +618,9 @@ symfony:
   - '/landlord/claims/decline/{id}'
   - '/landlord/claims/proof/{id}'
   - /landlord/dashboard
+  - /landlord/domains
+  - /landlord/domains/attach
+  - '/landlord/domains/primary/{id}'
   - '/landlord/domains/ssl/{id}'
   - /landlord/health
   - /landlord/health/check

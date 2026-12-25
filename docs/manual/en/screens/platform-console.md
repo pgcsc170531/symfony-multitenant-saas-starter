@@ -1,6 +1,6 @@
 ---
 title: Platform console
-route: landlord/login, landlord/dashboard, landlord/tenants, landlord/plans, landlord/invoices, landlord/claims, landlord/tickets, landlord/ticket, landlord/health, landlord/audit
+route: landlord/login, landlord/dashboard, landlord/tenants, landlord/domains, landlord/plans, landlord/invoices, landlord/claims, landlord/tickets, landlord/ticket, landlord/health, landlord/audit
 roles: 99
 summary: Salepoint's own console — operator sign-in, the overview, the businesses, the plan catalogue, the invoices and the audit trail. Not part of any business's back office.
 ---
@@ -217,6 +217,44 @@ mistaken for a single shop's.
 window is over and **its branches go with it** — one decision, one bill, one
 consequence. A branch suspended by hand stays suspended for its own reason, and
 paying the group invoice never lifts that one.
+
+## Domains
+
+`/landlord/domains` is where a business's **own** hostname is attached when the
+owner never logs in to do it themselves — the migrated customers, whose list
+arrives in a spreadsheet or a support ticket.
+
+- **Paste the list**, one line per domain: the hostname and the business's key
+  (its address), in either order — `shopx.com  shopx` or `shopx  shopx.com`,
+  separated by a space, a comma or a tab. A pasted link (`https://shopx.com/`)
+  is understood. Lines starting with `#` are ignored.
+- Press **Attach these domains** and read **one verdict per line**: *attached*,
+  *already attached*, *no such business*, *a Salepoint address*, *belongs to
+  another business*, *agencies have no domain*, *no business given*, *not a
+  domain*, or *line unreadable*. A line with three columns is refused rather
+  than guessed — the third word is never taken as the business.
+- Nothing else in the form can go wrong quietly: **the same rules apply as on
+  the owner's own screen** (a platform address can never be claimed, one domain
+  belongs to one business, an agency never gets a domain).
+
+A domain attached here is `pending`, like one the owner adds: **attaching it is
+the operator writing down what was agreed, not a claim that it already works.**
+The verifier checks the DNS every few minutes, the certificate follows once the
+name answers, and until then the business keeps working on its Salepoint
+address. The table below the form lists every attached domain with its state and
+what the verifier last saw, in plain words (*No DNS record found for this domain
+yet*, *The domain points to …, not to us yet*).
+
+On a business's page, each domain of its own has three buttons:
+
+| Button | What it does |
+|--------|--------------|
+| **Make main address** | That host becomes the one used in links, emails and print footers. The Salepoint address then redirects there — only once the certificate is issued |
+| **Request certificate** | Asks for the certificate again after a failure. The next verifier run looks for it; the console cannot issue one itself |
+| *(none)* | The platform address (`<key>.<base>`) shows no certificate chip: the platform's wildcard covers it |
+
+Every attach, star and request is written to the audit trail
+(`domain.bulk_attached`, `tenant.domain_primary`, `tenant.domain_ssl_retry`).
 
 ## Plans
 

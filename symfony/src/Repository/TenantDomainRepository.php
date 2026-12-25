@@ -318,6 +318,33 @@ final class TenantDomainRepository
         return \is_array($ips) ? array_values($ips) : [];
     }
 
+    /**
+     * 08 §7 (D3) — every domain of a business's own that is attached to
+     * somebody, with the business it belongs to.
+     *
+     * The platform subdomains are left out: they are not something the operator
+     * attaches, and listing them would bury the rows that matter.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public function attachedCustomDomains(): array
+    {
+        try {
+            return $this->db()->fetchAllAssociative(
+                'SELECT d.id, d.tenant_id, d.host, d.is_primary, d.status, d.ssl_status,
+                        d.last_error, d.last_checked_at, d.created_datetime,
+                        t.tenant_key, t.name AS tenant_name, t.kind
+                   FROM tenant_domains d
+                   JOIN tenants t ON t.id = d.tenant_id
+                  WHERE d.host <> CONCAT(t.tenant_key, \'.\', ?)
+               ORDER BY t.tenant_key ASC, d.host ASC',
+                [strtolower(trim($this->baseDomain, '.'))]
+            );
+        } catch (\Throwable) {
+            return [];
+        }
+    }
+
     /* ------------------------------------------------------------ D2: the TLS */
 
     /**

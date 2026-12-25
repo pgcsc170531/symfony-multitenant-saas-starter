@@ -1,6 +1,6 @@
 # 08 — Custom domains (a shop on its own hostname)
 
-**Status:** D1 **built** (2026-12-25): migration, Settings → Domains, `app:domains:verify`, active-only resolution. D2 **built** (2026-12-25): the ask-endpoint, `ssl_status` on both screens, the console retry and health line, the 301 from `<key>.<base>` to the main custom domain, `SP_TLS_PROBE` + `app:domains:verify` looking at the certificate. D3 (bulk attach) open — the ACME certificate itself is deployment work, see §6.
+**Status:** D1 **built** (2026-12-25): migration, Settings → Domains, `app:domains:verify`, active-only resolution. D2 **built** (2026-12-25): the ask-endpoint, `ssl_status` on both screens, the console retry and health line, the 301 from `<key>.<base>` to the main custom domain, `SP_TLS_PROBE` + `app:domains:verify` looking at the certificate. D3 **built** (2026-12-25): the console's bulk attach screen, `last_error` as a sentence in EN/FR/AR, the operator's star. The ACME certificate itself is deployment work, see §6.
 **Not for agencies.** A delivery agency lives only on `<key>.<base>`; it never gets
 its own domain (owner decision 2026-12-25, `10-DELIVERY-AGENCIES.md` §1). The
 refusal is in `TenantDomainRepository::add()`, in the console's `addDomain`, and in
@@ -197,7 +197,18 @@ never unreachable while DNS propagates.
 |---|---|---|
 | **D1** | `landlord_012`; Settings → Domains (add, list, status, copyable DNS, Check now, make primary); `app:domains:verify`; `byHost` filters on `active` | e2e: add a domain on the demo tenant, add a record in a stub resolver → verified; pending host answers 404; another tenant cannot take it (409) |
 | **D2** — **built** | TLS: `GET /api/domains/allowed` + Caddy on-demand (or the certbot job); `ssl_status` surfaced; console health line; 301 subdomain → primary | unit: `DomainRedirectTest`; e2e: the ask-endpoint answers 200 for an attached domain and 404 for a pending/platform one, the console shows and resets the certificate. One *real* custom domain over HTTPS needs a deployment with ports 80/443 — it cannot be done on the localhost stack |
-| **D3** | bulk attach for the migrated customers (console: paste N domains → link to tenants), `last_error` copy in three languages, manual page | run against the real customer list |
+| **D3** — **built** | bulk attach for the migrated customers (console: paste N domains → link to tenants), `last_error` copy in three languages, manual page | run against the real customer list |
+
+**D3 — built (2026-12-25).**
+
+| Piece | Where |
+|---|---|
+| The paste screen | console **Domains** (`/landlord/domains`, new rail section, permission `console.domain.manage`): one textarea, one post, **one verdict per line** — attached / already attached / no such business / a Salepoint address / belongs to another business / agencies have no domain / no business given / not a domain / line unreadable. The audit trail gets one `domain.bulk_attached` row per batch |
+| Reading the list | `App\Domains\BulkDomainLines::parse()` — host and business key in **either order**, separated by a space, comma, semicolon or tab, a pasted URL normalised, `#` lines skipped. A line with a **third column is refused**, never read as "attach to the second word"; a host with no key is reported, not guessed |
+| The same rules as the owner | every line goes through `TenantDomainRepository::add()`, so a platform host, somebody else's domain or an agency is refused exactly as it is on Settings → Domains. Nothing is `active` on the strength of a paste: a bulk line is `pending` and waits for the verifier |
+| `last_error` in three languages | `App\Domains\DomainErrorText` turns the stored code (`not_found`, `points_to:…`, `other_ip:…`) into the translation key + variables; the owner's screen and both console screens render the sentence, never the code |
+| The operator's star | `POST /landlord/domains/primary/{id}` on the business page (audited, `tenant.domain_primary`) — one star per business, the same rule as the owner's "Make main address" |
+| The manual | `docs/manual/en/screens/platform-console.md` § Domains: the line format, every verdict, the three buttons on a business page, and that attaching is not a claim that it works |
 
 ---
 

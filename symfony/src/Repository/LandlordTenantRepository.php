@@ -221,6 +221,41 @@ final class LandlordTenantRepository
     }
 
     /**
+     * 08 §4 — the operator's "this one is the main address now".
+     *
+     * Same rule as the owner's screen and the console's attach form: one star
+     * per business (E7's 301 reads it, so two stars would be a coin toss).
+     *
+     * @return int|null the tenant it belongs to, null when the domain is unknown
+     */
+    public function makePrimaryByDomain(int $domainId): ?int
+    {
+        $tenantId = (int) $this->db()->fetchOne('SELECT tenant_id FROM tenant_domains WHERE id = ?', [$domainId]);
+
+        if ($tenantId <= 0) {
+            return null;
+        }
+
+        $this->db()->beginTransaction();
+
+        try {
+            $this->db()->executeStatement('UPDATE tenant_domains SET is_primary = 0 WHERE tenant_id = ?', [$tenantId]);
+            $this->db()->executeStatement('UPDATE tenant_domains SET is_primary = 1 WHERE id = ?', [$domainId]);
+            $this->db()->commit();
+        } catch (\Throwable) {
+            try {
+                $this->db()->rollBack();
+            } catch (\Throwable) {
+                // nothing to undo twice
+            }
+
+            return null;
+        }
+
+        return $tenantId;
+    }
+
+    /**
      * 08 §6 — ask for the certificate again: back to `pending`, and the next
      * `app:domains:verify` looks at it with fresh eyes.
      */

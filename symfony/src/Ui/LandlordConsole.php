@@ -17,7 +17,7 @@ final class LandlordConsole
     public const CHROME = [
         'landlord_console', 'landlord_overview', 'landlord_sign_out', 'landlord_menu',
         'landlord_close_menu', 'landlord_footer_tail', 'landlord_not_built',
-        'landlord_tenants', 'landlord_agencies', 'landlord_jobs', 'landlord_plans', 'landlord_invoices',
+        'landlord_tenants', 'landlord_domains', 'landlord_agencies', 'landlord_jobs', 'landlord_plans', 'landlord_invoices',
         'landlord_audit', 'claims', 'landlord_billing', 'search', 'no_match_found', 'landlord_health_nav', 'landlord_support', 'support_open', 'support_answered', 'support_closed',
     ];
 
@@ -25,6 +25,7 @@ final class LandlordConsole
     private const SECTIONS = [
         'dashboard' => ['landlord_overview', '/landlord/dashboard'],
         'tenants' => ['landlord_tenants', '/landlord/tenants'],
+        'domains' => ['landlord_domains', '/landlord/domains'],
         'agencies' => ['landlord_agencies', '/landlord/agencies'],
         'jobs' => ['landlord_jobs', '/landlord/jobs'],
         'plans' => ['landlord_plans', '/landlord/plans'],
@@ -45,6 +46,7 @@ final class LandlordConsole
     private const SECTION_PERMISSION = [
         'dashboard' => 'console.view',
         'tenants' => 'console.tenant.view',
+        'domains' => 'console.domain.manage',
         'agencies' => 'console.tenant.view',
         'jobs' => 'console.jobs.manage',
         'plans' => 'console.plan.manage',
@@ -62,8 +64,8 @@ final class LandlordConsole
      * teaches operators the console is unreliable.
      */
     private const READY = [
-        'dashboard', 'tenants', 'agencies', 'jobs', 'plans', 'invoices', 'claims', 'billing',
-        'tickets', 'health', 'audit',
+        'dashboard', 'tenants', 'domains', 'agencies', 'jobs', 'plans', 'invoices', 'claims',
+        'billing', 'tickets', 'health', 'audit',
     ];
 
     public function __construct(private readonly Translator $translator)

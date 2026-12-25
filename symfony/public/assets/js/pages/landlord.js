@@ -476,6 +476,55 @@
                 }
             };
         });
+
+        /**
+         * 08 §7 (D3) — the bulk domain attach.
+         *
+         * One textarea, one post, one verdict per line: a list of forty lines
+         * must come back as forty answers, not as one "done". Nothing is
+         * reloaded — the report IS the answer, and reloading would throw away
+         * the lines the operator has to correct.
+         */
+        Alpine.data('landlordDomainBulk', function () {
+            return {
+                lines: '',
+                busy: false,
+                error: '',
+                notice: '',
+                results: [],
+
+                async attach() {
+                    if (this.busy || !this.lines.trim()) {
+                        return;
+                    }
+
+                    this.busy = true;
+                    this.error = '';
+                    this.notice = '';
+                    this.results = [];
+
+                    try {
+                        // The envelope, not just `data`: the server's own sentence
+                        // ("14 of 16 attached") is translated and already says
+                        // what happened — a count typed here would be English only.
+                        const answer = await window.App.requestEnvelope('/landlord/domains/attach', {
+                            method: 'POST',
+                            headers: { 'X-CSRF-Token': (window.APP || {}).csrf || '' },
+                            body: { lines: this.lines }
+                        });
+
+                        const data = answer.data || {};
+
+                        this.results = data.results || [];
+                        this.notice = answer.message || '';
+                    } catch (e) {
+                        this.error = (e && e.message) ? e.message : 'The list could not be sent.';
+                    } finally {
+                        this.busy = false;
+                    }
+                }
+            };
+        });
     });
 })();
 /**

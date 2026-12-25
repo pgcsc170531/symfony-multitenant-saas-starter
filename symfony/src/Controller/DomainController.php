@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Domains\DomainErrorText;
 use App\Domains\DomainVerifier;
 use App\Http\AppPayload;
 use App\Http\Csrf;
@@ -93,6 +94,12 @@ final class DomainController extends AbstractController
         foreach ($this->domains->forTenant($tenantId) as $row) {
             $row['instructions'] = $this->domains->instructions($row, $key, $platformIps);
             $row['is_platform'] = (string) $row['host'] === $this->verifier->platformHost($key);
+
+            // 08 §5 (D3) — what the verifier saw, in the owner's language. The
+            // column holds a code; a code on the screen is a support ticket.
+            $row['error_text'] = $row['last_error'] === null
+                ? ''
+                : $this->verifierMessage((string) $row['last_error'], $user->locale);
 
             // The platform address is shown once, at the top of the screen, as a
             // fact — this list is the owner's OWN hostnames.
@@ -259,18 +266,12 @@ final class DomainController extends AbstractController
         return $domain;
     }
 
-    /** The verifier's code as the sentence the owner reads. */
+    /** The verifier's code as the sentence the owner reads (08 §5, D3). */
     private function verifierMessage(string $error, string $locale): string
     {
-        if (str_starts_with($error, 'points_to:')) {
-            return strtr($this->translator->t('domain_msg_points_to', $locale), ['{target}' => substr($error, 10)]);
-        }
+        $text = DomainErrorText::fromCode($error);
 
-        if (str_starts_with($error, 'other_ip:')) {
-            return strtr($this->translator->t('domain_msg_other_ip', $locale), ['{ip}' => substr($error, 9)]);
-        }
-
-        return $this->translator->t('domain_msg_not_found_dns', $locale);
+        return strtr($this->translator->t($text['key'], $locale), $text['vars']);
     }
 
     private function writeGate(Request $request): SessionUser|JsonResponse

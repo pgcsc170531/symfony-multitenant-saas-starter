@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Domains\DomainErrorText;
 use App\Http\Csrf;
 use App\Http\Json;
 use App\Repository\LandlordAuditRepository;
@@ -69,6 +70,9 @@ final class LandlordAdminController extends AbstractController
         'landlord_domain_ssl_none', 'landlord_domain_ssl_pending',
         'landlord_domain_ssl_issued', 'landlord_domain_ssl_failed',
         'landlord_domain_ssl_retry', 'landlord_msg_ssl_retry',
+        // 08 §7 (D3) — the operator's star on a business's domain.
+        'landlord_domain_make_primary', 'landlord_msg_domain_primary', 'landlord_msg_domain_unknown',
+        'domain_msg_points_to', 'domain_msg_other_ip', 'domain_msg_not_found_dns',
         'landlord_sell_period_hint',
         'landlord_suspend', 'landlord_resume', 'landlord_close', 'landlord_close_confirm',
         'landlord_close_hint', 'landlord_audit_tab', 'landlord_plans_lead', 'landlord_code',
@@ -180,6 +184,12 @@ final class LandlordAdminController extends AbstractController
         // must not read like one.
         foreach ($domains as &$domain) {
             $domain['is_platform'] = $base !== '' && str_ends_with(strtolower((string) $domain['host']), '.' . $base);
+
+            // 08 §5 (D3) — the verifier's code as the operator's sentence.
+            $error = DomainErrorText::fromCode((string) ($domain['last_error'] ?? ''));
+            $domain['error_text'] = (string) ($domain['last_error'] ?? '') === ''
+                ? ''
+                : strtr($this->line($error['key']), $error['vars']);
         }
         unset($domain);
 

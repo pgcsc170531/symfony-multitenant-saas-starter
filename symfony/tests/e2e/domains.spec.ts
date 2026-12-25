@@ -131,6 +131,53 @@ test.describe('08 Custom domains', () => {
             .toHaveAttribute('data-console-domain-ssl', 'pending');
     });
 
+    /**
+     * 08 §7 (D3) — the console's bulk attach: the migrated customers arrive as
+     * a list, so a list is what the operator pastes. Every line is answered,
+     * including the refused ones — a report that only names the successes makes
+     * the operator guess which three did not go in.
+     */
+    test('the console attaches a pasted list of domains and reports every line', async ({ page }) => {
+        await landlordLogin(page);
+        await landlordGoto(page, '/landlord/domains');
+
+        await expect(page.locator('[data-console-domain-bulk]')).toBeVisible();
+
+        const lines = [
+            '# migrated from the spreadsheet',
+            'zz-e2e-bulk-1.example.test  acme',
+            'zz-e2e-bulk-2.example.test, demo',
+            'zz-e2e-bulk-1.example.test  acme',      // already attached
+            'zz-e2e-bulk-3.example.test  nobody-here', // no such business
+            'app.localhost  demo',                     // a Salepoint address
+            'orphan.example.test',                     // no business given
+        ].join('\n');
+
+        await page.locator('[data-console-domain-lines]').fill(lines);
+        await page.locator('[data-console-domain-bulk-submit]').click();
+
+        // One verdict per line, in order, and the refusals say why. The first
+        // two lines are `attached` on a fresh database and `exists` on a repeat
+        // — both say the domain is on the business, which is the fact asserted.
+        const results = page.locator('[data-console-domain-result]');
+        await expect(results).toHaveCount(6, { timeout: 15_000 });
+
+        const verdicts = await results.evaluateAll((rows) => rows.map((r) => r.getAttribute('data-console-domain-result')));
+
+        expect(['attached', 'exists']).toContain(verdicts[0]);
+        expect(['attached', 'exists']).toContain(verdicts[1]);
+        expect(verdicts.slice(2)).toEqual(['exists', 'no_tenant', 'platform', 'no_key']);
+
+        // The domain is really attached: it reads back on the business page…
+        await landlordGoto(page, '/landlord/tenants');
+        await page.getByRole('link', { name: 'Acme Demo' }).first().click();
+        await expect(page.locator('[data-console-domain="zz-e2e-bulk-1.example.test"]')).toBeVisible();
+
+        // …and is still pending: attaching is not a claim that it works yet.
+        await expect(page.locator('[data-console-domain="zz-e2e-bulk-1.example.test"]'))
+            .toHaveAttribute('data-console-domain-status', 'pending');
+    });
+
     test('a platform host cannot be claimed', async ({ page }) => {
         await login(page);
         await goto(page, '/setting/domains');
