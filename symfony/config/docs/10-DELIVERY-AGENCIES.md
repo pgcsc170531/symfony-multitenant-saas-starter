@@ -190,6 +190,8 @@ the agency is refused anything else with a sentence.
 | `POST /api/delivery/request` | shop host | shop admin | put an order on the board |
 | `GET /api/partner/delivery/{id}` | shop host | agency (link token) | masked → real details |
 | `POST /api/partner/delivery/{id}/status` | shop host | agency (link token) | picked / delivered / failed |
+| `/assets/brand/rider.svg` | every surface | — | **the tier's brand mark**: a rider on a scooter with the parcel. One file, used by the homepage `#agencies` section, the agency signup and the portal's empty board. It carries no tenant's name or price — an agency quotes its own fee — and its `alt` is translated (en/fr/ar). |
+
 | `GET /landlord/agencies` (console) | console host | operator | applications, documents, endorsements, approve/reject, the trial date |
 | `GET /` + `GET /features` | apex | visitor | the website: the agency is presented on the homepage (`#agencies`) and the whole feature list — incl. the trial rule — is on `/features` |
 

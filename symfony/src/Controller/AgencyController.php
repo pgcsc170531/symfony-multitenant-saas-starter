@@ -51,6 +51,7 @@ final class AgencyController extends AbstractController
         'agency_msg_status_set', 'agency_msg_status_bad', 'err_session',
         'agency_riders', 'agency_riders_none', 'agency_rider_name', 'agency_rider_phone', 'agency_rider_add',
         'agency_msg_rider_added', 'agency_job_picked', 'agency_job_delivered', 'agency_job_failed',
+        'agency_rider_art',
     ];
 
     public function __construct(

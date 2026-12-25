@@ -31,6 +31,17 @@ test.describe('Public website', () => {
         // a fee the website picked for it.
         await expect(section).not.toContainText('₦');
         await expect(section).toContainText('Each agency sets its own delivery price');
+
+        // The picture beside the copy is the shared brand mark: a rider on a
+        // scooter, one SVG used by the homepage, the signup and the portal.
+        const art = section.locator('[data-agency-rider] img');
+        await art.scrollIntoViewIfNeeded();
+        await expect(art).toBeVisible();
+        await expect(art).toHaveAttribute('src', '/assets/brand/rider.svg');
+        // loading="lazy": it only fetches once scrolled near, so poll the width.
+        await expect
+            .poll(async () => art.evaluate((el) => (el as HTMLImageElement).naturalWidth), { timeout: 5000 })
+            .toBeGreaterThan(0);
     });
 
     test('the features page lists every tier and the trial rule', async ({ page }) => {

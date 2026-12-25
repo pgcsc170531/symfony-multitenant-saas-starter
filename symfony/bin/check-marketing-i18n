@@ -90,7 +90,7 @@ function phrases(string $html): array
     }
 
     // Whole-sentence attributes (page title, description, share text).
-    if (preg_match_all('/\b(?:content|placeholder|title|aria-label)="([^"]{20,})"/i', $html, $m) > 0) {
+    if (preg_match_all('/\b(?:content|placeholder|title|aria-label|alt)="([^"]{20,})"/i', $html, $m) > 0) {
         foreach ($m[1] as $text) {
             if (str_contains($text, ' ')) {
                 $add($text);

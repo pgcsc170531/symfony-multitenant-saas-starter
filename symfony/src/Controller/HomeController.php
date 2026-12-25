@@ -391,7 +391,7 @@ final class HomeController extends AbstractController
 
         // Attributes whose whole value is a sentence we may have translated.
         $html = (string) preg_replace_callback(
-            '/\b(content|placeholder|title|aria-label)="([^"]*)"/i',
+            '/\b(content|placeholder|title|aria-label|alt)="([^"]*)"/i',
             static function (array $m) use ($dict): string {
                 $value = html_entity_decode($m[2], \ENT_QUOTES, 'UTF-8');
 

@@ -302,9 +302,6 @@ return array(
     'Papers and two shop endorsements first — signing up is not being approved.' => 'Les papiers et deux parrainages de boutiques d’abord — s’inscrire n’est pas être approuvé.',
     'What the agency portal does' => 'Ce que fait le portail de l’agence',
     'Your 14 days free begin the day two shops endorse you.' => 'Vos 14 jours gratuits commencent le jour où deux boutiques vous parrainent.',
-    'Delivery board' => 'Tableau des livraisons',
-    'Cash on delivery' => 'Paiement à la livraison',
-    'Delivered' => 'Livré',
     'Salepoint — every feature, and the 14-day trial' => 'Salepoint — toutes les fonctions et l’essai de 14 jours',
     'Everything the software does, on one page.' => 'Tout ce que le logiciel fait, sur une seule page.',
     'The shop on one side, the online store on the other, and the delivery agency that carries the parcel in between. Nothing here is a demo feature; each one is somebody’s daily job.' => 'La boutique d’un côté, la boutique en ligne de l’autre, et l’agence de livraison qui porte le colis entre les deux. Rien ici n’est une fonction de démonstration ; chacune est le travail quotidien de quelqu’un.',
@@ -362,6 +359,6 @@ return array(
     'Every Salepoint feature on one page: the till, stock, customer credit, expenses, the online store and the delivery agency portal — with the 14-day free trial rule.' => 'Toutes les fonctions de Salepoint sur une page : la caisse, le stock, le crédit clients, les dépenses, la boutique en ligne et le portail de l’agence de livraison — avec la règle de l’essai de 14 jours.',
     'Salepoint — every feature' => 'Salepoint — toutes les fonctions',
     'The till, stock, the credit ledger, the online store and the delivery agency portal: every feature, and how the 14 days free work.' => 'La caisse, le stock, le cahier de crédit, la boutique en ligne et le portail de l’agence de livraison : toutes les fonctions, et le fonctionnement des 14 jours gratuits.',
-    'Rider assigned' => 'Livreur assigné',
     'Each agency sets its own delivery price — the board shows the job, not a fee we picked.' => 'Chaque agence fixe son propre prix de livraison — le tableau montre la course, pas un tarif choisi par nous.',
+    'A rider on a scooter carrying a delivery' => 'Un livreur à scooter portant une livraison',
 );

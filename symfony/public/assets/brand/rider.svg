@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 400" width="560" height="400" role="img" aria-label="A rider on a scooter carrying a delivery">
+  <defs>
+    <linearGradient id="frame" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f8fafc"/>
+      <stop offset="1" stop-color="#b9c6d4"/>
+    </linearGradient>
+    <linearGradient id="parcel" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5eead4"/>
+      <stop offset="1" stop-color="#14b8a6"/>
+    </linearGradient>
+    <linearGradient id="jacket" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#cbd5e1"/>
+    </linearGradient>
+    <radialGradient id="glow" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#5eead4" stop-opacity=".45"/>
+      <stop offset="1" stop-color="#5eead4" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- road + shadow -->
+  <line x1="24" y1="342" x2="536" y2="342" stroke="#ffffff" stroke-opacity=".16" stroke-width="3" stroke-dasharray="18 16" stroke-linecap="round"/>
+  <ellipse cx="296" cy="344" rx="190" ry="9" fill="#000000" fill-opacity=".30"/>
+
+  <!-- motion -->
+  <g stroke="#5eead4" stroke-opacity=".6" stroke-width="5" stroke-linecap="round">
+    <line x1="18" y1="168" x2="86" y2="168"/>
+    <line x1="2" y1="208" x2="62" y2="208"/>
+    <line x1="40" y1="248" x2="80" y2="248"/>
+  </g>
+
+  <!-- wheels -->
+  <g fill="none" stroke="#cbd5e1" stroke-width="13">
+    <circle cx="168" cy="286" r="42"/>
+    <circle cx="420" cy="286" r="42"/>
+  </g>
+  <g fill="none" stroke="#94a3b8" stroke-width="4" stroke-opacity=".85">
+    <path d="M168 258V314M140 286H196"/>
+    <path d="M420 258V314M392 286H448"/>
+  </g>
+  <circle cx="168" cy="286" r="11" fill="#5eead4"/>
+  <circle cx="420" cy="286" r="11" fill="#5eead4"/>
+
+  <!-- mudguards -->
+  <g fill="none" stroke="#e2e8f0" stroke-width="9" stroke-linecap="round">
+    <path d="M110 274 A62 62 0 0 1 188 224"/>
+    <path d="M360 274 A62 62 0 0 1 438 224"/>
+  </g>
+
+  <!-- fork + front shield + floorboard + rear cowl -->
+  <path d="M398 264 L418 284" stroke="#cbd5e1" stroke-width="8" stroke-linecap="round"/>
+  <path d="M372 268 C376 226 384 190 396 160 L416 164 C404 196 396 232 392 268 Z" fill="url(#frame)" stroke="#0f172a" stroke-opacity=".22" stroke-width="3"/>
+  <path d="M380 262 C382 230 388 200 398 174" fill="none" stroke="#94a3b8" stroke-width="4" stroke-opacity=".5" stroke-linecap="round"/>
+  <rect x="284" y="252" width="92" height="18" rx="9" fill="url(#frame)" stroke="#0f172a" stroke-opacity=".22" stroke-width="3"/>
+  <path d="M128 284 C126 246 148 218 184 216 L262 216 C282 216 296 230 296 250 L296 284 Z" fill="url(#frame)" stroke="#0f172a" stroke-opacity=".22" stroke-width="3"/>
+  <path d="M148 276 C148 250 162 236 188 234 L262 234 C276 234 284 244 284 256" fill="none" stroke="#94a3b8" stroke-width="4" stroke-opacity=".45" stroke-linecap="round"/>
+
+  <!-- handlebar + mirror -->
+  <path d="M402 156 L448 144" stroke="#e2e8f0" stroke-width="10" stroke-linecap="round"/>
+  <path d="M410 148 L414 120" stroke="#cbd5e1" stroke-width="5" stroke-linecap="round"/>
+  <ellipse cx="416" cy="112" rx="13" ry="9" fill="#5eead4" fill-opacity=".9"/>
+
+  <!-- headlight -->
+  <circle cx="404" cy="198" r="32" fill="url(#glow)"/>
+  <ellipse cx="402" cy="198" rx="12" ry="15" fill="#5eead4"/>
+  <ellipse cx="399" cy="194" rx="4" ry="6" fill="#ecfeff" fill-opacity=".9"/>
+
+  <!-- seat -->
+  <rect x="196" y="196" width="108" height="20" rx="10" fill="#64748b"/>
+
+  <!-- the parcel on the rack -->
+  <rect x="118" y="128" width="96" height="86" rx="16" fill="url(#parcel)"/>
+  <rect x="118" y="128" width="96" height="86" rx="16" fill="none" stroke="#0f172a" stroke-opacity=".14" stroke-width="2"/>
+  <path d="M118 170 H214" stroke="#0f172a" stroke-opacity=".22" stroke-width="4"/>
+  <rect x="140" y="146" width="52" height="40" rx="7" fill="none" stroke="#0f172a" stroke-opacity=".45" stroke-width="4"/>
+  <path d="M166 146 V186" stroke="#0f172a" stroke-opacity=".35" stroke-width="4"/>
+
+  <!-- rider: leg, torso, arm -->
+  <path d="M240 206 L288 236 L326 258" fill="none" stroke="#0f172a" stroke-opacity=".2" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M240 206 L288 236 L326 258" fill="none" stroke="#e2e8f0" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M224 216 C238 182 264 152 296 136 L318 156 C288 172 268 194 256 224 Z" fill="url(#jacket)" stroke="#0f172a" stroke-opacity=".2" stroke-width="3"/>
+  <path d="M238 202 C252 178 272 160 294 146" fill="none" stroke="#5eead4" stroke-width="5" stroke-linecap="round" stroke-opacity=".9"/>
+  <path d="M302 150 L350 180 L400 160" fill="none" stroke="#0f172a" stroke-opacity=".2" stroke-width="23" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M302 150 L350 180 L400 160" fill="none" stroke="#f1f5f9" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="402" cy="158" r="9" fill="#5eead4"/>
+
+  <!-- helmet -->
+  <circle cx="322" cy="106" r="27" fill="#5eead4" stroke="#0f172a" stroke-opacity=".18" stroke-width="3"/>
+  <path d="M297 104 C302 86 318 79 336 83" fill="none" stroke="#f8fafc" stroke-width="6" stroke-linecap="round" stroke-opacity=".75"/>
+  <rect x="328" y="94" width="32" height="21" rx="10.5" fill="#0f172a" fill-opacity=".85" transform="rotate(8 344 104)"/>
+  <path d="M330 118 C336 126 344 131 352 132" fill="none" stroke="#0f172a" stroke-opacity=".35" stroke-width="3" stroke-linecap="round"/>
+</svg>

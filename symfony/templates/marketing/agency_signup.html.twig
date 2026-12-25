@@ -157,6 +157,9 @@
         {# ── What it takes to finish onboarding: tab two on a phone ─────── #}
         <section class="order-2 min-w-0 lg:order-1" data-agency-onboarding
                  :class="tab === 'need' ? '' : 'hidden lg:block'">
+            <img src="/assets/brand/rider.svg" alt="{{ t.agency_rider_art }}"
+                 width="560" height="400" loading="lazy" decoding="async"
+                 class="mb-4 h-auto w-full max-w-xs" data-agency-rider-art>
             <h2 class="text-lg font-semibold text-white">{{ t.agency_signup_need_title }}</h2>
             <p class="mt-1 text-sm leading-6 text-slate-400">{{ t.agency_signup_need_lead }}</p>
 

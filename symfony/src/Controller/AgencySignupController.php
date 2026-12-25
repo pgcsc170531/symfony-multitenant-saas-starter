@@ -40,6 +40,7 @@ final class AgencySignupController extends AbstractController
     private const STRINGS = [
         'agency_signup_title', 'agency_signup_lead', 'agency_signup_hint', 'agency_signup_back',
         'agency_signup_tab_form', 'agency_signup_tab_need', 'agency_signup_tabs_label',
+        'agency_rider_art',
         'agency_signup_form_title', 'agency_signup_form_hint', 'agency_signup_footer',
         // what it takes to finish onboarding, said on the page itself
         'agency_signup_need_title', 'agency_signup_need_lead',
