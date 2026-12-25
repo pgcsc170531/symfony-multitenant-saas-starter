@@ -1,6 +1,6 @@
 # 10 — Delivery agencies (a fourth tier on the same registry)
 
-**Status:** A0 (foundation: agency tenant, signup, portal shell, trust gate) is **built** (2026-12-25). A1–A4 open.
+**Status:** A0–A2 **built**; A3 **built** without the custom-domain item (owner decision 2026-12-25: an agency lives **only** on `<key>.<base>` under salepoint.ng — see §1). A4 open.
 **Read with:** `06-ECOSYSTEM.md` (map, E1–E4, E10), `07-GROUP-COMPANIES.md` (links, billing),
 `docs/online/BRANCH_NETWORK.md` (the token'd partner-API pattern this reuses).
 
@@ -12,7 +12,11 @@ A **delivery agency** is a tenant of a second kind:
 
 - signs up on the apex like a shop does;
 - pays a **monthly subscription** like a shop does (plan `tier='agency'`);
-- gets a **delivery portal** at `<key>.<base>` (or its own custom domain);
+- gets a **delivery portal** at `<key>.<base>` **and nowhere else**: an agency never
+  gets a custom domain (owner decision, 2026-12-25). Its business stays inside the
+  salepoint.ng platform — `TenantDomainRepository::add()` refuses it,
+  `LandlordAdminController::addDomain()` refuses it, and `Registry::byHost()`
+  resolves an agency on its platform host alone;
 - submits **legal documents** and is **endorsed by shops** before it may take a
   single order;
 - sees a board of **paid, undelivered orders** from shops in the cities it covers;
@@ -165,7 +169,7 @@ the agency is refused anything else with a sentence.
 
 | Item | Rule |
 |---|---|
-| Agency subscription | a plan with `tier='agency'` (its own price, monthly/yearly), billed like a shop's (`05`), 14-day trial |
+| Agency subscription | a plan with `tier='agency'` (its own price, monthly/yearly), billed like a shop's (`05`). **The 14-day trial starts at the approval, not at the signup**: `agency_approved_at` (landlord_014) is written the moment the gate completes (papers accepted + 2 endorsements) and `trial_ends` is set to that date + 14 days — a later document upload cannot restart the clock |
 | Failure to pay | the ladder suspends the agency: the portal goes read-only, the board empties; **accepted jobs stay with the agency** (a customer is waiting) and are flagged on the console |
 | Delivery fee | the shop's `delivery_fee` is collected from the customer as it is today; the agency is not paid per delivery in v1 (E10) |
 | Later (A3) | optional commission: the registry records `fee` per request, and a monthly statement on the agency invoice |
@@ -186,7 +190,8 @@ the agency is refused anything else with a sentence.
 | `POST /api/delivery/request` | shop host | shop admin | put an order on the board |
 | `GET /api/partner/delivery/{id}` | shop host | agency (link token) | masked → real details |
 | `POST /api/partner/delivery/{id}/status` | shop host | agency (link token) | picked / delivered / failed |
-| `GET /landlord/agencies` (console) | console host | operator | applications, documents, endorsements, approve/reject |
+| `GET /landlord/agencies` (console) | console host | operator | applications, documents, endorsements, approve/reject, the trial date |
+| `GET /` + `GET /features` | apex | visitor | the website: the agency is presented on the homepage (`#agencies`) and the whole feature list — incl. the trial rule — is on `/features` |
 
 `TenantSubscriber`: a host whose tenant is `kind='agency'` serves only `/agency*`
 (and `/auth`, `/help`, `/subscription`, `/assets`); a business host answers 404
@@ -201,7 +206,7 @@ for `/agency*`. Same one-owner rule as the console gate.
 | **A0 — foundation** | `landlord_013` (plans.tier, delivery_requests, agency_documents, agency_endorsements, `grade='delivery'`); `tenants.kind='agency'` provisioning (agency base schema: settings/users/riders/jobs); `/agency/signup` on the apex | e2e: an agency signs up → gets a DB → signs in to its portal; a business host 404s `/agency` |
 | **A1 — trust gate** | documents upload + console review screen; endorsements from shops (invite code / pick); approval; the board stays empty until approved | e2e: new agency sees no orders; after 2 endorsements + approval it sees the board |
 | **A2 — the board** | `delivery_requests` lifecycle, shop "Request a rider", partner API (token link), rider dispatch, status back to the shop order | e2e: paid delivery order → request → agency accepts → details via partner API → picked → delivered → shop order `delivered` |
-| **A3 — polish** | rider phone page (magic link + OTP), commission statement, agency custom domain (`08`), console health for stale boards | 390 px checks, manual page |
+| **A3 — polish** | rider phone page (magic link + OTP), monthly statement, console health for stale boards. **No agency custom domain** — dropped by owner decision: agencies stay on `<key>.<base>` (see §1) | 390 px checks, manual page |
 | **A4 — hardening** | rate limits, isolation sweep (an agency must never read a shop DB), i18n sweep, handouts | the F8.1-style suite covers the new tier |
 
 ---

@@ -11,6 +11,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
@@ -80,6 +81,33 @@ final class HomeController extends AbstractController
         array('Building materials', 'Large-ticket selling with the same simple product entry.', 'Construction'),
     ];
 
+    /** The online store's features — the second half of the public features page. */
+    private const STORE_FEATURES = [
+        array('A shopfront on your own link', 'Your products, prices and photos on a page customers can open from any phone — with the same stock the counter sells from.', 'Online store'),
+        array('An order becomes a sale only when you confirm it', 'Nothing touches stock or the books until you accept the order, so a cancelled basket never becomes a sale.', 'Store admin'),
+        array('Customer accounts with a PIN', 'Customers sign in to follow their orders and see what they owe, on the price list you set for them.', 'Storefront'),
+        array('Payments and deposits you approve', 'A transfer proof or a deposit arrives for your confirmation — it is never written into your books by itself.', 'Payments'),
+        array('Delivery, your way', 'Hand it to your own shipper, or put it on a delivery agency’s board and follow it to the door.', 'Fulfilment'),
+    ];
+
+    /** What a delivery agency gets, listed on the features page (10 §1). */
+    private const AGENCY_FEATURES = [
+        array('Its own portal', 'A separate sign-in and database for the agency — no till, no stock, no ledger of yours.', 'Agency'),
+        array('A delivery board', 'Paid delivery orders from the shops in the cities you cover, with the fee and the quarter.', 'Board'),
+        array('Accept, dispatch, deliver', 'Claim a job, assign one of your riders, and push picked up / delivered back to the shop.', 'Jobs'),
+        array('Customer details after acceptance', 'The address and phone are fetched from the shop only once the job is yours.', 'Privacy'),
+        array('A monthly statement', 'Delivered jobs and the delivery fees your riders handled, month by month.', 'Statement'),
+        array('A trust gate, not a formality', 'Agency documents accepted by the platform and two endorsements from two shops before the first job.', 'Verification'),
+    ];
+
+    /** The trial rule, in the words the page uses (10 §5). */
+    private const TRIAL_POINTS = [
+        array('14 days free for a shop', 'From the day the shop is created: every feature, no card, no per-sale charge.'),
+        array('14 days free for a delivery agency — after endorsement', 'The agency’s trial starts the day two different shops have endorsed it and the platform has accepted its papers. Signing up is not being approved.'),
+        array('One subscription, agreed first', 'A shop pays a monthly subscription agreed before it starts; an agency pays its own plan. Nothing is charged per sale.'),
+        array('Nothing is deleted when it lapses', 'If a subscription is not paid the screens turn read-only: your products, sales and records stay exactly where they are.'),
+    ];
+
     private const FAQS = [
         array(
         'Does it stop working when the internet drops?',
@@ -143,9 +171,70 @@ final class HomeController extends AbstractController
         return $this->redirect($user === null ? '/auth' : '/dashboard');
     }
 
+    /**
+     * `/features` — every feature on one page, apex only.
+     *
+     * The homepage states the promise; this page is where a shop reads what it
+     * actually gets, the online store and the delivery agency included, and the
+     * trial rule in plain words: 14 days free, and for an agency those 14 days
+     * start the day two shops have endorsed it.
+     */
+    #[Route('/features', name: 'features', methods: ['GET'])]
+    public function features(Request $request): Response
+    {
+        if (!$this->isApex($request)) {
+            throw new NotFoundHttpException('Unknown host.');
+        }
+
+        $data = array_merge($this->chrome($request), [
+            'meta_title' => $this->brand . ' — every feature, and the 14-day trial',
+            'meta_description' => 'Every Salepoint feature on one page: the till, stock, customer credit, expenses, the online store and the delivery agency portal — with the 14-day free trial rule.',
+            'og_title' => $this->brand . ' — every feature',
+            'og_description' => 'The till, stock, the credit ledger, the online store and the delivery agency portal: every feature, and how the 14 days free work.',
+
+            'page_url' => $request->getSchemeAndHttpHost() . '/features',
+            'nav_base' => '/',
+            'nav_here' => 'features',
+
+            'features' => self::FEATURES,
+            'store_features' => self::STORE_FEATURES,
+            'agency_features' => self::AGENCY_FEATURES,
+            'trial_points' => self::TRIAL_POINTS,
+        ]);
+
+        return $this->renderPage($request, 'marketing/features.html.twig', $data);
+    }
+
     /* ------------------------------------------------------------------- page */
 
     private function homePage(Request $request): Response
+    {
+        $data = array_merge($this->chrome($request), [
+            'meta_title' => $this->brand . ' — Point of sale, stock and customer credit for growing shops',
+            'meta_description' => $this->brand . ' is the point-of-sale, stock and customer-credit system for growing shops. Sell at the counter, keep every carton and piece counted, and collect the credit you gave out — without the notebook.',
+            'og_title' => $this->brand . ' — Point of sale, stock and customer credit',
+            'og_description' => 'Sell at the counter, keep stock honest and know exactly who owes you. ' . $this->brand . ' is the shop system for growing businesses.',
+
+            'nav_base' => '',
+            'nav_here' => 'home',
+
+            'features' => self::FEATURES,
+            'steps' => self::STEPS,
+            'types' => self::TYPES,
+            'faqs' => self::FAQS,
+        ]);
+
+        return $this->renderPage($request, 'marketing/home.html.twig', $data);
+    }
+
+    /**
+     * The variables every public page carries: the brand, the year, the live
+     * demo, the console, the phone, the language switched and the asset
+     * versions. One builder, so the two pages cannot drift apart.
+     *
+     * @return array<string,mixed>
+     */
+    private function chrome(Request $request): array
     {
         $language = $this->resolveLanguage($request);
 
@@ -162,7 +251,7 @@ final class HomeController extends AbstractController
             break;
         }
 
-        $data = [
+        return [
             'brand' => $this->brand,
             'year' => date('Y'),
             'page_url' => $origin,
@@ -180,21 +269,25 @@ final class HomeController extends AbstractController
             'home_dir' => $language === 'arabic' ? 'rtl' : 'ltr',
             'lang_switch' => self::LANGUAGES,
 
-            'features' => self::FEATURES,
-            'steps' => self::STEPS,
-            'types' => self::TYPES,
-            'faqs' => self::FAQS,
-
             'json_ld' => (string) json_encode(self::jsonLd($origin), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG),
 
             'css_ver' => $this->version('css/app.css'),
             'alpine_ver' => $this->version('js/alpine.min.js'),
         ];
+    }
 
-        $html = $this->renderView('marketing/home.html.twig', $data);
+    /**
+     * Render one public page, translate it for the switched language and
+     * remember the choice in a cookie. One path for `/` and `/features`.
+     *
+     * @param array<string,mixed> $data
+     */
+    private function renderPage(Request $request, string $template, array $data): Response
+    {
+        $html = $this->renderView($template, $data);
 
-        if ($language !== 'english') {
-            $html = $this->translatePage($html, $language);
+        if ($data['home_lang'] !== 'english') {
+            $html = $this->translatePage($html, (string) $data['home_lang']);
         }
 
         $response = new Response($html, Response::HTTP_OK, ['Content-Type' => 'text/html; charset=UTF-8']);
@@ -216,6 +309,14 @@ final class HomeController extends AbstractController
         }
 
         return $response;
+    }
+
+    /** The apex host only: a shop's host never serves the software's own pages. */
+    private function isApex(Request $request): bool
+    {
+        $host = strtolower($request->getHost());
+
+        return $host === strtolower($this->baseDomain) && !$this->gate->isConsoleHost($host);
     }
 
     /** @return array<string,mixed> */

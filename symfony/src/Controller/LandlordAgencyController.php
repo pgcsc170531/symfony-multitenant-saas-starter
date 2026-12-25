@@ -35,7 +35,7 @@ final class LandlordAgencyController extends AbstractController
     private const STRINGS = [
         'landlord_agencies', 'landlord_agencies_lead', 'landlord_agency',
         'landlord_agency_documents', 'landlord_agency_endorsements', 'landlord_agency_state',
-        'landlord_agency_ready', 'landlord_agency_waiting', 'landlord_agency_none',
+        'landlord_agency_ready', 'landlord_agency_waiting', 'landlord_agency_none', 'landlord_agency_trial_until',
         'landlord_agency_open', 'landlord_agency_accept', 'landlord_agency_reject',
         'landlord_agency_doc_pending', 'landlord_agency_doc_accepted', 'landlord_agency_doc_rejected',
         'landlord_msg_doc_missing', 'landlord_msg_doc_accepted', 'landlord_msg_doc_rejected',
@@ -113,6 +113,26 @@ final class LandlordAgencyController extends AbstractController
         $status = $verdict === 'accept' ? 'accepted' : 'rejected';
 
         $this->agencies->setDocumentStatus($id, $status, $note);
+
+        // 10 §5 — accepting the last paper can complete the trust gate: the
+        // agency is endorsed and its 14 days start now, not at the signup.
+        $approved = $verdict === 'accept'
+            ? $this->agencies->approveIfReady((int) $document['tenant_id'])
+            : ['approved' => false, 'until' => null];
+
+        if ($approved['approved']) {
+            $this->audit->log(
+                'agency.approved',
+                'tenant',
+                (int) $document['tenant_id'],
+                'Agency endorsed by ' . AgencyRepository::ENDORSEMENTS_REQUIRED . ' shops; trial until ' . $approved['until'],
+                (int) $operator['id'],
+                (string) $operator['email'],
+                (string) ($request->getClientIp() ?? ''),
+                (string) $request->headers->get('User-Agent', '')
+            );
+        }
+
         $this->audit->log(
             'agency.document_' . $status,
             'tenant',
@@ -125,7 +145,7 @@ final class LandlordAgencyController extends AbstractController
         );
 
         return Json::ok(
-            ['id' => $id, 'status' => $status],
+            ['id' => $id, 'status' => $status, 'approved' => $approved['approved'], 'trial_until' => $approved['until']],
             $this->line($verdict === 'accept' ? 'landlord_msg_doc_accepted' : 'landlord_msg_doc_rejected')
         );
     }

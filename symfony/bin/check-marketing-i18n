@@ -1,0 +1,168 @@
+#!/usr/bin/env php
+<?php
+
+/**
+ * Marketing phrase-book drift check (the Symfony twin of `tools/check_home_i18n.php`).
+ *
+ *   ./bin/check-marketing-i18n [base-url]
+ *
+ * The public pages on the apex host are English and stay English: French and
+ * Arabic are PHRASE BOOKS keyed on the exact English text node
+ * (`resources/marketing/{fr,ar}.php`), applied to the rendered HTML, so a phrase
+ * that is missing simply stays English. Good trade for a page edited like an
+ * article, one failure mode: new copy silently stays untranslated.
+ *
+ * This fetches the REAL pages from a running dev server (default
+ * http://127.0.0.1:8091, apex host `localhost`) and lists every rendered phrase
+ * missing from each pack, plus every key in a pack that no page prints any more.
+ * Exit code 1 when a pack is out of date.
+ */
+$base = rtrim($argv[1] ?? 'http://127.0.0.1:8091', '/');
+$root = dirname(__DIR__);
+
+$packs = [];
+foreach (['fr', 'ar'] as $short) {
+    $file = $root . '/resources/marketing/' . $short . '.php';
+    $packs[$short] = is_file($file) ? (array) include $file : [];
+}
+
+/**
+ * The phrases a page prints that are language — the same filter the legacy
+ * `tools/check_home_i18n.php` applies, so the two checkers agree on what counts.
+ *
+ * @return list<string>
+ */
+function phrases(string $html): array
+{
+    $html = (string) preg_replace('/<(script|style)[^>]*>.*?<\/\1>/is', ' ', $html);
+    $out = [];
+
+    $add = static function (string $text) use (&$out): void {
+        $text = trim((string) preg_replace('/\s+/', ' ', html_entity_decode($text, \ENT_QUOTES, 'UTF-8')));
+
+        if ($text === '' || mb_strlen($text) < 4) {
+            return;
+        }
+
+        // Numbers, currency-only cells, arrows and glyphs are not language.
+        if (preg_match('/^[0-9₦✓◆→×.,:;%\/\s-]+$/u', $text) === 1) {
+            return;
+        }
+
+        // Meta values and money cells are not sentences.
+        if (str_contains($text, '=') || preg_match('/^(index,|noindex|©\s*\d{4})/u', $text) === 1) {
+            return;
+        }
+
+        // A bare amount is not language; "₦52,200 on credit" is.
+        if (preg_match('/^₦[\d,.\s]+$/u', $text) === 1) {
+            return;
+        }
+
+        // Words that are deliberately shown in their own language.
+        if (\in_array($text, ['English', 'Français', 'العربية', 'Salepoint', 'Salepoint.ng', 'RC-10482', 'Mama Ngozi', 'Main', 'Mobile'], true)) {
+            return;
+        }
+
+        // A mock order number and the place labels of the delivery board are data,
+        // not language: they stay as printed on the screen.
+        if (preg_match('/^[A-Z]{2,}-\d+$/', $text) === 1) {
+            return;
+        }
+
+        if (\in_array($text, ['Kano · Sabon Gari', 'Kano · Nassarawa', 'Kano · Tarauni'], true)) {
+            return;
+        }
+
+        // An absolute URL is not language.
+        if (preg_match('#^https?://\S+$#', $text) === 1) {
+            return;
+        }
+
+        $out[$text] = true;
+    };
+
+    // Visible text.
+    if (preg_match_all('/>([^<>]+)</s', $html, $m) > 0) {
+        foreach ($m[1] as $text) {
+            $add($text);
+        }
+    }
+
+    // Whole-sentence attributes (page title, description, share text).
+    if (preg_match_all('/\b(?:content|placeholder|title|aria-label)="([^"]{20,})"/i', $html, $m) > 0) {
+        foreach ($m[1] as $text) {
+            if (str_contains($text, ' ')) {
+                $add($text);
+            }
+        }
+    }
+
+    return array_keys($out);
+}
+
+function fetch(string $url): string
+{
+    $context = stream_context_create(['http' => [
+        'header' => "Host: localhost:8091\r\nAccept: text/html\r\n",
+        'timeout' => 10,
+        'ignore_errors' => true,
+    ]]);
+
+    $html = @file_get_contents($url, false, $context);
+
+    if (!\is_string($html) || !str_contains($html, '<html')) {
+        fwrite(\STDERR, "Could not render $url — is the dev server up?\n");
+        exit(2);
+    }
+
+    return $html;
+}
+
+$pages = ['/' => fetch($base . '/'), '/features' => fetch($base . '/features')];
+
+$printed = [];
+$untranslated = 0;
+
+foreach ($pages as $url => $html) {
+    $missing = [];
+
+    foreach (phrases($html) as $phrase) {
+        $printed[$phrase] = true;
+
+        foreach ($packs as $short => $pack) {
+            if (!isset($pack[$phrase])) {
+                $missing[$short][] = $phrase;
+            }
+        }
+    }
+
+    foreach ($missing as $short => $list) {
+        $untranslated += \count($list);
+        echo "== $url · $short: " . \count($list) . " phrase(s) untranslated\n";
+        foreach ($list as $phrase) {
+            echo '   ' . $phrase . "\n";
+        }
+    }
+}
+
+$stale = 0;
+
+foreach ($packs as $short => $pack) {
+    foreach (array_keys($pack) as $key) {
+        if (!isset($printed[$key])) {
+            echo "== $short: phrase no page prints any more: " . $key . "\n";
+            ++$stale;
+        }
+    }
+}
+
+if ($stale === 0 && $untranslated === 0) {
+    echo "OK — the marketing packs match the pages.\n";
+
+    exit(0);
+}
+
+echo "Add the phrases above to resources/marketing/{fr,ar}.php, then run this again.\n";
+
+exit(1);

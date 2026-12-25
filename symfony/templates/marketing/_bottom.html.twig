@@ -1,0 +1,59 @@
+{# The marketing chrome — the bottom half: footer, noscript fallback, closing
+   tags. Shared by `/` and `/features` so both pages end the same way. #}
+<footer class="bg-ink-950 text-white/60">
+    <div class="mx-auto max-w-7xl px-5 py-12 lg:px-8">
+        <div class="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
+            <div class="sm:col-span-2 lg:col-span-1">
+                <div class="flex items-center gap-2.5 text-white">
+                    <img src="/assets/img/logo/favicon.svg" alt="" class="h-9 w-9" width="36" height="36">
+                    <span class="text-[17px] font-bold tracking-tight">{{ brand }}</span>
+                </div>
+                <p class="mt-4 max-w-xs text-sm leading-6">
+                    Point of sale, stock and customer credit for growing shops.
+                </p>
+            </div>
+
+            <div>
+                <p class="text-[11px] font-bold uppercase tracking-wider text-white/40">Product</p>
+                <ul class="mt-3 space-y-2 text-sm">
+                    <li><a href="/features" class="transition hover:text-white">Every feature</a></li>
+                    <li><a href="/#features" class="transition hover:text-white">Features</a></li>
+                    <li><a href="/#credit" class="transition hover:text-white">Customer credit</a></li>
+                    <li><a href="/#shop-types" class="transition hover:text-white">Shop types</a></li>
+                </ul>
+            </div>
+
+            <div>
+                <p class="text-[11px] font-bold uppercase tracking-wider text-white/40">Get started</p>
+                <ul class="mt-3 space-y-2 text-sm">
+                    <li><a href="/signup" class="transition hover:text-white">Start free trial</a></li>
+                    <li><a href="/agency/signup" class="transition hover:text-white">Sign up a delivery agency</a></li>
+                    <li><a href="{{ demo_url }}" class="transition hover:text-white">Live demo</a></li>
+                    <li><a href="{{ whatsapp_url }}" class="transition hover:text-white">Book a demo</a></li>
+                    <li><a href="{{ console_url }}" class="transition hover:text-white">Platform sign in</a></li>
+                </ul>
+            </div>
+
+            <div>
+                <p class="text-[11px] font-bold uppercase tracking-wider text-white/40">Contact</p>
+                <ul class="mt-3 space-y-2 text-sm">
+                    <li><a href="tel:+2348066620283" class="transition hover:text-white">{{ phone }}</a></li>
+                    <li><a href="{{ whatsapp_url }}" class="transition hover:text-white">WhatsApp</a></li>
+                    <li class="text-white/40">Kano, Nigeria</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="mt-10 flex flex-col gap-3 border-t border-white/10 pt-6 text-[12px] sm:flex-row sm:items-center sm:justify-between">
+            <p>© <span>{{ year }}</span> {{ brand ~ ".ng — made for shops that count." }}</p>
+            <p class="text-white/40">{{ brand ~ " is the software. Your shop keeps its own name, logo and prices." }}</p>
+        </div>
+    </div>
+</footer>
+
+<noscript>
+    <style>#mobile-nav[x-cloak] { display: block !important; }</style>
+</noscript>
+
+</body>
+</html>

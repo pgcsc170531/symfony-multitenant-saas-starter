@@ -24,6 +24,9 @@ final class AgencyRepository
     /** How many shops must vouch for an agency before it may take a job (10 §8, A-Q3). */
     public const ENDORSEMENTS_REQUIRED = 2;
 
+    /** The trial an endorsed agency gets, unless its plan says otherwise (10 §5). */
+    public const TRIAL_DAYS = 14;
+
     public function __construct(
         private readonly Registry $registry,
         private readonly LinkToken $tokens,
@@ -76,6 +79,60 @@ final class AgencyRepository
             'required' => self::ENDORSEMENTS_REQUIRED,
             'documents' => $documents,
         ];
+    }
+
+    /**
+     * 10 §5 — the trial starts at the ENDORSEMENT, not at the signup.
+     *
+     * The agency signs up so it has a portal to upload its papers and collect
+     * the two shop endorsements; the 14 days only begin once the trust gate is
+     * complete (papers accepted AND two endorsements). The approval instant is
+     * written once (`agency_approved_at`), so a later document upload cannot
+     * restart the clock.
+     *
+     * @return array{approved:bool,until:?string} `approved` is true only when THIS call approved it
+     */
+    public function approveIfReady(int $agencyTenantId, ?int $days = null): array
+    {
+        $state = $this->trustState($agencyTenantId);
+
+        if (!$state['approved']) {
+            return ['approved' => false, 'until' => null];
+        }
+
+        try {
+            $row = $this->db()->fetchAssociative(
+                'SELECT id, status, trial_days, agency_approved_at FROM tenants WHERE id = ? AND kind = \'agency\' LIMIT 1',
+                [$agencyTenantId]
+            );
+        } catch (\Throwable) {
+            return ['approved' => false, 'until' => null];
+        }
+
+        if ($row === false || !empty($row['agency_approved_at'])) {
+            return ['approved' => false, 'until' => null];
+        }
+
+        // A closed or rejected account is never resurrected by an endorsement.
+        if (\in_array((string) $row['status'], ['closed', 'rejected', 'failed'], true)) {
+            return ['approved' => false, 'until' => null];
+        }
+
+        $days = $days ?? (int) ($row['trial_days'] ?? 0);
+
+        if ($days <= 0) {
+            $days = self::TRIAL_DAYS;
+        }
+
+        $until = date('Y-m-d', strtotime('+' . $days . ' days'));
+
+        $this->db()->update('tenants', [
+            'agency_approved_at' => date('Y-m-d H:i:s'),
+            'trial_ends' => $until,
+            'status' => 'active',
+        ], ['id' => $agencyTenantId]);
+
+        return ['approved' => true, 'until' => $until];
     }
 
     /**
@@ -214,6 +271,7 @@ final class AgencyRepository
         try {
             return $this->db()->fetchAllAssociative(
                 "SELECT t.id, t.tenant_key, t.name, t.status, t.contact_email, t.notes, t.created_datetime,
+                        t.agency_approved_at, t.trial_ends,
                         (SELECT COUNT(*) FROM agency_documents d WHERE d.tenant_id = t.id) AS documents,
                         (SELECT COUNT(*) FROM agency_documents d WHERE d.tenant_id = t.id AND d.status = 'accepted') AS documents_accepted,
                         (SELECT COUNT(*) FROM agency_endorsements e WHERE e.agency_tenant_id = t.id) AS endorsements

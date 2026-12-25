@@ -2269,3 +2269,6 @@ shopadmin_agency_confirm_body: "Vous allez vous porter garant de {name}. Le parr
 shopadmin_agency_confirm_yes: "Oui, je parraine cette agence"
 shopadmin_agency_confirm_cancel: "Annuler"
 shopadmin_agency_docs_pending: "Documents non vérifiés"
+landlord_agency_trial_until: "Essai jusqu'au {date}"
+domain_msg_agency: "Une agence de livraison reste sur son adresse Salepoint — elle ne prend pas de domaine à elle."
+landlord_msg_agency_no_domain: "Une agence de livraison reste sur son adresse Salepoint ; seule une boutique peut recevoir un domaine."

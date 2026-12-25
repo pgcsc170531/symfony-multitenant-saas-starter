@@ -17,7 +17,7 @@ final class LandlordConsole
     public const CHROME = [
         'landlord_console', 'landlord_overview', 'landlord_sign_out', 'landlord_menu',
         'landlord_close_menu', 'landlord_footer_tail', 'landlord_not_built',
-        'landlord_tenants', 'landlord_jobs', 'landlord_plans', 'landlord_invoices',
+        'landlord_tenants', 'landlord_agencies', 'landlord_jobs', 'landlord_plans', 'landlord_invoices',
         'landlord_audit', 'claims', 'landlord_billing', 'search', 'no_match_found', 'landlord_health_nav', 'landlord_support', 'support_open', 'support_answered', 'support_closed',
     ];
 

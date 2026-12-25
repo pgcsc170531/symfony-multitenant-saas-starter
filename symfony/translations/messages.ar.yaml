@@ -2269,3 +2269,6 @@ shopadmin_agency_confirm_body: "أنت على وشك الشهادة لـ {name}.
 shopadmin_agency_confirm_yes: "نعم، أوصي بهذه الوكالة"
 shopadmin_agency_confirm_cancel: "إلغاء"
 shopadmin_agency_docs_pending: "المستندات لم تُتحقق بعد"
+landlord_agency_trial_until: "التجربة حتى {date}"
+domain_msg_agency: "وكالة التوصيل تبقى على عنوان Salepoint الخاص بها — ولا تأخذ نطاقًا خاصًا."
+landlord_msg_agency_no_domain: "وكالة التوصيل تبقى على عنوان Salepoint؛ المتاجر وحدها يمكن منحها نطاقًا."

@@ -64,6 +64,7 @@ final class LandlordAdminController extends AbstractController
         'landlord_tab_contact', 'landlord_tab_billing', 'landlord_tab_activity', 'landlord_contact_hint',
         'landlord_tab_register', 'landlord_trial', 'landlord_trial_hint', 'landlord_tab_businesses',
         'landlord_domains_hint', 'landlord_domain_primary', 'landlord_agreements_hint',
+        'landlord_msg_agency_no_domain',
         'landlord_sell_period_hint',
         'landlord_suspend', 'landlord_resume', 'landlord_close', 'landlord_close_confirm',
         'landlord_close_hint', 'landlord_audit_tab', 'landlord_plans_lead', 'landlord_code',
@@ -483,6 +484,11 @@ final class LandlordAdminController extends AbstractController
 
         if (preg_match('/^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/', $host) !== 1 || !str_contains($host, '.')) {
             return Json::fail($this->line('landlord_msg_bad_host'), [], Json::BAD_REQUEST);
+        }
+
+        // 10 §1 — an agency never gets a domain: it stays on its platform address.
+        if ((string) ($tenant['kind'] ?? 'business') === 'agency') {
+            return Json::fail($this->line('landlord_msg_agency_no_domain'), [], Json::BAD_REQUEST);
         }
 
         if (!$this->tenants->addDomain($id, $host, true)) {

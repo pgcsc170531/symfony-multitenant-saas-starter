@@ -45,6 +45,7 @@ final class DomainController extends AbstractController
         'domain_msg_added', 'domain_msg_exists', 'domain_msg_invalid', 'domain_msg_platform',
         'domain_msg_taken', 'domain_msg_primary', 'domain_msg_not_found',
         'domain_msg_ok', 'domain_msg_not_yet', 'domain_msg_points_to', 'domain_msg_other_ip',
+        'domain_msg_agency',
         'domain_msg_not_found_dns', 'err_forbidden', 'err_session', 'save',
     ];
 
@@ -128,6 +129,7 @@ final class DomainController extends AbstractController
                 'invalid' => 'domain_msg_invalid',
                 'platform' => 'domain_msg_platform',
                 'taken' => 'domain_msg_taken',
+                'agency' => 'domain_msg_agency',
                 default => 'domain_msg_invalid',
             };
 

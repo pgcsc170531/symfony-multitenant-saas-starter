@@ -589,6 +589,7 @@ symfony:
   - /expenses/expense_category_edit
   - /expenses/view
   - /expenses/view_json
+  - /features
   - /gift_card
   - /gift_card/add_gift_card
   - /gift_card/list_gift_card

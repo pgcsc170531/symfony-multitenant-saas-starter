@@ -1,6 +1,11 @@
-# 08 — Custom domains (a shop or an agency on its own hostname)
+# 08 — Custom domains (a shop on its own hostname)
 
 **Status:** D1 **built** (2026-12-25): migration, Settings → Domains, `app:domains:verify`, active-only resolution. D2 (TLS) and D3 open.
+**Not for agencies.** A delivery agency lives only on `<key>.<base>`; it never gets
+its own domain (owner decision 2026-12-25, `10-DELIVERY-AGENCIES.md` §1). The
+refusal is in `TenantDomainRepository::add()`, in the console's `addDomain`, and in
+`Registry::byHost()` (an agency resolves on its platform host only).
+
 **Read with:** `06-ECOSYSTEM.md` §2–§4, `07-GROUP-COMPANIES.md`, `09-LEGACY-CUSTOMERS.md` §4,
 `docs/online/MULTITENANT.md` (D1: "subdomain **+** custom domain").
 
@@ -177,7 +182,7 @@ never unreachable while DNS propagates.
 
 | # | Question | Recommendation |
 |---|---|---|
-| D-Q1 | Do we allow a **shop** and an **agency** to share a domain? | no — one host, one tenant |
+| D-Q1 | Do we allow a **shop** and an **agency** to share a domain? | no — one host, one tenant; and an agency never gets a domain at all (2026-12-25) |
 | D-Q2 | Is `www` required to work? | optional: suggest `www` CNAME to the apex, do not require it |
 | D-Q3 | Do we auto-redirect `<key>.<base>` to a custom primary? | yes, 301 (E7) |
 | D-Q4 | Do we let a customer bring a **subdomain of someone else's** (`shop.hosted.com`)? | yes — it is just a host; verify by CNAME |

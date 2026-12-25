@@ -2273,3 +2273,6 @@ shopadmin_agency_confirm_body: "You are about to vouch for {name}. Your shop's e
 shopadmin_agency_confirm_yes: "Yes, I endorse this agency"
 shopadmin_agency_confirm_cancel: "Cancel"
 shopadmin_agency_docs_pending: "Documents not verified yet"
+landlord_agency_trial_until: "Trial until {date}"
+domain_msg_agency: "A delivery agency stays on its Salepoint address — it does not take a domain of its own."
+landlord_msg_agency_no_domain: "A delivery agency stays on its Salepoint address; only a business can be given a domain."

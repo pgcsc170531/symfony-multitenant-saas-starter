@@ -110,6 +110,7 @@ final class ShopadminController extends AbstractController
         private readonly Translator $translator,
         private readonly TenantContext $tenant,
         private readonly \App\Repository\AgencyRepository $agencies,
+        private readonly \App\Repository\LandlordAuditRepository $audit,
     ) {
     }
 
@@ -359,8 +360,25 @@ final class ShopadminController extends AbstractController
         $shopTenantId = $this->agencies->tenantId($this->tenant->key());
         $created = $this->agencies->endorse($id, $shopTenantId, trim(strip_tags((string) ($request->request->get('note') ?? ''))));
 
+        // 10 §5 — the second endorsement can complete the gate: the agency is
+        // approved and its 14-day trial starts today.
+        $approved = $this->agencies->approveIfReady($id);
+
+        if ($approved['approved']) {
+            $this->audit->log(
+                'agency.approved',
+                'tenant',
+                $id,
+                'Agency endorsed by ' . AgencyRepository::ENDORSEMENTS_REQUIRED . ' shops; trial until ' . $approved['until'],
+                (int) $user->id,
+                (string) $user->email,
+                (string) ($request->getClientIp() ?? ''),
+                (string) $request->headers->get('User-Agent', '')
+            );
+        }
+
         return Json::ok(
-            ['id' => $id, 'already' => !$created],
+            ['id' => $id, 'already' => !$created, 'approved' => $approved['approved'], 'trial_until' => $approved['until']],
             $this->translator->t($created ? 'shopadmin_msg_agency_endorsed' : 'shopadmin_msg_agency_already', $user->locale)
         );
     }

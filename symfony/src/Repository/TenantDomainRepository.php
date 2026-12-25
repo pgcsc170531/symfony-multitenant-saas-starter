@@ -114,9 +114,23 @@ final class TenantDomainRepository
     }
 
     /**
+     * Is this tenant a delivery agency? An agency lives on `<key>.<base>` and
+     * nowhere else: it never gets a domain of its own (owner decision
+     * 2026-12-25, 10 §1).
+     */
+    public function isAgency(int $tenantId): bool
+    {
+        try {
+            return (string) $this->db()->fetchOne('SELECT kind FROM tenants WHERE id = ? LIMIT 1', [$tenantId]) === 'agency';
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    /**
      * Add (or find) a hostname for this business, `pending` until it answers.
      *
-     * @return array{ok:bool,reason:string,domain:?array} reason: added|exists|invalid|platform|taken
+     * @return array{ok:bool,reason:string,domain:?array} reason: added|exists|invalid|platform|taken|agency
      */
     public function add(int $tenantId, string $host): array
     {
@@ -124,6 +138,10 @@ final class TenantDomainRepository
 
         if (!self::isValid($host)) {
             return ['ok' => false, 'reason' => 'invalid', 'domain' => null];
+        }
+
+        if ($this->isAgency($tenantId)) {
+            return ['ok' => false, 'reason' => 'agency', 'domain' => null];
         }
 
         if ($this->isPlatformHost($host)) {

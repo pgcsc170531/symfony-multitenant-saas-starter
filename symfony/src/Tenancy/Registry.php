@@ -48,11 +48,14 @@ final class Registry
         $host = strtolower(trim(explode(':', $host)[0]));
 
         $row = $this->fetchOne(
+            // An agency is served on its platform host only: a domain row that
+            // somehow exists for one never resolves (owner decision 2026-12-25).
             'SELECT t.tenant_key, t.name, t.db_name, t.status, t.kind
                FROM tenant_domains d
                JOIN tenants t ON t.id = d.tenant_id
-              WHERE d.host = ? AND d.status = \'active\'',
-            [$host]
+              WHERE d.host = ? AND d.status = \'active\'
+                AND (t.kind <> \'agency\' OR d.host = CONCAT(t.tenant_key, \'.\', ?))',
+            [$host, strtolower(trim($this->baseDomain, '.'))]
         );
 
         if ($row === null) {
