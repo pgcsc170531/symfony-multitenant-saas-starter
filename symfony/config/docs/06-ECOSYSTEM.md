@@ -6,7 +6,7 @@ as "what the platform does", not "what we might do".
 
 | Slice | State | Doc |
 |---|---|---|
-| Groups of companies | **G0–G2 built**; G3 (HQ dashboard band) and G4 (the real multi-DB customers) open | `07` |
+| Groups of companies | **G0–G3 built**; G4 (the real multi-DB customers) open | `07` |
 | Custom domains | **D1–D3 built**; the ACME certificate itself is deployment work | `08` |
 | Legacy adoption | **M0–M1 built**; M2 (multi-DB groups) and M3 (cutover runbook) open | `09` |
 | Delivery agencies | **A0–A4 built** | `10` |

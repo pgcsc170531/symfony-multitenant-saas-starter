@@ -11,6 +11,7 @@ use App\Repository\LandlordInvoiceRepository;
 use App\Repository\LandlordSubscriptionRepository;
 use App\Repository\LandlordTenantRepository;
 use App\Repository\SettingRepository;
+use App\Repository\TenantGroupRepository;
 use App\Tenancy\TenantContext;
 use App\Security\Ci3SessionBridge;
 use App\Security\SessionUser;
@@ -53,6 +54,13 @@ final class DashboardController extends AbstractController
         'billing_notice_overdue', 'billing_notice_cta', 'billing_notice_ending',
         'billing_notice_ending_body', 'billing_notice_alerts',
         'billing_notice_alerts_on',
+        // 07 (G3) — the head-office band: the branches, the next group invoice
+        // and whether this period is paid.
+        'group_band_title', 'group_band_hint', 'group_band_branch_one',
+        'group_band_branch_many', 'group_band_next_invoice', 'group_band_paid',
+        'group_band_unpaid', 'group_band_due', 'group_band_overdue',
+        'group_band_nothing_invoiced', 'group_band_period_ends', 'group_band_cta',
+        'group_band_next_invoice_solo',
     ];
 
     public function __construct(
@@ -67,6 +75,7 @@ final class DashboardController extends AbstractController
         private readonly LandlordInvoiceRepository $invoices,
         private readonly LandlordSubscriptionRepository $subscriptions,
         private readonly BillingSettings $billingSettings,
+        private readonly TenantGroupRepository $groups,
     ) {
     }
 
@@ -120,6 +129,7 @@ final class DashboardController extends AbstractController
             'show_shop_link' => (string) $this->setting->get('ecommerce_enabled', '0') === '1'
                 && !empty($data['perms']['shop_orders']),
             'billing_notice' => $this->billingNotice(),
+            'group_band' => $this->groupBand(),
         ]);
 
         return $this->csrf->attach($response, $token);
@@ -198,6 +208,91 @@ final class DashboardController extends AbstractController
         }
 
         return null;
+    }
+
+    /**
+     * 07 (G3) — the head-office band: how many branches this business carries,
+     * what the next group invoice is, and whether the period is paid.
+     *
+     * A branch is a tenant, not an outlet, so this is read from the registry and
+     * never from the shop's own books. It returns **null** for a business that
+     * has no branches: a shop that is not an HQ must not be told about a group
+     * it does not have.
+     *
+     * @return array<string,mixed>|null
+     */
+    private function groupBand(): ?array
+    {
+        try {
+            $tenant = $this->tenants->byKey($this->tenant->key());
+
+            if ($tenant === null) {
+                return null;
+            }
+
+            $hqId = (int) $tenant['id'];
+            $children = $this->groups->children($hqId);
+
+            if ($children === []) {
+                return null;
+            }
+
+            $currency = $this->billingSettings->get('currency', 'NGN');
+            $today = strtotime(date('Y-m-d')) ?: time();
+
+            // ISSUED invoices only: a draft is the console's own proposal and is
+            // invisible to the business until an operator presses Issue (05 §4).
+            // Before that the band simply says nothing is invoiced yet.
+            $issued = $this->invoices->search('', 'issued', $hqId);
+            $invoice = $issued !== [] ? $issued[0] : null;
+            $current = $this->subscriptions->current($hqId);
+
+            $next = null;
+
+            if ($invoice !== null) {
+                $outstanding = max(0.0, (float) $invoice['total'] - (float) $invoice['amount_paid']);
+                $due = strtotime((string) $invoice['due_date']) ?: $today;
+
+                $next = [
+                    'invoice_no' => (string) $invoice['invoice_no'],
+                    'status' => (string) $invoice['status'],
+                    // An invoice issued before the group formed has no line per
+                    // branch yet (E5: the group takes over at the next period).
+                    // It is still the HQ's invoice, but calling it a "group
+                    // invoice" would be a promise the paper does not keep.
+                    'covers_group' => (int) ($invoice['group_lines'] ?? 0) > 0,
+                    'amount' => number_format($outstanding, 2),
+                    'currency' => $currency,
+                    'due_date' => (string) $invoice['due_date'],
+                    'days' => (int) round(($due - $today) / 86400),
+                    'overdue' => $due < $today,
+                ];
+            }
+
+            // "Paid" is a fact about the period, not a guess: no invoice is open
+            // and the agreement runs past today. A group that is past due is
+            // shown as unpaid even if nothing has been invoiced yet.
+            $paid = $next === null
+                && $current !== null
+                && (string) $current['status'] !== 'past_due'
+                && !empty($current['period_end'])
+                && (strtotime((string) $current['period_end']) ?: 0) >= $today;
+
+            return [
+                'branches' => \count($children),
+                'names' => array_values(array_filter(array_map(
+                    static fn (array $row): string => (string) ($row['name'] ?? ''),
+                    \array_slice($children, 0, 3)
+                ))),
+                'invoice' => $next,
+                'paid' => $paid,
+                'period_end' => (string) ($current['period_end'] ?? ''),
+                'currency' => $currency,
+            ];
+        } catch (\Throwable) {
+            // A registry blip must never cost a shop its dashboard.
+            return null;
+        }
     }
 
     #[Route('/api/dashboard', name: 'api_dashboard', methods: ['GET'])]

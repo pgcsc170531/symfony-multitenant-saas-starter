@@ -11,6 +11,11 @@ summary: Create branch tenants, test their link, and manage the free supply link
 An outlet is a till inside *this* business. A branch is another tenant created under this
 one; the multi-branch report compares the branches.
 
+**A group pays once.** When this business is the head office of a group, one
+invoice covers it and every branch under it — the dashboard shows that invoice in
+its *group band* (see [Dashboard](help/dashboard)). A branch in a group is not
+invoiced on its own.
+
 This screen has two parts.
 
 ## Branches

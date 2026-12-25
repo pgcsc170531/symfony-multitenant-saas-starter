@@ -1,6 +1,6 @@
 # 07 — Groups of companies (HQ + branches) and group billing
 
-**Status:** G0 (registry + attach/detach), G1 (group invoice + settle fan-out) and G2 (ladder propagation) are **built** (2026-12-25). G3/G4 open. Builds on what is already built.
+**Status:** G0 (registry + attach/detach), G1 (group invoice + settle fan-out), G2 (ladder propagation) and **G3 (the head office's band on its dashboard)** are **built** (2026-12-25). G4 (the real multi-DB customers) open. Builds on what is already built.
 **Read with:** `docs/online/BRANCH_NETWORK.md` (B0–B4 **built**: branch API,
 Settings → Branches, transfers, supply), `06-ECOSYSTEM.md` §4–§5,
 `05-LANDLORD-BILLING.md`, `09-LEGACY-CUSTOMERS.md` §3.
@@ -205,7 +205,26 @@ the same report they had before.
 | **G0** | `landlord_011` (kind, parent, billing_mode, payer, line tenant); console shows a group on the tenant page; `attach`/`detach` | unit: attach refuses self/depth-2; a tenant can list its children |
 | **G1** | group invoice draft + issue + settle fan-out; `Dunning` unchanged | e2e: one HQ + 2 children → one invoice, 2 lines → settle → both children's periods extended |
 | **G2** | ladder: group suspension/resume propagates to children | unit in `BillingEnforcerTest`: group rung for HQ moves children; a manual child suspension is not relabelled |
-| **G3** | HQ dashboard band: "N branches · next group invoice · paid" | screen check 1280/390; manual page |
+| **G3** — **built** | HQ dashboard band: "N branches · next group invoice · paid" | screen check 1280/390; manual page |
+
+**G3 — built (2026-12-25).** `DashboardController::groupBand()` reads the registry
+(never the shop's books) and the band is drawn on `dashboard.html.twig`
+(`data-group-band`, `data-group-branches`, `data-group-band-state`) **only when the
+business has branches**:
+
+| Shows | From |
+|---|---|
+| *N branches* (or *1 branch*) | `TenantGroupRepository::children(hqId)` |
+| *Next group invoice* — number, what is still owed, the due date, or how long it is overdue | `LandlordInvoiceRepository::search('', 'issued', hqId)` — **issued only**: a draft is the console's proposal and is invisible to the business (05 §4). An invoice issued *before* the group formed has no line per branch, so it is labelled *Next invoice* rather than *Next group invoice* |
+| *Nothing invoiced yet · this period ends …* | `LandlordSubscriptionRepository::current(hqId)` when no invoice is open |
+| **Paid** / **Not paid** | paid = no open invoice, the agreement is not `past_due`, and `period_end` is today or later |
+| *Billing and plan* | `/subscription`, the group's own desk (hidden while the subscription notice already offers the same button) |
+
+A business with no branches gets **no band** — `groupBand()` returns null, so a solo
+shop is never told about a group it does not have. e2e: `tests/e2e/groups.spec.ts`
+attaches a real branch through the console, reads the band as the HQ's owner, and
+detaches it again (chromium + mobile-390). Manual: `dashboard.md` § "The group
+band (head office)", cross-referenced from `branches.md`.
 | **G4** | migration of the live multi-DB customers (with `09`) | adopt + one group invoice on the real data |
 
 **Definition of done** for each phase: the standing gates (`lint:twig`,

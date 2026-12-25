@@ -93,6 +93,63 @@
     </div>
     {% endif %}
 
+    {# 07 (G3) — the head-office band. A branch is a tenant with its own
+       database, so one invoice covers the head office and its branches; this
+       says how many, what is next, and whether the period is paid. It is only
+       drawn for a business that actually has branches. #}
+    {% if group_band is defined and group_band %}
+    <section class="mb-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:p-5"
+             data-group-band
+             data-group-branches="{{ group_band.branches }}"
+             data-group-paid="{{ group_band.paid ? '1' : '0' }}">
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div class="min-w-0">
+                <p class="text-xs font-semibold uppercase tracking-wide text-gray-400">{{ t.group_band_title }}</p>
+                <p class="mt-1 text-sm font-semibold text-gray-900" data-group-band-branches>
+                    {% if group_band.branches == 1 %}
+                        {{ t.group_band_branch_one }}
+                    {% else %}
+                        {{ t.group_band_branch_many|replace({'{count}': group_band.branches}) }}
+                    {% endif %}
+                </p>
+                <p class="mt-1 text-xs text-gray-500" data-group-band-invoice>
+                    {% if group_band.invoice %}
+                        {{ group_band.invoice.covers_group ? t.group_band_next_invoice : t.group_band_next_invoice_solo }}:
+                        <span class="font-mono">{{ group_band.invoice.invoice_no }}</span>
+                        &middot;
+                        <span class="font-semibold tabular-nums text-gray-900">{{ group_band.invoice.currency }} {{ group_band.invoice.amount }}</span>
+                        &middot;
+                        {% if group_band.invoice.overdue %}
+                            {{ t.group_band_overdue }} ({{ group_band.invoice.due_date }})
+                        {% else %}
+                            {{ t.group_band_due }} {{ group_band.invoice.due_date }}
+                        {% endif %}
+                    {% elseif group_band.period_end %}
+                        {{ t.group_band_nothing_invoiced }} &middot;
+                        {{ t.group_band_period_ends }} {{ group_band.period_end }}
+                    {% else %}
+                        {{ t.group_band_nothing_invoiced }}
+                    {% endif %}
+                </p>
+                <p class="mt-1 text-xs text-gray-500">{{ t.group_band_hint }}</p>
+            </div>
+            <div class="flex shrink-0 flex-wrap items-center gap-2">
+                <span class="rounded-full px-3 py-1 text-xs font-semibold {{ group_band.paid ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700' }}"
+                      data-group-band-state="{{ group_band.paid ? 'paid' : 'unpaid' }}">
+                    {{ group_band.paid ? t.group_band_paid : t.group_band_unpaid }}
+                </span>
+                {% set group_notice = billing_notice is defined and billing_notice %}
+                {% if not group_notice %}
+                <a href="/subscription" data-group-band-cta
+                   class="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50">
+                    {{ t.group_band_cta }}
+                </a>
+                {% endif %}
+            </div>
+        </div>
+    </section>
+    {% endif %}
+
     {% if supply_requests is not empty %}
     <div class="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"
          data-testid="supply-request-alert">

@@ -93,3 +93,22 @@ date has passed.
 **Turn on alerts** lets your browser show the same message as a notification on the
 phone — one a day per invoice, and only after you press the button. The card disappears
 as soon as the invoice is settled.
+
+## The group band (head office)
+
+When this business is the **head office of a group of companies**, the dashboard
+carries one more card — and a standalone business never sees it:
+
+| What it shows | What it means |
+|---|---|
+| **N branches** | How many businesses sit under this head office. A branch is a business of its own: its own database, users and stock — not an outlet |
+| **Next group invoice** | The invoice number, the amount still owed and the due date (or how long it is overdue). One invoice covers the head office **and** every branch under it |
+| **Paid** / **Not paid** | Whether this period is settled. *Paid* means nothing is open and the period still runs |
+| **Billing and plan** | Opens *Subscription & billing*, where the group invoice is paid |
+
+If nothing has been invoiced yet the line says so and shows when the current
+period ends — nothing is owed in that case.
+
+The band is read from the platform's records only; it never changes your own
+books. Attaching or removing a branch is an operator action on the console, not
+something a shop does itself (see [Branches and supply links](help/branches)).

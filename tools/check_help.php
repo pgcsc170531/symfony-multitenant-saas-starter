@@ -161,6 +161,11 @@ $notScreens = array(
     'worker/dunning'                   => 'CLI only (php index.php worker dunning)',
     'worker/status'                    => 'CLI only (php index.php worker status)',
     'billing/webhook'                  => 'gateway webhook (no screen)',
+    // CI3's own test harness (application/controllers/Tests.php). It is not a
+    // screen, it never shipped to a shop, and it is deleted with CI3 (F8.2).
+    'tests/all'                        => 'CI3 test harness (deleted with CI3)',
+    'tests/billing'                    => 'CI3 test harness (deleted with CI3)',
+    'tests/schema'                     => 'CI3 test harness (deleted with CI3)',
 );
 
 $undocumented = array();
