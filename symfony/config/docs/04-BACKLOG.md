@@ -4,7 +4,7 @@
 before `application/` and `system/` can be deleted. It supersedes the "not started" rows in
 `00-PLAN.md` §10; the phase names there still describe the gates.
 
-**State (2026-12-25): 37 of the 38 are built.** Waves 0–7 are done — the port of every CI3 screen, the online store (F6.1/F6.2), the console (F7.1/F7.2 with the billing desk and console permissions), the worker (F7.3), signup (F7.4) and the subscription desk (F7.5). **Wave 8**: F8.1 (the retirement gate: golden figures, print snapshots, isolation sweep) is **built** — `tests/Golden/FiguresTest.php`, `tests/Printing/PrintedDocumentsTest.php`, `tests/Isolation/TenantIsolationTest.php`, `tests/e2e/parity-suites.spec.ts`. The only one left is **F8.2**, the deletion of CI3, which waits on the last customers being adopted (M2/M3) and the 14-day soak. Beyond the backlog the ecosystem slices are tracked in `06-ECOSYSTEM.md` (groups G0–G2 built, G3/G4 open; domains D1–D3 built; adoption M0–M1 built, M2/M3 open; agencies A0–A4 built). A scaffold is
+**State (2026-12-25): 37 of the 38 are built.** Waves 0–7 are done — the port of every CI3 screen, the online store (F6.1/F6.2), the console (F7.1/F7.2 with the billing desk and console permissions), the worker (F7.3), signup (F7.4) and the subscription desk (F7.5). **Wave 8**: F8.1 (the retirement gate: golden figures, print snapshots, isolation sweep) is **built** — `tests/Golden/FiguresTest.php`, `tests/Printing/PrintedDocumentsTest.php`, `tests/Isolation/TenantIsolationTest.php`, `tests/e2e/parity-suites.spec.ts`. The only one left is **F8.2**, the deletion of CI3: its groundwork is built (M0–M3 — adoption, groups, the T-0 re-copy, the cutover runbook and `app:retire:check`), and the deletion itself waits on that gate being green (every customer adopted + the 14-day soak). Beyond the backlog the ecosystem slices are tracked in `06-ECOSYSTEM.md` (groups G0–G3 built, G4 is a run per customer; domains D1–D3 built; adoption M0–M3 built; agencies A0–A4 built). A scaffold is
 **not** a port: the controller and repository stubs register **no routes**, so the legacy app still
 owns every remaining URL and `config/parity.yml` stays truthful.
 
@@ -202,7 +202,7 @@ Update the **State** column as each feature moves. States: `scaffold` → `build
 | 7 | F7.4 signup | built 2026-12-24 (form on the apex host, inline provisioning, waiting page polling, queue payload migration 009) |
 | 7 | F7.5 subscription/billing | built (billing desk + card path, 2026-12-24); spec written 2026-12-24 |
 | 8 | F8.1 parity suites | not started |
-| 8 | F8.2 retire CI3 | not started |
+| 8 | F8.2 retire CI3 | not started — gated on `app:retire:check` |
 
 ---
 

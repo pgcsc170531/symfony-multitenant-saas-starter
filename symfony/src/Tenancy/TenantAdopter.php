@@ -24,7 +24,10 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  * the customer's DNS moves (09 §4).
  *
  * Steps, each logged in `provisioning_log` like a provisioning run:
- *   preflight → copy → register → migrate → files → grant → verify → activate
+ *   preflight → copy → register → migrate → grant → files → verify → activate
+ *
+ * `grant` comes before `files` because copying the customer's logo writes to
+ * the tenant's own database as the runtime account.
  */
 final class TenantAdopter
 {
@@ -124,18 +127,21 @@ final class TenantAdopter
                 $actor
             );
 
-            /* ----------------------------------------------------------- files */
-            $filesDir = trim((string) ($options['files_dir'] ?? ''));
-            $files = $this->copyFiles($key, $dbName, $filesDir);
-            $steps[] = $this->note('files', 'succeeded', $files, $actor);
-
             /* ----------------------------------------------------------- grant */
+            // Before `files`: copying the logo writes to the tenant's own
+            // database as the runtime account, which therefore has to be
+            // allowed in first.
             if ($this->runtimeUser === '') {
                 $steps[] = $this->note('grant', 'succeeded', 'no runtime account configured; skipped', $actor);
             } else {
                 $this->schema->grantTo($dbName, $this->runtimeUser);
                 $steps[] = $this->note('grant', 'succeeded', 'runtime account ' . $this->runtimeUser . ' granted on ' . $dbName, $actor);
             }
+
+            /* ----------------------------------------------------------- files */
+            $filesDir = trim((string) ($options['files_dir'] ?? ''));
+            $files = $this->copyFiles($key, $dbName, $filesDir);
+            $steps[] = $this->note('files', 'succeeded', $files, $actor);
 
             /* ---------------------------------------------------------- verify */
             $report['compare'] = $this->compare($source, $dbName);
@@ -194,6 +200,264 @@ final class TenantAdopter
 
             return $this->result(false, $e->getMessage(), $steps, $report, $tenantId, null);
         }
+    }
+
+    /**
+     * M3 — the T-0 re-copy of 09 §4: the customer kept selling on CI3 between
+     * the rehearsal and the switch, so the tenant's tables are replaced with
+     * the source's one last time, and proved the same way an adoption is.
+     *
+     * What it will and will not touch is `ResyncPlan`'s decision: the tenant
+     * keeps its own migration history and its own logo, a column a migration
+     * added keeps its default, and a table the source never had is left alone.
+     *
+     * `--dry-run` reads both sides and writes nothing.
+     *
+     * @return array{ok:bool,message:string,steps:list<array>,report:array,tenant_id:?int,host:?string}
+     */
+    public function resync(string $key, string $sourceDatabase = '', bool $dryRun = false, string $actor = 'cli'): array
+    {
+        $key = strtolower(trim($key));
+        $tenant = $key !== '' ? $this->tenants->byKey($key) : null;
+
+        if ($tenant === null) {
+            return $this->result(false, 'No such tenant: ' . $key, [], [], null, null);
+        }
+
+        $tenantId = (int) $tenant['id'];
+        $dbName = (string) $tenant['db_name'];
+
+        // Where this customer came from is written on the tenant when it was
+        // adopted, and nowhere else: re-copying from another database would
+        // pour one shop's rows into another shop's tables.
+        $recorded = preg_match('/Adopted from the CI3 database ([a-z0-9_]+)/', (string) ($tenant['notes'] ?? ''), $hit) === 1
+            ? $hit[1]
+            : '';
+
+        if ($recorded === '') {
+            return $this->result(
+                false,
+                $key . ' was not adopted from a CI3 database — there is nothing to re-copy.',
+                [],
+                [],
+                $tenantId,
+                null
+            );
+        }
+
+        $source = strtolower(trim($sourceDatabase));
+
+        if ($source === '') {
+            $source = $recorded;
+        }
+
+        if ($source !== $recorded) {
+            return $this->result(
+                false,
+                $key . ' was adopted from ' . $recorded . ', not ' . $source . '. Give the database it came from.',
+                [],
+                [],
+                $tenantId,
+                null
+            );
+        }
+
+        if (!$this->schema->databaseExists($source) || !$this->schema->databaseExists($dbName)) {
+            return $this->result(
+                false,
+                'Both databases must exist to re-copy: ' . $source . ' and ' . $dbName . '.',
+                [],
+                [],
+                $tenantId,
+                null
+            );
+        }
+
+        $built = ResyncPlan::build($this->columns($source), $this->columns($dbName));
+
+        if ($built['plan'] === []) {
+            return $this->result(false, 'No table in ' . $source . ' can be copied into ' . $dbName . '.', [], [], $tenantId, null);
+        }
+
+        $steps = [];
+        $report = ['source_db' => $source, 'target_db' => $dbName, 'tables' => \count($built['plan'])];
+
+        if ($dryRun) {
+            $report['compare'] = $this->compare($source, $dbName);
+            $report['dry_run'] = true;
+            $report['skipped'] = $built['skipped'];
+
+            return $this->result(
+                true,
+                'Dry run: ' . \count($built['plan']) . ' table(s) would be re-copied from ' . $source . '; nothing was written.',
+                $steps,
+                $report,
+                $tenantId,
+                null
+            );
+        }
+
+        try {
+            $rows = $this->recopy($source, $dbName, $built['plan']);
+
+            $steps[] = $this->note(
+                'copy',
+                'succeeded',
+                \count($built['plan']) . ' table(s), ' . $rows . ' row(s) re-copied from ' . $source,
+                $actor,
+                'resync'
+            );
+
+            $report['compare'] = $this->compare($source, $dbName);
+            $mismatch = $this->mismatch($report['compare']);
+
+            if ($mismatch !== []) {
+                $steps[] = $this->note('verify', 'failed', implode('; ', $mismatch), $actor, 'resync');
+                $this->flush($tenantId, $steps, $actor);
+                $this->audit->log(
+                    'tenant.resync_failed',
+                    'tenant',
+                    $tenantId,
+                    'Re-copy of ' . $key . ' from ' . $source . ' did not verify: ' . implode('; ', $mismatch),
+                    0,
+                    $actor,
+                    (string) ($_SERVER['REMOTE_ADDR'] ?? '')
+                );
+
+                return $this->result(
+                    false,
+                    'Re-copied, but the counts do not match the source: ' . implode('; ', $mismatch) . '. Do not switch the DNS yet.',
+                    $steps,
+                    $report,
+                    $tenantId,
+                    null
+                );
+            }
+
+            $steps[] = $this->note('verify', 'succeeded', $this->reportLine($report['compare']), $actor, 'resync');
+
+            $hash = substr(hash('sha256', json_encode($report['compare'], JSON_THROW_ON_ERROR)), 0, 16);
+            $report['hash'] = $hash;
+
+            $this->flush($tenantId, $steps, $actor);
+
+            $this->audit->log(
+                'tenant.resynced',
+                'tenant',
+                $tenantId,
+                'Re-copied ' . $key . ' from ' . $source . ' before the switch; report ' . $hash . ' — ' . $this->reportLine($report['compare']),
+                0,
+                $actor,
+                (string) ($_SERVER['REMOTE_ADDR'] ?? '')
+            );
+
+            return $this->result(
+                true,
+                'Re-copied ' . \count($built['plan']) . ' table(s) from ' . $source . ' and verified: ' . $this->reportLine($report['compare']) . '.',
+                $steps,
+                $report,
+                $tenantId,
+                null
+            );
+        } catch (\Throwable $e) {
+            $steps[] = $this->note('failed', 'failed', $e->getMessage(), $actor, 'resync');
+            $this->flush($tenantId, $steps, $actor);
+
+            return $this->result(false, $e->getMessage(), $steps, $report, $tenantId, null);
+        }
+    }
+
+    /**
+     * Replace the planned tables with the source's rows, foreign keys off (the
+     * copy is a snapshot, not a merge), and put back the columns the tenant
+     * owns. One transaction per table: a failure leaves the table it was on
+     * untouched rather than half full.
+     *
+     * @param list<array{table:string,columns:list<string>,preserve:list<string>}> $plan
+     *
+     * @return int rows written
+     */
+    private function recopy(string $source, string $target, array $plan): int
+    {
+        $pdo = $this->schema->pdoFor();
+        $rows = 0;
+
+        $pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
+
+        try {
+            foreach ($plan as $step) {
+                $table = $step['table'];
+                $columns = $step['columns'];
+
+                $kept = [];
+
+                foreach ($step['preserve'] as $column) {
+                    $value = $pdo->query('SELECT `' . $column . '` FROM `' . $target . '`.`' . $table . '` LIMIT 1')->fetchColumn();
+
+                    if ($value !== false && $value !== null && $value !== '') {
+                        $kept[$column] = (string) $value;
+                    }
+                }
+
+                $list = '`' . implode('`, `', $columns) . '`';
+
+                $pdo->beginTransaction();
+
+                try {
+                    $pdo->exec('DELETE FROM `' . $target . '`.`' . $table . '`');
+                    $pdo->exec(
+                        'INSERT INTO `' . $target . '`.`' . $table . '` (' . $list . ') SELECT ' . $list
+                        . ' FROM `' . $source . '`.`' . $table . '`'
+                    );
+
+                    foreach ($kept as $column => $value) {
+                        $update = $pdo->prepare('UPDATE `' . $target . '`.`' . $table . '` SET `' . $column . '` = ?');
+                        $update->execute([$value]);
+                    }
+
+                    $pdo->commit();
+                } catch (\Throwable $e) {
+                    if ($pdo->inTransaction()) {
+                        $pdo->rollBack();
+                    }
+
+                    throw $e;
+                }
+
+                $rows += (int) $pdo->query('SELECT COUNT(*) FROM `' . $target . '`.`' . $table . '`')->fetchColumn();
+            }
+        } finally {
+            $pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Every table's columns, in the order the database has them.
+     *
+     * @return array<string,list<string>>
+     */
+    private function columns(string $database): array
+    {
+        $pdo = $this->schema->pdoFor();
+
+        $rows = $pdo->query(
+            'SELECT TABLE_NAME, COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ' . $pdo->quote($database)
+            . ' ORDER BY TABLE_NAME, ORDINAL_POSITION'
+        )->fetchAll(\PDO::FETCH_NUM);
+
+        $out = [];
+
+        foreach ($rows as $row) {
+            if (preg_match('/^[A-Za-z0-9_]+$/', (string) $row[0]) !== 1) {
+                continue;
+            }
+
+            $out[(string) $row[0]][] = (string) $row[1];
+        }
+
+        return $out;
     }
 
     /**
@@ -639,12 +903,12 @@ final class TenantAdopter
     }
 
     /** @return array{step:string,status:string,detail:string,duration_ms:int,at:string} */
-    private function note(string $step, string $status, string $detail, string $actor): array
+    private function note(string $step, string $status, string $detail, string $actor, string $prefix = 'adopt'): array
     {
         unset($actor);
 
         return [
-            'step' => 'adopt.' . $step,
+            'step' => $prefix . '.' . $step,
             'status' => $status,
             'detail' => $detail,
             'duration_ms' => 0,

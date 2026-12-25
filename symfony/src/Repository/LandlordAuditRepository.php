@@ -74,6 +74,38 @@ final class LandlordAuditRepository
     }
 
     /**
+     * M3 — how many customers came over from CI3, and when the last one did.
+     *
+     * The retirement gate (09 §5) measures the soak from here: the tree is not
+     * deleted until two weeks have passed since the last adoption. A customer
+     * adopted twice (a resumed run) is one customer, and an adoption of a
+     * tenant that has since been purged is none — the audit trail is append
+     * only, so the join to `tenants` is what makes the count mean "customers".
+     *
+     * @return array{adopted:int,last_at:?string}
+     */
+    public function adoptions(): array
+    {
+        try {
+            $row = $this->db()->fetchAssociative(
+                "SELECT COUNT(DISTINCT a.target_id) AS adopted, MAX(a.created_datetime) AS last_at
+                   FROM landlord_audit a
+                   JOIN tenants t ON t.id = a.target_id
+                  WHERE a.action = 'tenant.adopted'"
+            );
+        } catch (\Throwable) {
+            return ['adopted' => 0, 'last_at' => null];
+        }
+
+        $last = $row['last_at'] ?? null;
+
+        return [
+            'adopted' => (int) ($row['adopted'] ?? 0),
+            'last_at' => $last !== null && $last !== '' ? (string) $last : null,
+        ];
+    }
+
+    /**
      * The audit screen's page: a free-text search over action / operator /
      * detail, an exact action filter, newest first.
      *

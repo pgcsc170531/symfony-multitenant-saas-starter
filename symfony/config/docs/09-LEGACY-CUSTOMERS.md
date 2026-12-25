@@ -1,7 +1,9 @@
 # 09 — Adopting the existing CI3 customers (and retiring CodeIgniter)
 
-**Status:** M0 (per-tenant uploads + back-fill), M1 (`app:tenant:adopt`) and M2
-(`app:tenant:adopt-group`) are **built** (2026-12-25). M3 (cutover runbook) open.
+**Status:** M0 (per-tenant uploads + back-fill), M1 (`app:tenant:adopt`), M2
+(`app:tenant:adopt-group`) and M3 (the cutover runbook + `app:retire:check`) are
+**built** (2026-12-25). Only F8.2 (the deletion itself) is left, and it is gated
+on the gate being green.
 **Read with:** `06-ECOSYSTEM.md` §7, `07-GROUP-COMPANIES.md` §7, `08-CUSTOM-DOMAINS.md` §7,
 `03-TENANCY-DATA-CUTOVER.md`, `docs/online/PROVISIONING.md`.
 
@@ -63,8 +65,8 @@ Steps (each logged in `provisioning_log`, exactly like `provision`):
 | 2 | `copy` | `CREATE DATABASE sp_<key>` and copy **schema + data**: same server → `CREATE TABLE … LIKE` + `INSERT … SELECT` per table (no dump, no shell); cross server → `mysqldump` piped in; charset/collation copied from the source |
 | 3 | `register` | `tenants` row: `kind='business'`, `status='provisioning'`, `parent_tenant_id` if `--parent`, `plan_id`, contact details from the source's `site_setting`/owner user |
 | 4 | `migrate` | `app:tenant:migrate` on the copy — the only schema work, **additive** (existing rows untouched) |
-| 5 | `files` | copy the customer's `assets/upload/**` and logo into `…/upload/<key>/` (**M0**) and rewrite the paths in `site_setting.site_logo` / product rows |
-| 6 | `grant` | runtime account granted on `sp_<key>` |
+| 5 | `grant` | runtime account granted on `sp_<key>` — before `files`, which writes to the tenant's own database as that account |
+| 6 | `files` | copy the customer's `assets/upload/**` and logo into `…/upload/<key>/` (**M0**) and rewrite the paths in `site_setting.site_logo` / product rows |
 | 7 | `verify` | the **adoption report**: per table row counts (old vs new), users, products, customers, sum of sales last 30 days (old vs new), last order date, last stock take; mismatch = refusal, nothing activated |
 | 8 | `activate` | `status='active'`; domain `<key>.<base>` attached (primary); `--domain` attached `pending` for `08` §4; the trial is **not** granted (an existing customer is a paying customer — `trial_days = 0` is deliberate here: go straight to the invoice, §4) |
 | 9 | audit | `tenant.adopted` with the report hash |
@@ -136,14 +138,25 @@ rows were purged afterwards; parser rules are covered by
 
 ## 4. Cutover, customer by customer
 
+**The runbook is `docs/online/CUTOVER-RUNBOOK.md`** — every command, the
+15-minute window, the rollback, the archive and the gate, written for the person
+doing it.
+
 ```
 T-7   dry-run adoption; adoption report sent to the customer
 T-2   copy + verify (steps 2,4,7) — the customer checks their own data on <key>.<base>
-T-0   freeze the CI3 install (read-only for 15 min) → re-copy the tables that moved
-      → verify again → attach the custom domain → DNS switch (08 §7)
+T-0   freeze the CI3 install (read-only for 15 min) → app:tenant:resync re-copies
+      the tables that moved → verify again → attach the custom domain → DNS switch (08 §7)
 T+0   the shop signs in at its domain; the CI3 install stays as a read-only archive
 T+14  soak over → archive the CI3 database (dump + keep 90 days) → retire the install
 ```
+
+`app:tenant:resync` is the **T-0 re-copy**: it replaces the tenant's tables with
+the source's one last time, on the columns the two share, and re-runs the
+adoption's old-vs-new report. It keeps what the tenant owns (`schema_migrations`,
+its own `site_setting.site_logo`) and refuses a source other than the one the
+tenant was adopted from (`ResyncPlan`, `TenantAdopter::resync`). A verify that
+does not match means: do not switch the DNS.
 
 Rollback is the DNS record: point it back at the CI3 host while the copy is
 still there (§5 keeps both for two weeks).
@@ -156,7 +169,10 @@ group customers start on a paid (or invoiced) period, not a trial.
 
 ## 5. Retiring CodeIgniter (the gate)
 
-Run only after the last customer is adopted and soaked:
+Run only after the last customer is adopted and soaked. The rows below are what
+`app:retire:check` measures (`RetirementGate`): it prints each one as `ok` or
+`OPEN` and exits non-zero until all seven are green. It deletes nothing — the
+deletion is F8.2, made by hand with the gate's answer in the commit message.
 
 | # | Gate | Where |
 |---|---|---|
@@ -192,7 +208,7 @@ one application: `symfony/` (plus `docs/`, `sql/`, `tools/`).
 | **M0** | per-tenant upload directories (`/assets/upload/<key>/…`, logo), path helper, back-fill for existing tenants | a logo uploaded by tenant A is not reachable from tenant B's host |
 | **M1** | `app:tenant:adopt` (+`--dry-run`, `--parent`, `--domain`), adoption report, `--resume` | dry-run on a copy of the demo database prints a matching report; adopt then serve on the new host |
 | **M2** | multi-DB groups: read the CI3 `database.php` groups and adopt HQ + N branches in one run — **built 2026-12-25** (`app:tenant:adopt-group`, `LegacyGroupDatabases`, §3.1) | a 4-branch customer becomes 1 HQ + 4 branches, one invoice (proven on a 2-database fixture, §3.1) |
-| **M3** | cutover runbook + the retirement gate of §5 | the last customer switched, CI3 deleted |
+| **M3** | cutover runbook + the retirement gate of §5 — **built 2026-12-25** (`docs/online/CUTOVER-RUNBOOK.md`, `app:retire:check` + `RetirementGate`, `app:tenant:resync` for the T-0 re-copy) | the last customer switched, CI3 deleted |
 
 ---
 

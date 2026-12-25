@@ -8,7 +8,7 @@ as "what the platform does", not "what we might do".
 |---|---|---|
 | Groups of companies | **G0–G3 built**; G4 (the real multi-DB customers) open | `07` |
 | Custom domains | **D1–D3 built**; the ACME certificate itself is deployment work | `08` |
-| Legacy adoption | **M0–M2 built**; M3 (cutover runbook) open | `09` |
+| Legacy adoption | **M0–M3 built** (M3 = cutover runbook + `app:retire:check` + `app:tenant:resync`); only F8.2, the deletion, is left and it is gated | `09` |
 | Delivery agencies | **A0–A4 built** | `10` |
 | Retiring CodeIgniter | F8.1 **built** (golden figures, print snapshots, isolation sweep — 2026-12-25); F8.2 (the deletion) waits on the last customers being adopted (M3) and the 14-day soak | §7 below |
 | Billing (one engine, three payers) | built | `05`, `docs/online/BILLING.md` |

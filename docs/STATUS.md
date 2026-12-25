@@ -40,11 +40,11 @@ and is deleted at the end of the migration (F8.2).
 | Twig templates | 163 |
 | PHP files under `src/` | 219 |
 | Repositories | 53 |
-| Console commands | 13 (`app:*`): `tenant:work`, `tenant:migrate`, `tenant:enforce`, `tenant:dunning`, `tenant:adopt`, `tenant:adopt-group`, `tenant:files`, `domains:verify`, `branch:link`, `daily-report:compile`, `i18n:check`, `i18n:import`, `parity:scan` |
+| Console commands | 15 (`app:*`): `tenant:work`, `tenant:migrate`, `tenant:enforce`, `tenant:dunning`, `tenant:adopt`, `tenant:adopt-group`, `tenant:resync`, `tenant:files`, `domains:verify`, `branch:link`, `daily-report:compile`, `i18n:check`, `i18n:import`, `parity:scan`, `retire:check` |
 | Registry migrations | 17 (`sql/landlord_migrations/`) |
 | Tenant migrations | 54 (`sql/migrations/`) |
 | Translation keys | 2352 × 3 packs (`en` / `fr` / `ar`); `app:i18n:check --strict` = 0 missing |
-| PHPUnit | 24 files — **154 tests / 660 assertions** |
+| PHPUnit | 26 files — **173 tests / 716 assertions** |
 | Playwright | 53 specs, two projects (`chromium`, `mobile-390`); one spec still holds `fixme` stubs — `retire-ci3.spec.ts` (F8.2, the deletion) |
 | In-app manual | 66 pages (`docs/manual/en`: 57 screens + 9 playbooks) |
 | Design docs | 11 (`symfony/config/docs/00`–`10`) + 38 backlog scaffolds |
@@ -76,7 +76,7 @@ exists, what they pay, what they own and what they asked for.
 | Online store: storefront + store admin (`/shop`, `/shopadmin`) | **built** | `04-BACKLOG.md` |
 | Groups of companies: `parent_tenant_id`, one group invoice, ladder propagation, the HQ band on the dashboard | **G0–G3 built**; G4 (the real multi-DB customers) is now a run of `app:tenant:adopt-group` per customer (M2), not code | `07-GROUP-COMPANIES.md` |
 | Custom domains: add → DNS → verify → certificate → 301 to the main address | **D1–D3 built**; the ACME certificate itself is deployment work | `08-CUSTOM-DOMAINS.md` |
-| Legacy adoption: `app:tenant:adopt`, per-tenant uploads (`app:tenant:files`), one-database groups (`app:tenant:adopt-group`) | **M0–M2 built**; M3 (cutover runbook) open | `09-LEGACY-CUSTOMERS.md` |
+| Legacy adoption: `app:tenant:adopt`, per-tenant uploads (`app:tenant:files`), one-database groups (`app:tenant:adopt-group`), the T-0 re-copy (`app:tenant:resync`) and the retirement gate (`app:retire:check`) | **M0–M3 built**; the cutover runbook is `docs/online/CUTOVER-RUNBOOK.md`; F8.2 (the deletion) waits on the gate | `09-LEGACY-CUSTOMERS.md` |
 | Delivery agencies: signup, trust gate (papers + 2 endorsements), board, partner API, rider page + OTP, statement, console health | **A0–A4 built** | `10-DELIVERY-AGENCIES.md` |
 | Branch network: token'd GET API per link, reports/documents/status, stock transfers | **built** | `docs/online/BRANCH_NETWORK.md` |
 | i18n: EN / FR / AR with RTL, one dictionary, one checker | **built** | `01-CONVENTIONS.md` |
@@ -120,7 +120,7 @@ php bin/console lint:twig templates               # 163 files, OK
 php bin/console lint:container                    # every service injectable
 php bin/console app:i18n:check --strict           # fr/ar: 0 missing, 0 not in en
 php bin/console app:parity:scan --check           # parity map not stale
-php vendor/bin/phpunit tests                      # 154 tests / 660 assertions
+php vendor/bin/phpunit tests                      # 173 tests / 716 assertions
 ./bin/check-marketing-i18n http://127.0.0.1:8091  # public pages vs fr/ar packs
 ./bin/build-css                                   # after any Tailwind class change
 ```
@@ -157,7 +157,7 @@ scroll inside their own card, modals usable, the rail reachable as a drawer.
 
 | # | Item | Size |
 |---|---|---|
-| 1 | **M3** — cutover runbook + the CI3 retirement gate (`09` §5) | medium |
+| 1 | **F8.2** — delete CI3 (`application/`, `system/`, `:8090`) when `app:retire:check` is green: every customer adopted and soaked two weeks (`09` §5). The tooling is built (M0–M3, F8.1) | medium, gated |
 | 2 | **G4** — the tooling is built (M2); what is left is running `app:tenant:adopt-group` per real customer, which needs access to their databases | ops |
 | 3 | **F8.2** — delete CI3 (`application/`, `system/`, `:8090`) after the last customers are adopted and soaked two weeks (F8.1, the gate, is built) | medium, gated |
 | 4 | **Deployment** — Caddy with the on-demand TLS ask (`docker/caddy/Caddyfile.example`), `SP_TLS_PROBE=1`, real SMTP / Paystack keys, backup automation | ops, not code |
@@ -180,7 +180,7 @@ scroll inside their own card, modals usable, the rail reachable as a drawer.
 | The ecosystem: tiers, actors, groups, agencies, domains | `symfony/config/docs/06-ECOSYSTEM.md` |
 | Groups of companies (G0–G4) | `symfony/config/docs/07-GROUP-COMPANIES.md` |
 | Custom domains (D1–D3, TLS, the 301) | `symfony/config/docs/08-CUSTOM-DOMAINS.md` |
-| Legacy adoption (M0–M3) and the retirement gate | `symfony/config/docs/09-LEGACY-CUSTOMERS.md` |
+| Legacy adoption (M0–M3) and the retirement gate | `symfony/config/docs/09-LEGACY-CUSTOMERS.md` + `docs/online/CUTOVER-RUNBOOK.md` |
 | Delivery agencies (A0–A4) | `symfony/config/docs/10-DELIVERY-AGENCIES.md` |
 | Hosting, provisioning, billing, branch network (older set) | `docs/online/*.md` |
 | What the customer reads (the `?` icon) | `docs/manual/{en,fr,ar}/` |
