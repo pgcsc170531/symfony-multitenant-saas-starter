@@ -67,19 +67,21 @@ test.describe('F0.3 In-app manual and help', () => {
         await expect(page.locator('#help-article h1')).toBeVisible();
     });
 
-    test('a translated guide is read in French and the rest falls back', async ({ page }) => {
+    // Every business guide now has a French page, so the English fallback cannot be
+    // reached from the UI; `tests/Help/ManualFallbackTest.php` pins that mechanism
+    // with a fixture pack instead. The console guides stay English on purpose and are
+    // not reachable from a business login (they need role 99).
+    test('a translated guide is read in French', async ({ page }) => {
         await login(page);
 
         await page.getByRole('button', { name: /EN|FR|AR/ }).click();
         await page.getByRole('link', { name: 'Français' }).click();
 
-        // A guide that has been translated is read in French…
         await goto(page, '/help/dashboard');
         await expect(page.locator('#help-article h1')).toContainText('Tableau de bord');
 
-        // …and one that has not opened in English, saying so, rather than nothing.
         await goto(page, '/help/purchase-order');
-        await expect(page.locator('#help-article h1')).toContainText('Purchase Orders');
-        await expect(page.getByText(/pas encore traduite/i)).toBeVisible();
+        await expect(page.locator('#help-article h1')).toContainText('Bons de commande');
+        await expect(page.getByText(/pas encore traduite/i)).toHaveCount(0);
     });
 });
