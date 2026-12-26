@@ -38,15 +38,15 @@ and is deleted at the end of the migration (F8.2).
 | Routes | 460 |
 | Controllers | 66 (`src/Controller/*.php`) |
 | Twig templates | 163 |
-| PHP files under `src/` | 219 |
+| PHP files under `src/` | 226 |
 | Repositories | 53 |
 | Console commands | 15 (`app:*`): `tenant:work`, `tenant:migrate`, `tenant:enforce`, `tenant:dunning`, `tenant:adopt`, `tenant:adopt-group`, `tenant:resync`, `tenant:files`, `domains:verify`, `branch:link`, `daily-report:compile`, `i18n:check`, `i18n:import`, `parity:scan`, `retire:check` |
 | Registry migrations | 17 (`sql/landlord_migrations/`) |
 | Tenant migrations | 54 (`sql/migrations/`) |
-| Translation keys | 2352 × 3 packs (`en` / `fr` / `ar`); `app:i18n:check --strict` = 0 missing |
-| PHPUnit | 26 files — **173 tests / 716 assertions** |
+| Translation keys | 2363 × 3 packs (`en` / `fr` / `ar`); `app:i18n:check --strict` = 0 missing |
+| PHPUnit | 27 files — **178 tests / 778 assertions** |
 | Playwright | 53 specs, two projects (`chromium`, `mobile-390`); one spec still holds `fixme` stubs — `retire-ci3.spec.ts` (F8.2, the deletion) |
-| In-app manual | 66 pages (`docs/manual/en`: 57 screens + 9 playbooks) |
+| In-app manual | 66 pages (`docs/manual/en`: 57 screens + 9 playbooks) — 64 of them also in `fr` and `ar` |
 | Design docs | 11 (`symfony/config/docs/00`–`10`) + 38 backlog scaffolds |
 
 ---

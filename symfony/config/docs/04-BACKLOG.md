@@ -201,8 +201,8 @@ Update the **State** column as each feature moves. States: `scaffold` → `build
 | 7 | F7.3 worker | built 2026-12-24 (provisioning, migrations, the billing ladder, the reminder job `app:tenant:dunning` and `/landlord/jobs`) |
 | 7 | F7.4 signup | built 2026-12-24 (form on the apex host, inline provisioning, waiting page polling, queue payload migration 009) |
 | 7 | F7.5 subscription/billing | built (billing desk + card path, 2026-12-24); spec written 2026-12-24 |
-| 8 | F8.1 parity suites | not started |
-| 8 | F8.2 retire CI3 | not started — gated on `app:retire:check` |
+| 8 | F8.1 parity suites | built 2026-12-25 (`tests/Golden`, `tests/Printing` with snapshots, `tests/Isolation`, `tests/e2e/parity-suites.spec.ts`) |
+| 8 | F8.2 retire CI3 | tooling built (M0–M3, `app:retire:check`); **the deletion waits on the gate** — 6 of 7 rows open until real customers are adopted and soaked |
 
 ---
 
