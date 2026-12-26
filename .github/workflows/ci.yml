@@ -52,25 +52,31 @@ jobs:
         run: |
           fail=0
           while IFS= read -r f; do
-            if ! docker compose exec -T app php -l "$f" >/dev/null; then
+            if ! docker compose exec -T symfony php -l "$f" >/dev/null; then
               echo "::error file=$f::PHP syntax error"
               fail=1
             fi
-          done < <(git ls-files '*.php' | grep -v '^vendor/')
+          done < <(git ls-files '*.php' | grep -v '/vendor/')
           exit $fail
 
+      - name: Container boots and every service resolves
+        run: docker compose exec -T symfony sh -lc 'cd /app && php bin/console cache:clear -q && php bin/console lint:container'
+
+      - name: Twig templates are valid
+        run: docker compose exec -T symfony sh -lc 'cd /app && php bin/console lint:twig templates'
+
+      - name: Translation packs are complete (EN -> FR/AR)
+        run: docker compose exec -T symfony sh -lc 'cd /app && php bin/console app:i18n:check --strict'
+
       - name: Money-path tests (billing ledger, credit notes, migration guard)
-        run: docker compose exec -T app php index.php tests all
+        run: docker compose exec -T symfony sh -lc 'cd /app && php vendor/bin/phpunit tests'
 
       - name: Remove the throwaway tenants the tests created
         if: always()
         run: ./tools/purge-test-tenants.sh
 
       - name: Help pages point at real routes
-        run: docker compose exec -T app php tools/check_help.php
-
-      - name: Homepage translations are complete (EN -> FR/AR)
-        run: docker compose exec -T app php tools/check_home_i18n.php
+        run: php tools/check_help.php
 
       - name: Stack logs on failure
         if: failure()

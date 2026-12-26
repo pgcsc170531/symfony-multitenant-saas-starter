@@ -126,22 +126,34 @@ final class LegacyGroupDatabasesTest extends TestCase
     }
 
     /**
-     * The real CI3 config still in the repo is the shape the parser was written
-     * for: four groups defined one by one and three more inside a `foreach`.
+     * The shape the parser was written for: four groups defined one by one and
+     * three more inside a `foreach` — copied from a customer's CI3 config.
+     *
+     * It used to read the CI3 tree in this repository; that tree was deleted in
+     * F8.2, so the sample now lives here (`git tag ci3-last-tree` has the original
+     * `application/config/database.php`). `app:tenant:adopt-group --config=` takes
+     * the customer's own copy.
      */
-    public function testItReadsTheRealCi3Config(): void
+    public function testItReadsACi3ConfigShape(): void
     {
-        $root = (string) getenv('SP_LEGACY_ROOT');
-        $file = rtrim($root, '/') . '/application/config/database.php';
+        $config = <<<'PHP'
+            $active_group = 'default';
+            $db['default']['database'] = 'kyahi';
 
-        if ($root === '' || !is_readable($file)) {
-            self::markTestSkipped('No CI3 root on this machine (SP_LEGACY_ROOT).');
-        }
+            $db['db_kofarguga']['database'] = 'kyahi_kofarguga';
+            $db['db_duara']['database'] = 'kyahi_duara';
+            $db['db_jibia']['database'] = 'kyahi_jibia';
+            $db['db_dutsinma']['database'] = 'kyahi_dutsinma';
 
-        $groups = LegacyGroupDatabases::groups((string) file_get_contents($file));
+            foreach (array('db_uba', 'db_dandume', 'db_tumaki') as $sp_group) {
+                $db[$sp_group]['database'] = 'kyahi_' . $sp_group;
+            }
+            PHP;
+
+        $groups = LegacyGroupDatabases::groups($config);
 
         foreach (['db_kofarguga', 'db_duara', 'db_jibia', 'db_dutsinma', 'db_uba', 'db_dandume', 'db_tumaki'] as $group) {
-            self::assertArrayHasKey($group, $groups, $group . ' is a connection group in the CI3 config.');
+            self::assertArrayHasKey($group, $groups, $group . ' is a connection group in a CI3 config.');
         }
 
         self::assertArrayNotHasKey('default', $groups);

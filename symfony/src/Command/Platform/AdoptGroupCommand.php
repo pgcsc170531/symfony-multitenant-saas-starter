@@ -14,7 +14,6 @@ use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
  * M2 — adopt a CI3 customer who runs several databases as ONE group (09 §3).
@@ -52,7 +51,6 @@ final class AdoptGroupCommand extends Command
         private readonly TenantAdopter $adopter,
         private readonly TenantSchema $schema,
         private readonly LandlordTenantRepository $tenants,
-        #[Autowire('%env(default::SP_LEGACY_ROOT)%')] private readonly string $legacyRoot,
     ) {
         parent::__construct();
     }
@@ -62,7 +60,7 @@ final class AdoptGroupCommand extends Command
         $this
             ->addOption('source-db', null, InputOption::VALUE_REQUIRED, 'The customer\'s main (head office) database, for example kyahi.')
             ->addOption('key', null, InputOption::VALUE_REQUIRED, 'The head office\'s tenant key (the branches become <key>-<suffix>).')
-            ->addOption('config', null, InputOption::VALUE_REQUIRED, 'The customer\'s CI3 application/config/database.php (default: the legacy root\'s).')
+            ->addOption('config', null, InputOption::VALUE_REQUIRED, 'The customer\'s CI3 application/config/database.php (required: the CI3 tree is no longer in this repository).')
             ->addOption('branches', null, InputOption::VALUE_REQUIRED, 'Comma-separated groups to adopt (default: every group whose database exists).')
             ->addOption('name', null, InputOption::VALUE_REQUIRED, 'Head office name (default: the source site_setting.site_name).')
             ->addOption('email', null, InputOption::VALUE_REQUIRED, 'Head office owner email.')
@@ -90,7 +88,9 @@ final class AdoptGroupCommand extends Command
         $config = trim((string) $input->getOption('config'));
 
         if ($config === '') {
-            $config = rtrim($this->legacyRoot, '/') . '/application/config/database.php';
+            $io->error('Pass --config=/path/to/application/config/database.php from the customer\'s own CI3 install — the legacy tree is no longer in this repository.');
+
+            return Command::FAILURE;
         }
 
         if (!is_file($config)) {

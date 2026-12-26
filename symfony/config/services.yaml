@@ -66,7 +66,6 @@ services:
     App\Ui\LogoStore:
         arguments:
             $projectDir: '%kernel.project_dir%'
-            $legacyRoot: '%env(default::SP_LEGACY_ROOT)%'
             $overrideDir: '%env(default::SP_LOGO_DIR)%'
 
     # Product photos live under public/assets/upload/products, away from the
@@ -90,29 +89,6 @@ services:
     App\Domains\TlsProbe:
         alias: App\Domains\SystemTlsProbe
 
-    # Migration tooling: reads the CI3 source through a read-only mount.
-    # Never used at request time.
-    App\Command\I18nImportCommand:
-        arguments:
-            $projectDir: '%kernel.project_dir%'
-            $legacyRoot: '%env(SP_LEGACY_ROOT)%'
-
-    App\Command\ParityScanCommand:
-        arguments:
-            $projectDir: '%kernel.project_dir%'
-            $legacyRoot: '%env(SP_LEGACY_ROOT)%'
-
     App\Command\I18nCheckCommand:
         arguments:
             $translationDir: '%kernel.project_dir%/translations'
-            $legacyRoot: '%env(SP_LEGACY_ROOT)%'
-
-    # Sends a not-yet-migrated screen to the app that still serves it. Empty
-    # SP_LEGACY_URL switches it off (production owns every route).
-    App\Migration\LegacyRoutes:
-        arguments:
-            $projectDir: '%kernel.project_dir%'
-
-    App\Controller\LegacyFallbackController:
-        arguments:
-            $legacyUrl: '%env(default::SP_LEGACY_URL)%'

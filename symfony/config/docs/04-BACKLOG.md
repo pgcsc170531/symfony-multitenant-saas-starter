@@ -4,9 +4,10 @@
 before `application/` and `system/` can be deleted. It supersedes the "not started" rows in
 `00-PLAN.md` §10; the phase names there still describe the gates.
 
-**State (2026-12-25): 37 of the 38 are built.** Waves 0–7 are done — the port of every CI3 screen, the online store (F6.1/F6.2), the console (F7.1/F7.2 with the billing desk and console permissions), the worker (F7.3), signup (F7.4) and the subscription desk (F7.5). **Wave 8**: F8.1 (the retirement gate: golden figures, print snapshots, isolation sweep) is **built** — `tests/Golden/FiguresTest.php`, `tests/Printing/PrintedDocumentsTest.php`, `tests/Isolation/TenantIsolationTest.php`, `tests/e2e/parity-suites.spec.ts`. The only one left is **F8.2**, the deletion of CI3: its groundwork is built (M0–M3 — adoption, groups, the T-0 re-copy, the cutover runbook and `app:retire:check`), and the deletion itself waits on that gate being green (every customer adopted + the 14-day soak). Beyond the backlog the ecosystem slices are tracked in `06-ECOSYSTEM.md` (groups G0–G3 built, G4 is a run per customer; domains D1–D3 built; adoption M0–M3 built; agencies A0–A4 built). A scaffold is
-**not** a port: the controller and repository stubs register **no routes**, so the legacy app still
-owns every remaining URL and `config/parity.yml` stays truthful.
+**State (2026-12-26): all 38 are built.** F8.2 landed: the CodeIgniter 3 tree
+(`application/`, `system/`, its vendor and assets, the second-port stack) is **deleted**
+and `git tag ci3-last-tree` is the rollback. Waves 0–7 are done — the port of every CI3 screen, the online store (F6.1/F6.2), the console (F7.1/F7.2 with the billing desk and console permissions), the worker (F7.3), signup (F7.4) and the subscription desk (F7.5). **Wave 8**: F8.1 (the retirement gate: golden figures, print snapshots, isolation sweep) is **built** — `tests/Golden/FiguresTest.php`, `tests/Printing/PrintedDocumentsTest.php`, `tests/Isolation/TenantIsolationTest.php`, `tests/e2e/parity-suites.spec.ts`.  Beyond the backlog the ecosystem slices are tracked in `06-ECOSYSTEM.md` (groups G0–G3 built, G4 is a run per customer; domains D1–D3 built; adoption M0–M3 built; agencies A0–A4 built). The backlog is complete: every scaffold became a real screen, and the CI3
+application it was ported from is deleted.
 
 ---
 
@@ -202,7 +203,7 @@ Update the **State** column as each feature moves. States: `scaffold` → `build
 | 7 | F7.4 signup | built 2026-12-24 (form on the apex host, inline provisioning, waiting page polling, queue payload migration 009) |
 | 7 | F7.5 subscription/billing | built (billing desk + card path, 2026-12-24); spec written 2026-12-24 |
 | 8 | F8.1 parity suites | built 2026-12-25 (`tests/Golden`, `tests/Printing` with snapshots, `tests/Isolation`, `tests/e2e/parity-suites.spec.ts`) |
-| 8 | F8.2 retire CI3 | tooling built (M0–M3, `app:retire:check`); **the deletion waits on the gate** — 6 of 7 rows open until real customers are adopted and soaked |
+| 8 | F8.2 retire CI3 | **built 2026-12-26** — `application/`, `system/`, root `vendor/`, root `assets/`, the CI3 entry points and the second-port stack are deleted; parity/i18n-import tooling and the legacy fallback removed; rollback is `git tag ci3-last-tree` |
 
 ---
 

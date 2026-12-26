@@ -2,73 +2,74 @@
 /**
  * Dev-only: keep the in-app manual honest.
  *
- *   C:\xampp\php\php.exe tools\check_help.php
+ *   php tools/check_help.php
  *
  * Reports
- *   1. manual pages whose `route:` no longer matches a controller/method
+ *   1. manual pages whose `route:` no longer matches a Symfony route
  *   2. screens that have NO manual page yet (so the help icon falls back)
  *   3. pages that name a permission the permission catalogue does not know
+ *   4. pages older than the controller that renders the screen
+ *   5. pages that exist in English but not in the fr / ar packs
  *
  * Exit code is 0 unless a page points at a route that no longer exists — that is
  * the one case that means "the manual is now lying about the software".
+ *
+ * The routes come from the Symfony controllers' `#[Route('/…')]` attributes and
+ * the permissions from `App\Security\PermissionCatalogue` — the same list the
+ * running app enforces. Until F8.2 this tool also read the CodeIgniter
+ * controllers; that tree is gone.
  */
-$app = __DIR__ . '/../application/';
+$root = dirname(__DIR__);
+$app = $root . '/symfony/';
 
-// ---- controllers + their public methods -------------------------------------
+require $app . 'vendor/autoload.php';
+
+// ---- routes, from the controller attributes ---------------------------------
+// `controller/method` is the first two segments of a Symfony URL, which is also
+// how the manual names a screen.
 $controllers = array();
-foreach (glob($app . 'controllers/*.php') as $file) {
-    $name = strtolower(basename($file, '.php'));
-    if (strpos($name, 'to_delete') !== false || substr($name, 0, 1) === '.') {
+$controllerFiles = array();
+
+foreach (new RecursiveIteratorIterator(
+    new RecursiveDirectoryIterator($app . 'src/Controller', FilesystemIterator::SKIP_DOTS)
+) as $file) {
+    if ($file->getExtension() !== 'php') {
         continue;
     }
-    $src = file_get_contents($file);
-    preg_match_all('/public\s+function\s+([A-Za-z0-9_]+)\s*\(/', $src, $m);
-    $methods = array();
-    foreach ($m[1] as $fn) {
-        if ($fn === '__construct' || $fn === '_remap' || $fn === 'get_instance') {
-            continue;
-        }
-        $methods[] = strtolower($fn);
-    }
-    $controllers[$name] = $methods;
-}
 
-// ---- Symfony routes (screens that have already moved) -----------------------------
-// The manual is written against `controller/method`, which is also the first two
-// segments of a Symfony URL. Register them for the "broken route" check only:
-// the "screens with no page yet" report stays on the CI3 controllers, because
-// the Symfony port is still in progress and is tracked in its own backlog.
-$symfonyRoutes = array();
-foreach (glob(__DIR__ . '/../symfony/src/Controller/*.php') as $file) {
-    $src = file_get_contents($file);
-    preg_match_all('/#\[Route\(\s*\'([^\']+)\'/', $src, $m);
+    $src = (string) file_get_contents($file->getPathname());
+
+    preg_match_all("/#\\[Route\\(\\s*'([^']+)'/", $src, $m);
+
     foreach ($m[1] as $path) {
         $clean = trim($path, '/');
+
         if ($clean === '' || strpos($clean, 'api/') === 0) {
             continue;   // JSON endpoints are not manual screens
         }
+
         $parts = explode('/', $clean);
         $class = strtolower($parts[0]);
         $method = strtolower(isset($parts[1]) ? $parts[1] : 'index');
-        if (!isset($symfonyRoutes[$class])) {
-            $symfonyRoutes[$class] = array();
+
+        if (!isset($controllers[$class])) {
+            $controllers[$class] = array();
         }
-        if (!in_array($method, $symfonyRoutes[$class], true)) {
-            $symfonyRoutes[$class][] = $method;
+
+        if (!in_array($method, $controllers[$class], true)) {
+            $controllers[$class][] = $method;
         }
-    }
-}
-$allRoutes = array();
-foreach (array($controllers, $symfonyRoutes) as $set) {
-    foreach ($set as $class => $methods) {
-        $allRoutes[$class] = isset($allRoutes[$class])
-            ? array_values(array_unique(array_merge($allRoutes[$class], $methods)))
-            : $methods;
+
+        if (!isset($controllerFiles[$class])) {
+            $controllerFiles[$class] = $file->getPathname();
+        }
     }
 }
 
+$allRoutes = $controllers;
+
 // ---- manual pages ------------------------------------------------------------
-$manualRoot = __DIR__ . '/../docs/manual/en/';
+$manualRoot = $root . '/docs/manual/en/';
 $pages = array();
 foreach (array('' => 'home', 'screens' => 'screen', 'playbooks' => 'playbook') as $dir => $kind) {
     $path = $dir === '' ? $manualRoot : $manualRoot . $dir . '/';
@@ -95,19 +96,11 @@ foreach (array('' => 'home', 'screens' => 'screen', 'playbooks' => 'playbook') a
     }
 }
 
-// ---- permission catalogue ---------------------------------------------------
-$catalogue = array();
-$constant = file_get_contents($app . 'models/Constant_model.php');
-if (preg_match_all("/'([a-z_]+\\.[a-z_]+)'\s*=>/", $constant, $pm)) {
-    $catalogue = $pm[1];
-}// Flat keys used inside the catalogue (for example `shop_orders`).
-if (preg_match_all("/'([a-z_]+)'\s*=>\s*array\(\s*'label'/s", $constant, $fm)) {
-    $catalogue = array_merge($catalogue, $fm[1]);
-}// Legacy flat keys are still valid (permission_aliases()).
-if (preg_match('/function permission_aliases.*?\n    }/s', $constant, $aliasBlock)) {
-    if (preg_match_all("/'([a-z_]+)'\s*=>\s*'[a-z_.]+'/", $aliasBlock[0], $am)) {
-        $catalogue = array_merge($catalogue, $am[1]);
-    }
+// ---- permission catalogue ----------------------------------------------------
+// The running app's own catalogue: `App\Security\PermissionCatalogue`.
+$catalogue = App\Security\PermissionCatalogue::keys();
+foreach (array_keys(App\Security\PermissionCatalogue::aliases()) as $alias) {
+    $catalogue[] = $alias;
 }
 
 // ---- 1. pages pointing at routes that do not exist --------------------------
@@ -140,55 +133,29 @@ foreach ($pages as $slug => $page) {
 }
 
 // ---- 2. screens with no page ------------------------------------------------
-// Only PAGE-rendering methods matter for a manual. Endpoints (AJAX, JSON,
+// Only PAGE-rendering routes matter for a manual. Endpoints (AJAX, JSON,
 // insert/update/delete, exports, print windows) are not something a user "opens
 // and reads about", so listing them would bury the real gaps.
 $skipPatterns = '/(ajax|json|^insert|^update|^delete|^save|^submit|^get|^load|^search|^export'
     . '|^fetch|^mark|^toggle|^sync|^print|^send|^receive|^settle|^addnew|^_)/';
 
-// Reached at a URL but not a screen a user reads about: connection utilities and
-// internal endpoints. Listed separately so the TODO list stays meaningful.
-$notScreens = array(
-    'debit/soft_delete_ledger_payment' => 'AJAX endpoint (documented in the statement page)',
-    'setting/encryptpassword'          => 'internal utility',
-    'setting/editor'                   => 'editor connector',
-    'signup'                           => 'public marketing page (no signed-in help icon)',
-    'signup/received'                  => 'public post-signup page (no signed-in help icon)',
-    'signup/status'                    => 'AJAX polling endpoint',
-    'worker/run'                       => 'CLI only (php index.php worker run)',
-    'worker/migrate'                   => 'CLI only (php index.php worker migrate)',
-    'worker/enforce'                   => 'CLI only (php index.php worker enforce)',
-    'worker/dunning'                   => 'CLI only (php index.php worker dunning)',
-    'worker/status'                    => 'CLI only (php index.php worker status)',
-    'billing/webhook'                  => 'gateway webhook (no screen)',
-    // CI3's own test harness (application/controllers/Tests.php). It is not a
-    // screen, it never shipped to a shop, and it is deleted with CI3 (F8.2).
-    'tests/all'                        => 'CI3 test harness (deleted with CI3)',
-    'tests/billing'                    => 'CI3 test harness (deleted with CI3)',
-    'tests/schema'                     => 'CI3 test harness (deleted with CI3)',
-);
+// Infrastructure and the customer-facing storefront (no signed-in help icon).
+$infrastructure = array('help', 'langswitch', 'shop', 'api', 'health', 'billing');
 
 $undocumented = array();
-$ignored      = array();
+
 foreach ($controllers as $class => $methods) {
-    // help/langswitch are infrastructure; `shop` is the public storefront, which
-    // has no help icon (the customer is not signed in).
-    if (in_array($class, array('help', 'langswitch', 'debit_to_delete', 'shop'), true)) {
+    if (in_array($class, $infrastructure, true)) {
         continue;
     }
+
     $hasModulePage = isset($documented[$class]);
+
     foreach ($methods as $method) {
         if ($method === 'index' || $method === 'logout' || preg_match($skipPatterns, $method)) {
             continue;
         }
-        if (isset($documented[$class . '/' . $method])) {
-            continue;
-        }
-        if ($hasModulePage) {
-            continue;
-        }
-        if (isset($notScreens[$class . '/' . $method])) {
-            $ignored[$class . '/' . $method] = $notScreens[$class . '/' . $method];
+        if (isset($documented[$class . '/' . $method]) || $hasModulePage) {
             continue;
         }
         $undocumented[] = $class . '/' . $method;
@@ -197,8 +164,10 @@ foreach ($controllers as $class => $methods) {
 
 // ---- 3. unknown permissions -------------------------------------------------
 $badPerms = array();
+
 foreach ($pages as $slug => $page) {
     $perm = isset($page['meta']['permission']) ? trim($page['meta']['permission']) : '';
+
     if ($perm !== '' && $catalogue && !in_array($perm, $catalogue, true)) {
         $badPerms[] = "$slug → $perm";
     }
@@ -233,17 +202,9 @@ foreach ($pages as $slug => $page) {
 
     foreach (array_map('trim', explode(',', $route)) as $one) {
         $class = strtolower(explode('/', $one)[0]);
-        $file = $app . 'controllers/' . $class . '.php';
-        if (!is_file($file)) {
-            // Case differences (products.php) are the only ones that get here.
-            foreach ((array) glob($app . 'controllers/*.php') as $candidate) {
-                if (strtolower(basename($candidate, '.php')) === $class) {
-                    $file = $candidate;
-                    break;
-                }
-            }
-        }
-        if (is_file($file) && filemtime($file) > $pageTime + $grace) {
+        $file = isset($controllerFiles[$class]) ? $controllerFiles[$class] : '';
+
+        if ($file !== '' && is_file($file) && filemtime($file) > $pageTime + $grace) {
             $newer = basename($file) . ' (' . date('d/m H:i', filemtime($file)) . ')';
             break;
         }
@@ -254,8 +215,31 @@ foreach ($pages as $slug => $page) {
     }
 }
 
+// ---- 5. language packs ------------------------------------------------------
+$translated = array('fr' => 0, 'ar' => 0);
+
+foreach (pagesForPacks($pages, $manualRoot) as $rel) {
+    foreach (array('fr', 'ar') as $lang) {
+        if (is_file($root . '/docs/manual/' . $lang . '/' . $rel)) {
+            $translated[$lang]++;
+        }
+    }
+}
+
+/** @param array<string,array<string,mixed>> $pages */
+function pagesForPacks(array $pages, string $manualRoot): array
+{
+    $out = array();
+
+    foreach ($pages as $page) {
+        $out[] = substr($page['file'], strlen($manualRoot));
+    }
+
+    return $out;
+}
+
 // ---- report -----------------------------------------------------------------
-echo 'manual pages: ' . count($pages) . '   controllers: ' . count($controllers) . PHP_EOL;
+echo 'manual pages: ' . count($pages) . '   controller route groups: ' . count($controllers) . PHP_EOL;
 
 echo PHP_EOL . '1. Pages pointing at a route that no longer exists (' . count($brokenRoutes) . '):' . PHP_EOL;
 foreach ($brokenRoutes as $line) {
@@ -267,56 +251,26 @@ foreach ($undocumented as $line) {
     echo '   TODO    ' . $line . PHP_EOL;
 }
 
-echo PHP_EOL . '2b. Endpoints and utilities with no page (expected — not user screens, ' . count($ignored) . '):' . PHP_EOL;
-foreach ($ignored as $route => $why) {
-    echo '   SKIP    ' . $route . ' (' . $why . ')' . PHP_EOL;
-}
-
 echo PHP_EOL . '3. Pages naming an unknown permission (' . count($badPerms) . '):' . PHP_EOL;
 foreach ($badPerms as $line) {
-    echo '   CHECK   ' . $line . PHP_EOL;
+    echo '   PERM    ' . $line . PHP_EOL;
 }
 
-echo PHP_EOL . '4. Pages older than the screen they document (' . count($stale) . ') — review, then save the page:' . PHP_EOL;
-foreach ($stale as $slug => $file) {
-    echo '   REVIEW  ' . $slug . ' (controller changed ' . $file . ')' . PHP_EOL;
+echo PHP_EOL . '4. Pages older than the controller they describe (' . count($stale) . '):' . PHP_EOL;
+foreach ($stale as $slug => $what) {
+    echo '   STALE   ' . $slug . ' — newer: ' . $what . PHP_EOL;
 }
 
-// ---- language packs ---------------------------------------------------------
-// English is the source. A page that exists only in English is shown to a French
-// or Arabic reader in English, with a note (App\Help\Manual falls back per
-// page), so this is a gap and not a fault: it is reported, never failed.
 echo PHP_EOL . '5. Language packs (English is the source):' . PHP_EOL;
-
 foreach (array('fr', 'ar') as $lang) {
-    $have = 0;
-
-    foreach ($pages as $slug => $page) {
-        // $page['file'] is the English file's full path; the pack holds the same
-        // relative path (screens/login.md) under its own folder.
-        $relative = substr($page['file'], strlen($manualRoot));
-
-        if (is_file(__DIR__ . '/../docs/manual/' . $lang . '/' . $relative)) {
-            $have++;
-        }
-    }
-
-    // A page of the pack that English does not have is worth seeing too: it
-    // is a translation of a page that was renamed or removed.
-    $extra = array();
-    foreach ((array) glob(__DIR__ . '/../docs/manual/' . $lang . '/*/*.md') as $file) {
-        $slug = basename($file, '.md');
-        if ($slug !== '_template' && !isset($pages[$slug])) {
-            $extra[] = $slug;
-        }
-    }
-
-    echo '   ' . $lang . ': ' . $have . ' of ' . count($pages) . ' pages ('
-        . (count($pages) - $have) . ' fall back to English)'
-        . ($extra === array() ? '' : '; not in English: ' . implode(', ', $extra))
-        . PHP_EOL;
+    echo sprintf(
+        '   %s: %d of %d pages (%d fall back to English)%s',
+        $lang,
+        $translated[$lang],
+        count($pages),
+        count($pages) - $translated[$lang],
+        PHP_EOL
+    );
 }
 
-echo PHP_EOL;
-
-exit(count($brokenRoutes) ? 1 : 0);
+exit(count($brokenRoutes) === 0 ? 0 : 1);

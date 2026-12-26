@@ -36,8 +36,8 @@ separated by **hostname only**:
 Rules that follow, and that every new screen and every spec must obey:
 
 - **Never introduce a second port.** Not for a "quick" test, not for a spec, not
-  for a redirect, not for a static file. `8090` is the frozen CI3 product being
-  replaced — the running Symfony app never links to it (`SP_LEGACY_URL` is empty).
+  for a redirect, not for a static file. One application, one port, the host
+  decides the surface.
 - **In Playwright, take the host from `tests/e2e/helpers.ts`** — `APEX_URL`,
   `TENANT_URL`, `LANDLORD_URL` and the `apexGoto` / `landlordGoto` / `goto`
   helpers. Never hard-code `http://localhost:…` or a port in a spec; if a spec
@@ -65,7 +65,7 @@ Rules that follow, and that every new screen and every spec must obey:
 8. **Responsive is part of done**: 390 px and 360 px, no horizontal page scroll, wide tables scroll inside
    their card, nav reachable.
 9. **Additive migrations only**, continuing `../sql/migrations/db_upgrade_0NN_*.sql` numbering.
-10. **One owner per route** — `config/parity.yml`. A route is `ci3` or `symfony`, never both.
+10. **One owner per route.** The application serves every screen; there is no second owner.
 
 ## Where things live
 
@@ -80,8 +80,6 @@ Rules that follow, and that every new screen and every spec must obey:
 | Alpine components (one per screen) | `assets/js/pages/` |
 | Migrated docs | `config/docs/` |
 | Translation packs (generated, keys verbatim) | `translations/messages.{en,fr,ar}.yaml` |
-| Route ownership (generated) | `config/parity.yml` |
-| Routes that have MOVED here | `config/parity.moves.yml` |
 
 ## Adding a screen (the P2 pattern)
 
@@ -93,8 +91,8 @@ Rules that follow, and that every new screen and every spec must obey:
    A refusal the operator must read is `new Refusal('…', Json::CONFLICT)`, never a bare 403.
 4. `templates/` — one page template + a `_rows.html.twig` include; `public/assets/js/pages/<screen>.js`
    for the Alpine component (`Alpine.data('xPage', …)` inside `alpine:init`).
-5. Add the move to `config/parity.moves.yml`, run `./bin/build-css`, `app:i18n:check --strict`,
-   `app:parity:scan`, then check 1280 / 390 / 360 in EN, FR and AR (`?lang=arabic` on any screen).
+5. Run `./bin/build-css`, `app:i18n:check --strict`, then check 1280 / 390 / 360 in EN, FR
+   and AR (`?lang=arabic` on any screen), and write the manual page in all three packs.
 
 ## How to run it
 
@@ -109,14 +107,12 @@ nothing else is worth debugging yet. `/shell-demo` must render the rail; if it r
 rail is empty, open the browser console: an Alpine "X is not defined" almost always means the asset was
 served with the wrong content type by `public/router.php`.
 
-## Migration tooling
+## Tooling
 
 ```bash
 ./bin/build-css                           # compile Tailwind -> public/assets/css/app.css
-php bin/console app:i18n:import           # legacy packs -> translations/*.yaml (keys verbatim)
 php bin/console app:i18n:check --strict   # fails when the code asks for a key no pack defines
-php bin/console app:parity:scan           # writes config/parity.yml from the code
-php bin/console app:parity:scan --check   # fails when config/parity.yml is stale (use in CI)
+php bin/console app:retire:check          # what is left of the CI3 migration record
 php bin/scaffold-backlog.php              # creates missing backlog skeletons (never overwrites)
 npm run test:e2e                          # Playwright specs under tests/e2e (fixme until built)
 ```
@@ -135,19 +131,21 @@ must be added to `safelist` in `tailwind.config.js`, or they will not exist.
 **The first paint carries the rows** (`01-CONVENTIONS.md` §3, decision D10): render page 1 with Twig,
 and use `/api/...` only for paging and filtering afterwards.
 
-The CI3 tree is mounted read-only at `/legacy` (`SP_LEGACY_ROOT`) for these commands only. Nothing
-serves a request from it.
+The repository root is mounted read-only at `/platform` (`SP_PLATFORM_ROOT`) for the
+manual (`docs/manual`), the tenant migrations (`sql/migrations`) and the base schema dump
+(`docker/initdb`). Nothing there is CodeIgniter any more.
 
 ## Definition of done for one controller
 
 Use the checklist in `config/docs/01-CONVENTIONS.md` §12. In short: routes exist and answer JSON,
-shell + Alpine built, golden figures match legacy, i18n clean, 390/360 checked, permissions enforced
-server-side, `config/parity.yml` flipped, manual page written.
+shell + Alpine built, golden figures match the recorded ones, i18n clean, 390/360 checked,
+permissions enforced server-side, manual page written in `en`, `fr` and `ar`.
 
 ## What you must never do here
 
 - Copy a legacy `.php` view into `templates/` and render its logic in Twig.
 - Add a new framework dependency without recording why in `00-PLAN.md` §9 (decision log).
 - "Improve" a calculation while porting it.
-- Delete anything under `../application/` or `../system/`.
+- Reintroduce a second application beside `symfony/` — the CI3 tree is gone and stays gone.
+- Reintroduce a second application beside `symfony/`.
 - Write to `ci_sessions` (two session writers corrupt logins — see `03` §3).

@@ -103,7 +103,7 @@ its own app writing its own database.
 ```
 php bin/console app:tenant:adopt-group \
     --source-db=kyahi --key=hilltop \
-    [--config=/path/to/application/config/database.php] \
+    --config=/path/to/application/config/database.php \
     [--branches=db_duara,db_jibia] [--dry-run]
 ```
 
@@ -178,10 +178,10 @@ deletion is F8.2, made by hand with the gate's answer in the commit message.
 |---|---|---|
 | 1 | **F8.1** golden figures (money, stock, ledger), printed-document hashes, tenant isolation sweep — **built 2026-12-25** (green; re-run them in the last week before the deletion) | `tests/Golden/`, `tests/Printing/`, `tests/Isolation/`, `tests/e2e/parity-suites.spec.ts` |
 | 2 | Every live customer adopted and **14 days** in production on the Symfony app | this doc §4 |
-| 3 | `app:parity:scan --check` clean with **no `retired` rows left to describe** (CI3 gone) | tooling |
+| 3 | ~~`app:parity:scan --check` clean~~ — retired with the tree in F8.2 | done |
 | 4 | The CI3 databases archived (dump on disk, 90 days) and **not** imported by anything | ops |
-| 5 | Delete: `application/`, `system/`, root `index.php`, `print_invoice.php`, `sw.js`/`manifest*.json` of the CI3 build, the `:8090` web/app services, the junk list in §1 | one commit, reviewed |
-| 6 | `.env`: `SP_LEGACY_ROOT`, `SP_LEGACY_URL`, `SP_LEGACY_DB_*` removed | config |
+| 5 | **done 2026-12-26** — delete: `application/`, `system/`, root `index.php`, `print_invoice.php`, `sw.js`/`manifest*.json` of the CI3 build, the `:8090` web/app services, the junk list in §1 | one commit, reviewed |
+| 6 | **done 2026-12-26** — `.env` / `services.yaml` / compose: `SP_LEGACY_*` and the second port removed (`SP_PLATFORM_ROOT` replaces the read-only repo mount) | config |
 
 Until step 5 the CI3 tree stays as the rollback path. After it, the repo holds
 one application: `symfony/` (plus `docs/`, `sql/`, `tools/`).

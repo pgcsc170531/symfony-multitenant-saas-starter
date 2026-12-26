@@ -27,7 +27,7 @@ final class TenantSchemaTest extends TestCase
     protected function setUp(): void
     {
         // The constructor only stores strings: no connection is opened here.
-        $this->schema = new TenantSchema('db', '3306', 'root', 'root', '/app', '/legacy');
+        $this->schema = new TenantSchema('db', '3306', 'root', 'root', '/app', '/platform');
     }
 
     public function testASemicolonInsideAStringDoesNotEndAStatement(): void

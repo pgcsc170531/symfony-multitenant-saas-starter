@@ -82,7 +82,7 @@ final class TenantSchema
         #[Autowire('%env(SP_PROVISION_DB_USER)%')] private readonly string $user,
         #[Autowire('%env(SP_PROVISION_DB_PASS)%')] private readonly string $pass,
         #[Autowire('%kernel.project_dir%')] private readonly string $projectDir,
-        #[Autowire('%env(SP_LEGACY_ROOT)%')] private readonly string $legacyRoot,
+        #[Autowire('%env(SP_PLATFORM_ROOT)%')] private readonly string $platformRoot,
     ) {
     }
 
@@ -95,28 +95,29 @@ final class TenantSchema
     /** `sql/migrations` — the one migration history this product has. */
     public function migrationsDir(): string
     {
-        foreach ([$this->legacyRoot . '/sql/migrations', $this->projectDir . '/../sql/migrations'] as $dir) {
+        foreach ([$this->platformRoot . '/sql/migrations', $this->projectDir . '/../sql/migrations', $this->projectDir . '/sql/migrations'] as $dir) {
             if (is_dir($dir)) {
                 return $dir;
             }
         }
 
-        return $this->legacyRoot . '/sql/migrations';
+        return $this->platformRoot . '/sql/migrations';
     }
 
     /** One base schema, one source: the dump the Docker stack loads. */
     public function baseDump(): string
     {
         foreach ([
-            $this->legacyRoot . '/docker/initdb/02-demo.sql',
+            $this->platformRoot . '/docker/initdb/02-demo.sql',
             $this->projectDir . '/../docker/initdb/02-demo.sql',
+            $this->projectDir . '/docker/initdb/02-demo.sql',
         ] as $path) {
             if (is_file($path)) {
                 return $path;
             }
         }
 
-        return $this->legacyRoot . '/docker/initdb/02-demo.sql';
+        return $this->platformRoot . '/docker/initdb/02-demo.sql';
     }
 
     /* ===================================================================== */

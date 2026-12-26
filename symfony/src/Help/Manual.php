@@ -30,7 +30,7 @@ final class Manual
 
     public function __construct(
         #[Autowire('%kernel.project_dir%')] private readonly string $projectDir,
-        #[Autowire('%env(default::SP_LEGACY_ROOT)%')] private readonly string $legacyRoot,
+        #[Autowire('%env(default::SP_PLATFORM_ROOT)%')] private readonly ?string $platformRoot = null,
     ) {
     }
 
@@ -40,7 +40,7 @@ final class Manual
      * Three layouts, in order:
      *   • the release copies `docs/manual` inside the Symfony project;
      *   • the host repo has it one level up (`symfony/../docs/manual`);
-     *   • the dev container mounts the legacy root at `/legacy`.
+     *   • the dev container mounts the repository root at `/platform`.
      */
     public function root(): string
     {
@@ -49,8 +49,8 @@ final class Manual
             $this->projectDir . '/../docs/manual',
         ];
 
-        if ($this->legacyRoot !== '') {
-            $candidates[] = rtrim($this->legacyRoot, '/') . '/docs/manual';
+        if (($this->platformRoot ?? '') !== '') {
+            $candidates[] = rtrim((string) $this->platformRoot, '/') . '/docs/manual';
         }
 
         foreach ($candidates as $candidate) {

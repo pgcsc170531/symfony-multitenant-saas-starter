@@ -29,7 +29,6 @@ final class I18nCheckCommand extends Command
 
     public function __construct(
         private readonly string $translationDir,
-        private readonly string $legacyRoot,
     ) {
         parent::__construct();
     }

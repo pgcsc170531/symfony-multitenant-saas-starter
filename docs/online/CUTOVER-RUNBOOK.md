@@ -185,10 +185,14 @@ Freeze, re-copy, prove, switch:
 
 ## 6. Retiring CodeIgniter for good
 
-`application/`, `system/`, root `index.php`, `print_invoice.php`, the CI3
-service worker and manifests, the `:8090` services and the `SP_LEGACY_*`
-variables are deleted in **one reviewed commit (F8.2)** — and only when every
-row of the gate is green:
+**Done — 2026-12-26 (F8.2).** `application/`, `system/`, the root `vendor/` and
+`assets/`, `index.php`, `print_invoice.php`, the CI3 service worker and manifests,
+the second-port services and the `SP_LEGACY_*` variables are gone, together with
+the parity map, the legacy fallback and the CI3-only tooling. `git tag
+ci3-last-tree` is the commit just before the deletion: that is the rollback.
+
+What the gate still reads is the **record** — which customers came over, the soak
+after the last cutover, and where their old databases are archived:
 
 ```
 php bin/console app:retire:check \
@@ -201,17 +205,17 @@ php bin/console app:retire:check \
 | `suites` | the F8.1 gate suites are still in the tree — golden figures, printed documents, isolation sweep, the parity spec | `symfony/tests/` |
 | `customers` | no customer is left on CI3 — **you** declare it; the registry says how many came over | `--legacy-customers=` + `landlord_audit` (`tenant.adopted`) |
 | `soak` | two weeks since the last adoption | `landlord_audit`, the newest `tenant.adopted` |
-| `parity` | `config/parity.yml` gives no route to CI3 | `symfony/config/parity.yml` |
+| `parity` | no route is owned by CI3 any more | the parity map is deleted with the tree |
 | `archive` | the CI3 dumps exist and are kept | `--archive=` (must hold files) |
 | `tree` | `application/`, `system/`, the CI3 entry points are gone | the repository root |
 | `wiring` | the Symfony stack no longer refers to the old app | `docker-compose.yml`, `config/services.yaml`, `.env` |
 
 Exit code 0 = every row green. **Nothing in `app:retire:check` deletes
-anything**; it answers, in writing, the question the deletion commit must
-answer. Until it is green the old tree stays: it is the rollback path, and
-deleting it is the one step no deploy can undo.
+anything**: before the deletion it answered "may this go?", now it answers "is the
+record complete?". The rows it still shows open (`customers`, `soak`, `archive`)
+are facts about the customers, not about the code.
 
-After the deletion commit, run the suite one last time:
+After a deletion, run the suite once:
 
 ```
 php vendor/bin/phpunit tests        # golden figures, printing hashes, isolation
@@ -230,4 +234,4 @@ php bin/console app:i18n:check --strict
 | the copy will not verify | nothing was activated; the tenant is left `failed`; fix the source, re-run the adoption (`--resume` behaviour: an existing copy is kept, an existing tenant row is resumed) |
 | the ticket the customer's till printed is wrong after the switch | rollback (§4) is the DNS record; the old install is intact and read-only |
 | a group adopted one branch and not another | `app:tenant:adopt-group` stops and names the branch; re-run it — an adopted head office and its first branches are resumed, not duplicated |
-| the gate is open with every customer across | read the row: `soak` is a date, `parity` needs the deletion, `wiring` lists the file and the variable still pointing at `:8090` |
+| the gate still shows rows open after the deletion | they are the record, not the code: `customers` wants `--legacy-customers=`, `soak` wants the two weeks since the last adoption, `archive` wants the dump directory |

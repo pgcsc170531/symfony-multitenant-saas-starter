@@ -60,7 +60,7 @@ final class RetireCheckCommand extends Command
     public function __construct(
         private readonly LandlordAuditRepository $audit,
         #[Autowire('%kernel.project_dir%')] private readonly string $projectDir,
-        #[Autowire('%env(default::SP_LEGACY_ROOT)%')] private readonly string $legacyRoot,
+        #[Autowire('%env(default::SP_PLATFORM_ROOT)%')] private readonly ?string $platformRoot = null,
     ) {
         parent::__construct();
     }
@@ -118,30 +118,34 @@ final class RetireCheckCommand extends Command
         }
 
         if (RetirementGate::ready($rows)) {
-            $io->success('Every gate is green: the CI3 tree (application/, system/, the :8090 services) can be deleted. Nothing here deletes it — F8.2 does.');
+            $io->success('Every gate is green: the CI3 retirement is complete and recorded.');
 
             return Command::SUCCESS;
         }
 
-        $io->error(sprintf('%d of %d gate(s) still open — the CI3 application must not be deleted yet.', $open, \count($rows)));
+        $treeGone = $this->legacyTree($repo) === [];
+
+        $io->error($treeGone
+            ? sprintf('%d of %d gate(s) still open — the CI3 tree is already deleted (F8.2); what remains is the record: which customers came over, the soak after the last cutover, and where their old databases are archived.', $open, \count($rows))
+            : sprintf('%d of %d gate(s) still open — the CI3 application must not be deleted yet.', $open, \count($rows)));
 
         return Command::FAILURE;
     }
 
     /**
-     * The repository root, where the CI3 tree lives beside `symfony/`.
+     * The repository root, where the CI3 tree lived beside `symfony/`.
      *
      * The Symfony container sees the Symfony application as its project dir and
-     * the repository (including `application/` and `system/`) as the read-only
-     * legacy mount, so the mount is the honest answer when it exists; a checkout
-     * without the mount falls back to the parent directory.
+     * the repository as the read-only platform mount, so the mount is the honest
+     * answer when it exists; a checkout without the mount falls back to the
+     * parent directory.
      */
     private function repoRoot(): string
     {
-        $legacy = rtrim(trim($this->legacyRoot), '/');
+        $platform = rtrim(trim((string) $this->platformRoot), '/');
 
-        if ($legacy !== '' && is_dir($legacy)) {
-            return $legacy;
+        if ($platform !== '' && is_dir($platform)) {
+            return $platform;
         }
 
         return \dirname(rtrim($this->projectDir, '/'));

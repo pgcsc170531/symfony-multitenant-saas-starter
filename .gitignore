@@ -1,26 +1,17 @@
-# Salepoint licence guard — runtime secrets (never commit/deploy the private key)
-/guard/license.json
-/guard/hardware_id.txt
-/guard/hardware_ids.json
-/guard/private_key.pem
-/guard/guard.log/guard/boot.json
-# Setup wizard runtime lock and config backups
-/setup/setup.lock
-/application/config/database.php.bak_*
-
 # Generated documents and leftovers that must not reach a client build
 /docs/handout/
+/symfony/docs/handout/
 error_log
 *.bak_*
-
-# Developer-only material lives OUTSIDE the web root: C:\xampp\kyahi_dev\
-# (sql upgrades, proposals, vendor signing tool, built releases)
 
 # local docker env
 .env
 
-
 # runtime cache + logs written by the containers (owned by www-data)
-application/cache/
-application/logs/
 symfony/var/
+
+# node + playwright artifacts
+node_modules/
+symfony/node_modules/
+symfony/test-results/
+symfony/playwright-report/

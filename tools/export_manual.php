@@ -8,18 +8,19 @@
  * and produces a self-contained document instead: no session, no Tailwind CDN,
  * no assets — one file that prints the same everywhere.
  *
- * Usage:  php tools\export_manual.php <slug> [lang] [outfile.html]
- *         php tools\export_manual.php getting-started en
+ * Usage:  php tools/export_manual.php <slug> [lang] [outfile.html]
+ *         php tools/export_manual.php getting-started en
+ *
+ * The renderer is the application's own (`App\Help\MarkdownLite`), so a handout
+ * and the screen a shop reads can never disagree. The CI3 tree it used to load
+ * was deleted in F8.2.
  *
  * Exit codes: 0 ok, 1 bad usage / page not found.
  */
 
-define('BASEPATH', __DIR__ . '/../system/');
-
 $root = dirname(__DIR__);
 
-require $root . '/application/config/constants.php';
-require $root . '/application/libraries/Markdown_lite.php';
+require $root . '/symfony/vendor/autoload.php';
 
 $slug = isset($argv[1]) ? preg_replace('/[^a-z0-9\-_]/', '', strtolower($argv[1])) : '';
 $lang = isset($argv[2]) && $argv[2] !== '' ? preg_replace('/[^a-z]/', '', strtolower($argv[2])) : 'en';
@@ -52,9 +53,9 @@ if ($file === '') {
     exit(1);
 }
 
-list($meta, $body) = Markdown_lite::split_front_matter(file_get_contents($file));
+list($meta, $body) = \App\Help\MarkdownLite::splitFrontMatter(file_get_contents($file));
 
-$renderer = new Markdown_lite();
+$renderer = new \App\Help\MarkdownLite();
 $html = $renderer->toHtml($body);
 
 // Internal manual links (help/other-page) point at the running app, which a
@@ -63,9 +64,9 @@ $html = preg_replace('#<a\b[^>]*href="(?:https?://[^"]*)?help/[^"]*"[^>]*>(.*?)<
 // Absolute links back to this install are equally useless in print.
 $html = preg_replace('#<a\b[^>]*href="https?://localhost[^"]*"[^>]*>(.*?)</a>#is', '$1', $html);
 
-$title  = isset($meta['title']) ? $meta['title'] : ucwords(str_replace('-', ' ', $slug));
+$title   = isset($meta['title']) ? $meta['title'] : ucwords(str_replace('-', ' ', $slug));
 $summary = isset($meta['summary']) ? $meta['summary'] : '';
-$brand  = defined('APP_BRAND') ? APP_BRAND : 'Salepoint';
+$brand   = getenv('SP_BRAND') ?: 'Salepoint';
 
 $safeTitle   = htmlspecialchars($title, ENT_QUOTES, 'UTF-8');
 $safeSummary = htmlspecialchars($summary, ENT_QUOTES, 'UTF-8');

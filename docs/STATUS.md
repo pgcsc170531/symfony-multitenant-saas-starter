@@ -1,12 +1,11 @@
 # Salepoint — project status
 
-**Last updated:** 2026-12-25 (evening). **Measured**, not estimated, from the
-repo and the running dev stack on that date.
+**Last updated:** 2026-12-26. **Measured**, not estimated, from the repo and the
+running dev stack on that date.
 **Scope:** the platform as it runs today — the **Symfony 7.4 / PHP 8.2** app in
-`symfony/` serving **one port (8091)**.
-The previous version of this file described the CI3 edition; it is kept as
-`STATUS-ci3-legacy.md`, and the legacy rules themselves as
-`symfony/config/docs/AGENTS-ci3-legacy.md`.
+`symfony/` serving **one port (8091)**. It is the only application in the tree:
+the CodeIgniter 3 edition was deleted in F8.2 (`git tag ci3-last-tree` is the
+rollback), and its rules are kept as `symfony/config/docs/AGENTS-ci3-legacy.md`.
 
 **Read with:** `symfony/AGENTS.md` (how to work in this repo) and
 `symfony/config/docs/` (the design record, 00–10).
@@ -24,8 +23,9 @@ two shops endorse and that carries their parcels. Around those: billing with a
 claim/pay path and a suspension ladder, groups of companies paying **one**
 invoice, custom domains with DNS verification, on-demand TLS and the 301 from the
 platform address, adoption of existing CI3 databases, and rate-limited public
-doors. The CI3 app is still in the tree — as the parity oracle and the rollback —
-and is deleted at the end of the migration (F8.2).
+doors. The CI3 app is **gone** — deleted in F8.2; what is left of the migration
+is the customer record (`app:retire:check`: who came over, the soak, the archive
+of their old databases).
 
 ---
 
@@ -35,17 +35,17 @@ and is deleted at the end of the migration (F8.2).
 |---|---|
 | Symfony / PHP | 7.4.25 / 8.2.36 |
 | Ports | **8091 only** — apex, `<key>.`, `app.` and agency hosts differ by **hostname** |
-| Routes | 460 |
-| Controllers | 66 (`src/Controller/*.php`) |
+| Routes | 459 |
+| Controllers | 65 (`src/Controller/*.php`) |
 | Twig templates | 163 |
-| PHP files under `src/` | 226 |
+| PHP files under `src/` | 222 |
 | Repositories | 53 |
-| Console commands | 15 (`app:*`): `tenant:work`, `tenant:migrate`, `tenant:enforce`, `tenant:dunning`, `tenant:adopt`, `tenant:adopt-group`, `tenant:resync`, `tenant:files`, `domains:verify`, `branch:link`, `daily-report:compile`, `i18n:check`, `i18n:import`, `parity:scan`, `retire:check` |
+| Console commands | 13 (`app:*`): `tenant:work`, `tenant:migrate`, `tenant:enforce`, `tenant:dunning`, `tenant:adopt`, `tenant:adopt-group`, `tenant:resync`, `tenant:files`, `domains:verify`, `branch:link`, `daily-report:compile`, `i18n:check`, `retire:check` |
 | Registry migrations | 17 (`sql/landlord_migrations/`) |
 | Tenant migrations | 54 (`sql/migrations/`) |
 | Translation keys | 2363 × 3 packs (`en` / `fr` / `ar`); `app:i18n:check --strict` = 0 missing |
 | PHPUnit | 27 files — **178 tests / 778 assertions** |
-| Playwright | 53 specs, two projects (`chromium`, `mobile-390`); one spec still holds `fixme` stubs — `retire-ci3.spec.ts` (F8.2, the deletion) |
+| Playwright | 53 specs, two projects (`chromium`, `mobile-390`); one `fixme` left — the two-week soak in `retire-ci3.spec.ts` (a calendar fact, not code) |
 | In-app manual | 66 pages (`docs/manual/en`: 57 screens + 9 playbooks) — 64 of them also in `fr` and `ar` |
 | Design docs | 11 (`symfony/config/docs/00`–`10`) + 38 backlog scaffolds |
 
@@ -69,18 +69,18 @@ exists, what they pay, what they own and what they asked for.
 
 | Area | State | Detail |
 |---|---|---|
-| Strangler port of the CI3 screens (POS, sales, stock, ledger, expenses, reports, settings, printing) | **built** — parity map `config/parity.yml`, 367 CI3 methods owned | `00-PLAN.md`, `02-DOMAIN-MAP.md`, `04-BACKLOG.md` |
+| Strangler port of the CI3 screens (POS, sales, stock, ledger, expenses, reports, settings, printing) | **built** — the CI3 tree it was ported from is **deleted** (F8.2); `git tag ci3-last-tree` is the rollback | `00-PLAN.md`, `02-DOMAIN-MAP.md`, `04-BACKLOG.md` |
 | Tenancy: host → tenant, one DB each, per-tenant cookies, read-only when suspended | **built** | `03-TENANCY-DATA-CUTOVER.md` |
 | Provisioning: `/signup` → queue → worker → a working business, per-step log and retries | **built** | `docs/online/PROVISIONING.md` |
 | Billing: plans, invoices, claims, pay, dunning ladder, suspend/resume/read-only | **built** | `05-LANDLORD-BILLING.md`, `docs/online/BILLING.md` |
 | Online store: storefront + store admin (`/shop`, `/shopadmin`) | **built** | `04-BACKLOG.md` |
 | Groups of companies: `parent_tenant_id`, one group invoice, ladder propagation, the HQ band on the dashboard | **G0–G3 built**; G4 (the real multi-DB customers) is now a run of `app:tenant:adopt-group` per customer (M2), not code | `07-GROUP-COMPANIES.md` |
 | Custom domains: add → DNS → verify → certificate → 301 to the main address | **D1–D3 built**; the ACME certificate itself is deployment work | `08-CUSTOM-DOMAINS.md` |
-| Legacy adoption: `app:tenant:adopt`, per-tenant uploads (`app:tenant:files`), one-database groups (`app:tenant:adopt-group`), the T-0 re-copy (`app:tenant:resync`) and the retirement gate (`app:retire:check`) | **M0–M3 built**; the cutover runbook is `docs/online/CUTOVER-RUNBOOK.md`; F8.2 (the deletion) waits on the gate | `09-LEGACY-CUSTOMERS.md` |
+| Legacy adoption: `app:tenant:adopt`, per-tenant uploads (`app:tenant:files`), one-database groups (`app:tenant:adopt-group`), the T-0 re-copy (`app:tenant:resync`) and the retirement gate (`app:retire:check`) | **M0–M4 built**; the cutover runbook is `docs/online/CUTOVER-RUNBOOK.md`; **F8.2 done 2026-12-26** — the CI3 tree is deleted | `09-LEGACY-CUSTOMERS.md` |
 | Delivery agencies: signup, trust gate (papers + 2 endorsements), board, partner API, rider page + OTP, statement, console health | **A0–A4 built** | `10-DELIVERY-AGENCIES.md` |
 | Branch network: token'd GET API per link, reports/documents/status, stock transfers | **built** | `docs/online/BRANCH_NETWORK.md` |
 | i18n: EN / FR / AR with RTL, one dictionary, one checker | **built** | `01-CONVENTIONS.md` |
-| In-app manual: Markdown per screen, `?` icon, drift guard, PDF handouts | **built**, **translated**: `en` · `fr` · `ar` — 64 of 66 pages in all three packs. The **platform console guides stay English** (vendor-only: `platform-console`, `platform-billing`) | `docs/manual/` |
+| In-app manual: Markdown per screen, `?` icon, drift guard, PDF handouts | **built**, **translated**: 66 pages in `en`, 64 of them in `fr` and `ar`. The **platform console guides stay English** (vendor-only: `platform-console`, `platform-billing`) | `docs/manual/` |
 | Rate limits on the session-less doors (signup, rider code, partner API) | **built** (`rate_hits` + `App\Http\RateLimiter`) | `10-DELIVERY-AGENCIES.md` §7 |
 | F8.1 retirement gate: golden figures, print snapshots, isolation sweep | **built** (`tests/Golden`, `tests/Printing`, `tests/Isolation`, `tests/e2e/parity-suites.spec.ts`) | `04-BACKLOG.md` F8.1 |
 
@@ -89,7 +89,7 @@ exists, what they pay, what they own and what they asked for.
 ## 4. Rules that are not negotiable
 
 1. **One port, always subdomains** — 8091; the host decides the surface. Never
-   add a second port, never link to `:8090` (the frozen CI3 app).
+   add a second port; the CI3 app that lived on another port is deleted.
 2. **An agency never gets a custom domain** and never reads a shop's database
    (owner decision 2026-12-25); the partner API is the only bridge, scoped to the
    shop that asked.
@@ -119,8 +119,7 @@ php bin/console cache:clear -q
 php bin/console lint:twig templates               # 163 files, OK
 php bin/console lint:container                    # every service injectable
 php bin/console app:i18n:check --strict           # fr/ar: 0 missing, 0 not in en
-php bin/console app:parity:scan --check           # parity map not stale
-php vendor/bin/phpunit tests                      # 173 tests / 716 assertions
+php vendor/bin/phpunit tests                      # 178 tests / 786 assertions
 ./bin/check-marketing-i18n http://127.0.0.1:8091  # public pages vs fr/ar packs
 ./bin/build-css                                   # after any Tailwind class change
 ```
@@ -157,7 +156,7 @@ scroll inside their own card, modals usable, the rail reachable as a drawer.
 
 | # | Item | Size |
 |---|---|---|
-| 1 | **F8.2** — delete CI3 (`application/`, `system/`, `:8090`) when `app:retire:check` is green: every customer adopted and soaked two weeks (`09` §5). The tooling is built (M0–M3, F8.1) | medium, gated |
+| 1 | **F8.2** — the CI3 tree is **deleted** (2026-12-26). What remains is the record, read by `app:retire:check`: how many customers were adopted (`--legacy-customers`), the two-week soak, and where their old databases are archived (`--archive=`) | ops |
 | 2 | **G4** — the tooling is built (M2); what is left is running `app:tenant:adopt-group` per real customer, which needs access to their databases | ops |
 | 3 | **Deployment** — Caddy with the on-demand TLS ask (`docker/caddy/Caddyfile.example`), `SP_TLS_PROBE=1`, real SMTP / Paystack keys. **Backups are built**: `tools/backup.sh` + `docs/online/BACKUPS.md` (registry, every tenant, the uploads, a sha256 manifest) | ops, not code |
 | 4 | **Manual in FR/AR** — **done**: 64 of 66 pages in `fr` and `ar`. The two remaining are the **platform console guides, English on purpose** (vendor-only). The English-fallback mechanism stays for future pages (`tests/Help/ManualFallbackTest.php`) | done |
