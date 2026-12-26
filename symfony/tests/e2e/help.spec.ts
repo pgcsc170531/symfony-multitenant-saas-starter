@@ -66,4 +66,20 @@ test.describe('F0.3 In-app manual and help', () => {
         await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
         await expect(page.locator('#help-article h1')).toBeVisible();
     });
+
+    test('a translated guide is read in French and the rest falls back', async ({ page }) => {
+        await login(page);
+
+        await page.getByRole('button', { name: /EN|FR|AR/ }).click();
+        await page.getByRole('link', { name: 'Français' }).click();
+
+        // A guide that has been translated is read in French…
+        await goto(page, '/help/dashboard');
+        await expect(page.locator('#help-article h1')).toContainText('Tableau de bord');
+
+        // …and one that has not opened in English, saying so, rather than nothing.
+        await goto(page, '/help/pos');
+        await expect(page.locator('#help-article h1')).toContainText('Point of Sale');
+        await expect(page.getByText(/pas encore traduite/i)).toBeVisible();
+    });
 });
