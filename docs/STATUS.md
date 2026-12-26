@@ -80,7 +80,7 @@ exists, what they pay, what they own and what they asked for.
 | Delivery agencies: signup, trust gate (papers + 2 endorsements), board, partner API, rider page + OTP, statement, console health | **A0–A4 built** | `10-DELIVERY-AGENCIES.md` |
 | Branch network: token'd GET API per link, reports/documents/status, stock transfers | **built** | `docs/online/BRANCH_NETWORK.md` |
 | i18n: EN / FR / AR with RTL, one dictionary, one checker | **built** | `01-CONVENTIONS.md` |
-| In-app manual: Markdown per screen, `?` icon, drift guard, PDF handouts | **built**, **being translated**: `fr` and `ar` have the home page and 29 guides; the **platform console guides stay English** (vendor-only). The rest falls back to English with a visible note | `docs/manual/` |
+| In-app manual: Markdown per screen, `?` icon, drift guard, PDF handouts | **built**, **translated**: `en` · `fr` · `ar` — 64 of 66 pages in all three packs. The **platform console guides stay English** (vendor-only: `platform-console`, `platform-billing`) | `docs/manual/` |
 | Rate limits on the session-less doors (signup, rider code, partner API) | **built** (`rate_hits` + `App\Http\RateLimiter`) | `10-DELIVERY-AGENCIES.md` §7 |
 | F8.1 retirement gate: golden figures, print snapshots, isolation sweep | **built** (`tests/Golden`, `tests/Printing`, `tests/Isolation`, `tests/e2e/parity-suites.spec.ts`) | `04-BACKLOG.md` F8.1 |
 
@@ -160,7 +160,7 @@ scroll inside their own card, modals usable, the rail reachable as a drawer.
 | 1 | **F8.2** — delete CI3 (`application/`, `system/`, `:8090`) when `app:retire:check` is green: every customer adopted and soaked two weeks (`09` §5). The tooling is built (M0–M3, F8.1) | medium, gated |
 | 2 | **G4** — the tooling is built (M2); what is left is running `app:tenant:adopt-group` per real customer, which needs access to their databases | ops |
 | 3 | **Deployment** — Caddy with the on-demand TLS ask (`docker/caddy/Caddyfile.example`), `SP_TLS_PROBE=1`, real SMTP / Paystack keys. **Backups are built**: `tools/backup.sh` + `docs/online/BACKUPS.md` (registry, every tenant, the uploads, a sha256 manifest) | ops, not code |
-| 4 | **Manual in FR/AR** — 66 pages exist in English; `fr`/`ar` have 30 (home + 29 business guides). The **platform console guides stay English on purpose** (`platform-console`, `platform-billing`). The other 36 business pages fall back to English per page with a visible note, so nothing is broken — the rest is a batch of translation, two packs at a time | large, batchable |
+| 4 | **Manual in FR/AR** — **done**: 64 of 66 pages in `fr` and `ar`. The two remaining are the **platform console guides, English on purpose** (vendor-only). The English-fallback mechanism stays for future pages (`tests/Help/ManualFallbackTest.php`) | done |
 | 5 | **Handout PDFs** — `tools/make-handout.ps1` / `print-pdf.ps1` need PowerShell + Edge, which this Linux box does not have | Windows host |
 
 ---
