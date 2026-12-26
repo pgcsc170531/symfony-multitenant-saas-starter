@@ -78,8 +78,8 @@ test.describe('F0.3 In-app manual and help', () => {
         await expect(page.locator('#help-article h1')).toContainText('Tableau de bord');
 
         // …and one that has not opened in English, saying so, rather than nothing.
-        await goto(page, '/help/daily-report');
-        await expect(page.locator('#help-article h1')).toContainText('Daily Report');
+        await goto(page, '/help/purchase-order');
+        await expect(page.locator('#help-article h1')).toContainText('Purchase Orders');
         await expect(page.getByText(/pas encore traduite/i)).toBeVisible();
     });
 });
