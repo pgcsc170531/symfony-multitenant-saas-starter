@@ -158,12 +158,16 @@ final class ExcelWriter
             }
         }
 
-        $lastDataRow = max($firstDataRow, $firstDataRow + \count($rows) - 1);
+        $lastDataRow = $firstDataRow + \count($rows) - 1;
 
-        $this->align($sheet, $options['money'] ?? [], $firstDataRow, $lastDataRow, NumberFormat::FORMAT_NUMBER_00);
-        $this->align($sheet, $options['quantity'] ?? [], $firstDataRow, $lastDataRow, '0.###');
+        // Nothing to list: the total goes straight under the column titles, not
+        // after a blank line. An empty ledger is a header and a closing balance.
+        if (\count($rows) === 0) {
+            $lastDataRow = $headerRow;
+        } else {
+            $this->align($sheet, $options['money'] ?? [], $firstDataRow, $lastDataRow, NumberFormat::FORMAT_NUMBER_00);
+            $this->align($sheet, $options['quantity'] ?? [], $firstDataRow, $lastDataRow, '0.###');
 
-        if (\count($rows) > 0) {
             // The filter spans the data only — a title row above it would be
             // sorted along with the customers otherwise.
             $sheet->setAutoFilter('A' . $headerRow . ':' . $lastColumn . $lastDataRow);

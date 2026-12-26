@@ -73,17 +73,44 @@ test.describe('F3.3 Product movement', () => {
         await expect(page.getByTestId('kpi-sale-out')).toContainText(String(Math.round(data.summary.sale_out)));
         await expect(page.getByTestId('kpi-margin')).toBeVisible();
 
-        // Both flow tables are on screen together on a desktop…
-        await expect(page.getByTestId('sale-row').first()).toBeVisible();
-        await expect(page.getByTestId('pane-stock')).toBeVisible();
+        const desktop = (page.viewportSize()?.width ?? 1280) >= 1024;
+
+        if (desktop) {
+            // Both flow tables are on screen together on a desktop…
+            await expect(page.getByTestId('sale-row').first()).toBeVisible();
+            await expect(page.getByTestId('pane-stock')).toBeVisible();
+        } else {
+            // …and on a phone the three panes are tabs: it opens on "By
+            // product", and each flow comes up when its tab is chosen.
+            await expect(page.getByTestId('movement-tabs')).toBeVisible();
+            await expect(page.getByTestId('pane-products')).toBeVisible();
+            await expect(page.getByTestId('pane-sale')).toBeHidden();
+
+            await page.getByTestId('movement-tabs').locator('button').nth(1).click();
+            await expect(page.getByTestId('pane-sale')).toBeVisible();
+
+            await page.getByTestId('movement-tabs').locator('button').nth(2).click();
+            await expect(page.getByTestId('pane-stock')).toBeVisible();
+            await expect(page.getByTestId('pane-sale')).toBeHidden();
+
+            await page.getByTestId('movement-tabs').locator('button').nth(1).click();
+        }
 
         // …and the sale rows on the page are the rows the endpoint returned.
         await expect(page.getByTestId('sale-row')).toHaveCount(data.sale_rows.length);
 
-        // The page does not scroll as a whole: the tables scroll inside their cards.
-        const scroll = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+        if (desktop) {
+            // The page does not scroll as a whole: the tables scroll inside
+            // their cards.
+            const scroll = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
 
-        expect(scroll).toBeLessThanOrEqual(1);
+            expect(scroll).toBeLessThanOrEqual(1);
+        } else {
+            // A phone scrolls down the page, never sideways.
+            const wide = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
+
+            expect(wide, 'the report scrolls sideways at 390 px').toBe(false);
+        }
     });
 
     test('the export carries the business name and every row', async ({ page }) => {

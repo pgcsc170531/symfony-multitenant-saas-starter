@@ -464,7 +464,13 @@ final class LedgerRepository
             $params[] = $like;
         }
 
-        $sql .= ' ORDER BY fullname ASC LIMIT ' . max(1, $limit);
+        // The walk-in account comes first, as it does in the customer list:
+        // alphabetical order alone dropped it off the end of the picker once
+        // the shop had more than a page of customers.
+        $walkIn = $this->setting->defaultCustomerId();
+        $first = $walkIn > 0 ? 'CASE WHEN id = ' . $walkIn . ' THEN 0 ELSE 1 END, ' : '';
+
+        $sql .= ' ORDER BY ' . $first . 'fullname ASC LIMIT ' . max(1, $limit);
 
         $rows = $this->db()->fetchAllAssociative($sql, $params);
 

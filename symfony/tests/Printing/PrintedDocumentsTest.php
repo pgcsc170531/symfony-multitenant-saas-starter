@@ -226,6 +226,14 @@ final class PrintedDocumentsTest extends TestCase
         $vars['lang'] = $vars['lang'] ?? 'english';
         $vars['locale'] = $vars['locale'] ?? 'english';
 
+        // A printed report stamps the day it was printed (`{{ date|date('d M Y') }}`).
+        // Left to the clock, every one of these snapshots would fail at midnight
+        // — the hash is the document, so the day is part of the fixture. Noon,
+        // so a machine an hour either side of UTC still prints the same date.
+        // (`date` is in KEYWORDS as Twig's own filter name, which is why the
+        // path walk never set it.)
+        $vars['date'] = $vars['date'] ?? '2026-01-15 12:00:00';
+
         return $vars;
     }
 

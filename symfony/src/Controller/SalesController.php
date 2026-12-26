@@ -311,8 +311,7 @@ final class SalesController extends AbstractController
         return Json::ok(
             ['id' => $id],
             'Successfully Deleted Opened Bill.',
-            [],
-            '/sales/opened_bill'
+            []
         );
     }
 

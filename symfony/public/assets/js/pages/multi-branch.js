@@ -28,6 +28,9 @@
                 rows: opts.rows || [],
                 summary: opts.summary || { qty_sold: 0, sales: 0, lines: 0, reporting: 0 },
                 unavailable: opts.unavailable || [],
+                // A branch in another currency is listed but never added to the
+                // total; the banner that says so reads this list.
+                excluded: opts.excluded || [],
 
                 // Which tbody is on screen: the server rows until a filter runs.
                 searched: false,
@@ -90,6 +93,7 @@
                         this.rows = res.data.rows || [];
                         this.summary = res.data.summary || this.summary;
                         this.unavailable = res.data.unavailable || [];
+                        this.excluded = res.data.excluded || [];
                         this.searched = true;
 
                         history.replaceState(null, '', '/reports/multi_branch_sales?' + this.params().toString());

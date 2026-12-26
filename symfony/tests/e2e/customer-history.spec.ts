@@ -14,7 +14,11 @@ async function firstCustomer(page: Page): Promise<{ id: number; fullname: string
     expect(response.ok()).toBeTruthy();
 
     const body = await response.json();
-    const customer = body.data && body.data.customers ? body.data.customers[0] : null;
+    const rows = (body.data && body.data.customers) || [];
+
+    // The walk-in account opens the picker but never owes anything, so a
+    // ledger case has to pick a named customer.
+    const customer = rows.find((row: { is_walk_in?: boolean }) => !row.is_walk_in) || rows[0] || null;
 
     expect(customer, 'this spec needs at least one customer in the tenant').toBeTruthy();
 

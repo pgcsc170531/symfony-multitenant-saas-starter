@@ -267,8 +267,17 @@ final class CustomerRepository
     {
         $term = trim((string) $term);
         [$where, $params] = $this->searchClause($term);
+        $defaultId = $this->setting->defaultCustomerId();
 
-        $sql = 'SELECT * FROM customers' . $where . ' ORDER BY id DESC LIMIT ' . max(1, $limit) . ' OFFSET ' . max(0, $offset);
+        // The walk-in account sorts first **in the query**, not after the page
+        // was cut: sorting the page in PHP only puts it first on the page its
+        // id happens to fall on, so as customers are added the till's own
+        // account drifts off page 1 (and the picker that looks for it there
+        // reports the shop has none).
+        $first = $defaultId > 0 ? 'CASE WHEN id = ' . $defaultId . ' THEN 0 ELSE 1 END, ' : '';
+
+        $sql = 'SELECT * FROM customers' . $where . ' ORDER BY ' . $first . 'id DESC'
+            . ' LIMIT ' . max(1, $limit) . ' OFFSET ' . max(0, $offset);
 
         try {
             $rows = $this->db()->fetchAllAssociative($sql, $params);
@@ -276,7 +285,6 @@ final class CustomerRepository
             return [];
         }
 
-        $defaultId = $this->setting->defaultCustomerId();
         $totals = $this->totals();
 
         $out = [];
@@ -289,15 +297,6 @@ final class CustomerRepository
             $row['balance'] = $position['balance'];
             $out[] = $row;
         }
-
-        // Walk-in first, then newest-first — stable across pages.
-        usort($out, static function (array $a, array $b): int {
-            if ($a['is_walk_in'] !== $b['is_walk_in']) {
-                return $a['is_walk_in'] ? -1 : 1;
-            }
-
-            return $b['id'] <=> $a['id'];
-        });
 
         return $out;
     }

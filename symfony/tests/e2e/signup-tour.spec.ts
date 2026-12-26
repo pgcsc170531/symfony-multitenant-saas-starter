@@ -78,7 +78,9 @@ test.describe('A visitor signs up', () => {
 
         // ── 2. "Start free trial" opens the signup page. ────────────────────
         await caption(page, 2, 'Pressing "Start free trial" opens the signup form — the only public page that creates a business.');
-        await page.locator('a[href="/signup"]').first().click();
+        // At 390 px the header's copy of the link is inside the collapsed menu,
+        // so click the one the visitor can actually see (the hero button).
+        await page.locator('a[href="/signup"]:visible').first().click();
         await page.waitForURL(/\/signup$/, { timeout: 30_000 });
         await page.waitForLoadState('networkidle');
         await caption(page, 3, `${APEX_URL}/signup — one screen, six fields, one button.`);

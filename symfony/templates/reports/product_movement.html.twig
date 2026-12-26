@@ -20,9 +20,10 @@
 {% block content %}
 {# The report owns the window on a desktop: the two flow tables scroll inside
    their cards instead of pushing the page down, so the figures and the detail
-   are on screen together. A phone keeps natural height — there is nothing to
-   squeeze it beside. #}
-<div class="flex w-full flex-col md:h-[calc(100dvh-8.5rem)] md:overflow-hidden"
+   are on screen together. Below the `lg` breakpoint the three panes are tabs and
+   the page keeps natural height — locking the height there would leave the two
+   hidden panes as an empty band under the visible one. #}
+<div class="flex w-full flex-col lg:h-[calc(100dvh-8.5rem)] lg:overflow-hidden"
      x-data="productMovement({{ {
         from: from,
         to: to,
@@ -209,8 +210,8 @@
         </div>
     </section>
 
-    {# ---- the two flows, side by side ---- #}
-    <div class="grid min-h-[200px] flex-1 grid-cols-1 gap-3 lg:grid-cols-3">
+    {# ---- the two flows, side by side on a desktop, one tab below it ---- #}
+    <div class="flex-1 grid min-h-0 grid-cols-1 gap-3 lg:min-h-[200px] lg:grid-cols-3">
 
         <section x-show="pane === 'sale'" data-testid="pane-sale"
                  class="flex min-h-0 flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm lg:col-span-2 lg:!flex">

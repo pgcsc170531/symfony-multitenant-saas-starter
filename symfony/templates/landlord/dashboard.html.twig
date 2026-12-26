@@ -173,11 +173,13 @@
                             <span class="block break-all font-mono text-xs text-slate-400">{{ row.tenant_key }}</span>
                         </td>
                         <td class="whitespace-nowrap px-4 py-2.5 font-mono text-xs text-slate-300">{{ row.period_end }}</td>
-                        <td class="px-4 py-2 text-end">
+                        {# The action owns the cell: the reminder button and the
+                           sentence it answers with share one scope. #}
+                        <td class="px-4 py-2 text-end"
+                            x-data="landlordAction({ url: '/landlord/billing/remind/{{ row.id }}', fields: {} })">
                             {# One business, one message — the notice the daily job
                                would pick, through the same once-a-day guard. #}
                             <button type="button" data-remind="{{ row.tenant_key }}"
-                                    x-data="landlordAction({ url: '/landlord/billing/remind/{{ row.id }}', fields: {} })"
                                     @click="run()" :disabled="busy"
                                     class="h-9 rounded-lg border border-white/15 px-3 text-xs font-semibold text-slate-200 transition hover:bg-white/10 disabled:opacity-60">{{ t.landlord_expiring_remind }}</button>
                             <p x-show="error" x-cloak x-text="error" role="alert"

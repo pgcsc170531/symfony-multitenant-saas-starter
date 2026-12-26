@@ -18,6 +18,14 @@ DB_ROOT_PASS="${SP_DB_ROOT_PASS:-salepoint_root}"
 ids=$(docker compose exec -T db mysql -uroot -p"$DB_ROOT_PASS" -N -B \
   -e "SELECT id FROM sp_landlord.tenants WHERE tenant_key LIKE 'zz-test-%';" 2>/dev/null | tr -d '\r')
 
+# The signup spec posts several businesses in a row and the suite runs more than
+# once in a session, so the session-less doors' rate limiter (`rate_hits`) starts
+# answering "Too many attempts in a short time" instead of the answer the next
+# spec is checking. It is a minute's worth of state on a dev box and it goes with
+# the test tenants.
+docker compose exec -T db mysql -uroot -p"$DB_ROOT_PASS" \
+  -e "DELETE FROM sp_landlord.rate_hits;" >/dev/null 2>&1 || true
+
 if [ -z "$ids" ]; then
   echo "No zz-test-* tenants to purge."
   exit 0

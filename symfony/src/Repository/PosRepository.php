@@ -209,17 +209,24 @@ final class PosRepository
             $params = [$like, $like];
         }
 
+        // The walk-in account comes first, as it does in the customer list: the
+        // till reads its name from this list to label the customer field, and
+        // ordering by id alone dropped it off the end once a shop had more than
+        // a page of customers — the till then opened with an empty label.
+        $walkIn = $this->setting->defaultCustomerId();
+        $first = $walkIn > 0 ? 'CASE WHEN id = ' . $walkIn . ' THEN 0 ELSE 1 END, ' : '';
+
         try {
             $rows = $this->db()->fetchAllAssociative(
                 "SELECT id, fullname, mobile, email, kind, linked_tenant FROM customers" . $where
-                . " ORDER BY (kind = 'linked_tenant') DESC, id DESC LIMIT " . max(1, $limit),
+                . ' ORDER BY ' . $first . "(kind = 'linked_tenant') DESC, id DESC LIMIT " . max(1, $limit),
                 $params
             );
         } catch (\Throwable) {
             try {
                 $rows = $this->db()->fetchAllAssociative(
                     'SELECT id, fullname, mobile, email FROM customers' . $where
-                    . ' ORDER BY id DESC LIMIT ' . max(1, $limit),
+                    . ' ORDER BY ' . $first . 'id DESC LIMIT ' . max(1, $limit),
                     $params
                 );
             } catch (\Throwable) {
@@ -227,7 +234,6 @@ final class PosRepository
             }
         }
 
-        $walkIn = $this->setting->defaultCustomerId();
         $out = [];
 
         foreach ($rows as $row) {

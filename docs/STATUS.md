@@ -160,7 +160,7 @@ scroll inside their own card, modals usable, the rail reachable as a drawer.
 | 1 | **F8.2** — delete CI3 (`application/`, `system/`, `:8090`) when `app:retire:check` is green: every customer adopted and soaked two weeks (`09` §5). The tooling is built (M0–M3, F8.1) | medium, gated |
 | 2 | **G4** — the tooling is built (M2); what is left is running `app:tenant:adopt-group` per real customer, which needs access to their databases | ops |
 | 3 | **F8.2** — delete CI3 (`application/`, `system/`, `:8090`) after the last customers are adopted and soaked two weeks (F8.1, the gate, is built) | medium, gated |
-| 4 | **Deployment** — Caddy with the on-demand TLS ask (`docker/caddy/Caddyfile.example`), `SP_TLS_PROBE=1`, real SMTP / Paystack keys, backup automation | ops, not code |
+| 4 | **Deployment** — Caddy with the on-demand TLS ask (`docker/caddy/Caddyfile.example`), `SP_TLS_PROBE=1`, real SMTP / Paystack keys. **Backups are built**: `tools/backup.sh` + `docs/online/BACKUPS.md` (registry, every tenant, the uploads, a sha256 manifest) | ops, not code |
 | 5 | **Manual in FR/AR** — 57 screens exist in English; `fr`/`ar` have one page each. The manual falls back to English per page with a visible note, so nothing is broken — but it is a gap in a trilingual product | large, batchable |
 | 6 | **Handout PDFs** — `tools/make-handout.ps1` / `print-pdf.ps1` need PowerShell + Edge, which this Linux box does not have | Windows host |
 
@@ -181,6 +181,7 @@ scroll inside their own card, modals usable, the rail reachable as a drawer.
 | Groups of companies (G0–G4) | `symfony/config/docs/07-GROUP-COMPANIES.md` |
 | Custom domains (D1–D3, TLS, the 301) | `symfony/config/docs/08-CUSTOM-DOMAINS.md` |
 | Legacy adoption (M0–M3) and the retirement gate | `symfony/config/docs/09-LEGACY-CUSTOMERS.md` + `docs/online/CUTOVER-RUNBOOK.md` |
+| Backups and restoring | `docs/online/BACKUPS.md` + `tools/backup.sh` |
 | Delivery agencies (A0–A4) | `symfony/config/docs/10-DELIVERY-AGENCIES.md` |
 | Hosting, provisioning, billing, branch network (older set) | `docs/online/*.md` |
 | What the customer reads (the `?` icon) | `docs/manual/{en,fr,ar}/` |
