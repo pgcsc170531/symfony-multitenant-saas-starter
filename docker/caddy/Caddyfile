@@ -1,0 +1,61 @@
+# =============================================================================
+# Salepoint — Caddy edge (production). Derived from Caddyfile.example.
+#
+# One TLS terminator for two very different kinds of hostname:
+#
+#   1. The platform's own hosts (`salepoint.ng`, `*.salepoint.ng`,
+#      `app.salepoint.ng`) — covered by ONE wildcard certificate that the
+#      deployment obtains out of band (DNS-01; HTTP-01 cannot issue wildcards)
+#      and mounts at /certs/platform.crt + /certs/platform.key.
+#
+#   2. A business's own domain (`shop.theircompany.com`) — a certificate issued
+#      ON DEMAND, and only after the application says yes:
+#
+#        GET https://salepoint.ng/api/domains/allowed?domain=shop.theircompany.com
+#          200 -> issue a certificate for that hostname
+#          404 -> never issue (pending, unknown, a platform host, or an agency)
+#
+#      That endpoint is the whole security story: nobody can make the platform
+#      mint a certificate for a hostname that is not a verified customer domain.
+#
+# Every host is proxied to the app container (php-fpm + nginx, port 8091).
+# The original Host header is passed through: the app's tenant resolver reads
+# it and the hostname decides the surface.
+# =============================================================================
+
+{
+	email {$SP_ACME_EMAIL}
+
+	on_demand_tls {
+		ask https://{$SP_BASE_DOMAIN}/api/domains/allowed
+	}
+}
+
+# 1. The platform: one wildcard certificate covers every business subdomain.
+#    Apex = website + /signup; <key>.<base> = a business; app.<base> = console.
+{$SP_BASE_DOMAIN}, *.{$SP_BASE_DOMAIN} {
+	tls {$SP_CERT_FILE} {$SP_KEY_FILE}
+
+	reverse_proxy app:8091 {
+		header_up X-Forwarded-Proto {scheme}
+	}
+}
+
+# www is not a tenant: send it home, permanently.
+www.{$SP_BASE_DOMAIN} {
+	tls {$SP_CERT_FILE} {$SP_KEY_FILE}
+
+	redir https://{$SP_BASE_DOMAIN}{uri} permanent
+}
+
+# 2. Customers' own domains: on demand, and only with the application's
+#    permission. A hostname nobody verified gets no certificate at all.
+https:// {
+	tls {
+		on_demand
+	}
+
+	reverse_proxy app:8091 {
+		header_up X-Forwarded-Proto {scheme}
+	}
+}

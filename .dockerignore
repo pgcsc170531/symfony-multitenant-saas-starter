@@ -1,0 +1,21 @@
+# Build context for the PRODUCTION image (symfony/Dockerfile.prod) is the
+# repository root. Keep the context to what the image needs: the app (symfony/),
+# sql/, docker/initdb/02-demo.sql and docs/manual/.
+#
+# The dev image builds with context ./symfony and is unaffected by this file.
+
+.git
+.github
+.vscode
+**/node_modules
+symfony/vendor
+symfony/var
+symfony/test-results
+symfony/playwright-report
+docs/handout
+symfony/docs
+.env
+.env.*
+certs
+**/*.zip
+**/*.bak_*

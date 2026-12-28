@@ -35,6 +35,11 @@ DB_SERVICE="${DB_SERVICE:-db}"
 DB_USER="${DB_USER:-root}"
 DB_PASS="${DB_PASS:-${MYSQL_ROOT_PASSWORD:-salepoint_root}}"
 ASSETS_DIR="${ASSETS_DIR:-$REPO_ROOT/symfony/public/assets}"
+# Production keeps the uploads in named volumes inside the app container (no
+# host path). When $ASSETS_DIR has no upload/img dirs, the files are streamed
+# out of this service instead (docker-compose.prod.yml calls it `app`).
+APP_SERVICE="${APP_SERVICE:-app}"
+APP_ASSETS_DIR="${APP_ASSETS_DIR:-/app/symfony/public/assets}"
 
 STAMP="$(date +%Y-%m-%d_%H%M%S)"
 TARGET="$BACKUP_DIR/$STAMP"
@@ -93,6 +98,10 @@ for db in "${databases_arr[@]}"; do
 done
 
 # --- 3. the customer's files ---------------------------------------------------
+# Two layouts:
+#   • dev / bind-mounted: the assets are on the host under $ASSETS_DIR;
+#   • production (docker-compose.prod.yml): they are named volumes inside the
+#     app container, so `tar` runs there and the stream lands in the backup.
 if [ -d "$ASSETS_DIR/upload" ] || [ -d "$ASSETS_DIR/img/logo" ]; then
     items=()
     [ -d "$ASSETS_DIR/upload" ] && items+=(upload)
@@ -102,6 +111,10 @@ if [ -d "$ASSETS_DIR/upload" ] || [ -d "$ASSETS_DIR/img/logo" ]; then
         echo "FAILED: could not archive $ASSETS_DIR" >&2
         failed="$failed assets"
     fi
+elif ! compose exec -T "$APP_SERVICE" tar -cz -C "$APP_ASSETS_DIR" upload img/logo \
+        > "$TARGET/assets.tar.gz" 2>/dev/null; then
+    echo "FAILED: could not archive assets from the $APP_SERVICE container" >&2
+    failed="$failed assets"
 fi
 
 # --- 4. the manifest -----------------------------------------------------------

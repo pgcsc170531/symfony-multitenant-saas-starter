@@ -1,0 +1,171 @@
+name: CI/CD Pipeline
+
+# One push to main is one release — the same shape as Edu's deploy.yml on the
+# same Oracle ARM64 instance:
+#
+#   tests   -> ./.github/workflows/ci.yml (a red commit never ships)
+#   build   -> linux/arm64 image, Docker Hub :latest + :<sha>
+#   sync    -> the stack files into /srv/salepoint (the box has no git)
+#   deploy  -> tools/prod-deploy.sh on the box: pull, up, registry + tenant
+#              migrations, cache, prune
+#   smoke   -> the public hosts answer (apex, demo tenant, console, 404)
+#
+# Rollback: workflow_dispatch with `image_tag` = the previous commit SHA —
+# no tests, no build, just deploy that image (migrations are additive, so the
+# older image still runs against the newer schema).
+#
+# Secrets (same names as the Edu repo — copy the values):
+#   VPS_SSH_HOST · VPS_SSH_USER · VPS_SSH_KEY
+#   DOCKERHUB_USERNAME · DOCKERHUB_TOKEN
+# The app's own environment lives in /srv/salepoint/.env.prod on the box
+# (.env.prod.example documents every key).
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Image tag (a commit SHA) to deploy instead of building this commit — for a rollback"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  # One deployment at a time; a second push waits instead of racing the box.
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  meta:
+    name: Resolve the image tag
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      build: ${{ steps.meta.outputs.build }}
+    steps:
+      - id: meta
+        name: Tag to deploy
+        env:
+          INPUT_TAG: ${{ inputs.image_tag }}
+        run: |
+          if [ -n "$INPUT_TAG" ]; then
+            echo "tag=$INPUT_TAG" >> "$GITHUB_OUTPUT"
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  tests:
+    name: Tests (ci.yml)
+    if: needs.meta.outputs.build == 'true'
+    needs: meta
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    name: Build and push the ARM64 image
+    if: needs.meta.outputs.build == 'true'
+    needs: [meta, tests]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and Push ARM64 Docker Image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: symfony/Dockerfile.prod
+          platforms: linux/arm64
+          build-args: |
+            GIT_SHA=${{ github.sha }}
+          push: true
+          tags: |
+            ${{ secrets.DOCKERHUB_USERNAME }}/saas-platform:latest
+            ${{ secrets.DOCKERHUB_USERNAME }}/saas-platform:${{ needs.meta.outputs.tag }}
+
+  deploy:
+    name: Deploy to the Oracle ARM64 instance
+    needs: [meta, tests, build]
+    if: >-
+      !cancelled() &&
+      needs.meta.result == 'success' &&
+      (needs.tests.result == 'success' || needs.tests.result == 'skipped') &&
+      (needs.build.result == 'success' || needs.build.result == 'skipped')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Prepare the stack directory on the box
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.VPS_SSH_HOST }}
+          username: ${{ secrets.VPS_SSH_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          script_stop: true
+          script: |
+            mkdir -p /srv/salepoint/certs /srv/salepoint/sql
+
+      - name: Sync the stack files (the box has no git)
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.VPS_SSH_HOST }}
+          username: ${{ secrets.VPS_SSH_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          source: "docker-compose.prod.yml,docker/caddy/Caddyfile,docker/initdb/05-grants.sh,tools/prod-deploy.sh,tools/prod-bootstrap.sh,tools/backup.sh"
+          target: /srv/salepoint
+          overwrite: true
+
+      - name: Deploy (pull, up, migrations, cache, prune)
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.VPS_SSH_HOST }}
+          username: ${{ secrets.VPS_SSH_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          script_stop: true
+          script: |
+            if [ ! -f /srv/salepoint/.env.prod ]; then
+              echo "/srv/salepoint/.env.prod is missing — create it first (docs/online/DEPLOYMENT.md §6)"
+              exit 1
+            fi
+            bash /srv/salepoint/tools/prod-deploy.sh '${{ secrets.DOCKERHUB_USERNAME }}/saas-platform:${{ needs.meta.outputs.tag }}'
+
+      - name: Smoke test the public hosts
+        run: |
+          set -euo pipefail
+
+          echo "Waiting for https://salepoint.ng to answer…"
+          ok=0
+          for i in $(seq 1 12); do
+            if curl -fsS --max-time 10 https://salepoint.ng/health -o /tmp/apex.json; then ok=1; break; fi
+            sleep 5
+          done
+          cat /tmp/apex.json 2>/dev/null || true
+          echo
+          [ "$ok" = "1" ]
+          jq -e '.ok == true and .data.db_ok == true' /tmp/apex.json > /dev/null
+
+          curl -fsS --max-time 10 https://demo.salepoint.ng/health -o /tmp/demo.json
+          jq -e '.ok == true and .data.db_ok == true' /tmp/demo.json > /dev/null
+
+          code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 https://app.salepoint.ng/landlord/login)"
+          echo "console login → $code"
+          [ "$code" = "200" ]
+
+          code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 https://nope.salepoint.ng/health)"
+          echo "unknown host → $code"
+          [ "$code" = "404" ]

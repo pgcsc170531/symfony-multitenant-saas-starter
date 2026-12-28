@@ -6,15 +6,22 @@ name: CI
 #
 # The suite runs inside the same docker compose stack the developer uses, so CI
 # and a laptop cannot disagree about PHP version, extensions or the database.
+#
+# Reusable (`workflow_call`): `deploy.yml` calls this workflow as its gate on
+# push to main, so main has ONE run (tests → image → deploy) rather than two.
+# Side branches still run this workflow on push, and PRs always do.
 
 on:
   push:
-    branches: ['**']
+    branches-ignore: ['main']
   pull_request:
   workflow_dispatch:
+  workflow_call:
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # `github.workflow` keeps a standalone run and a deploy's called run in
+  # separate groups (in a called workflow it is the caller's name).
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

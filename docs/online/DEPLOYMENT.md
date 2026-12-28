@@ -1,11 +1,12 @@
 # Deploying Salepoint — Oracle Compute, via GitHub Actions
 
-**Written:** 2026-12-28. **Status:** blueprint — nothing in this document has been
-executed yet, and `.github/workflows/deploy.yml` is deliberately **not written**
-until the operator signs off on the decisions in §12.
+**Written:** 2026-12-28. **Status:** the deployment files are **in the tree**
+(§10 — `docker-compose.prod.yml`, `symfony/Dockerfile.prod`, the Caddy edge,
+`tools/prod-*.sh`, `.github/workflows/deploy.yml`). What remains is the one-time
+box work in §11 — operator-run, on the Oracle instance.
 
 **Read with:** `docs/STATUS.md` §6 item 3 · `docs/online/BACKUPS.md` ·
-`docs/online/CUTOVER-RUNBOOK.md` · `docker/caddy/Caddyfile.example` ·
+`docs/online/CUTOVER-RUNBOOK.md` · `docker/caddy/Caddyfile` (the real edge) ·
 `symfony/AGENTS.md` · `symfony/config/docs/08-CUSTOM-DOMAINS.md` (custom domains).
 
 ---
@@ -33,12 +34,12 @@ domain is served on-demand through the same edge.
         GitHub  pgcsc170531/symfony-multitenant-saas-starter  (branch: main)
           │
           │  push to main
-          ├──► .github/workflows/ci.yml      tests (exists — no deploy)
-          └──► .github/workflows/deploy.yml  tests → ARM64 image → registry → SSH
+          └──► .github/workflows/deploy.yml  tests (calls ci.yml) → ARM64 image
+                                             → Docker Hub → scp stack files → SSH
                                                         │
                                                         ▼
                                Docker Hub (same account as Edu)
-                               <user>/salepoint-...:<sha>  +  :latest
+                               <user>/saas-platform:<sha>  +  :latest
                                                         │
                                                         ▼
    ┌─────────────────── Oracle Cloud VM — shared with Edu (ARM64) ───────────────────┐
@@ -50,7 +51,8 @@ domain is served on-demand through the same edge.
    │     <customer domain>     → on-demand TLS; ask https://salepoint.ng/api/domains/allowed
    │                                                                                 │
    │   docker compose project `salepoint`   (directory /srv/salepoint)               │
-   │     app     php-fpm (or php -S with PHP_CLI_SERVER_WORKERS) — :8091 internal    │
+   │     caddy   the edge: wildcard cert + on-demand TLS (only public ports)         │
+   │     app     php-fpm + nginx in one container — :8091 internal only             │
    │     db      mariadb:10.11 — volume `salepoint_db_data` (sp_landlord + sp_<key>) │
    │     uploads named volumes: public/assets/upload + logo dir                      │
    │                                                                                 │
@@ -84,11 +86,15 @@ Rules that do not change with the move (they are the product):
 | `sql/migrations/db_upgrade_*.sql` | **exists** | 54 additive tenant migrations, applied by `app:tenant:migrate` |
 | `docker/initdb/**` | **exists** | dev boot: `00` schema loop, **`01` dev seed (known credentials)**, `02` base dump, `03` sanitise, `04` acme clone, `05` grants |
 | Console commands `app:*` | **exists** | worker, migrate, enforce, dunning, adopt, resync, files, domains:verify, retire:check, branch:link |
-| **`docker-compose.prod.yml`** | **to write** | no bind mounts, `APP_ENV=prod`, `APP_DEBUG=0`, named volumes, internal 8091, edge network |
-| **`symfony/Dockerfile.prod`** (or multi-stage target) | **to write** | php-fpm + Caddy OR php -S with `PHP_CLI_SERVER_WORKERS`; image carries `src/`, `config/`, `public/`, `templates/`, `translations/`, `vendor/`, **and** `sql/`, `docker/initdb/02-demo.sql`, `docs/manual/` (the provisioner and the manual read them through `SP_PLATFORM_ROOT`) |
-| **`.github/workflows/deploy.yml`** | **to write** (later, by instruction) | the Edu-shaped pipeline of §9 |
-| **Production `.env`** on the VM | **to write at bootstrap** | never committed — see §5 |
-| **Trusted-proxy config** | **to write** | Symfony must trust Caddy's `X-Forwarded-Proto` or every generated URL says `http://` — see §5.1 |
+| `docker-compose.prod.yml` | **written** | `db` + `app` (php-fpm/nginx, internal 8091) + `caddy` edge; named volumes; `APP_ENV=prod` |
+| `symfony/Dockerfile.prod` + `.dockerignore` | **written** | multi-stage (composer → php:8.2-fpm + nginx); the image carries the app and the sibling trees `sql/`, `docker/initdb/02-demo.sql`, `docs/manual/` under `/app` |
+| `docker/prod/{nginx.conf,php.ini,entrypoint.sh}` | **written** | one port 8091 inside the container; upload/memory/opcache limits; php-fpm + nginx entrypoint |
+| `docker/caddy/Caddyfile` | **written** | the edge, from `Caddyfile.example`, plus the `www` 301 to apex |
+| `.github/workflows/deploy.yml` | **written** | Edu-shaped: tests → ARM64 image → Docker Hub → scp stack files → SSH `tools/prod-deploy.sh` → smoke — §9 |
+| `.github/workflows/ci.yml` | **updated** | reusable (`workflow_call`) and its push trigger stops at `main` — one run per push |
+| `tools/prod-deploy.sh` / `tools/prod-bootstrap.sh` / `tools/prod-cron.txt` | **written** | the on-box deploy path, the one-time bootstrap, the crontab — §6, §7, §9 |
+| `.env.prod.example` | **written** | documents every production key; the real `.env.prod` is written on the box only — §5 |
+| Trusted-proxy config (`framework.yaml` `when@prod`) | **written** | Symfony trusts `X-Forwarded-*` from the edge — §5.1 |
 
 ---
 
@@ -156,14 +162,26 @@ The Salepoint launch reuses **the same Oracle Compute instance that runs Edu**,
 its GitHub secrets and its deploy shape. Everything below exists to make sure
 the two never collide.
 
+What the box already runs (from Edu's deploy notes, `symfony-docker-starter`):
+
+- Edu's stack lives in `/root/projects`, publishes its app on **8082** (plus
+  phpMyAdmin 8083 and MySQL 3306), and is served publicly through Cloudflare.
+- **Azuracast held 8080/8025/443** on 2026-11-08 — confirm what owns 443 before
+  the first `up` (§11 step 3).
+- **There is no `git` on the box** → the deploy workflow copies the stack files
+  with `scp` (paths preserved under `/srv/salepoint`); the image carries the
+  rest (`sql/`, manual).
+- The SSH / Docker Hub secrets keep Edu's names: `VPS_SSH_HOST`,
+  `VPS_SSH_USER`, `VPS_SSH_KEY`, `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`.
+
 | Concern | Rule |
 |---|---|
 | Directory | Salepoint lives at `/srv/salepoint`; do not share directories with Edu's stack |
 | Compose project | `name: salepoint` — separate from Edu's project, so `docker compose down` in one never touches the other |
 | Database | Own `mariadb:10.11` container (`salepoint-db`) and named volume `salepoint_db_data`. **Never** share a database server or volume with Edu; never run two apps against one `sp_*` schema |
-| Ports | The box has **one** listener on 80/443 — the edge reverse proxy. Before writing `deploy.yml`, check what Edu already runs (`docker ps`, `ss -ltnp | grep -E ':80|:443'`, the Edu compose file) and route Salepoint hostnames in **that** edge. If no shared edge exists, Caddy is the single edge: `salepoint.ng`, `*.salepoint.ng` and the on-demand block route to the salepoint app on an internal network (`edge`); Edu hostnames go to Edu's service. Two processes must never bind 80/443 |
-| App port | `expose: 8091` inside the docker network only — never `ports:` on the host |
-| Network | Salepoint's app joins an external docker network (e.g. `edge`) so the edge can reach it by service name; the database stays on Salepoint's private network only |
+| Ports | Caddy in the Salepoint compose publishes `${HTTP_PORT:-80}` / `${HTTPS_PORT:-443}`. The box is shared: **one listener on 80/443** — before the first `up`, confirm `ss -ltnp | grep -E ':80 |:443 '` shows nothing foreign (Azuracast held 443 in Nov 2026). If a proxy from another stack owns them, route Salepoint's hosts in that proxy instead and drop the `caddy` service — never start a second listener |
+| App port | `expose: 8091` inside the compose network only — never `ports:` on the host |
+| Network | One compose network (`salepoint_default`) for db → app → caddy; nothing joins Edu's networks |
 | CPU architecture | The instance is **Ampere ARM64** → the image is built with `docker buildx --platform linux/arm64` (same reason Edu's pipeline uses buildx) |
 | Firewall | OCI security list + host firewall: open **22** (operator IPs only), **80**, **443**. Everything else closed. No 8091, no 8081, no phpMyAdmin (`phpmyadmin` is a dev service — do not deploy it) |
 | Disk | Database volume plus a backup directory (block volume if available, e.g. `/mnt/backups/salepoint`), not the root disk |
@@ -171,11 +189,13 @@ the two never collide.
 
 ---
 
-## 5. Environment — the production `.env` on the VM
+## 5. Environment — the production `.env.prod` on the VM
 
-`.env` is written by the operator on the server, is never committed, and is
-read by the prod compose file. Values marked **new** are things that only
-matter once we leave localhost.
+`/srv/salepoint/.env.prod` is written by the operator on the server, is never
+committed (`.gitignore`), and is read by every command:
+`docker compose --env-file .env.prod -f docker-compose.prod.yml …`. The
+template with every key is `.env.prod.example`. Generate secrets with
+`openssl rand -hex 24` (hex: safe in SQL, shells and compose).
 
 | Variable | Production value | Why |
 |---|---|---|
@@ -192,23 +212,22 @@ matter once we leave localhost.
 | `SP_DEMO_TENANT` / `SP_DEMO_DB` | `demo` / `sp_demo` | apex host resolution + homepage live-demo link (`demo.salepoint.ng`) |
 | `SP_SESSION_COOKIE` | `ci_session` | sessions live in each tenant's `ci_sessions` table (unchanged format) |
 | `SP_TLS_PROBE` | `1` | **new** — `app:domains:verify` looks at each custom domain's certificate |
-| `SP_PLATFORM_ROOT` | `/platform` | read-only mount of the repo root: `sql/migrations/`, `docker/initdb/02-demo.sql`, `docs/manual/` — the provisioner and the in-app manual read them from here |
-| `SP_LOGO_DIR` | (uploads volume) | where business logos are written; the edge serves that directory |
+| `SP_PLATFORM_ROOT` | `/app` | the trees baked into the image: `sql/`, `docker/initdb/02-demo.sql`, `docs/manual/` — the provisioner and the in-app manual read them from here |
+| `SP_LOGO_DIR` | `/app/symfony/public/assets/img/logo` | the named volume `salepoint_logos`; nginx serves it as `/assets/img/logo/` |
 | `SP_PAYSTACK_SECRET_KEY` / `SP_PAYSTACK_PUBLIC_KEY` | `sk_live_…` / `pk_live_…` | **new** — card payments stay off until the console switch `landlord_settings.online_payments` is on |
 | `SP_BRANCH_SOURCE` | unset (`auto`) | branch links use the API as soon as a group link exists |
 | `MYSQL_ROOT_PASSWORD` | `<strong secret>` | database container only; never reused by the app |
-| `SP_ACME_EMAIL`, `SP_CERT_FILE`, `SP_KEY_FILE` | email + paths | Caddy / certificate issuance (wildcard via DNS-01) |
-| `PHP_CLI_SERVER_WORKERS` | `4`+ | **only if** the prod image keeps `php -S` — the branch report calls another tenant host over HTTP and deadlocks with one worker. Preferred: php-fpm |
+| `SP_ACME_EMAIL` | e-mail | the account Let's Encrypt uses for on-demand customer-domain certificates |
+| `HTTP_PORT` / `HTTPS_PORT` | `80` / `443` | the edge's public ports (`caddy` publishes them); override only if the box demands it (§4) |
+| `APP_IMAGE` | written by `prod-deploy.sh` | the image last deployed — kept in `.env.prod` so cron and manual `docker compose` calls see the same image |
 
-### 5.1 Trusted proxies — required with an edge in front
+### 5.1 Trusted proxies — done (`framework.yaml` `when@prod`)
 
-Today there is no `framework.trusted_proxies` in `symfony/config/packages/framework.yaml`.
-Behind Caddy, Symfony sees plain HTTP on 8091 and will generate `http://` URLs
-(`page_url`, `demo_url`, the 301 target to a custom domain, cookie/secure
-decisions). **Before the first deploy**, add the proxy configuration so
-`X-Forwarded-Proto` (and `X-Forwarded-For` for rate-limit keys) is trusted from
-the edge only. This is a small config change, committed like any other — not a
-server-side edit.
+`symfony/config/packages/framework.yaml` now has a `when@prod` block:
+`trusted_proxies: 'REMOTE_ADDR'` plus `trusted_headers: [x-forwarded-for,
+x-forwarded-proto, x-forwarded-host, x-forwarded-port]`. The app port is never
+published, so the direct peer is always the Caddy edge — and `when@prod` leaves
+the dev stack (`php -S`, no forwarded headers) and the test suite untouched.
 
 ### 5.2 Mail
 
@@ -225,45 +244,55 @@ launch; do not silently assume email works.
 
 **The dev seeds are not production bootstrap.** `docker/initdb/01-landlord.sql`
 plants `admin@salepoint.local / admin123`, demo tenants `demo`/`acme` and
-starter/standard/pro plans — that file is for laptops. A production volume must
-be built like this:
+starter/standard/pro plans — that file is for laptops and is **not** in the
+image. The production box is bootstrapped by `tools/prod-bootstrap.sh` (copied
+there by the deploy workflow):
 
-1. **Create the Salepoint database container** with a fresh volume; do **not**
-   mount the dev `docker/initdb` directory.
-2. **Registry DDL**: apply `sql/landlord_schema.sql`, then every
-   `sql/landlord_migrations/landlord_*.sql` in filename order — the same loop
-   `docker/initdb/00-landlord-schema.sh` does. They are additive and idempotent
-   (`ADD COLUMN IF NOT EXISTS`), so a fresh volume and an upgraded one end alike.
-3. **Grants** (adapted from `docker/initdb/05-grants.sh` — do not run the dev
-   script blindly):
-   - runtime user: **table-level** grants on `sp_landlord` (`landlord_audit` is
-     INSERT+SELECT only; `app_errors`/`rate_hits` also DELETE), and ALL on each
-     tenant database as it is created;
-   - **never** grant `sp\_%` or `sp_landlord.*` to the runtime user — in MySQL
-     grants `sp_landlord` matches the `sp\_%` pattern;
-   - provisioning user: `CREATE` + `GRANT OPTION` on `sp\_%` only (no
-     `sp_landlord`), used solely by console commands/workers.
-4. **Console operator**: create the real owner (bcrypt hash produced by the app's
-   own PHP, like `tools/seed-console-operator.sh` shows; roles are
-   `owner|operator|billing|support` from `landlord_003`). Verify no seeded dev
-   operator exists in prod.
-5. **Plans**: create the real plans (prices are an owner decision — never
-   invented by an agent).
-6. **Demo tenant** (§3.1): provision a `demo` business — the homepage links
-   `demo.salepoint.ng`, and `/health` on apex reads its database.
-7. **Uploads volumes**: persist `public/assets/upload/` (products, expenses,
-   shop payments, purchase orders) and the logo directory. They are included by
-   `tools/backup.sh`.
-8. **Cron on the host** (§7), and the nightly backup (`docs/online/BACKUPS.md`,
-   with `COMPOSE_FILE=docker-compose.prod.yml`).
+1. **`.env.prod`** — `cp .env.prod.example .env.prod`, fill every value,
+   `chmod 600 .env.prod`.
+2. **Certificates** — put the wildcard DNS-01 certificate at
+   `/srv/salepoint/certs/platform.crt` + `/srv/salepoint/certs/platform.key`
+   (§3.3 has how to obtain it).
+3. **One-shot bootstrap** (after the first workflow run has synced the files and
+   pulled the image):
+   `SEED_DEMO=1 bash /srv/salepoint/tools/prod-bootstrap.sh '<dockerhub-user>/saas-platform:<sha>'`
+   — creates the runtime and provisioning accounts and their grants; applies
+   the runtime account's **table-level** grants with the same
+   `docker/initdb/05-grants.sh` dev uses (one source of truth, no drift);
+   applies `sql/landlord_schema.sql` + `landlord_migrations/*` and the tenant
+   pass via `tools/prod-deploy.sh`; creates the first `owner` operator
+   (prompted; `OPERATOR_EMAIL` / `OPERATOR_NAME` / `OPERATOR_PASSWORD` to run
+   unattended); with `SEED_DEMO=1` also provisions the demo business at
+   `demo.<base>` (`app:tenant:work --tenant=<id>`) — the homepage links it and
+   the deploy smoke test reads it.
+4. **Plans** — create the real plans in the console (prices are an owner
+   decision — never invented by an agent); the `01-landlord.sql` plans are dev
+   data.
+5. **Uploads** — the named volumes (`salepoint_uploads`, `salepoint_logos`) are
+   created on first `up`; `tools/backup.sh` streams them out of the app
+   container when the host has no assets directory.
+6. **Cron** — install `tools/prod-cron.txt` with `crontab -e` (§7).
+
+About the grants: the runtime account gets **table-level** grants on
+`sp_landlord` (`landlord_audit` INSERT+SELECT only; `app_errors`/`rate_hits`
+also DELETE) and ALL on each tenant database as it is created. It is **never**
+granted `sp\_%` or `sp_landlord.*` — MySQL matches `sp_landlord` to the `sp\_%`
+pattern. The provisioning account holds `ALL ON \`sp\_%\`.* WITH GRANT OPTION`
+(MySQL cannot exclude `sp_landlord` from that pattern; its password lives only
+in the app env and is used only by console commands / the worker). The DB is
+`mariadb:10.11`, which supports `ADD COLUMN IF NOT EXISTS`.
 
 ---
 
 ## 7. Cron on the VM
 
-Run from the prod compose project (`docker compose -f docker-compose.prod.yml
-exec -T app php bin/console …`), logging and mailing on failure like the backup
-cron in `BACKUPS.md`:
+The lines are in **`tools/prod-cron.txt`** — install once with `crontab -e` on
+the box. Each line runs inside the app container as www-data
+(`docker compose --env-file .env.prod -f docker-compose.prod.yml exec -T -u
+www-data app php bin/console …`) and logs to `/var/log/salepoint-*.log`.
+`tools/backup.sh` sources `.env.prod` and archives the upload volumes through
+the app container when the host has no assets directory (production); its
+restore command is in `BACKUPS.md` §Restoring.
 
 | Schedule | Command | Purpose |
 |---|---|---|
@@ -317,123 +346,123 @@ Operational rules:
 
 ---
 
-## 9. GitHub Actions — how a push becomes a deployment (the Edu pattern)
+## 9. GitHub Actions — how a push becomes a deployment (Edu's shape, implemented)
 
-Today: `.github/workflows/ci.yml` runs on every push/PR — builds the dev
-compose stack and runs syntax, twig, container lint, `app:i18n:check --strict`,
-PHPUnit (178 tests), help-page check, then tears the stack down. **Nothing
-deploys.**
+| Step | Where | What |
+|---|---|---|
+| trigger | `deploy.yml` | `push` to `main`, or `workflow_dispatch` (optional `image_tag` = a commit SHA to redeploy — rollback) |
+| concurrency | `deploy.yml` | `group: deploy-production`, `cancel-in-progress: false` — one deploy at a time; a newer push waits |
+| `meta` | job | resolves the tag: the commit SHA, or the `image_tag` input (build skipped on a rollback) |
+| `tests` | `uses: ./.github/workflows/ci.yml` | the whole CI suite (dev compose stack, lint, i18n, PHPUnit, help check) — a red commit never ships |
+| `build` | Docker Hub login (same `DOCKERHUB_USERNAME`/`DOCKERHUB_TOKEN` as Edu), QEMU + buildx, **`platforms: linux/arm64`**, `file: symfony/Dockerfile.prod`, `context: .` | pushes `…/saas-platform:<sha>` and `:latest`; `GIT_SHA` build-arg |
+| sync | `appleboy/ssh-action` + `appleboy/scp-action` (the box has no git) | `mkdir -p /srv/salepoint/{certs,sql}`; copies `docker-compose.prod.yml`, `docker/caddy/Caddyfile`, `docker/initdb/05-grants.sh`, `tools/prod-deploy.sh`, `tools/prod-bootstrap.sh`, `tools/backup.sh` with paths preserved |
+| deploy | SSH: `bash /srv/salepoint/tools/prod-deploy.sh '<user>/saas-platform:<sha>'` | pull → db up → refuse an unbootstrapped box → up `--wait` → lift `sql/` out of the image → `landlord_schema.sql` (idempotent) → unapplied `landlord_migrations/*`, tracked in `sp_landlord.landlord_migrations` (several files are NOT re-runnable) → `app:tenant:migrate` (per-tenant `schema_migrations`; skipped on an empty registry) → `cache:clear` as www-data → prune; writes the tag into `.env.prod`'s `APP_IMAGE` line |
+| smoke | the runner | `https://salepoint.ng/health` and `https://demo.salepoint.ng/health` → `ok:true` + `db_ok:true`; `app.salepoint.ng/landlord/login` → 200; `nope.salepoint.ng/health` → 404 |
 
-The planned `deploy.yml` mirrors the Edu pipeline (tests → ARM64 buildx → Docker
-Hub → SSH to Oracle → restart). Shape, not final YAML:
+Secrets to add in **this repo's** GitHub settings (same values as Edu):
+`VPS_SSH_HOST`, `VPS_SSH_USER`, `VPS_SSH_KEY` (the Oracle box),
+`DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`. App secrets never live in GitHub —
+they are in `/srv/salepoint/.env.prod` on the box.
 
-- **Trigger** — `push: branches: [main]` (plus `workflow_dispatch` for the first
-  run and for a deliberate redeploy).
-- **Concurrency** — one deployment at a time (`group: deploy-salepoint`,
-  `cancel-in-progress: false`): never cancel a deploy mid-flight; queue the next.
-- **Job `test`** — the same checks as `ci.yml` (or `workflow_run` gating on the
-  CI workflow). A red commit never reaches the box.
-- **Job `build-push`** — `docker buildx build --platform linux/arm64` using
-  `symfony/Dockerfile.prod`, push to Docker Hub (same account/credentials as
-  Edu: `DOCKERHUB_USERNAME` / `DOCKERHUB_TOKEN`), tagged `:<github.sha>` and
-  `:latest`. Tags by sha are what makes rollback possible.
-- **Job `deploy`** — SSH to the **existing** Oracle instance (same host secrets
-  Edu uses: host, user, key). On the box:
-  1. `cd /srv/salepoint`
-  2. `docker compose -f docker-compose.prod.yml pull`
-  3. `docker compose -f docker-compose.prod.yml up -d --remove-orphans`
-  4. `docker compose -f docker-compose.prod.yml exec -T app php bin/console cache:clear`
-  5. **Tenant fleet migrations**: `php bin/console app:tenant:migrate` (additive,
-     one line per tenant, refuses DROP/TRUNCATE of protected tables)
-  6. **New registry migrations**: loop `sql/landlord_migrations/landlord_*.sql`
-     (idempotent `ADD COLUMN IF NOT EXISTS`) — or a tiny `schema_migrations`-style
-     applied-list so each runs once
-  7. **Smoke checks** (fail the job on any miss):
-     - `curl -fsS https://salepoint.ng/health` → `ok:true` and `db_ok:true`
-     - `curl -fsS https://demo.salepoint.ng/health` → `ok:true`, `db_ok:true`
-     - `curl -s -o /dev/null -w '%{http_code}' https://app.salepoint.ng/landlord/login` → `200`
-     - `curl -s -o /dev/null -w '%{http_code}' https://nope.salepoint.ng/health` → `404`
-  8. On failure: print compose logs, stop. **No automatic rollback** — the
-     operator re-runs with the previous sha tag.
-- **Rollback** — redeploy the previous `:<sha>` image (compose `pull` by tag).
-  Safe because every migration (tenant and registry) is additive: the older
-  image still runs against the newer schema.
-- **Secrets** live only in GitHub repo/environment settings. The repository
-  never contains a password, token or key.
+**Rollback** — Actions → *CI/CD Pipeline* → *Run workflow* → `image_tag` =
+the previous commit SHA. No tests, no build: the old image is deployed as-is.
+Safe because every migration is additive (tenant and registry).
 
-**Differences from Edu to be explicit about** (so an agent copying the Edu
-workflow does not invent commands): Salepoint has no `app:landlord:update-schema`
-or `app:tenant:update-schema` — those are Edu's. Salepoint's equivalents are
-`app:tenant:migrate` (fleet tenant migrations) plus the `sql/landlord_migrations`
-loop. Everything else — buildx arm64, registry, SSH, compose pull/up, cache
-clear — is the same.
+**Differences from Edu** (so an agent copying the Edu workflow does not invent
+commands): Salepoint has no `app:landlord:update-schema` /
+`app:tenant:update-schema` / `app:landlord:seed-plans` — those are Edu's.
+Salepoint's equivalents are `app:tenant:migrate` and the
+`sp_landlord.landlord_migrations` tracking table, applied by
+`tools/prod-deploy.sh`. The image is a single-container php-fpm+nginx (not
+FrankenPHP), and there is no phpMyAdmin service in production.
 
 ---
 
-## 10. Where the config lives (once written)
+## 10. Where the config lives
 
 | File | Purpose | In git? |
 |---|---|---|
-| `.github/workflows/ci.yml` | tests on push/PR (exists) | yes |
-| `.github/workflows/deploy.yml` | tests → ARM64 image → registry → SSH deploy (**to write**) | yes |
-| `docker-compose.yml` | the developer stack on :8091 (exists — untouched) | yes |
-| `docker-compose.prod.yml` | the Oracle stack: no bind mounts, `APP_ENV=prod`, volumes, `expose: 8091`, `edge` network (**to write**) | yes |
-| `symfony/Dockerfile` | dev image (exists) | yes |
-| `symfony/Dockerfile.prod` (or build target) | the prod image with the app + `sql/` + `docker/initdb/02-demo.sql` + `docs/manual/` (**to write**) | yes |
-| `docker/caddy/Caddyfile` | the real edge config, derived from `Caddyfile.example` — `salepoint.ng`, `*.salepoint.ng`, `app.*`, on-demand block, `www` redirect (**to write at bootstrap**) | yes (no secrets inside) |
-| `/srv/salepoint/.env` | the production environment (§5) | **no — server only** |
-| `/var/lib/...` volumes | `salepoint_db_data`, uploads | **no** |
+| `.github/workflows/ci.yml` | tests on PR / side branches; reusable (`workflow_call`) — the deploy's gate | yes |
+| `.github/workflows/deploy.yml` | tests → ARM64 image → Docker Hub → scp stack files → SSH deploy → smoke | yes |
+| `docker-compose.yml` | the developer stack on :8091 | yes |
+| `docker-compose.prod.yml` | the Oracle stack: `db`, `app` (php-fpm+nginx, `expose: 8091`), `caddy` (80/443), named volumes | yes |
+| `symfony/Dockerfile` | dev image | yes |
+| `symfony/Dockerfile.prod` | prod image: composer → php:8.2-fpm + nginx; app + `sql/` + `docker/initdb/02-demo.sql` + `docs/manual/` under `/app` | yes |
+| `.dockerignore` | keeps the prod build context to what the image needs | yes |
+| `docker/prod/{nginx.conf,php.ini,entrypoint.sh}` | one port 8091; upload/memory/opcache; php-fpm + nginx entrypoint | yes |
+| `docker/caddy/Caddyfile` | the edge: wildcard cert, apex + `*.base`, `www` 301, on-demand TLS ask | yes (no secrets inside) |
+| `tools/prod-deploy.sh` | the on-box deploy (pull → up → migrations → cache → prune → APP_IMAGE) | yes |
+| `tools/prod-bootstrap.sh` | one-time accounts / grants / schema / operator / demo | yes |
+| `tools/prod-cron.txt` | the crontab for the box | yes |
+| `.env.prod.example` | the template for `.env.prod` | yes |
+| `/srv/salepoint/.env.prod` | the production environment (§5) | **no — server only** |
+| `/srv/salepoint/certs/` | wildcard cert + key | **no — server only** |
+| volumes | `salepoint_db_data`, `salepoint_uploads`, `salepoint_logos`, `salepoint_caddy_*` | **no** |
 
 ---
 
-## 11. Launch sequence (the order we will do it in)
+## 11. Launch sequence — the on-box steps (operator)
 
-1. **Done 2026-12-28** — the 143 commits are pushed to GitHub (`origin/main` =
-   `8aff0c73`); CI is green on the repo. The boilerplate `deploy.yml` that lived
-   on the old starter repo was removed by the same push.
-2. **Confirm the Oracle facts** (§12) by looking at the box — what Edu runs,
-   which proxy owns 80/443, the VM architecture, the IP.
-3. **Write the prod files** — `docker-compose.prod.yml`, `Dockerfile.prod`,
-   `deploy.yml`, trusted-proxy config — in one reviewed commit.
-4. **Bootstrap the box** — `/srv/salepoint`, `.env`, DB init (§6), edge routing
-   alongside Edu, DNS records (§3.2), wildcard certificate.
-5. **First deploy** — `workflow_dispatch`; smoke checks pass.
-6. **Console** — operator login, plans priced, Paystack live keys + switch on,
-   mail relay decided.
-7. **A real trial business** — sign up on `https://salepoint.ng/signup`, verify
-   `/health`, then walk one custom domain end to end on a test host.
-8. **Cron and the first backup** — plus one restore rehearsal into a scratch
-   database (`BACKUPS.md` §Restoring).
-9. **From then on: a push to `main` is a deploy** — same as Edu.
+1. **Done 2026-12-28** — the migration commits are on GitHub; the deploy files
+   are in this tree.
+2. **GitHub secrets** (this repo): `VPS_SSH_HOST`, `VPS_SSH_USER`,
+   `VPS_SSH_KEY`, `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN` — copy from the Edu
+   repo (same box, same Docker Hub account).
+3. **Look at the box first** (read-only): `ss -ltnp | grep -E ':80 |:443 '` and
+   `docker ps`. 443 was Azuracast's in Nov 2026. If a foreign process holds 80
+   or 443, resolve it before the first `up` (move it, or route Salepoint's
+   hosts in that proxy and drop the `caddy` service) — never start a second
+   listener.
+4. **Prepare `/srv/salepoint`**: create it; `cp .env.prod.example .env.prod`
+   and fill it (`chmod 600`); put `certs/platform.crt` and `certs/platform.key`
+   (DNS-01 wildcard, §3.3).
+5. **DNS** (§3.2): `@`, `*`, `app`, `www` → the Oracle IP.
+6. **Push to `main`** (or Actions → *Run workflow*) — on this first run the
+   workflow tests, builds, syncs the stack files, pulls the image, then stops
+   with "run tools/prod-bootstrap.sh first" (the accounts do not exist yet).
+7. **Bootstrap** — SSH in and run
+   `SEED_DEMO=1 bash /srv/salepoint/tools/prod-bootstrap.sh '<user>/saas-platform:<sha>'`,
+   answering the operator prompt.
+8. **Re-run the workflow** — deploy + smoke pass (apex health, demo health,
+   console login 200, unknown host 404).
+9. **Cron** — `crontab -e`, paste `tools/prod-cron.txt`; run `tools/backup.sh`
+   once by hand and rehearse one restore into a scratch database (`BACKUPS.md`).
+10. **Console** — log in at `https://app.salepoint.ng/landlord/login`, create
+    the real plans, add Paystack live keys to `.env.prod` + the console switch
+    (`landlord_settings.online_payments`), decide the mail relay (§5.2).
+11. **A real trial business** — sign up at `https://salepoint.ng/signup`; verify
+    `/health`; walk one custom domain end to end on a test host (§8).
+12. **From then on: a push to `main` is a deploy.**
 
 ---
 
-## 12. Decisions to confirm before `deploy.yml` is written
+## 12. Decisions taken (the defaults applied in the files)
 
-| # | Question | Default if unspoken |
+| # | Decision | Applied |
 |---|---|---|
-| 1 | Oracle VM public IP, SSH user, key, architecture (expect ARM64) | reuse the Edu host secrets |
-| 2 | What owns 80/443 on the box today (Edu's proxy? Caddy? nginx?)? | one shared edge; never start a second listener |
-| 3 | Registry: same Docker Hub account as Edu? | yes — same credentials |
-| 4 | Deploy trigger: push to `main` automatically, or `workflow_dispatch` only until launch day? | auto on `main`, manual for the first run |
-| 5 | Prod web process: php-fpm + Caddy, or `php -S` with workers behind Caddy? | php-fpm (the Dockerfile comment already plans it) |
-| 6 | Mail relay for billing notices (msmtp/postfix) — or DB-only notices for now? | decide at launch |
-| 7 | Is the `demo` tenant seeded on `demo.salepoint.ng`? | yes — homepage links it and apex `/health` reads it |
-| 8 | `www.salepoint.ng` → edge 301 to apex, or left unregistered (404)? | edge 301 |
-| 9 | Backup target (root-disk path vs block volume) | block volume if present |
+| 1 | Oracle host/SSH/architecture | reuse the Edu secrets; buildx `linux/arm64` |
+| 2 | 80/443 on the shared box | the compose's Caddy owns them by default (`HTTP_PORT`/`HTTPS_PORT` overridable); confirm the box first (§11 step 3) |
+| 3 | Registry | Docker Hub, same `DOCKERHUB_USERNAME`/`DOCKERHUB_TOKEN` as Edu; image `…/saas-platform` (`:sha` + `:latest`) |
+| 4 | Trigger | push to `main`; `workflow_dispatch` (+ `image_tag` for rollback) |
+| 5 | Web process | php-fpm + nginx in one container, one port 8091 |
+| 6 | Mail | `mail()` needs an MTA on the box — notices are DB-only until a relay exists (§5.2) |
+| 7 | Demo tenant | `SEED_DEMO=1` in the bootstrap creates `demo.<base>` through real provisioning |
+| 8 | `www` | Caddy 301 → apex |
+| 9 | Backups | `BACKUP_DIR=/var/backups/salepoint` by default in the cron line; point at a block volume if present |
 
 ---
 
 ## 13. Guardrails — what an agent must not do here
 
-1. **Never commit secrets.** `.env`, passwords, keys, certs stay on the server
-   and in GitHub settings. The repo only carries templates with obvious
-   placeholders.
-2. **A push to `main` is a real deploy** once `deploy.yml` exists (tests →
-   image → SSH → restart on the shared production box). Commit locally; push
-   only on explicit instruction.
+1. **Never commit secrets.** `.env.prod`, passwords, keys, certs stay on the
+   server and in GitHub settings. The repo only carries `.env.prod.example`.
+2. **A push to `main` is a real deploy** (`deploy.yml` exists: tests → image →
+   SSH → restart on the shared production box). Commit locally; push only on
+   explicit instruction.
 3. **Never edit files on the Oracle box by hand** (drift). Change in git,
-   deploy, verify. The only server-only files are `.env` and the volumes.
+   deploy, verify. The only server-only files are `.env.prod`, `certs/` and
+   the volumes — the stack files are overwritten by the workflow's `scp` on
+   every deploy.
 4. **Never run the dev seeds in production** — `01-landlord.sql` plants
    `admin@salepoint.local / admin123`, demo tenants and plans.
 5. **Never widen the runtime DB account.** No `sp\_%`, no `sp_landlord.*`
@@ -462,7 +491,9 @@ clear — is the same.
 | Overall measured state | `docs/STATUS.md` |
 | Backups and restoring | `docs/online/BACKUPS.md` + `tools/backup.sh` |
 | Custom domains (D1–D3, TLS, 301) | `symfony/config/docs/08-CUSTOM-DOMAINS.md` |
-| Edge config source | `docker/caddy/Caddyfile.example` |
+| Edge config (production) | `docker/caddy/Caddyfile` (source: `Caddyfile.example`) |
+| Production stack files | `docker-compose.prod.yml`, `symfony/Dockerfile.prod`, `docker/prod/`, `tools/prod-*.sh`, `.env.prod.example` |
+| The deploy pipeline | `.github/workflows/deploy.yml` (gate: `.github/workflows/ci.yml`) |
 | Provisioning, grants, billing ladder | `docs/online/PROVISIONING.md` |
 | Legacy cutover | `docs/online/CUTOVER-RUNBOOK.md` |
 | Hard rules for the code | `symfony/AGENTS.md` |

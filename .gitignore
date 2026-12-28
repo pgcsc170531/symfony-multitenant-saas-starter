@@ -7,6 +7,10 @@ error_log
 # local docker env
 .env
 
+# production env (lives on the Oracle box only) and the edge's certificates
+.env.prod
+certs/
+
 # runtime cache + logs written by the containers (owned by www-data)
 symfony/var/
 

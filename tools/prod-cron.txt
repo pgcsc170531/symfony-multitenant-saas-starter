@@ -1,0 +1,35 @@
+# =============================================================================
+# Salepoint — cron entries for the Oracle box (docs/online/DEPLOYMENT.md §7).
+#
+# Install once, as the user that runs Docker on the box (root):
+#
+#     crontab -e        # paste these lines
+#
+# Every line logs to /var/log/salepoint-*.log. The console commands are run
+# inside the app container as www-data (the php-fpm user), so files they create
+# stay writable by the app.
+# =============================================================================
+
+# Provisioning queue worker — completes signups whose inline provisioning
+# failed (the queue row is the durable record).
+* * * * * cd /srv/salepoint && docker compose --env-file .env.prod -f docker-compose.prod.yml exec -T -u www-data app php bin/console app:tenant:work --limit=5 >> /var/log/salepoint-worker.log 2>&1
+
+# Custom domains — DNS check for every pending row (every run) and once a day
+# for active rows; with SP_TLS_PROBE=1 the certificate check moves ssl_status
+# to issued.
+*/5 * * * * cd /srv/salepoint && docker compose --env-file .env.prod -f docker-compose.prod.yml exec -T -u www-data app php bin/console app:domains:verify >> /var/log/salepoint-domains.log 2>&1
+
+# Billing ladder — paid → past_due (grace) → suspended (read-only) → resume
+# when a payment covers today. Idempotent: a business in the right state
+# produces no action and no audit row.
+30 0 * * * cd /srv/salepoint && docker compose --env-file .env.prod -f docker-compose.prod.yml exec -T -u www-data app php bin/console app:tenant:enforce --live >> /var/log/salepoint-billing.log 2>&1
+
+# Billing notices — recorded in sp_landlord.billing_notices; mailed only if
+# the box has a sendmail-compatible relay (docs/online/DEPLOYMENT.md §5.2).
+0 7 * * * cd /srv/salepoint && docker compose --env-file .env.prod -f docker-compose.prod.yml exec -T -u www-data app php bin/console app:tenant:dunning --live >> /var/log/salepoint-billing.log 2>&1
+
+# Nightly backup — registry + every tenant database + uploads, with a sha256
+# manifest (docs/online/BACKUPS.md). backup.sh reads MYSQL_ROOT_PASSWORD from
+# the environment, so source .env.prod first; COMPOSE_FILE points it at the
+# production stack.
+30 1 * * * cd /srv/salepoint && set -a && . ./.env.prod && set +a && COMPOSE_FILE=/srv/salepoint/docker-compose.prod.yml BACKUP_DIR=/var/backups/salepoint tools/backup.sh >> /var/log/salepoint-backup.log 2>&1 || echo "Salepoint backup FAILED — see /var/log/salepoint-backup.log" | mail -s "Salepoint backup failed" ops@salepoint.ng

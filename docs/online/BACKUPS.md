@@ -48,7 +48,9 @@ that silently stops one night.
    on its own host.
 2. **Everything**: `sp_landlord` first (the registry the app resolves hosts
    from), then every `sp_*` database, then untar `assets.tar.gz` back into
-   `symfony/public/assets/`.
+   `symfony/public/assets/` — or, on the production stack where the uploads
+   are named volumes inside the app container:
+   `docker compose --env-file .env.prod -f docker-compose.prod.yml exec -T app tar -xz -C /app/symfony/public/assets < assets.tar.gz`.
 3. **A single table or row** out of a dump without restoring:
    `gzip -dc <stamp>/sp_<key>.sql.gz | sed -n '/INSERT INTO `customers`/p'`
    (the dumps are plain SQL; `--databases` means they also carry `CREATE DATABASE`

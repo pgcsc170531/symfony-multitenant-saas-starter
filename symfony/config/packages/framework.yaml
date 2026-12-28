@@ -16,3 +16,13 @@ framework:
 when@dev:
     framework:
         profiler: false
+
+when@prod:
+    framework:
+        # Production sits behind the Caddy edge (docker/caddy/Caddyfile), which
+        # terminates TLS and forwards X-Forwarded-Proto. Without this, Symfony
+        # builds every URL as http:// (page_url, the custom-domain 301, the
+        # demo/console links on the homepage). The app port (8091) is never
+        # published on the host, so the direct peer is always the edge.
+        trusted_proxies: 'REMOTE_ADDR'
+        trusted_headers: ['x-forwarded-for', 'x-forwarded-proto', 'x-forwarded-host', 'x-forwarded-port']
