@@ -158,7 +158,7 @@ scroll inside their own card, modals usable, the rail reachable as a drawer.
 |---|---|---|
 | 1 | **F8.2** — the CI3 tree is **deleted** (2026-12-26). What remains is the record, read by `app:retire:check`: how many customers were adopted (`--legacy-customers`), the two-week soak, and where their old databases are archived (`--archive=`) | ops |
 | 2 | **G4** — the tooling is built (M2); what is left is running `app:tenant:adopt-group` per real customer, which needs access to their databases | ops |
-| 3 | **Deployment** — Caddy with the on-demand TLS ask (`docker/caddy/Caddyfile.example`), `SP_TLS_PROBE=1`, real SMTP / Paystack keys. **Backups are built**: `tools/backup.sh` + `docs/online/BACKUPS.md` (registry, every tenant, the uploads, a sha256 manifest) | ops, not code |
+| 3 | **Deployment** — blueprint written: `docs/online/DEPLOYMENT.md` (Oracle Compute shared with Edu, GitHub Actions pipeline, hosts/DNS, production env, first boot, cron, custom domains, guardrails). Still to write: `docker-compose.prod.yml`, prod Dockerfile, `deploy.yml`, Caddy edge + wildcard cert, `SP_TLS_PROBE=1`, Paystack live keys. **Backups are built**: `tools/backup.sh` + `docs/online/BACKUPS.md` (registry, every tenant, the uploads, a sha256 manifest) | ops, not code |
 | 4 | **Manual in FR/AR** — **done**: 64 of 66 pages in `fr` and `ar`. The two remaining are the **platform console guides, English on purpose** (vendor-only). The English-fallback mechanism stays for future pages (`tests/Help/ManualFallbackTest.php`) | done |
 | 5 | **Handout PDFs** — `tools/make-handout.ps1` / `print-pdf.ps1` need PowerShell + Edge, which this Linux box does not have | Windows host |
 
@@ -181,6 +181,7 @@ scroll inside their own card, modals usable, the rail reachable as a drawer.
 | Legacy adoption (M0–M3) and the retirement gate | `symfony/config/docs/09-LEGACY-CUSTOMERS.md` + `docs/online/CUTOVER-RUNBOOK.md` |
 | Backups and restoring | `docs/online/BACKUPS.md` + `tools/backup.sh` |
 | Delivery agencies (A0–A4) | `symfony/config/docs/10-DELIVERY-AGENCIES.md` |
+| Deployment to Oracle (shared box, GitHub Actions, DNS/TLS, custom domains) | `docs/online/DEPLOYMENT.md` |
 | Hosting, provisioning, billing, branch network (older set) | `docs/online/*.md` |
 | What the customer reads (the `?` icon) | `docs/manual/{en,fr,ar}/` |
 | The legacy CI3 rules (old behaviour only) | `symfony/config/docs/AGENTS-ci3-legacy.md` |
