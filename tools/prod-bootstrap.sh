@@ -2,7 +2,7 @@
 # =============================================================================
 # Salepoint — one-time production bootstrap (runs ON the Oracle box).
 #
-#   bash /srv/salepoint/tools/prod-bootstrap.sh '<dockerhub-user>/saas-platform:<sha>'
+#   bash /srv/salepoint/tools/prod-bootstrap.sh 'ghcr.io/pgcsc170531/saas-platform:<sha>'
 #
 #   optional environment:
 #     SEED_DEMO=1          also create the demo business at demo.<base>
@@ -45,7 +45,7 @@ set -a
 set +a
 
 if [ -z "${IMAGE}" ]; then
-    echo "usage: prod-bootstrap.sh <image>   (e.g. <dockerhub-user>/saas-platform:<sha>)" >&2
+    echo "usage: prod-bootstrap.sh <image>   (e.g. ghcr.io/pgcsc170531/saas-platform:<sha>)" >&2
     exit 1
 fi
 

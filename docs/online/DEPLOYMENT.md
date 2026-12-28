@@ -37,11 +37,11 @@ the host decides the surface: `salepoint.ng` is the website + signup,
           │
           │  push to main
           └──► .github/workflows/deploy.yml  tests (calls ci.yml) → ARM64 image
-                                             → Docker Hub → scp stack files → SSH
+                                             → ghcr.io → scp stack files → SSH
                                                         │
                                                         ▼
-                               Docker Hub (same account as Edu)
-                               <user>/saas-platform:<sha>  +  :latest
+                               GitHub Container Registry (the workflow's own token)
+                               ghcr.io/<owner>/saas-platform:<sha>  +  :latest
                                                         │
                                                         ▼
    ┌─────────────────── Oracle Cloud VM — shared with Edu (ARM64) ───────────────────┐
@@ -95,7 +95,7 @@ Rules that do not change with the move (they are the product):
 | `symfony/Dockerfile.prod` + `.dockerignore` | **written** | multi-stage (composer → php:8.2-fpm + nginx); the image carries the app and the sibling trees `sql/`, `docker/initdb/02-demo.sql`, `docs/manual/` under `/app` |
 | `docker/prod/{nginx.conf,php.ini,entrypoint.sh}` | **written** | one port 8091 inside the container; upload/memory/opcache limits; php-fpm + nginx entrypoint |
 | `docker/nginx/salepoint.conf` | **written** | the edge vhost for the box's nginx (`salepoint.ng`, `*.salepoint.ng`, `www` 301) — installed by the workflow |
-| `.github/workflows/deploy.yml` | **written** | Edu-shaped: tests → ARM64 image → Docker Hub → scp stack files → SSH `tools/prod-deploy.sh` → smoke — §9 |
+| `.github/workflows/deploy.yml` | **written** | Edu-shaped: tests → ARM64 image → ghcr.io → scp stack files → nginx vhost → SSH `tools/prod-deploy.sh` → origin smoke — §9 |
 | `.github/workflows/ci.yml` | **updated** | reusable (`workflow_call`) and its push trigger stops at `main` — one run per push |
 | `tools/prod-deploy.sh` / `tools/prod-bootstrap.sh` / `tools/prod-cron.txt` | **written** | the on-box deploy path, the one-time bootstrap, the crontab — §6, §7, §9 |
 | `.env.prod.example` | **written** | documents every production key; the real `.env.prod` is written on the box only — §5 |
@@ -232,8 +232,10 @@ What the box already runs (from Edu's deploy notes, `symfony-docker-starter`):
 - **There is no `git` on the box** → the deploy workflow copies the stack files
   with `scp` (paths preserved under `/srv/salepoint`); the image carries the
   rest (`sql/`, manual).
-- The SSH / Docker Hub secrets keep Edu's names: `VPS_SSH_HOST`,
-  `VPS_SSH_USER`, `VPS_SSH_KEY`, `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`.
+- The SSH secrets keep Edu's names: `VPS_SSH_HOST`, `VPS_SSH_USER`,
+  `VPS_SSH_KEY`. The image needs no secret at all: it is published to
+  **ghcr.io** with the workflow's own `GITHUB_TOKEN` (Edu's Docker Hub token is
+  never touched).
 
 | Concern | Rule |
 |---|---|
@@ -318,7 +320,7 @@ there by the deploy workflow):
    (`/etc/nginx/conf.d/salepoint.conf`, gated by `nginx -t`).
 3. **One-shot bootstrap** (after the first workflow run has synced the files and
    pulled the image):
-   `SEED_DEMO=1 bash /srv/salepoint/tools/prod-bootstrap.sh '<dockerhub-user>/saas-platform:<sha>'`
+   `SEED_DEMO=1 bash /srv/salepoint/tools/prod-bootstrap.sh 'ghcr.io/pgcsc170531/saas-platform:<sha>'`
    — creates the runtime and provisioning accounts and their grants; applies
    the runtime account's **table-level** grants with the same
    `docker/initdb/05-grants.sh` dev uses (one source of truth, no drift);
@@ -418,7 +420,7 @@ Operational rules:
 | concurrency | `deploy.yml` | `group: deploy-production`, `cancel-in-progress: false` — one deploy at a time; a newer push waits |
 | `meta` | job | resolves the tag: the commit SHA, or the `image_tag` input (build skipped on a rollback) |
 | `tests` | `uses: ./.github/workflows/ci.yml` | the whole CI suite (dev compose stack, lint, i18n, PHPUnit, help check) — a red commit never ships |
-| `build` | Docker Hub login (same `DOCKERHUB_USERNAME`/`DOCKERHUB_TOKEN` as Edu), QEMU + buildx, **`platforms: linux/arm64`**, `file: symfony/Dockerfile.prod`, `context: .` | pushes `…/saas-platform:<sha>` and `:latest`; `GIT_SHA` build-arg |
+| `build` | login to `ghcr.io` with `GITHUB_TOKEN` (`permissions: packages: write`), QEMU + buildx, **`platforms: linux/arm64`**, `file: symfony/Dockerfile.prod`, `context: .` | pushes `ghcr.io/<owner>/saas-platform:<sha>` and `:latest`; `GIT_SHA` build-arg — **no registry secret to create** |
 | sync | `appleboy/ssh-action` + `appleboy/scp-action` (the box has no git) | `mkdir -p /srv/salepoint/sql`; copies `docker-compose.prod.yml`, `docker/nginx/salepoint.conf`, `docker/initdb/05-grants.sh`, `tools/prod-deploy.sh`, `tools/prod-bootstrap.sh`, `tools/backup.sh` with paths preserved |
 | edge | SSH | `sudo cp /srv/salepoint/docker/nginx/salepoint.conf /etc/nginx/conf.d/`, `nginx -t`, `systemctl reload nginx` — the test gates the reload, Edu's vhosts are never touched |
 | deploy | SSH: `bash /srv/salepoint/tools/prod-deploy.sh '<user>/saas-platform:<sha>'` | pull → db up → refuse an unbootstrapped box → up `--wait` → lift `sql/` out of the image → `landlord_schema.sql` (idempotent) → unapplied `landlord_migrations/*`, tracked in `sp_landlord.landlord_migrations` (several files are NOT re-runnable) → `app:tenant:migrate` (per-tenant `schema_migrations`; skipped on an empty registry) → `cache:clear` as www-data → prune; writes the tag into `.env.prod`'s `APP_IMAGE` line |
@@ -427,7 +429,7 @@ Operational rules:
 
 Secrets to add in **this repo's** GitHub settings (same values as Edu):
 `VPS_SSH_HOST`, `VPS_SSH_USER`, `VPS_SSH_KEY` (the Oracle box),
-`DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`. App secrets never live in GitHub —
+App secrets never live in GitHub —
 they are in `/srv/salepoint/.env.prod` on the box.
 
 **Rollback** — Actions → *CI/CD Pipeline* → *Run workflow* → `image_tag` =
@@ -449,7 +451,7 @@ FrankenPHP), and there is no phpMyAdmin service in production.
 | File | Purpose | In git? |
 |---|---|---|
 | `.github/workflows/ci.yml` | tests on PR / side branches; reusable (`workflow_call`) — the deploy's gate | yes |
-| `.github/workflows/deploy.yml` | tests → ARM64 image → Docker Hub → scp stack files → SSH deploy → smoke | yes |
+| `.github/workflows/deploy.yml` | tests → ARM64 image → ghcr.io → scp stack files → nginx vhost → SSH deploy → origin smoke | yes |
 | `docker-compose.yml` | the developer stack on :8091 | yes |
 | `docker-compose.prod.yml` | the Oracle stack: `db`, `app` (php-fpm+nginx, `127.0.0.1:8091`), named volumes | yes |
 | `symfony/Dockerfile` | dev image | yes |
@@ -471,12 +473,13 @@ FrankenPHP), and there is no phpMyAdmin service in production.
 
 1. **Done 2026-12-28** — the migration commits are on GitHub; the deploy files
    are in this tree.
-2. **GitHub secrets** (this repo) — **set**: `VPS_SSH_HOST=141.147.116.99`,
-   `VPS_SSH_USER=opc`, `VPS_SSH_KEY` (the Oracle key), `DOCKERHUB_USERNAME`
-   (`ibraheemrumah`). **Still to add**: `DOCKERHUB_TOKEN` — a Docker Hub personal
-   access token (Read & Write). GitHub secrets are write-only, so this one value
-   has to be pasted in by the operator:
-   `gh secret set DOCKERHUB_TOKEN -R pgcsc170531/symfony-multitenant-saas-starter`.
+2. **GitHub secrets** (this repo) — **done, and that is all of them**:
+   `VPS_SSH_HOST=141.147.116.99`, `VPS_SSH_USER=opc`, `VPS_SSH_KEY` (the Oracle
+   key). No registry secret exists: the image is pushed to **ghcr.io** with the
+   workflow's own `GITHUB_TOKEN` (§9). One manual toggle once: make the
+   `saas-platform` package **public** (repo → Packages → package settings, or
+   `gh api --method PATCH /user/packages/container/saas-platform -f
+   visibility=public`) so the box can pull it anonymously.
 3. **Look at the box** — measured 2026-12-28: `:443` is Azuracast's
    (docker-proxy), `:80` is the host nginx that fronts `edus.ng`
    (`/etc/nginx/conf.d/edus.conf`), `:8091` is free, `opc` has passwordless
@@ -524,7 +527,7 @@ FrankenPHP), and there is no phpMyAdmin service in production.
 |---|---|---|
 | 1 | Oracle host/SSH/architecture | reuse the Edu secrets; buildx `linux/arm64` |
 | 2 | 80/443 on the shared box | **measured**: Edu's nginx owns :80, Azuracast owns :443 — Salepoint adds a vhost to that nginx and publishes the container on `127.0.0.1:8091`; the edge (TLS) is Cloudflare |
-| 3 | Registry | Docker Hub, same `DOCKERHUB_USERNAME`/`DOCKERHUB_TOKEN` as Edu; image `…/saas-platform` (`:sha` + `:latest`) |
+| 3 | Registry | **ghcr.io** with the workflow's own `GITHUB_TOKEN` — no secret to create or rotate, and Edu's Docker Hub token is never involved; image `ghcr.io/<owner>/saas-platform` (`:sha` + `:latest`). The package must be **public** so the box can pull it anonymously (the repo is public) |
 | 4 | Trigger | push to `main`; `workflow_dispatch` (+ `image_tag` for rollback) |
 | 5 | Web process | php-fpm + nginx in one container, one port 8091 |
 | 6 | Mail | `mail()` needs an MTA on the box — notices are DB-only until a relay exists (§5.2) |

@@ -4,21 +4,30 @@ name: CI/CD Pipeline
 # same Oracle ARM64 instance:
 #
 #   tests   -> ./.github/workflows/ci.yml (a red commit never ships)
-#   build   -> linux/arm64 image, Docker Hub :latest + :<sha>
+#   build   -> linux/arm64 image, pushed to GitHub Container Registry
+#              (ghcr.io/<owner>/saas-platform) with the workflow's own
+#              GITHUB_TOKEN — no registry secret to create or rotate, and
+#              nothing of Edu's Docker Hub token is involved
 #   sync    -> the stack files into /srv/salepoint (the box has no git)
 #   deploy  -> tools/prod-deploy.sh on the box: pull, up, registry + tenant
 #              migrations, cache, prune
-#   smoke   -> the public hosts answer (apex, demo tenant, console, 404)
+#   smoke   -> the origin, through the box's nginx, with the Host header the
+#              internet will send (apex, demo tenant, console, 404)
 #
 # Rollback: workflow_dispatch with `image_tag` = the previous commit SHA —
 # no tests, no build, just deploy that image (migrations are additive, so the
 # older image still runs against the newer schema).
 #
-# Secrets (same names as the Edu repo — copy the values):
+# Secrets (only the three the box needs):
 #   VPS_SSH_HOST · VPS_SSH_USER · VPS_SSH_KEY
-#   DOCKERHUB_USERNAME · DOCKERHUB_TOKEN
 # The app's own environment lives in /srv/salepoint/.env.prod on the box
 # (.env.prod.example documents every key).
+#
+# The GHCR package must be PUBLIC for the box to pull it anonymously (the
+# repository is public, so the image exposes nothing new). First push creates
+# it private: flip it once in Packages → saas-platform → settings, or with
+#   gh api --method PATCH /user/packages/container/saas-platform \
+#          -f visibility=public
 
 on:
   push:
@@ -45,19 +54,24 @@ jobs:
     outputs:
       tag: ${{ steps.meta.outputs.tag }}
       build: ${{ steps.meta.outputs.build }}
+      image: ${{ steps.meta.outputs.image }}
     steps:
       - id: meta
         name: Tag to deploy
         env:
           INPUT_TAG: ${{ inputs.image_tag }}
         run: |
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
           if [ -n "$INPUT_TAG" ]; then
-            echo "tag=$INPUT_TAG" >> "$GITHUB_OUTPUT"
-            echo "build=false" >> "$GITHUB_OUTPUT"
+            tag="$INPUT_TAG"
+            build=false
           else
-            echo "tag=${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
-            echo "build=true" >> "$GITHUB_OUTPUT"
+            tag="$GITHUB_SHA"
+            build=true
           fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          echo "image=ghcr.io/$owner/saas-platform:$tag" >> "$GITHUB_OUTPUT"
 
   tests:
     name: Tests (ci.yml)
@@ -70,31 +84,20 @@ jobs:
     if: needs.meta.outputs.build == 'true'
     needs: [meta, tests]
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      # The image goes to ghcr.io with this token — the workflow's own, not a
+      # secret somebody has to create, remember or rotate.
+      packages: write
     steps:
       - uses: actions/checkout@v5
 
-      # The registry credentials live on the repository, never in the tree.
-      # An unset secret reaches login-action as an empty string, which fails as
-      # "Username and password required" — say what is actually wrong instead.
-      - name: Preflight — registry credentials
-        env:
-          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
-          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
-        run: |
-          missing=0
-          for name in DOCKERHUB_USERNAME DOCKERHUB_TOKEN; do
-            if [ -z "${!name}" ]; then
-              echo "::error::$name is not set on this repository. Add it under Settings → Secrets and variables → Actions (docs/online/DEPLOYMENT.md §11)."
-              missing=1
-            fi
-          done
-          exit "$missing"
-
-      - name: Login to Docker Hub
+      - name: Login to GitHub Container Registry
         uses: docker/login-action@v4
         with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
@@ -112,8 +115,8 @@ jobs:
             GIT_SHA=${{ github.sha }}
           push: true
           tags: |
-            ${{ secrets.DOCKERHUB_USERNAME }}/saas-platform:latest
-            ${{ secrets.DOCKERHUB_USERNAME }}/saas-platform:${{ needs.meta.outputs.tag }}
+            ghcr.io/${{ github.repository_owner }}/saas-platform:latest
+            ${{ needs.meta.outputs.image }}
 
   deploy:
     name: Deploy to the Oracle ARM64 instance
@@ -192,7 +195,7 @@ jobs:
               echo "/srv/salepoint/.env.prod is missing — create it first (docs/online/DEPLOYMENT.md §6)"
               exit 1
             fi
-            bash /srv/salepoint/tools/prod-deploy.sh '${{ secrets.DOCKERHUB_USERNAME }}/saas-platform:${{ needs.meta.outputs.tag }}'
+            bash /srv/salepoint/tools/prod-deploy.sh '${{ needs.meta.outputs.image }}'
 
       # The origin, not the public hostname: DNS still points at the old CI3
       # host until the cutover, so the check goes through the box's nginx with
