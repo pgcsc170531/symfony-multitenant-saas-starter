@@ -73,10 +73,13 @@ RUN chmod +x /usr/local/bin/salepoint-entrypoint
 
 # The trees the app writes to. Created here so the named volumes mounted over
 # them on first boot inherit the right owner (www-data = the php-fpm user).
-RUN mkdir -p var/cache var/log \
+# `upload` and `img/logo` are empty in git (no tracked files), so they have to
+# be made here — chown alone would fail on a clean checkout.
+RUN mkdir -p var/cache var/log public/assets/upload public/assets/img/logo \
  && chown -R www-data:www-data var public/assets/upload public/assets/img/logo
 
 # The production environment. compose passes the rest (secrets, hosts, DB).
+ARG GIT_SHA=dev
 ENV APP_ENV=prod \
     APP_DEBUG=0 \
     SALEPOINT_BUILD_SHA=${GIT_SHA}
