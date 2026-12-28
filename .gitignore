@@ -7,6 +7,12 @@ error_log
 # local docker env
 .env
 
+# The application's own dev defaults ARE tracked (Symfony's standard .env):
+# Symfony's runtime refuses to boot without a .env file, and a clean checkout
+# has no other source for SP_BRAND / SP_SESSION_COOKIE. It holds no secret —
+# production values come from the container environment, which wins.
+!symfony/.env
+
 # production env (lives on the Oracle box only) and the edge's certificates
 .env.prod
 certs/
