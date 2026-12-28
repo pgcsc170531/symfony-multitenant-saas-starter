@@ -3,7 +3,8 @@
 # Salepoint — app container entrypoint (production image).
 #
 # One container, one process tree, one port: php-fpm (127.0.0.1:9000) behind
-# nginx (:8091). Caddy in front owns 80/443 (docker/caddy/Caddyfile).
+# nginx (:8091). The edge is the host's nginx plus Cloudflare in front of it
+# (docker/nginx/salepoint.conf) — the container never holds a public port.
 # =============================================================================
 set -e
 

@@ -150,7 +150,7 @@ jobs:
           key: ${{ secrets.VPS_SSH_KEY }}
           script_stop: true
           script: |
-            mkdir -p /srv/salepoint/certs /srv/salepoint/sql
+            mkdir -p /srv/salepoint/sql
 
       - name: Sync the stack files (the box has no git)
         uses: appleboy/scp-action@v0.1.7
@@ -158,9 +158,27 @@ jobs:
           host: ${{ secrets.VPS_SSH_HOST }}
           username: ${{ secrets.VPS_SSH_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
-          source: "docker-compose.prod.yml,docker/caddy/Caddyfile,docker/initdb/05-grants.sh,tools/prod-deploy.sh,tools/prod-bootstrap.sh,tools/backup.sh"
+          source: "docker-compose.prod.yml,docker/nginx/salepoint.conf,docker/initdb/05-grants.sh,tools/prod-deploy.sh,tools/prod-bootstrap.sh,tools/backup.sh"
           target: /srv/salepoint
           overwrite: true
+
+      # The box already runs nginx on :80 for Edu and Azuracast owns :443, so
+      # Salepoint does not bring its own edge: Cloudflare terminates TLS and
+      # this vhost routes salepoint.ng / *.salepoint.ng to the container's
+      # loopback port. `nginx -t` gates the reload — Edu's vhosts stay up even
+      # if this file were wrong.
+      - name: Install the nginx vhost (the edge)
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.VPS_SSH_HOST }}
+          username: ${{ secrets.VPS_SSH_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          script_stop: true
+          script: |
+            sudo cp /srv/salepoint/docker/nginx/salepoint.conf /etc/nginx/conf.d/salepoint.conf
+            sudo nginx -t
+            sudo systemctl reload nginx
+            echo "nginx vhost installed"
 
       - name: Deploy (pull, up, migrations, cache, prune)
         uses: appleboy/ssh-action@v1.0.3
@@ -176,28 +194,50 @@ jobs:
             fi
             bash /srv/salepoint/tools/prod-deploy.sh '${{ secrets.DOCKERHUB_USERNAME }}/saas-platform:${{ needs.meta.outputs.tag }}'
 
-      - name: Smoke test the public hosts
+      # The origin, not the public hostname: DNS still points at the old CI3
+      # host until the cutover, so the check goes through the box's nginx with
+      # the Host header the internet will send. It proves the container, the
+      # vhost and the routing in one go.
+      - name: Smoke test the origin through nginx
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.VPS_SSH_HOST }}
+          username: ${{ secrets.VPS_SSH_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          script_stop: true
+          script: |
+            set -e
+
+            # Apex (salepoint.ng) — the website, and the demo tenant behind it.
+            curl -fsS --max-time 15 -H 'Host: salepoint.ng' http://127.0.0.1/health -o /tmp/sp-apex.json
+            cat /tmp/sp-apex.json; echo
+            grep -q '"ok":true' /tmp/sp-apex.json
+            grep -q '"db_ok":true' /tmp/sp-apex.json
+
+            # A business: demo.salepoint.ng
+            curl -fsS --max-time 15 -H 'Host: demo.salepoint.ng' http://127.0.0.1/health -o /tmp/sp-demo.json
+            cat /tmp/sp-demo.json; echo
+            grep -q '"db_ok":true' /tmp/sp-demo.json
+
+            # The console: app.salepoint.ng — the sign-in page answers 200.
+            code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 -H 'Host: app.salepoint.ng' http://127.0.0.1/landlord/login)"
+            echo "console login → $code"
+            [ "$code" = "200" ]
+
+            # An unknown business is a 404, never somebody else's data.
+            code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 -H 'Host: nope.salepoint.ng' http://127.0.0.1/health)"
+            echo "unknown host → $code"
+            [ "$code" = "404" ]
+
+      # Informational until DNS is moved to Cloudflare (docs/online/DEPLOYMENT.md
+      # §11): the public name still answers from the old CI3 host, which is not
+      # a reason to fail a deploy that just proved itself on the origin.
+      - name: Public hostname check (best effort)
+        continue-on-error: true
         run: |
           set -euo pipefail
-
-          echo "Waiting for https://salepoint.ng to answer…"
-          ok=0
-          for i in $(seq 1 12); do
-            if curl -fsS --max-time 10 https://salepoint.ng/health -o /tmp/apex.json; then ok=1; break; fi
-            sleep 5
-          done
-          cat /tmp/apex.json 2>/dev/null || true
-          echo
-          [ "$ok" = "1" ]
-          jq -e '.ok == true and .data.db_ok == true' /tmp/apex.json > /dev/null
-
-          curl -fsS --max-time 10 https://demo.salepoint.ng/health -o /tmp/demo.json
-          jq -e '.ok == true and .data.db_ok == true' /tmp/demo.json > /dev/null
-
-          code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 https://app.salepoint.ng/landlord/login)"
-          echo "console login → $code"
-          [ "$code" = "200" ]
-
-          code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 https://nope.salepoint.ng/health)"
-          echo "unknown host → $code"
-          [ "$code" = "404" ]
+          body="$(curl -fsS --max-time 15 https://salepoint.ng/health || true)"
+          echo "$body"
+          echo "$body" | jq -e '.ok == true and .data.db_ok == true' > /dev/null \
+            && echo "public hostname is serving the new build" \
+            || echo "::warning::https://salepoint.ng is not serving Salepoint yet — DNS still points elsewhere (expected until the cutover)"

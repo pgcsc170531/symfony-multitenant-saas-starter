@@ -14,7 +14,7 @@ The application lives in **`symfony/`**. Read, in this order:
 | `docs/manual/{en,fr,ar}/` | the in-app manual — runtime content, ships with the app |
 | `docs/STATUS.md`, `docs/online/` | status and operational runbooks |
 | `sql/migrations/`, `sql/landlord_schema.sql` | tenant migrations and the registry DDL |
-| `docker/initdb/`, `docker/caddy/` | first-boot SQL, Caddy example |
+| `docker/initdb/`, `docker/nginx/` | first-boot SQL, the host nginx vhost |
 | `tools/` | dev tools: `check_help.php`, `export_manual.php`, `purge-test-tenants.sh`, … |
 
 ## One port, always subdomains
