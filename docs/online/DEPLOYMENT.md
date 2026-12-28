@@ -476,6 +476,16 @@ FrankenPHP), and there is no phpMyAdmin service in production.
 
 ## 11. Launch sequence — the on-box steps (operator)
 
+> **State 2026-12-28 (measured on the box):** steps 1–11 are done — accounts,
+> schema, console owner (`owner@salepoint.ng`, password in
+> `/srv/salepoint/OPERATOR_LOGIN.txt`, mode 600), the demo business live at
+> `demo.salepoint.ng`, the nginx vhost installed, the crontab in root's
+> `/var/spool/cron`-crontab (the four Salepoint jobs plus the pre-existing
+> backup line) and the pipeline green end to end
+> (`tests → ARM64 image → ghcr.io → deploy → origin smoke`). What is **left**
+> is step 12 — the Cloudflare DNS cutover — and the real plans / Paystack
+> keys in the console.
+>
 1. **Done 2026-12-28** — the migration commits are on GitHub; the deploy files
    are in this tree.
 2. **GitHub secrets** (this repo) — **done, and that is all of them**:

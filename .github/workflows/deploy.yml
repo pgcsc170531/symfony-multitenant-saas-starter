@@ -161,7 +161,7 @@ jobs:
           host: ${{ secrets.VPS_SSH_HOST }}
           username: ${{ secrets.VPS_SSH_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
-          source: "docker-compose.prod.yml,docker/nginx/salepoint.conf,docker/initdb/05-grants.sh,tools/prod-deploy.sh,tools/prod-bootstrap.sh,tools/backup.sh"
+          source: "docker-compose.prod.yml,docker/nginx/salepoint.conf,docker/initdb/05-grants.sh,tools/prod-deploy.sh,tools/prod-bootstrap.sh,tools/backup.sh,tools/prod-cron.txt"
           target: /srv/salepoint
           overwrite: true
 
