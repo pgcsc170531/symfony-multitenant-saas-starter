@@ -341,11 +341,16 @@ there by the deploy workflow):
 About the grants: the runtime account gets **table-level** grants on
 `sp_landlord` (`landlord_audit` INSERT+SELECT only; `app_errors`/`rate_hits`
 also DELETE) and ALL on each tenant database as it is created. It is **never**
-granted `sp\_%` or `sp_landlord.*` — MySQL matches `sp_landlord` to the `sp\_%`
-pattern. The provisioning account holds `ALL ON \`sp\_%\`.* WITH GRANT OPTION`
-(MySQL cannot exclude `sp_landlord` from that pattern; its password lives only
-in the app env and is used only by console commands / the worker). The DB is
-`mariadb:10.11`, which supports `ADD COLUMN IF NOT EXISTS`.
+granted a wildcard (`sp_%`) or `sp_landlord.*` — that pattern matches
+`sp_landlord` too. The provisioning account holds
+`ALL ON \`sp_%\`.* WITH GRANT OPTION` — written **unescaped** on purpose:
+MariaDB only lets a grantor delegate through a database entry it treats as a
+wildcard, so `sp\_%` is stored literally and `TenantSchema::grantTo()` fails
+with `1044 Access denied for user 'salepoint_provision' to database 'sp_<key>'`
+(measured 2026-12-28). `sp_%` therefore also matches `sp_landlord`, which is
+why that password lives only in the app env and is used only by console
+commands / the worker. The DB is `mariadb:10.11`, which supports
+`ADD COLUMN IF NOT EXISTS`.
 
 ---
 

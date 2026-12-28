@@ -466,7 +466,11 @@ final class TenantSchema
         $pdo->exec(
             'GRANT ALL PRIVILEGES ON `' . $database . '`.* TO ' . $pdo->quote($appUser) . "@'%'"
         );
-        $pdo->exec('FLUSH PRIVILEGES');
+
+        // No FLUSH PRIVILEGES: GRANT updates the in-memory grant tables itself —
+        // FLUSH is only needed after editing mysql.* by hand, and it requires
+        // the RELOAD privilege this account must not have (production answered
+        // 1227 "you need (at least one of) the RELOAD privilege(s)").
     }
 
     /* ===================================================================== */

@@ -11,9 +11,12 @@
 #      line so cron jobs and manual `docker compose` calls see the same image
 #   2. bring the database up first, and refuse to continue on a box whose
 #      database accounts do not exist yet (tools/prod-bootstrap.sh, once)
-#   3. bring the whole stack up and WAIT for its healthchecks
-#   4. lift sql/ out of the image (the box has no git): landlord_schema.sql,
-#      landlord_migrations/, migrations/
+#   3. lift sql/ out of the image (the box has no git) and bring the REGISTRY
+#      up to date — before the app container starts, because the runtime
+#      account's table-level grants name every table and the app cannot serve
+#      a request without them. DEPLOY_SQL_ONLY=1 stops after this step, which
+#      is what the bootstrap uses: schema, then grants, then a real deploy
+#   4. bring the whole stack up and WAIT for its healthchecks
 #   5. re-apply the registry DDL (idempotent: every table is CREATE ... IF NOT
 #      EXISTS) and apply every landlord migration the registry has not seen
 #      yet — tracked in sp_landlord.landlord_migrations, because several of
@@ -67,16 +70,15 @@ if [ "$runtime_accounts" = "0" ]; then
     exit 1
 fi
 
-# --- 3. the stack ------------------------------------------------------------
-"${COMPOSE[@]}" up -d --remove-orphans --wait
-
-# --- 4. the SQL the image carries --------------------------------------------
+# --- 3. the SQL the image carries (before the app starts) --------------------
 mkdir -p sql
 docker run --rm --user "$(id -u):$(id -g)" --entrypoint sh \
     -v "$PWD/sql:/out" "$IMAGE" -c 'cp -a /app/sql/. /out/'
 
-# --- 5. registry DDL + landlord migrations ------------------------------------
-db sp_landlord < sql/landlord_schema.sql
+# landlord_schema.sql carries its own CREATE DATABASE IF NOT EXISTS, so it is read
+# without a database name on the command line — naming one fails with 1049 on a
+# box that has never had a registry.
+db < sql/landlord_schema.sql
 
 db sp_landlord -e "CREATE TABLE IF NOT EXISTS landlord_migrations (
   name VARCHAR(190) NOT NULL,
@@ -96,7 +98,15 @@ for f in sql/landlord_migrations/landlord_*.sql; do
     db sp_landlord -e "INSERT INTO landlord_migrations (name, applied_at) VALUES ('$name', NOW())"
 done
 
-# --- 6. tenant migrations -----------------------------------------------------
+if [ "${DEPLOY_SQL_ONLY:-0}" = "1" ]; then
+    echo "-- DEPLOY_SQL_ONLY: registry schema and migrations are up to date"
+    exit 0
+fi
+
+# --- 4. the stack ------------------------------------------------------------
+"${COMPOSE[@]}" up -d --remove-orphans --wait
+
+# --- 5. tenant migrations -----------------------------------------------------
 tenants="$(db -N -B sp_landlord -e 'SELECT COUNT(*) FROM tenants' | tr -d '\r')"
 
 if [ "$tenants" = "0" ]; then

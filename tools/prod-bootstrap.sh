@@ -16,13 +16,16 @@
 #
 #   1. the runtime account (SP_DB_USER) and the provisioning account
 #      (SP_PROVISION_DB_USER): users + grants
-#   2. the runtime account's TABLE-LEVEL grants on sp_landlord — the same
+#   2. the registry schema + landlord migrations, SQL only (prod-deploy.sh with
+#      DEPLOY_SQL_ONLY=1): the tables have to exist before step 3
+#   3. the runtime account's TABLE-LEVEL grants on sp_landlord — the same
 #      script development uses (docker/initdb/05-grants.sh), so they cannot
 #      drift apart
-#   3. the registry schema + landlord migrations, the tenant migration pass
-#      and the cache — by calling tools/prod-deploy.sh (one code path)
-#   4. the first console owner (role `owner`)
-#   5. with SEED_DEMO=1: the demo business (tenants row, demo.<base> domain
+#   4. the full deploy — app up (healthy now that the grants exist), tenant
+#      migrations, cache — by calling tools/prod-deploy.sh again (one code
+#      path, and step 2/3 are no-ops the second time)
+#   5. the first console owner (role `owner`)
+#   6. with SEED_DEMO=1: the demo business (tenants row, demo.<base> domain
 #      row, provisioning) — the homepage links it and the deploy's smoke test
 #      reads it
 #
@@ -65,21 +68,37 @@ db -e "CREATE USER IF NOT EXISTS '${SP_PROVISION_DB_USER}'@'%' IDENTIFIED BY '${
 
 # The provisioning account creates business databases, loads the base schema,
 # runs their migrations and grants the runtime account on each new one.
-# MySQL cannot exclude a database from a wildcard grant: `sp\_%` also matches
-# sp_landlord — which is why this password lives only in the app env and is
-# used only by console commands / the worker (docs/online/DEPLOYMENT.md §5).
-db -e "GRANT ALL PRIVILEGES ON \`sp\_%\`.* TO '${SP_PROVISION_DB_USER}'@'%' WITH GRANT OPTION;"
+#
+# The pattern is written `sp_%`, NOT the escaped `sp\_%`: MariaDB only lets a
+# grantor delegate privileges through a database entry it treats as a wildcard,
+# and the escaped form is stored literally — TenantSchema::grantTo() then dies
+# with 1044 Access denied for user 'salepoint_provision' to database 'sp_demo'.
+# (Measured on the box 2026-12-28: escaped → 1044, unescaped → granted.)
+#
+# Consequence, and why this password lives only in the app env and is used only
+# by console commands / the worker (docs/online/DEPLOYMENT.md §5): `sp_%` also
+# matches sp_landlord. The RUNTIME account never gets a wildcard — it keeps the
+# table-level grants of docker/initdb/05-grants.sh.
+db -e "GRANT ALL PRIVILEGES ON \`sp_%\`.* TO '${SP_PROVISION_DB_USER}'@'%' WITH GRANT OPTION;"
 db -e "FLUSH PRIVILEGES;"
 
-# --- 2. the runtime account's table-level grants on the registry --------------
+# --- 2. the registry schema FIRST — the grants below name every table ------ 
+# DEPLOY_SQL_ONLY=1 lifts sql/ out of the image and applies landlord_schema.sql
+# plus the landlord migrations without starting the app: the runtime account's
+# table grants (step 3) fail with 1146 on any table that does not exist yet,
+# and the app itself cannot answer a request until those grants are in place.
+echo "== registry schema and migrations (SQL only)"
+DEPLOY_SQL_ONLY=1 bash tools/prod-deploy.sh "$IMAGE"
+
+# --- 3. the runtime account's table-level grants on the registry -------------- 
 echo "== registry grants (docker/initdb/05-grants.sh)"
 "${COMPOSE[@]}" exec -T -e MYSQL_USER="$SP_DB_USER" db bash -s < docker/initdb/05-grants.sh
 
-# --- 3. schema + migrations + cache (the same path every deploy takes) --------
-echo "== registry schema, migrations and cache"
+# --- 4. the full deploy (app up, tenant migrations, cache) --------------------
+echo "== deploy"
 bash tools/prod-deploy.sh "$IMAGE"
 
-# --- 4. the first console owner -------------------------------------------------
+# --- 5. the first console owner -------------------------------------------------
 operators="$(db -N -B sp_landlord -e 'SELECT COUNT(*) FROM landlord_users' | tr -d '\r')"
 
 if [ "$operators" != "0" ]; then
@@ -111,7 +130,7 @@ else
     echo "== console owner created: ${escaped_email} — https://app.${SP_BASE_DOMAIN}/landlord/login"
 fi
 
-# --- 5. the demo business (optional) ---------------------------------------------
+# --- 6. the demo business (optional) ---------------------------------------------
 if [ "${SEED_DEMO:-0}" = "1" ]; then
     existing="$(db -N -B sp_landlord -e "SELECT id FROM tenants WHERE tenant_key='demo'" | tr -d '\r')"
 
