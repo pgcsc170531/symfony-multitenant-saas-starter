@@ -342,6 +342,45 @@ final class LedgerRepository
         );
     }
 
+    /* ------------------------------------------- the legacy unpaid-sales list */
+
+    /**
+     * Every sale that still carries a balance — CI3 `Debit_model::record_debit_count()`
+     * / `fetch_debit_data()` (screen: `/debit/view`, "Unpaid Sales (legacy list)").
+     *
+     * `o.status = 1` is a sale (2 is a return), and `CustomerBalance::ORDERS_DUE`
+     * is the one carry rule: a customer with three unpaid sales appears three
+     * times. Paying is still done against the CUSTOMER (Receive Payment), never
+     * per invoice (AGENTS.md §7.1).
+     */
+    public function unpaidOrdersCount(): int
+    {
+        try {
+            return (int) $this->db()->fetchOne(
+                'SELECT COUNT(*) FROM orders o ' . CustomerBalance::CARRY_JOIN
+                . " WHERE o.status = '1' AND (" . CustomerBalance::ORDERS_DUE . ')'
+            );
+        } catch (\Throwable) {
+            return 0;
+        }
+    }
+
+    /** @return array<int,array<string,mixed>> */
+    public function unpaidOrdersPage(int $limit, int $offset): array
+    {
+        try {
+            return $this->db()->fetchAllAssociative(
+                'SELECT o.id, o.customer_id, o.customer_name, o.ordered_datetime, o.outlet_name,'
+                . ' o.grandtotal, o.paid_amt, ' . CustomerBalance::ORDER_DUE_AMOUNT . ' AS unpaid'
+                . ' FROM orders o ' . CustomerBalance::CARRY_JOIN
+                . " WHERE o.status = '1' AND (" . CustomerBalance::ORDERS_DUE . ')'
+                . ' ORDER BY o.id DESC LIMIT ' . max(1, $limit) . ' OFFSET ' . max(0, $offset)
+            );
+        } catch (\Throwable) {
+            return [];
+        }
+    }
+
     /**
      * The searchable deposit list: customer name (or receipt reference), and an
      * optional date range. Both filters are optional and additive — an empty

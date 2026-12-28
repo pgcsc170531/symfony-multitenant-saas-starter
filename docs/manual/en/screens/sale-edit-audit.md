@@ -1,6 +1,6 @@
 ---
 title: Edit sale and audit
-route: pos/edit_sale, pos/sale_edits, sales/sale_edits_list, pos/updatesale
+route: pos/edit_sale, pos/sale_edits, sales/sale_edits_list
 permission: sales.edit
 summary: The owner can correct a completed sale, and every correction is recorded in the sale edit audit.
 ---

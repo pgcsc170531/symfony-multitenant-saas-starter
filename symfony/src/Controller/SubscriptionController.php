@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Billing\BillingInvoice;
 use App\Billing\BillingNotifier;
 use App\Billing\BillingSettings;
 use App\Billing\PaystackGateway;
@@ -22,6 +23,7 @@ use App\Tenancy\TenantContext;
 use App\Ui\LocaleOverride;
 use App\Ui\Translator;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -81,6 +83,8 @@ final class SubscriptionController extends AbstractController
         private readonly PlatformBilling $billing,
         private readonly TenantContext $tenant,
         private readonly string $assetDir,
+        private readonly BillingInvoice $documents,
+        #[Autowire('%env(SP_BASE_DOMAIN)%')] private readonly string $baseDomain,
     ) {
     }
 
@@ -136,6 +140,78 @@ final class SubscriptionController extends AbstractController
         ]);
 
         return $this->csrf->attach($response, $token);
+    }
+
+    /**
+     * The printable invoice / receipt — CI3 `Subscription::invoice($id)`
+     * (`views/subscription_document.php`).
+     *
+     * A document, not a screen: it prints from its own window, it exists only
+     * for the shop's OWN invoice (a foreign id is a plain 404 — never a hint
+     * that the row exists), and a draft stays invisible to the shop until the
+     * console issues it. The verification code is allocated once per invoice,
+     * so a reprint keeps the copy already in the customer's file.
+     */
+    #[Route('/subscription/invoice', name: 'subscription_invoice', methods: ['GET'])]
+    #[Route('/subscription/invoice/{id}', name: 'subscription_invoice_id', methods: ['GET'], requirements: ['id' => '\d+'])]
+    public function invoice(Request $request, int $id = 0): Response
+    {
+        $user = $this->requireUser($request);
+
+        if ($user instanceof Response) {
+            return $user;
+        }
+
+        $tenant = $this->tenants->byKey($this->tenant->key());
+        $id = $id > 0 ? $id : (int) $request->query->get('id', 0);
+        $invoice = $tenant !== null && $id > 0 ? $this->invoices->get($id) : null;
+
+        if ($invoice === null
+            || (int) $invoice['tenant_id'] !== (int) $tenant['id']
+            || !\in_array((string) $invoice['status'], ['issued', 'paid'], true)) {
+            throw $this->createNotFoundException('That invoice was not found.');
+        }
+
+        $keys = [
+            'invoice_word', 'receipt_word', 'issued_on', 'due_on', 'billed_to',
+            'description', 'qty', 'unit_price', 'amount', 'subtotal', 'vat', 'total',
+            'gateway_fee_absorbed', 'total_paid', 'balance_due', 'payment_method',
+            'credit_note', 'bank_transfer_details', 'bank_reference',
+            'verified_document', 'note', 'print', 'billing_and_plan',
+            'landlord_period',
+        ];
+        $strings = [];
+
+        foreach ($keys as $key) {
+            $strings[$key] = $this->translator->t($key, $user->locale);
+        }
+
+        $total = (float) $invoice['total'];
+        $paid = (float) $invoice['amount_paid'];
+
+        return $this->render('subscription/invoice.html.twig', [
+            'locale' => $user->locale,
+            'dir' => $user->locale === 'arabic' ? 'rtl' : 'ltr',
+            'strings' => $strings,
+            'invoice' => $invoice,
+            'lines' => $this->invoices->lines($id),
+            'payments' => $this->invoices->payments($id),
+            'tenant' => $tenant,
+            'base_domain' => $this->baseDomain,
+            'code' => $this->documents->verificationCode($invoice),
+            'bank_lines' => $this->settings->bankLines(),
+            'company' => [
+                'name' => $this->settings->get('company_name'),
+                'address' => $this->settings->get('company_address'),
+                'phone' => $this->settings->get('company_phone'),
+                'email' => $this->settings->get('company_email'),
+            ],
+            'billing_currency' => $this->settings->get('currency', 'NGN'),
+            'paid' => $paid,
+            'balance' => max(0.0, $total - $paid),
+            'receipt' => (string) $invoice['status'] === 'paid',
+            'css_ver' => (string) (@filemtime($this->assetDir . '/css/app.css') ?: 1),
+        ]);
     }
 
     /**

@@ -1,6 +1,6 @@
 ---
 title: Modifier une vente et journal des modifications
-route: pos/edit_sale, pos/sale_edits, sales/sale_edits_list, pos/updatesale
+route: pos/edit_sale, pos/sale_edits, sales/sale_edits_list
 permission: sales.edit
 summary: Le propriétaire peut corriger une vente terminée, et chaque correction est enregistrée dans le journal des ventes modifiées.
 ---

@@ -54,6 +54,8 @@ final class DebitController extends AbstractController
         'repayment_list', 'customer_name', 'description', 'payment_amount',
         'date', 'date_from', 'date_to', 'search', 'print', 'back', 'total',
         'please_wait', 'showing', 'entries', 'previous', 'next', 'page', 'of',
+        // the legacy unpaid-sales list (/debit/view)
+        'debit', 'sale_id', 'outlets', 'grand_total', 'unpaid_amount',
         'edit', 'delete', 'action', 'loading', 'save', 'cancel', 'reference',
         'reversed',
         // messages
@@ -93,6 +95,51 @@ final class DebitController extends AbstractController
         }
 
         return $this->redirect('/debit/deposit_today');
+    }
+
+    /**
+     * The legacy unpaid-sales list — CI3 `Debit::view()` (`views/debit.php`).
+     *
+     * Every sale that still carries a balance, one row per sale (a customer with
+     * three unpaid invoices appears three times). Per AGENTS.md §7.1 the money is
+     * paid against the CUSTOMER — the row's button opens Receive Payment with
+     * that customer already chosen.
+     */
+    #[Route('/debit/view', name: 'debit_view', methods: ['GET'])]
+    public function view(Request $request): Response
+    {
+        $user = $this->requireUser($request);
+
+        if ($user instanceof Response) {
+            return $user;
+        }
+
+        if (!$this->permissions->can($user, 'debit.view')) {
+            return $this->redirect('/dashboard');
+        }
+
+        $perPage = $this->setting->perPage();
+        $page = max(1, (int) $request->query->get('page', 1));
+        $total = $this->ledger->unpaidOrdersCount();
+
+        $token = $this->csrf->token($request);
+        $data = $this->payload->shell($user, 'debit', 'debit_transaction', self::STRINGS);
+        $app = $data + [
+            'csrf' => $token,
+        ];
+
+        $response = $this->render('debit/view.html.twig', $app + [
+            'app_json' => json_encode($app, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            'rows' => $this->ledger->unpaidOrdersPage($perPage, ($page - 1) * $perPage),
+            'currency' => $this->setting->currencySymbol(),
+            'page' => $page,
+            'page_count' => max(1, (int) ceil($total / $perPage)),
+            'total' => $total,
+            'per_page' => $perPage,
+            'can_pay' => $this->permissions->can($user, 'debit.receive_payment'),
+        ]);
+
+        return $this->csrf->attach($response, $token);
     }
 
     #[Route('/debit/receive_payment', name: 'debit_receive_payment', methods: ['GET'])]

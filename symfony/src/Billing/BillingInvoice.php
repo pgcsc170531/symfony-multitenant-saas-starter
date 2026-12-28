@@ -117,6 +117,26 @@ final class BillingInvoice
     }
 
     /**
+     * The code printed on an invoice document, allocated once per invoice so a
+     * reprint keeps the copy already in the customer's file (CI3 `verify_code()`).
+     *
+     * @param array<string,mixed> $invoice the registry row
+     */
+    public function verificationCode(array $invoice): string
+    {
+        $existing = trim((string) ($invoice['verification_code'] ?? ''));
+
+        if ($existing !== '') {
+            return $existing;
+        }
+
+        $code = $this->newCode();
+        $this->invoices->stampDocument((int) $invoice['id'], ['verification_code' => $code]);
+
+        return $code;
+    }
+
+    /**
      * Record money against an invoice and re-derive its state from the ledger.
      *
      * @return array{ok:bool,message:string,status:?string,outstanding:float,payment_id:int,duplicate:bool}

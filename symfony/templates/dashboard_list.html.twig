@@ -1,0 +1,80 @@
+{% extends 'layout.html.twig' %}
+
+{#
+  The dashboard's four "view all" lists — a direct port of
+  `application/views/dashboard_list.php`:
+
+    /dashboard/out_of_stock   every product at qty <= 0
+    /dashboard/low_stock      0 < qty <= the shop's threshold
+    /dashboard/expiring_soon  expiring within 30 days
+    /dashboard/top_performing the 50 best sellers of the last 30 days
+
+  The rows travel to Alpine as JSON (`data-rows`) — the same shape the legacy
+  `dashList` component filtered — so the search box filters in place and never
+  asks the server again. A row that carries a product code opens the shared
+  "Edit product" modal when the operator may edit products.
+#}
+{% block content %}
+<div class="w-full" x-data="dashList()" @product-saved.window="onSaved()"
+     data-rows="{{ rows_json }}"
+     data-editable="{{ can_edit ? 1 : 0 }}">
+
+    <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div>
+            <h1 class="text-2xl font-semibold text-gray-900">{{ heading }}</h1>
+            {% if can_edit %}
+                <p class="mt-1 text-sm text-gray-500">{{ t.click_row_to_edit }}</p>
+            {% endif %}
+        </div>
+        <a href="/dashboard"
+           class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-medium text-gray-700 hover:bg-gray-50">
+            {{ t.back }}
+        </a>
+    </div>
+
+    <div class="mb-4 flex flex-wrap items-center gap-2">
+        <input type="search" x-model="term" @focus="$event.target.select()"
+               placeholder="{{ t.search }}..." aria-label="{{ t.search }}"
+               class="min-h-[44px] w-full max-w-xs rounded-lg border border-gray-300 px-3 text-base text-gray-900 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft">
+        <button type="button" x-show="term !== ''" x-cloak @click="term = ''"
+                class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-medium text-gray-700 hover:bg-gray-50">
+            {{ t.reset }}
+        </button>
+        <span class="text-xs text-gray-500" x-show="term !== ''" x-cloak>
+            <span x-text="filtered().length"></span> / <span x-text="rows.length"></span>
+        </span>
+    </div>
+
+    <div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div class="overflow-x-auto">
+            <table class="min-w-[480px] w-full divide-y divide-gray-200 text-sm">
+                <thead class="bg-gray-50 text-start">
+                    <tr>
+                        {% for header in headers %}
+                            <th class="px-4 py-3 text-start font-medium text-gray-600">{{ t[header] }}</th>
+                        {% endfor %}
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    <template x-for="row in filtered()" :key="row.key">
+                        <tr :class="clickable(row) ? 'cursor-pointer hover:bg-sky-50' : ''"
+                            :tabindex="clickable(row) ? 0 : -1"
+                            @click="open(row)" @keydown.enter="open(row)">
+                            <template x-for="(cell, ci) in row.cells" :key="row.key + '-c' + ci">
+                                <td class="px-4 py-3 text-gray-900" x-text="cell"></td>
+                            </template>
+                        </tr>
+                    </template>
+                    <tr x-show="filtered().length === 0">
+                        <td colspan="{{ headers|length }}" class="px-4 py-8 text-center text-gray-400">{{ t.no_match_found }}</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    {% if can_edit %}
+        {% include 'products/_edit_modal.html.twig' %}
+    {% endif %}
+</div>
+{% endblock %}

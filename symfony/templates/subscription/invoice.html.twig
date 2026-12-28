@@ -1,3 +1,204 @@
-{# F7.5 — Subscription desk and billing webhook · /subscription/invoice · legacy view: subscription_document.php #}
-{# STATUS: scaffold only. Extend layout.html.twig, render the first page in Twig,
-   then wire the Alpine component in assets/js/pages/subscription.js. #}
+{#
+  F7.5 — the shop's invoice / receipt document.
+  Port of `application/views/subscription_document.php` (CI3 `Subscription::invoice`).
+
+  A document, not a screen: it prints from its own window and carries the
+  platform's identity (the vendor's, never the shop's — AGENTS.md §7.6), the
+  business it is billed to, the itemised lines, what has been paid, and the
+  verification code the invoice was created with (a reprint keeps the copy in
+  the customer's file).
+#}
+{% set t = strings %}
+{% set heading = receipt ? t.receipt_word : t.invoice_word %}
+<!DOCTYPE html>
+<html lang="{{ locale|slice(0,2) }}" dir="{{ dir }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ heading }} {{ invoice.invoice_no }} — {{ company.name }}</title>
+    <link rel="stylesheet" href="/assets/css/app.css?v={{ css_ver }}">
+    <style>
+        @media print {
+            .no-print { display: none !important; }
+            body { background: #fff; }
+            .sheet { box-shadow: none !important; border: 0 !important; margin: 0 !important; max-width: none !important; }
+        }
+        body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-900 antialiased">
+
+<div class="no-print mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-2 px-4 pt-5">
+    <a href="/subscription" class="text-sm text-gray-600 hover:text-gray-900">&larr; {{ t.billing_and_plan }}</a>
+    <div class="flex gap-2">
+        <button type="button" onclick="window.print()"
+                class="inline-flex min-h-10 items-center rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-dark">
+            {{ t.print }}
+        </button>
+    </div>
+</div>
+
+<div class="sheet mx-auto my-5 max-w-3xl border border-gray-200 bg-white p-6 shadow-sm sm:p-10">
+
+    {# Identity ===================================================== #}
+    <div class="flex flex-col justify-between gap-4 border-b border-gray-200 pb-6 sm:flex-row sm:items-start">
+        <div class="flex items-start gap-3">
+            <img src="/assets/img/logo/favicon.svg" alt="" class="h-11 w-11" width="44" height="44">
+            <div>
+                <p class="text-lg font-bold tracking-tight">{{ company.name }}</p>
+                {% if company.address is not empty %}
+                    <p class="text-[12px] text-gray-500">{{ company.address }}</p>
+                {% endif %}
+                <p class="text-[12px] text-gray-500">
+                    {{ company.phone }}{% if company.email is not empty %} &middot; {{ company.email }}{% endif %}
+                </p>
+            </div>
+        </div>
+
+        <div class="text-left sm:text-right">
+            <p class="text-[11px] font-bold uppercase tracking-[.2em] text-gray-400">{{ heading }}</p>
+            <p class="mt-1 text-xl font-bold tabular-nums">{{ invoice.invoice_no }}</p>
+            <p class="mt-1 text-[12px] text-gray-500">{{ t.issued_on }} {{ invoice.issued_date }}</p>
+            <p class="text-[12px] text-gray-500">{{ t.due_on }} {{ invoice.due_date }}</p>
+        </div>
+    </div>
+
+    {# Parties ====================================================== #}
+    <div class="grid gap-6 border-b border-gray-200 py-5 sm:grid-cols-2">
+        <div>
+            <p class="text-[11px] font-bold uppercase tracking-wide text-gray-400">{{ t.billed_to }}</p>
+            <p class="mt-1 text-sm font-semibold">{{ tenant.name }}</p>
+            <p class="text-[12px] text-gray-500">{{ tenant.tenant_key }}.{{ base_domain }}</p>
+            {% if tenant.contact_email is not empty %}
+                <p class="text-[12px] text-gray-500">{{ tenant.contact_email }}</p>
+            {% endif %}
+            {% if tenant.contact_phone is not empty %}
+                <p class="text-[12px] text-gray-500">{{ tenant.contact_phone }}</p>
+            {% endif %}
+        </div>
+
+        {% if invoice.period_start is not empty and invoice.period_end is not empty %}
+            <div class="sm:text-right">
+                <p class="text-[11px] font-bold uppercase tracking-wide text-gray-400">{{ t.landlord_period }}</p>
+                <p class="mt-1 text-sm font-semibold">{{ invoice.period_start }} &rarr; {{ invoice.period_end }}</p>
+            </div>
+        {% endif %}
+    </div>
+
+    {# Lines ======================================================== #}
+    <div class="pt-5">
+        <table class="w-full text-sm">
+            <thead>
+                <tr class="border-b border-gray-200 text-left text-[11px] uppercase tracking-wide text-gray-400">
+                    <th class="py-2 font-medium">{{ t.description }}</th>
+                    <th class="py-2 text-right font-medium">{{ t.qty }}</th>
+                    <th class="py-2 text-right font-medium">{{ t.unit_price }}</th>
+                    <th class="py-2 text-right font-medium">{{ t.amount }}</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-100">
+                {% for line in lines %}
+                    <tr>
+                        <td class="py-2.5 pr-3">{{ line.description }}</td>
+                        <td class="py-2.5 text-right tabular-nums text-gray-600">{{ line.quantity|number_format(2, '.', '')|trim('0', 'right')|trim('.', 'right') }}</td>
+                        <td class="py-2.5 text-right tabular-nums text-gray-600">{{ billing_currency }} {{ line.unit_price|number_format(2) }}</td>
+                        <td class="py-2.5 text-right font-medium tabular-nums">{{ billing_currency }} {{ line.amount|number_format(2) }}</td>
+                    </tr>
+                {% else %}
+                    <tr><td colspan="4" class="py-3 text-gray-500">—</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {# Totals ======================================================= #}
+    <div class="mt-4 flex justify-end">
+        <table class="w-full max-w-xs text-sm">
+            <tr>
+                <td class="py-1 text-gray-500">{{ t.subtotal }}</td>
+                <td class="py-1 text-right tabular-nums">{{ billing_currency }} {{ invoice.subtotal|number_format(2) }}</td>
+            </tr>
+            {% if invoice.vat|default(0) > 0 %}
+                <tr>
+                    <td class="py-1 text-gray-500">{{ t.vat }} ({{ invoice.tax_rate|default(0)|number_format(2, '.', '')|trim('0', 'right')|trim('.', 'right') }}%)</td>
+                    <td class="py-1 text-right tabular-nums">{{ billing_currency }} {{ invoice.vat|number_format(2) }}</td>
+                </tr>
+            {% endif %}
+            <tr class="border-t border-gray-200">
+                <td class="py-2 font-semibold">{{ t.total }}</td>
+                <td class="py-2 text-right font-bold tabular-nums">{{ billing_currency }} {{ invoice.total|number_format(2) }}</td>
+            </tr>
+            {% if invoice.gateway_fee|default(0) > 0 %}
+                <tr>
+                    <td class="py-1 text-[11px] text-gray-400">{{ t.gateway_fee_absorbed }}</td>
+                    <td class="py-1 text-right text-[11px] tabular-nums text-gray-400">{{ billing_currency }} {{ invoice.gateway_fee|number_format(2) }}</td>
+                </tr>
+            {% endif %}
+            {% if paid > 0 %}
+                <tr>
+                    <td class="py-1 text-gray-500">{{ t.total_paid }}</td>
+                    <td class="py-1 text-right tabular-nums text-emerald-700">&minus; {{ billing_currency }} {{ paid|number_format(2) }}</td>
+                </tr>
+                <tr class="border-t border-gray-200">
+                    <td class="py-2 font-semibold {{ balance > 0 ? 'text-amber-800' : 'text-emerald-700' }}">{{ t.balance_due }}</td>
+                    <td class="py-2 text-right font-bold tabular-nums {{ balance > 0 ? 'text-amber-800' : 'text-emerald-700' }}">{{ billing_currency }} {{ balance|number_format(2) }}</td>
+                </tr>
+            {% endif %}
+        </table>
+    </div>
+
+    {# Payments ===================================================== #}
+    {% if payments is not empty %}
+        <div class="mt-6 border-t border-gray-200 pt-4">
+            <p class="text-[11px] font-bold uppercase tracking-wide text-gray-400">{{ t.payment_method }}</p>
+            <ul class="mt-2 space-y-1 text-[12px] text-gray-600">
+                {% for payment in payments %}
+                    <li class="flex flex-wrap justify-between gap-2">
+                        <span>
+                            {{ payment.created_datetime }}
+                            &middot; {{ payment.method == 'credit_note' ? t.credit_note : payment.method }}
+                            {% if payment.reference is not empty %}&middot; {{ payment.reference }}{% endif %}
+                        </span>
+                        <span class="tabular-nums font-medium {{ payment.kind == 'refund' ? 'text-red-600' : 'text-gray-900' }}">
+                            {{ payment.kind == 'refund' ? '− ' : '' }}{{ billing_currency }} {{ payment.amount|number_format(2) }}
+                        </span>
+                    </li>
+                {% endfor %}
+            </ul>
+        </div>
+    {% endif %}
+
+    {# How to pay + verification ==================================== #}
+    <div class="mt-6 grid gap-4 border-t border-gray-200 pt-4 sm:grid-cols-2">
+        <div>
+            {% if balance > 0 and bank_lines is not empty %}
+                <p class="text-[11px] font-bold uppercase tracking-wide text-gray-400">{{ t.bank_transfer_details }}</p>
+                <ul class="mt-1 space-y-0.5 text-[12px] text-gray-700">
+                    {% for bank_line in bank_lines %}
+                        <li>{{ bank_line }}</li>
+                    {% endfor %}
+                </ul>
+                <p class="mt-1 text-[12px] text-gray-500">
+                    {{ t.bank_reference }}: <span class="font-semibold">{{ invoice.invoice_no }}</span>
+                </p>
+            {% endif %}
+        </div>
+
+        <div class="sm:text-right">
+            <p class="text-[11px] font-bold uppercase tracking-wide text-gray-400">{{ t.verified_document }}</p>
+            <p class="mt-1 font-mono text-sm font-bold tracking-widest">{{ code }}</p>
+            <p class="mt-1 text-[11px] leading-5 text-gray-400">
+                {{ company.name }} &middot; {{ company.phone }}
+            </p>
+        </div>
+    </div>
+
+    {% if invoice.note is not empty %}
+        <p class="mt-5 border-t border-gray-100 pt-3 text-[12px] leading-5 text-gray-500">
+            {{ t.note }}: {{ invoice.note }}
+        </p>
+    {% endif %}
+</div>
+
+</body>
+</html>

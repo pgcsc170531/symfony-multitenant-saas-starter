@@ -1,6 +1,6 @@
 ---
 title: Expenses
-route: expenses/view, expenses, expenses/addNewExpenses, expenses/editExpenses, expenses/searchExpenses
+route: expenses/view, expenses, expenses/addNewExpenses, expenses/editExpenses
 permission: expenses.view
 summary: Money that leaves the business that is not stock — and its categories.
 ---

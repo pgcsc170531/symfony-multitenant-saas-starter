@@ -28,6 +28,13 @@
     {# One component per screen, loaded only by that screen. #}
     <script defer src="{{ pageJs }}?v={{ js_ver }}"></script>
     {% endif %}
+    {% if page_scripts is defined and page_scripts %}
+    {# Extra component files a screen borrows (e.g. the shared product edit
+       modal on the dashboard's list pages). #}
+    {% for extraJs in page_scripts %}
+    <script defer src="{{ extraJs }}?v={{ js_ver }}"></script>
+    {% endfor %}
+    {% endif %}
     {# Alpine is self-hosted (MIT, already shipped with the product): a third party on
        the critical path is a third party that can be slow or unreachable. #}
     <script defer src="/assets/js/alpine.min.js?v={{ alpine_ver }}"></script>

@@ -234,6 +234,115 @@ final class DashboardRepository
         return $this->permissions->can($user, $key);
     }
 
+    /* -------------------------------------------------- the four "view all" lists */
+
+    /**
+     * The full lists behind the dashboard's "view all" pages — the port of CI3
+     * `Dashboard::out_of_stock()`, `low_stock()`, `expiring_soon()` and
+     * `top_performing()` (`views/dashboard_list.php`).
+     *
+     * Same queries as `stockWatch()` (the overview's five-row teaser) without
+     * the slice: the pages show EVERY row, in the legacy order.
+     *
+     * @return list<array{code:string,name:string,qty:float}>
+     */
+    public function outOfStock(): array
+    {
+        $rows = [];
+
+        foreach ($this->stockRows() as $row) {
+            if ((float) $row['qty'] <= 0) {
+                $rows[] = ['code' => (string) $row['code'], 'name' => (string) $row['name'], 'qty' => (float) $row['qty']];
+            }
+        }
+
+        usort($rows, static fn (array $a, array $b): int => $a['qty'] <=> $b['qty']);
+
+        return $rows;
+    }
+
+    /** @return list<array{code:string,name:string,qty:float}> */
+    public function lowStock(): array
+    {
+        $threshold = $this->setting->lowStockThreshold();
+        $rows = [];
+
+        foreach ($this->stockRows() as $row) {
+            $qty = (float) $row['qty'];
+
+            if ($qty > 0 && $qty <= $threshold) {
+                $rows[] = ['code' => (string) $row['code'], 'name' => (string) $row['name'], 'qty' => $qty];
+            }
+        }
+
+        usort($rows, static fn (array $a, array $b): int => $a['qty'] <=> $b['qty']);
+
+        return $rows;
+    }
+
+    /** @return list<array{code:string,name:string,exp_date:string}> */
+    public function expiringSoon(): array
+    {
+        $today = date('Y-m-d');
+        $in30 = date('Y-m-d', strtotime('+30 days'));
+        $rows = [];
+
+        foreach ($this->stockRows() as $row) {
+            $exp = (string) ($row['exp_date'] ?? '');
+
+            if ($exp !== '' && $exp !== '0000-00-00' && $exp >= $today && $exp <= $in30) {
+                $rows[] = ['code' => (string) $row['code'], 'name' => (string) $row['name'], 'exp_date' => $exp];
+            }
+        }
+
+        usort($rows, static fn (array $a, array $b): int => strcmp($a['exp_date'], $b['exp_date']));
+
+        return $rows;
+    }
+
+    /**
+     * The 50 best-selling products of the last 30 days (CI3 `top_performing()`).
+     *
+     * @return list<array{code:string,name:string,qty:float}>
+     */
+    public function topPerforming(): array
+    {
+        try {
+            $rows = $this->db()->fetchAllAssociative(
+                "SELECT oi.product_code AS code, COALESCE(oi.product_name, '') AS name, SUM(oi.qty) AS qty"
+                . ' FROM order_items oi JOIN orders o ON o.id = oi.order_id'
+                . ' WHERE o.ordered_datetime >= ?'
+                . ' GROUP BY oi.product_code, oi.product_name ORDER BY qty DESC LIMIT 50',
+                [date('Y-m-d', strtotime('-30 days')) . ' 00:00:00']
+            );
+        } catch (\Throwable) {
+            return [];
+        }
+
+        return array_map(
+            static fn (array $r): array => [
+                'code' => (string) $r['code'],
+                'name' => (string) $r['name'],
+                'qty' => (float) $r['qty'],
+            ],
+            $rows
+        );
+    }
+
+    /** The products-and-stock query the overview teaser and the lists both read. */
+    private function stockRows(): array
+    {
+        try {
+            return $this->db()->fetchAllAssociative(
+                'SELECT p.code, p.name, COALESCE(SUM(i.qty), 0) AS qty, p.exp_date'
+                . ' FROM products p LEFT JOIN inventory i ON i.product_code = p.code'
+                . ' GROUP BY p.code, p.name, p.exp_date'
+            );
+        } catch (\Throwable) {
+            return [];
+        }
+    }
+
     /**
      * Stock per product: out of stock, low, expiring within 30 days.
      *
@@ -244,15 +353,7 @@ final class DashboardRepository
         $threshold = $this->setting->lowStockThreshold();
         $in30 = date('Y-m-d', strtotime('+30 days'));
 
-        try {
-            $rows = $this->db()->fetchAllAssociative(
-                'SELECT p.code, p.name, COALESCE(SUM(i.qty), 0) AS qty, p.exp_date'
-                . ' FROM products p LEFT JOIN inventory i ON i.product_code = p.code'
-                . ' GROUP BY p.code, p.name, p.exp_date'
-            );
-        } catch (\Throwable) {
-            return [[], [], []];
-        }
+        $rows = $this->stockRows();
 
         $out = [];
         $low = [];

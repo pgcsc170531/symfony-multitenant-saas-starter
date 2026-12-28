@@ -14,7 +14,9 @@ use App\Repository\SettingRepository;
 use App\Repository\TenantGroupRepository;
 use App\Tenancy\TenantContext;
 use App\Security\Ci3SessionBridge;
+use App\Security\Permissions;
 use App\Security\SessionUser;
+use App\Ui\Translator;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -63,6 +65,21 @@ final class DashboardController extends AbstractController
         'group_band_next_invoice_solo',
     ];
 
+    /**
+     * Strings the four "view all" list pages print: their titles, the two
+     * column headers, the search row and the shared product edit modal
+     * (`products/_edit_modal.html.twig`) a row click opens.
+     */
+    private const LIST_STRINGS = [
+        'out_of_stock', 'low_stock_warning', 'expiring_soon', 'top_performing_items',
+        'product_name', 'qty', 'exp_date', 'reset', 'back', 'click_row_to_edit',
+        // the shared edit modal
+        'edit_product', 'product_code', 'category', 'select_product_category',
+        'purchase_price', 'percentage', 'retail_price', 'wholesale_price',
+        'status', 'active', 'inactive', 'loading', 'update', 'cancel',
+        'adjust_qty', 'current', 'please_wait',
+    ];
+
     public function __construct(
         private readonly Ci3SessionBridge $session,
         private readonly AppPayload $payload,
@@ -76,6 +93,8 @@ final class DashboardController extends AbstractController
         private readonly LandlordSubscriptionRepository $subscriptions,
         private readonly BillingSettings $billingSettings,
         private readonly TenantGroupRepository $groups,
+        private readonly Permissions $permissions,
+        private readonly Translator $translator,
     ) {
     }
 
@@ -293,6 +312,126 @@ final class DashboardController extends AbstractController
             // A registry blip must never cost a shop its dashboard.
             return null;
         }
+    }
+
+    /* -------------------------------------------- the four "view all" pages */
+
+    /** CI3 `Dashboard::out_of_stock()` — every product at qty <= 0, lowest first. */
+    #[Route('/dashboard/out_of_stock', name: 'dashboard_out_of_stock', methods: ['GET'])]
+    public function outOfStock(Request $request): Response
+    {
+        return $this->listScreen(
+            $request,
+            'out_of_stock',
+            ['product_name', 'qty'],
+            $this->listRows($this->dashboard->outOfStock(), false)
+        );
+    }
+
+    /** CI3 `Dashboard::low_stock()` — 0 < qty <= the shop's low-stock threshold. */
+    #[Route('/dashboard/low_stock', name: 'dashboard_low_stock', methods: ['GET'])]
+    public function lowStock(Request $request): Response
+    {
+        return $this->listScreen(
+            $request,
+            'low_stock_warning',
+            ['product_name', 'qty'],
+            $this->listRows($this->dashboard->lowStock(), false)
+        );
+    }
+
+    /** CI3 `Dashboard::expiring_soon()` — expiring within 30 days, soonest first. */
+    #[Route('/dashboard/expiring_soon', name: 'dashboard_expiring_soon', methods: ['GET'])]
+    public function expiringSoon(Request $request): Response
+    {
+        return $this->listScreen(
+            $request,
+            'expiring_soon',
+            ['product_name', 'exp_date'],
+            $this->listRows($this->dashboard->expiringSoon(), true)
+        );
+    }
+
+    /** CI3 `Dashboard::top_performing()` — the 50 best sellers of 30 days. */
+    #[Route('/dashboard/top_performing', name: 'dashboard_top_performing', methods: ['GET'])]
+    public function topPerforming(Request $request): Response
+    {
+        return $this->listScreen(
+            $request,
+            'top_performing_items',
+            ['product_name', 'qty'],
+            $this->listRows($this->dashboard->topPerforming(), false)
+        );
+    }
+
+    /**
+     * The JSON shape CI3's `dash_list` Alpine component filtered: one key per
+     * row (the product code — stable, never the loop index), the code for the
+     * edit modal, and the cells already formatted for the table.
+     *
+     * @param  list<array<string,mixed>>        $rows
+     * @return list<array<string,mixed>>
+     */
+    private function listRows(array $rows, bool $expiring): array
+    {
+        $out = [];
+
+        foreach ($rows as $i => $row) {
+            $code = (string) ($row['code'] ?? '');
+
+            $out[] = [
+                'key' => $code !== '' ? $code : 'row-' . $i,
+                'code' => $code,
+                'cells' => $expiring
+                    ? [(string) $row['name'], (string) $row['exp_date']]
+                    : [(string) $row['name'], number_format((float) $row['qty'], 2)],
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * The shared page for the four lists: back link, client-side search and —
+     * for an operator allowed to edit products — click-a-row to open the edit
+     * modal (CI3 `dashList`, `views/dashboard_list.php`).
+     *
+     * @param list<string>               $headers
+     * @param list<array<string,mixed>>  $rows
+     */
+    private function listScreen(Request $request, string $headingKey, array $headers, array $rows): Response
+    {
+        $user = $this->session->user($request);
+
+        if ($user === null) {
+            return $this->redirect('/');
+        }
+
+        $user = $this->locale->apply($user, $request);
+        $token = $this->csrf->token($request);
+
+        $heading = $this->translator->t($headingKey, $user->locale);
+        $data = $this->payload->shell($user, $heading, 'dashboard', array_merge(self::STRINGS, self::LIST_STRINGS));
+
+        $app = $data + [
+            'csrf' => $token,
+            'pageJs' => '/assets/js/pages/dashboard-list.js',
+            // the shared 'Edit product' modal lives in products.js
+            'page_scripts' => ['/assets/js/pages/products.js'],
+        ];
+
+        $response = $this->render('dashboard_list.html.twig', $app + [
+            'app_json' => json_encode($app, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            'heading' => $heading,
+            'headers' => $headers,
+            'rows_json' => json_encode(
+                $rows,
+                JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
+            ),
+            'can_edit' => $this->permissions->can($user, 'products.edit'),
+        ]);
+
+        return $this->csrf->attach($response, $token);
     }
 
     #[Route('/api/dashboard', name: 'api_dashboard', methods: ['GET'])]

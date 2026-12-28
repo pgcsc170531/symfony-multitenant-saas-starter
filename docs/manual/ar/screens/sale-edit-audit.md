@@ -1,6 +1,6 @@
 ---
 title: تعديل البيع وسجل التعديلات
-route: pos/edit_sale, pos/sale_edits, sales/sale_edits_list, pos/updatesale
+route: pos/edit_sale, pos/sale_edits, sales/sale_edits_list
 permission: sales.edit
 summary: يستطيع المالك تصحيح بيع مُتمّ، وكل تصحيح يُسجَّل في سجل تعديل المبيعات.
 ---

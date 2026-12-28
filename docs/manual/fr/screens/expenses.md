@@ -1,6 +1,6 @@
 ---
 title: Dépenses
-route: expenses/view, expenses, expenses/addNewExpenses, expenses/editExpenses, expenses/searchExpenses
+route: expenses/view, expenses, expenses/addNewExpenses, expenses/editExpenses
 permission: expenses.view
 summary: L'argent qui sort du business et qui n'est pas du stock — et ses catégories.
 ---

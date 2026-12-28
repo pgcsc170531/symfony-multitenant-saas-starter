@@ -1,6 +1,6 @@
 ---
 title: المصروفات
-route: expenses/view, expenses, expenses/addNewExpenses, expenses/editExpenses, expenses/searchExpenses
+route: expenses/view, expenses, expenses/addNewExpenses, expenses/editExpenses
 permission: expenses.view
 summary: المال الذي يخرج من النشاط وليس مخزونًا — وفئاته.
 ---

@@ -1,0 +1,90 @@
+{% extends 'layout.html.twig' %}
+
+{#
+  Unpaid sales (legacy list) — a direct port of `application/views/debit.php`
+  (CI3 `Debit::view()`).
+
+  One row per SALE that still carries a balance; a customer with three unpaid
+  invoices appears three times. Per AGENTS.md §7.1 the money is paid against
+  the CUSTOMER, not the invoice — the row's button opens Receive Payment with
+  that customer already chosen.
+#}
+{% block content %}
+<div class="w-full">
+    <div class="mb-6 flex flex-wrap items-end justify-between gap-3">
+        <div>
+            <p class="text-xs font-semibold uppercase tracking-widest text-gray-400">{{ tenant.name }}</p>
+            <h1 class="mt-1 text-2xl font-semibold text-gray-900">{{ t.debit }}</h1>
+        </div>
+        <a href="/debit/deposit_today"
+           class="inline-flex min-h-[44px] items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-medium text-gray-700 hover:bg-gray-50">
+            {{ t.deposit_list }}
+        </a>
+    </div>
+
+    <div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div class="overflow-x-auto">
+            <table class="min-w-[720px] w-full divide-y divide-gray-200 text-sm">
+                <thead class="bg-gray-50 text-start">
+                    <tr>
+                        <th class="px-4 py-3 text-start font-medium text-gray-600">{{ t.sale_id }}</th>
+                        <th class="px-4 py-3 text-start font-medium text-gray-600">{{ t.date }}</th>
+                        <th class="px-4 py-3 text-start font-medium text-gray-600">{{ t.outlets }}</th>
+                        <th class="px-4 py-3 text-start font-medium text-gray-600">{{ t.customer_name }}</th>
+                        <th class="px-4 py-3 text-end font-medium text-gray-600">{{ t.grand_total }}</th>
+                        <th class="px-4 py-3 text-end font-medium text-gray-600">{{ t.unpaid_amount }}</th>
+                        <th class="px-4 py-3 text-end font-medium text-gray-600">{{ t.action }}</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    {% for row in rows %}
+                        <tr data-testid="unpaid-sale-row" data-id="{{ row.id }}">
+                            <td class="px-4 py-3 font-medium text-gray-900">{{ row.id }}</td>
+                            <td class="px-4 py-3 text-gray-600">{{ row.ordered_datetime }}</td>
+                            <td class="px-4 py-3 text-gray-600">{{ row.outlet_name }}</td>
+                            <td class="px-4 py-3 text-gray-900">{{ row.customer_name is not empty ? row.customer_name : '—' }}</td>
+                            <td class="px-4 py-3 text-end tabular-nums text-gray-900">{{ currency }} {{ row.grandtotal|number_format(2) }}</td>
+                            <td class="px-4 py-3 text-end font-semibold tabular-nums text-amber-700">{{ currency }} {{ row.unpaid|number_format(2) }}</td>
+                            <td class="px-4 py-3 text-end">
+                                {% if can_pay %}
+                                    <a href="/debit/receive_payment{{ row.customer_id ? '?customer_id=' ~ row.customer_id : '' }}"
+                                       class="inline-flex min-h-[36px] items-center rounded-md bg-gray-100 px-3 text-sm font-medium text-gray-700 hover:bg-gray-200">
+                                        {{ t.receive_payment }}
+                                    </a>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% else %}
+                        <tr>
+                            <td colspan="7" class="px-4 py-8 text-center text-gray-400">{{ t.no_records }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if total > 0 %}
+            {% set first = (page - 1) * per_page + 1 %}
+            {% set last = min(page * per_page, total) %}
+            <div class="flex flex-col items-center justify-between gap-2 border-t border-gray-200 px-4 py-3 text-sm text-gray-600 sm:flex-row">
+                <span>{{ t.showing }} {{ first }}–{{ last }} / {{ total }} {{ t.entries }}</span>
+                <div class="flex items-center gap-2">
+                    {% if page > 1 %}
+                        <a href="?page={{ page - 1 }}"
+                           class="rounded-md border border-gray-200 px-3 py-1.5 hover:bg-gray-50">{{ t.previous }}</a>
+                    {% else %}
+                        <span class="rounded-md border border-gray-100 px-3 py-1.5 text-gray-300">{{ t.previous }}</span>
+                    {% endif %}
+                    <span>{{ t.page }} {{ page }} {{ t.of }} {{ page_count }}</span>
+                    {% if page < page_count %}
+                        <a href="?page={{ page + 1 }}"
+                           class="rounded-md border border-gray-200 px-3 py-1.5 hover:bg-gray-50">{{ t.next }}</a>
+                    {% else %}
+                        <span class="rounded-md border border-gray-100 px-3 py-1.5 text-gray-300">{{ t.next }}</span>
+                    {% endif %}
+                </div>
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
