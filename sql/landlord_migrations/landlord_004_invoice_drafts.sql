@@ -15,4 +15,4 @@ ALTER TABLE `invoices`
 
 -- The proposal scan asks "does this business already have something open?".
 ALTER TABLE `invoices`
-    ADD KEY `ix_tenant_status` (`tenant_id`, `status`);
+    ADD KEY IF NOT EXISTS `ix_tenant_status` (`tenant_id`, `status`);

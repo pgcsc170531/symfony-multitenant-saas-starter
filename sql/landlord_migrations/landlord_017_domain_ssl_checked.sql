@@ -12,4 +12,4 @@
 -- ============================================================================
 
 ALTER TABLE `tenant_domains`
-  ADD COLUMN `ssl_checked_at` DATETIME NULL AFTER `ssl_status`;
+  ADD COLUMN IF NOT EXISTS `ssl_checked_at` DATETIME NULL AFTER `ssl_status`;

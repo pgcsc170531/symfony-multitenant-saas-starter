@@ -11,4 +11,4 @@
 -- Applied live 2026-12-24.
 
 ALTER TABLE `provisioning_queue`
-  ADD COLUMN `payload` JSON NULL AFTER `last_error`;
+  ADD COLUMN IF NOT EXISTS `payload` JSON NULL AFTER `last_error`;

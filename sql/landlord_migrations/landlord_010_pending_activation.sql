@@ -19,4 +19,4 @@ ALTER TABLE `tenants`
   MODIFY COLUMN `status`
     ENUM('requested','provisioning','pending_activation','active','suspended','closed','failed')
     NOT NULL DEFAULT 'requested',
-  ADD COLUMN `trial_days` INT UNSIGNED NULL AFTER `trial_ends`;
+  ADD COLUMN IF NOT EXISTS `trial_days` INT UNSIGNED NULL AFTER `trial_ends`;
