@@ -43,7 +43,7 @@ fi
   GRANT SELECT, INSERT, UPDATE ON \`sp_landlord\`.\`credit_notes\`       TO '${MYSQL_USER}'@'%';
   GRANT SELECT, INSERT, UPDATE ON \`sp_landlord\`.\`landlord_settings\`  TO '${MYSQL_USER}'@'%';
   -- F7.2 health: every 5xx the application raises is one row here. DELETE is
-  -- for the console's deliberate "clear this row", which is audited; a check
+  -- for the console's deliberate 'clear this row', which is audited; a check
   -- of its own only updates the last-checked columns.
   GRANT SELECT, INSERT, UPDATE, DELETE ON \`sp_landlord\`.\`app_errors\`      TO '${MYSQL_USER}'@'%';
   -- F7.2 support desk: a thread between a business and the platform.
