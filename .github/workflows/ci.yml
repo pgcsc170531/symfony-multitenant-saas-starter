@@ -57,9 +57,16 @@ jobs:
 
       - name: PHP syntax check (every file in the app)
         run: |
+          # `git ls-files` speaks in repository paths; inside the dev stack
+          # symfony/ is mounted at /app and the repository root at /platform
+          # (docker-compose.yml), so translate before asking the container.
           fail=0
           while IFS= read -r f; do
-            if ! docker compose exec -T symfony php -l "$f" >/dev/null; then
+            case "$f" in
+              symfony/*) target="/app/${f#symfony/}" ;;
+              *)         target="/platform/$f" ;;
+            esac
+            if ! docker compose exec -T symfony php -l "$target" >/dev/null; then
               echo "::error file=$f::PHP syntax error"
               fail=1
             fi
