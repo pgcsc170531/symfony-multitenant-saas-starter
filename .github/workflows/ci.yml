@@ -34,6 +34,12 @@ jobs:
       - name: Build the stack
         run: docker compose build
 
+      - name: Install PHP dependencies
+        # The dev image bind-mounts ./symfony and ships no vendor/ (a laptop
+        # already has one; a clean checkout does not). Composer runs in the
+        # same image, so vendor/ lands in the checkout the stack mounts.
+        run: docker compose run --rm --no-deps symfony composer install --no-interaction --no-progress --prefer-dist
+
       - name: Start the stack
         run: docker compose up -d
 
@@ -90,7 +96,9 @@ jobs:
         run: ./tools/purge-test-tenants.sh
 
       - name: Help pages point at real routes
-        run: php tools/check_help.php
+        # Inside the container: it has the vendor autoload and the repository
+        # root at /platform (the check reads the controllers + the manual).
+        run: docker compose exec -T symfony php /platform/tools/check_help.php
 
       - name: Stack logs on failure
         if: failure()

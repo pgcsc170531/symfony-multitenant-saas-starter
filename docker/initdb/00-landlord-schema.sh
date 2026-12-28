@@ -17,7 +17,11 @@ mysql -uroot -p"${MYSQL_ROOT_PASSWORD}" < /salepoint-sql/landlord_schema.sql
 
 echo "00-landlord-schema: registry schema applied"
 
+# The migrations carry no `USE sp_landlord` of their own (they are run by hand
+# against a live registry with the database on the command line), so name the
+# database here — without it the first one fails with "No database selected"
+# and a fresh volume never comes up.
 for f in $(ls /salepoint-sql/landlord_migrations/landlord_*.sql 2>/dev/null | sort); do
-  mysql -uroot -p"${MYSQL_ROOT_PASSWORD}" < "$f"
+  mysql -uroot -p"${MYSQL_ROOT_PASSWORD}" sp_landlord < "$f"
   echo "00-landlord-schema: applied $(basename "$f")"
 done
