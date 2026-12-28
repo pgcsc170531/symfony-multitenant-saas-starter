@@ -29,9 +29,15 @@ ARG GIT_SHA=dev
 FROM composer:2 AS vendor
 WORKDIR /src
 COPY symfony/composer.json symfony/composer.lock ./
+# The composer image carries PHP with no gd / pdo_mysql on purpose — the
+# extensions belong to the runtime stage below, which installs both (and zip,
+# opcache) before the app ever runs. Composer only needs to resolve the lock
+# file here, so it is told to skip exactly those two platform checks instead of
+# pulling a whole toolchain into this stage.
 RUN composer install \
       --no-dev --no-interaction --no-progress --prefer-dist \
-      --no-scripts --optimize-autoloader
+      --no-scripts --optimize-autoloader \
+      --ignore-platform-req=ext-gd --ignore-platform-req=ext-pdo_mysql
 
 # -----------------------------------------------------------------------------
 # 2. Runtime — php-fpm + nginx in one container, one port (8091).
